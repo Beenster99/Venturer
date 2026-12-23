@@ -7,6 +7,7 @@ At first a contact is only a noise. Each new fact narrows it down.
 | A steady beat under a slow, heavy thump | A motor ship, deep laden |
 | A fast even whine with a light, quick beat | Turbines: a warship or an escort |
 | A heavy diesel beat that suddenly stops | A corvette that may now be listening |
+| A light, busy diesel beat that fades to nothing | A U-boat that has dived |
 | A thin, rising buzz | A torpedo. Turn at once |
 
 Ask the crew to count the propeller beats. For the same ship, a faster beat means a faster ship.

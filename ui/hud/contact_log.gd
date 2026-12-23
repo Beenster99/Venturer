@@ -4,7 +4,7 @@ extends Control
 ## with the reports as they came in. It records evidence only. What to do about it is the players' business.
 
 const REPORTS := ["contact_new", "contact_lost", "contact_regained", "contact_identified", "contact_sunk", "torpedo_fired", "torpedo_hit",
-	"torpedo_missed", "spotted", "leak", "surfaced", "dived"]
+	"torpedo_missed", "torpedo_incoming", "spotted", "leak", "surfaced", "dived"]
 const BEHAVIOUR := {"zigzag": "Contact %s is zigzagging.", "closing": "Contact %s is getting closer.", "opening": "Contact %s is drawing away.",
 	"stopped": "Contact %s has stopped or nearly stopped.", "attacking": "Contact %s is running in towards us.", "steady": "Contact %s is holding a steady course."}
 const KEPT := 60
@@ -192,7 +192,7 @@ func _boat_words(s: Dictionary) -> String:
 	for fact: Dictionary in s.get("evidence", {}).get("facts", []):
 		if fact.id in ["asdic", "charges"] and fact.value > s.clock.time_s:
 			continue  # Before the patrol began
-		if fact.id in ["battery", "air", "noise", "tubes", "light", "asdic", "charges"]:
+		if fact.id in ["battery", "air", "noise", "tubes", "light", "asdic", "charges", "torpedo"]:
 			words.append(fact.text)
 	return " ".join(words)
 
