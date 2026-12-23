@@ -1,0 +1,56 @@
+# Builds the game on a Windows machine and starts the real exe there.
+# Runs only when the lead pushes the branch ci/windows. Publishes nothing.
+name: Windows start test
+on:
+  push:
+    branches: [ci/windows]
+permissions:
+  contents: read
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    env:
+      GODOT: 4.7.2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Godot and its export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/$GODOT-stable
+          curl -sSLo godot.zip $base/Godot_v$GODOT-stable_win64.exe.zip &
+          curl -sSLo templates.zip $base/Godot_v$GODOT-stable_export_templates.tpz &
+          wait
+          mkdir -p ../tools && unzip -q godot.zip -d ../tools
+          t="$APPDATA/Godot/export_templates/$GODOT.stable"; mkdir -p "$t"
+          unzip -qj templates.zip 'templates/windows_release_x86_64*' templates/version.txt -d "$t"
+          rm godot.zip templates.zip
+      - name: Export
+        run: |
+          g=../tools/Godot_v$GODOT-stable_win64_console.exe
+          $g --headless --import > import.log 2>&1 || true
+          mkdir -p build && $g --headless --export-release Windows build/Venturer.exe 2>&1 | tail -20
+          test -s build/Venturer.exe
+          echo "::notice title=Export::$(stat -c %s build/Venturer.exe) bytes"
+      - name: Start the exe without a window
+        run: |
+          timeout 180 build/Venturer.exe --headless --log-file headless.log -- --smoke; code=$?
+          tail -30 headless.log || true
+          echo "::notice title=Headless::exit $code, $(grep -o 'SMOKE .*' headless.log || echo no smoke line), script errors $(grep -c 'SCRIPT ERROR' headless.log)"
+          test $code = 0
+      - name: Start the exe in a window on the software renderer
+        continue-on-error: true
+        run: |
+          code=0; timeout 600 build/Venturer.exe --windowed --resolution 640x360 --rendering-driver d3d12 --audio-driver Dummy --log-file window.log -- --quick --shot="$(pwd -W)/window.png" --after=5 || code=$?
+          tail -40 window.log || true
+          echo "::notice title=Window::exit $code, picture $(stat -c %s window.png 2>/dev/null || echo none), $(grep -m1 -E 'D3D12|Vulkan|OpenGL' window.log)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-test
+          path: |
+            *.log
+            window.png
+          retention-days: 3
