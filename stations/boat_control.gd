@@ -148,6 +148,11 @@ func _process(delta: float) -> void:
 	_pose()
 
 
+## How far the part is turned from rest, in radians.
+func angle() -> float:
+	return deg_to_rad(lerpf(_min, _max, _shown))
+
+
 func _pose() -> void:
 	var at := _shown
 	if entry.get("kind", "") == "press":

@@ -2,45 +2,88 @@ extends Node3D
 ## Everyone aboard: the player at this computer, their friends, and the sailors who fill the empty places.
 
 const PLAYER := preload("res://player/player.tscn")
+const EMPTY_FOR := 5.0     ## seconds before a sailor comes back to a place a player has left
 
 var player: LocalPlayer
 var stations: Node
 var _friends := {}      # peer id -> CrewFigure
-var _stand_ins := {}    # station -> CrewFigure
+var _sailors: Array = []      # [CrewFigure, station]
+var _empty_for := {}         # station -> seconds without a player
 var _spawns: Array[Transform3D] = []
 
 
 func _ready() -> void:
 	stations = get_parent().get_node_or_null("Stations")
-	var interior := get_parent().get_node_or_null("Interior")
+	var interior := get_parent().get_node_or_null("Interior") as Node3D
 	if interior != null:
-		_find_places(interior)
+		_find_spawns(interior)
 	if _spawns.is_empty():
 		_spawns.append(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 1.5)))
 	player = PLAYER.instantiate()
 	player.stations = stations
 	add_child(player)
 	player.place(_spawns[_my_place() % _spawns.size()])
+	if interior != null and stations != null:
+		_post_sailors(interior)
 	Net.roster_changed.connect(_refresh)
 	Net.pose_received.connect(_on_pose)
 	Net.sim_event.connect(_on_event)
 	_refresh()
+	_change_places(0.0, true)
 
 
 func rescue(who: LocalPlayer) -> void:
 	who.place(_spawns[0])
 
 
-func _find_places(node: Node) -> void:
-	if node is Marker3D:
-		if node.name.begins_with("Spawn_"):
-			_spawns.append(node.global_transform)
-		elif node.name.begins_with("Crew_"):
-			var sailor := CrewFigure.new()
-			add_child(sailor)
-			sailor.stand_at(node.global_transform, str(node.get_meta("pose", "stand")), node.name.hash())
-	for child in node.get_children():
-		_find_places(child)
+func _find_spawns(node: Node) -> void:
+	for marker: Marker3D in node.find_children("Spawn_*", "Marker3D", true, false):
+		_spawns.append(marker.global_transform)
+
+
+## A sailor at every working place in the room. Each belongs to the station whose controls are in front of him.
+func _post_sailors(interior: Node3D) -> void:
+	var places: Array[Marker3D] = []
+	places.assign(interior.find_children("Crew_*", "Marker3D", true, false))
+	var covered := {}
+	var orders := []
+	for marker in places:
+		var work := _work_at(marker.global_transform, "")
+		var station: String = work[0].entry.station if not work.is_empty() else ""
+		covered[station] = true
+		orders.append([marker, station, work])
+	for station in Net.STATIONS:
+		var marker: Marker3D = stations.marker_for(station)
+		if not covered.has(station) and marker != null:
+			orders.append([marker, station, _work_at(marker.global_transform, station)])
+	if orders.is_empty():
+		return
+	# The way out: a marker named Door if the room has one, otherwise past the furthest place people start from.
+	var door := interior.find_child("Door", true, false) as Node3D
+	var aft: Transform3D = _spawns.reduce(func(a: Transform3D, b: Transform3D) -> Transform3D: return a if a.origin.z > b.origin.z else b)
+	var way_out := door.global_position if door != null else aft.origin + Vector3(0.0, 0.0, 1.0)
+	for i in orders.size():
+		var at: Transform3D = orders[i][0].global_transform
+		var stance: String = orders[i][0].get_meta("pose", "sit" if orders[i][0].get_meta("eye_height", 1.62) < 1.4 else "stand")
+		var sailor := CrewFigure.new()
+		add_child(sailor)
+		sailor.stand_at(at, stance, CrewBody.SAILORS[i % CrewBody.SAILORS.size()], orders[i][2], way_out, _spawns[0].origin.x)
+		_sailors.append([sailor, orders[i][1]])
+
+
+## Controls a man at this place would work, nearest first. With no station named, the nearest control decides it.
+func _work_at(at: Transform3D, station: String) -> Array[BoatControl]:
+	var centre := at * Vector3(0.0, 1.05, -0.6)
+	var found: Array[BoatControl] = []
+	for control: BoatControl in stations.controls.values():
+		if control.usable() and not str(control.entry.station).is_empty() and control.entry.kind != "surface" \
+				and control.part.global_position.distance_to(centre) < 1.0:
+			found.append(control)
+	found.sort_custom(func(a: BoatControl, b: BoatControl) -> bool:
+		return a.part.global_position.distance_squared_to(centre) < b.part.global_position.distance_squared_to(centre))
+	if station.is_empty() and not found.is_empty():
+		station = found[0].entry.station
+	return found.filter(func(c: BoatControl) -> bool: return c.entry.station == station)
 
 
 func _my_place() -> int:
@@ -53,38 +96,37 @@ func _my_place() -> int:
 
 func _refresh() -> void:
 	var here := {}
-	var manned := []
-	for seat: Dictionary in Net.get_roster():
-		if not seat.connected:
-			continue
-		manned.append(seat.station)
-		if seat.is_local:
+	var roster := Net.get_roster()
+	for i in roster.size():
+		var seat: Dictionary = roster[i]
+		if not seat.connected or seat.is_local:
 			continue
 		here[seat.peer_id] = true
 		if not _friends.has(seat.peer_id):
 			var figure := CrewFigure.new()
 			add_child(figure)
-			figure.become_player(seat.name, seat.peer_id)
-			figure.place(_spawns[_friends.size() % _spawns.size()])
+			figure.become_player(seat.name, seat.peer_id, CrewBody.PLAYERS[i % CrewBody.PLAYERS.size()])
+			figure.place(_spawns[i % _spawns.size()])
 			_friends[seat.peer_id] = figure
 		(_friends[seat.peer_id] as CrewFigure).player_name = seat.name
 	for id: int in _friends.keys():
 		if not here.has(id):
 			_friends[id].queue_free()
 			_friends.erase(id)
-	if stations == null:
-		return
+
+
+func _process(delta: float) -> void:
+	_change_places(delta, false)
+
+
+## Sailors make way at once for a player, and come back when nobody has worked their station for a while.
+func _change_places(delta: float, at_once: bool) -> void:
 	for station in Net.STATIONS:
-		var wanted := station not in manned and stations.marker_for(station) != null
-		if wanted and not _stand_ins.has(station):
-			var figure := CrewFigure.new()
-			add_child(figure)
-			var spot: Marker3D = stations.marker_for(station)
-			figure.stand_at(spot.global_transform, "sit" if spot.get_meta("eye_height", 1.62) < 1.4 else "stand", station.hash(), true)
-			_stand_ins[station] = figure
-		elif not wanted and _stand_ins.has(station):
-			_stand_ins[station].queue_free()
-			_stand_ins.erase(station)
+		_empty_for[station] = _empty_for.get(station, EMPTY_FOR) + delta if Net.station_holder(station).is_empty() else 0.0
+	for post: Array in _sailors:
+		var empty: float = _empty_for.get(post[1], EMPTY_FOR)
+		if empty == 0.0 or empty >= EMPTY_FOR:
+			post[0].relieve(empty == 0.0, at_once)
 
 
 func _on_pose(peer_id: int, data: PackedByteArray) -> void:

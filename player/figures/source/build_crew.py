@@ -27,6 +27,14 @@ CREW = {
                       face={"head/head-round": .6, "nose/nose-width1-incr": .4}),
     "seaman":    dict(age=.48, muscle=.50, weight=.45, height=.60, skin="young_caucasian_male", hair="short02", suit="02",
                       face={"head/head-triangular": .4, "nose/nose-point-down": .3, "cheek/l-cheek-bones-incr": .3, "cheek/r-cheek-bones-incr": .3}),
+    "lieutenant": dict(age=.53, muscle=.50, weight=.44, height=.58, skin="young_caucasian_male2", hair="short04", suit="02", cap=True,
+                      face={"head/head-oval": .5, "nose/nose-hump-incr": .3, "chin/chin-height-incr": .35}),
+    "telegraphist": dict(age=.51, muscle=.40, weight=.40, height=.49, skin="young_caucasian_male2", hair="short04", suit="01",
+                      face={"head/head-triangular": .6, "nose/nose-scale-horiz-incr": .3}),
+    "torpedoman": dict(age=.60, muscle=.75, weight=.60, height=.57, skin="middleage_caucasian_male", hair="short02", suit="01",
+                      face={"head/head-square": .5, "nose/nose-width1-incr": .5, "chin/chin-width-incr": .4}),
+    "fireman":   dict(age=.56, muscle=.60, weight=.48, height=.53, skin="middleage_caucasian_male", hair="short04", suit="02",
+                      face={"head/head-rectangular": .7, "cheek/l-cheek-bones-incr": .5, "cheek/r-cheek-bones-incr": .5}),
 }
 
 

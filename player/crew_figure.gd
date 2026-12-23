@@ -1,26 +1,52 @@
 class_name CrewFigure
 extends Node3D
-## One visible person. Positions arrive about 15 times a second and are drawn slightly late, so they move smoothly.
+## One visible person: a friend, drawn from the positions they send, or a sailor at his work.
+## Positions arrive about 15 times a second and are drawn slightly late, so they move smoothly.
 
 const DELAY_S := 0.13
+const WALK_SPEED := 1.25
+
+enum { STAYING, GOING, AWAY, COMING }
 
 var player_name := ""
 var peer_id := 0
+var body := CrewBody.new()
+
 var _past: Array = []      # [time, pose]
 var _hand := Vector3.INF
+var _drawn_at := Vector3.INF
+
+var _place := Transform3D.IDENTITY
+var _stance := "stand"
+var _work: Array[BoatControl] = []
+var _grip: BoatControl = null
+var _grip_size := 0.0
+var _door := Vector3.ZERO
+var _aisle := 0.0
+var _path: Array[Vector3] = []
+var _doing := STAYING
+var _wait := 0.0
+var _glance := 0.0
+var _glancing := false
+var _look_at := Vector3.INF
 
 
-func become_player(called: String, id: int) -> void:
+func _init() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(body)
+
+
+# ---------------------------------------------------------------- A friend
+
+func become_player(called: String, id: int, who: String) -> void:
 	player_name = called
 	peer_id = id
+	body.dress(who)
 
 
 func place(at: Transform3D) -> void:
-	global_transform = at
-
-
-func stand_at(at: Transform3D, _pose_name: String, _look: int, _busy := false) -> void:
-	global_transform = at
+	position = at.origin
+	rotation = Vector3(0.0, at.basis.get_euler().y, 0.0)
 
 
 func follow(pose: Dictionary, hand: Vector3) -> void:
@@ -47,3 +73,198 @@ func present() -> Dictionary:
 	out.yaw = lerp_angle(a[1].yaw, b[1].yaw, t)
 	out.pitch = lerpf(a[1].pitch, b[1].pitch, t)
 	return out
+
+
+func _draw_friend(delta: float) -> void:
+	var pose := present()
+	if pose.is_empty():
+		return
+	var moved: Vector3 = Vector3.ZERO if _drawn_at == Vector3.INF else (pose.at - _drawn_at) / maxf(delta, 0.001)
+	if moved.length() > 6.0:
+		moved = Vector3.ZERO  # put somewhere else, not walked there
+	_drawn_at = pose.at
+	position = pose.at
+	# The head turns first; the feet follow when it has gone far enough, or when they walk.
+	var walking := Vector2(moved.x, moved.z).length() > 0.25
+	var off := wrapf(pose.yaw - rotation.y, -PI, PI)
+	if walking or absf(off) > 0.9 or _hand != Vector3.INF:
+		rotation.y += off * (1.0 - exp(-delta * 7.0))
+	var local := Basis(Vector3.UP, rotation.y).inverse() * moved
+	body.speed = -local.z
+	body.sideways = local.x
+	body.crouched = pose.crouched
+	body.look_yaw = wrapf(pose.yaw - rotation.y, -PI, PI)
+	body.look_pitch = pose.pitch
+	body.hands = [null, null]
+	if pose.mode == LocalPlayer.Mode.PERISCOPE:
+		body.look_pitch = 0.0
+		body.hands = [_in_front(-0.27, 1.38, 0.34), _in_front(0.27, 1.38, 0.34)]
+	elif pose.mode == LocalPlayer.Mode.PANEL:
+		body.look_pitch = -0.6
+		body.hands = [null, _in_front(0.16, 1.02, 0.42)]
+	elif _hand != Vector3.INF:
+		_reach_for(_hand)
+
+
+func _in_front(right: float, up: float, ahead: float) -> Vector3:
+	return global_transform * Vector3(right, up, -ahead)
+
+
+func _reach_for(point: Vector3) -> void:
+	var side := 1 if to_local(point).x > -0.05 else 0
+	body.hands[side] = point
+
+
+# ---------------------------------------------------------------- A sailor
+
+## work: the controls he looks after. door: where he goes when somebody relieves him. aisle: the clear way there, across the boat.
+func stand_at(at: Transform3D, stance: String, who: String, work: Array[BoatControl], door: Vector3, aisle: float) -> void:
+	body.dress(who)
+	_place = at
+	_stance = stance
+	_work = work
+	_door = door
+	_aisle = aisle
+	_glance = randf_range(2.0, 7.0)
+	place(at)
+	body.stance = stance
+	if not work.is_empty():
+		_grip_size = _wheel_size(work[0].part)
+		if _grip_size > 0.0:
+			_grip = work[0]
+
+
+func is_here() -> bool:
+	return _doing != AWAY
+
+
+## Somebody has taken his place, or nobody has it any more.
+func relieve(relieved: bool, at_once := false) -> void:
+	if relieved == (_doing in [GOING, AWAY]):
+		return
+	if at_once:
+		_doing = AWAY if relieved else STAYING
+		visible = not relieved
+		place(_place)
+		body.stance = _stance
+		return
+	visible = true
+	var turn_in := Vector3(_aisle, _place.origin.y, _place.origin.z)
+	var turn_out := Vector3(_aisle, _door.y, _door.z)
+	if relieved:
+		_path = [turn_in, turn_out, _door]
+		_doing = GOING
+	else:
+		if _doing == AWAY:
+			position = _door
+		_path = [turn_out, turn_in, _place.origin]
+		if _doing == GOING:
+			_path = [turn_in, _place.origin]
+		_doing = COMING
+
+
+func _walk(delta: float) -> void:
+	body.stance = "stand"
+	body.hands = [null, null]
+	var to := _path[0] - position
+	to.y = 0.0
+	if to.length() < 0.10:
+		_path.pop_front()
+		if _path.is_empty():
+			body.speed = 0.0
+			if _doing == GOING:
+				_doing = AWAY
+				visible = false
+			else:
+				_doing = STAYING
+				body.stance = _stance
+		return
+	var off := wrapf(atan2(-to.x, -to.z) - rotation.y, -PI, PI)
+	rotation.y += clampf(off, -delta * 4.0, delta * 4.0)
+	var pace := WALK_SPEED * clampf(1.2 - absf(off), 0.15, 1.0)
+	body.speed = pace
+	body.sideways = 0.0
+	body.look_yaw = clampf(off, -0.8, 0.8)
+	body.look_pitch = -0.1
+	position = position.move_toward(Vector3(_path[0].x, position.y, _path[0].z), delta * pace)
+	position.y = move_toward(position.y, _path[0].y, delta * 0.4)
+
+
+func _attend(delta: float) -> void:
+	position = position.lerp(_place.origin, 1.0 - exp(-delta * 5.0))
+	rotation.y = lerp_angle(rotation.y, _place.basis.get_euler().y, 1.0 - exp(-delta * 4.0))
+	body.speed = 0.0
+	body.sideways = 0.0
+	_glance -= delta
+	if _glance <= 0.0:
+		_glancing = not _glancing
+		_glance = randf_range(1.0, 2.6) if _glancing else randf_range(4.0, 14.0)
+		_look_at = Vector3.INF
+		if _glancing:
+			var others := get_tree().get_nodes_in_group("crew_eyes").filter(func(n: Node) -> bool: return n != self and n.visible)
+			var player := get_tree().get_first_node_in_group("local_player") as Node3D
+			if player != null and (others.is_empty() or randf() < 0.4):
+				_look_at = player.global_position + Vector3.UP * 1.6
+			elif not others.is_empty():
+				_look_at = others.pick_random().body.eyes()
+		elif _work.size() > 1:
+			_look_at = _work.pick_random().part.global_position
+	var focus := _look_at
+	if focus == Vector3.INF:
+		focus = _work[0].part.global_position + Vector3.UP * 0.25 if not _work.is_empty() else _in_front(0.0, 1.45, 2.0)
+	var way := to_local(focus) - to_local(body.eyes())
+	body.look_yaw = atan2(-way.x, -way.z)
+	if absf(body.look_yaw) > 1.9:
+		body.look_yaw = 0.0
+	body.look_pitch = atan2(way.y, Vector2(way.x, way.z).length()) * 0.8
+
+	body.hands = [null, null]
+	if _grip != null:
+		# Both hands on the wheel; it turns in them, and they shift back when it has gone far enough.
+		var hub := _grip.part.global_position
+		var angle := pingpong(_grip.angle() + 0.5, 1.0) - 0.5
+		var across := global_transform.basis.x
+		for side in 2:
+			var out := -1.0 if side == 0 else 1.0
+			body.hands[side] = hub + (across * cos(angle) * out + Vector3.UP * sin(angle) * out) * _grip_size + Vector3.UP * 0.03
+	elif not _work.is_empty() and not _glancing and _stance != "lean":
+		_wait -= delta
+		if _wait < -4.0:
+			_wait = randf_range(3.0, 9.0)
+		if _wait < 0.0:
+			var near := _work[0].part.global_position
+			if near.distance_to(global_position + Vector3.UP * (1.0 if _stance == "sit" else 1.35)) < 0.85:
+				_reach_for(near)
+
+
+## The radius to hold a wheel by, or 0 for anything smaller than two hands.
+static func _wheel_size(part: Node3D) -> float:
+	var box := AABB()
+	for mesh: Node in [part] + part.find_children("*", "MeshInstance3D", true, false):
+		if mesh is MeshInstance3D:
+			var own: AABB = (part.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
+			box = own if box.size == Vector3.ZERO else box.merge(own)
+	var across := box.size[box.size.max_axis_index()]
+	return across * 0.46 if across > 0.24 else 0.0
+
+
+# ---------------------------------------------------------------- Both
+
+func _ready() -> void:
+	add_to_group("crew_eyes")
+
+
+func _process(delta: float) -> void:
+	if _doing == AWAY:
+		return
+	if peer_id != 0:
+		_draw_friend(delta)
+	elif _path.is_empty():
+		_attend(delta)
+	else:
+		_walk(delta)
+	var boat: Dictionary = Net.snapshot.get("boat", {})
+	var lean := Basis(Vector3.UP, -rotation.y) * Basis(Vector3.RIGHT, -deg_to_rad(boat.get("pitch_deg", 0.0))) \
+		* Basis(Vector3.BACK, deg_to_rad(boat.get("roll_deg", 0.0))) * Basis(Vector3.UP, rotation.y)
+	body.upright = lean if body.stance == "stand" else Basis.IDENTITY
+	body.move(delta)

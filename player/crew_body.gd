@@ -10,8 +10,13 @@ const FIGURES := {
 	"coxswain": {"skin": "old_caucasian_male", "suit": "jersey_navy", "hair": "short02", "brows": "eyebrow001", "eyes": "grey", "tint": Color(0.26, 0.23, 0.20)},
 	"stoker": {"skin": "young_caucasian_male2", "suit": "working_dress", "hair": "short04", "brows": "eyebrow003", "eyes": "green", "tint": Color(0.24, 0.12, 0.05)},
 	"seaman": {"skin": "young_caucasian_male", "suit": "jersey_white", "hair": "short02", "brows": "eyebrow003", "eyes": "blue", "tint": Color(0.36, 0.25, 0.13)},
+	"lieutenant": {"skin": "young_caucasian_male2", "suit": "jersey_navy", "hair": "short04", "brows": "eyebrow002", "eyes": "grey", "tint": Color(0.13, 0.09, 0.06)},
+	"telegraphist": {"skin": "young_caucasian_male2", "suit": "working_dress", "hair": "short04", "brows": "eyebrow001", "eyes": "blue", "tint": Color(0.30, 0.21, 0.12)},
+	"torpedoman": {"skin": "middleage_caucasian_male", "suit": "working_dress", "hair": "short02", "brows": "eyebrow004", "eyes": "brown", "tint": Color(0.12, 0.085, 0.06)},
+	"fireman": {"skin": "middleage_caucasian_male", "suit": "jersey_navy", "hair": "short04", "brows": "eyebrow001", "eyes": "green", "tint": Color(0.20, 0.13, 0.08)},
 }
-const NAMES: Array[String] = ["captain", "signalman", "coxswain", "seaman", "stoker"]
+const PLAYERS: Array[String] = ["captain", "lieutenant", "signalman"]
+const SAILORS: Array[String] = ["coxswain", "seaman", "stoker", "torpedoman", "telegraphist", "fireman"]
 const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
 
 static var _materials := {}
