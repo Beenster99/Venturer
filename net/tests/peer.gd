@@ -1,0 +1,101 @@
+extends SceneTree
+## One player in an automated online test, driven by net/tests/run_online.py through two text files.
+## godot --headless --script res://net/tests/peer.gd -- --dir=<folder> --name=<name> --introducer=<url> --stun=<host:port>
+
+var net: Node
+var dir := ""
+var me := ""
+var read_to := 0
+var starts := 0
+var ticks: Array = []
+var states := 0
+var voices := {}
+var poses := {}
+var pages := 0
+var clock := 0.0
+var pose_clock := 0.0
+var voice_clock := 0.0
+var voice_seq := 0
+var sending := false
+
+
+func _initialize() -> void:
+	await process_frame
+	net = root.get_node("Net")
+	var game := root.get_node_or_null("Game")
+	if game != null:
+		net.patrol_starting.disconnect(game.load_patrol)  # these tests are about the network, not the boat
+	var args := {}
+	for arg in OS.get_cmdline_user_args():
+		args[arg.get_slice("=", 0).trim_prefix("--")] = arg.substr(arg.find("=") + 1)
+	dir = args.dir
+	me = args.name
+	net.introducer.base_url = args.introducer
+	net.finder.stun_servers = PackedStringArray([args.stun])
+	net.finder.use_upnp = false
+	net.state_changed.connect(func(s: String) -> void: say({"state": s, "code": net.get_join_code()}))
+	net.join_failed.connect(func(r: String) -> void: say({"failed": r}))
+	net.notice.connect(func(t: String) -> void: say({"notice": t}))
+	net.command_result.connect(func(c: String, ok: bool, r: String) -> void: say({"result": c, "ok": ok, "reason": r}))
+	net.snapshot_changed.connect(func() -> void: states += 1)
+	net.sim_event.connect(func(e: Dictionary) -> void: ticks.append(e.id))
+	net.page_shared.connect(func(_n: String, _p: String) -> void: pages += 1)
+	net.voice_received.connect(func(id: int, _s: int, _p: PackedByteArray) -> void: voices[id] = voices.get(id, 0) + 1)
+	net.pose_received.connect(func(id: int, _p: PackedByteArray) -> void: poses[id] = poses.get(id, 0) + 1)
+	net.patrol_starting.connect(func(_s: Dictionary) -> void:
+		starts += 1
+		await create_timer(0.3).timeout
+		net.report_loaded())
+	say({"up": true})
+
+
+func say(what: Dictionary) -> void:
+	var path := dir.path_join(me + ".out")
+	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
+	file.seek_end()
+	file.store_line(JSON.stringify(what))
+
+
+func _process(delta: float) -> bool:
+	if net == null or dir.is_empty():
+		return false
+	clock -= delta
+	if clock <= 0.0:
+		clock = 0.1
+		var path := dir.path_join(me + ".in")
+		if FileAccess.file_exists(path):
+			var lines := FileAccess.get_file_as_string(path).split("\n", false)
+			while read_to < lines.size():
+				obey(JSON.parse_string(lines[read_to]))
+				read_to += 1
+	if sending:
+		pose_clock += delta
+		while pose_clock > 1.0 / 15.0:
+			pose_clock -= 1.0 / 15.0
+			net.send_pose(PackedByteArray([1, 2, 3]))
+		voice_clock += delta
+		while voice_clock > 0.02:
+			voice_clock -= 0.02
+			var packet := PackedByteArray()
+			packet.resize(VoiceCodec.PACKET_BYTES)
+			net.send_voice(voice_seq, packet)
+			voice_seq += 1
+	return false
+
+
+func obey(order: Dictionary) -> void:
+	match order["do"]:
+		"call":
+			net.callv(order.method, order.get("args", []))
+		"send":
+			sending = order.on
+		"stop":
+			OS.delay_msec(int(order.ms))
+		"quit":
+			quit()
+		"report":
+			var world: Object = net.get_world()
+			say({"report": order.id, "state": net.get_state(), "roster": net.get_roster(), "snapshot": net.snapshot,
+				"scene": net.scene_state, "starts": starts, "ticks": ticks, "states": states, "voices": voices,
+				"poses": poses, "pages": pages, "vote": net.get_speed_vote(), "options": net.get_options(),
+				"port": net._port, "id": net.local_peer_id(), "stand_in": net._stand_in_stations, "log": world.log if world else []})

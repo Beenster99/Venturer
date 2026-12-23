@@ -1,0 +1,298 @@
+#!/usr/bin/env python3
+"""Plays whole online sessions with several copies of the game on this computer.
+
+Everything stays local: a small stand-in for the introduction service, one for the address server, and a relay that
+adds delay, jitter, loss and outages. Usage: python3 net/tests/run_online.py [name of one test]
+"""
+import collections, concurrent.futures, heapq, http.server, json, os, pathlib, random, shutil, socket, struct, subprocess, sys
+import tempfile, threading, time, traceback
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+class Mailbox:
+    """The parts of ntfy the game uses."""
+    def __init__(self):
+        self.topics = collections.defaultdict(list)
+        self.lock = threading.Condition()
+        box = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            def log_message(self, *a): pass
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+                with box.lock:
+                    n = sum(len(v) for v in box.topics.values()) + 1
+                    box.topics[self.path.strip("/")].append({"id": f"m{n}", "event": "message", "message": body})
+                    box.lock.notify_all()
+                self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers()
+                self.wfile.write(b"{}")
+            def do_GET(self):
+                path, _, query = self.path.partition("?")
+                topic = path.strip("/").split("/")[0]
+                since = query.partition("since=")[2]
+                self.send_response(200); self.send_header("Transfer-Encoding", "chunked"); self.end_headers()
+                def line(obj):
+                    data = (json.dumps(obj) + "\n").encode()
+                    self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data)); self.wfile.flush()
+                messages = box.topics[topic]
+                at = len(messages)
+                if since == "12h": at = 0
+                for i, m in enumerate(messages):
+                    if m["id"] == since: at = i + 1
+                try:
+                    line({"event": "open", "id": "o"})
+                    while True:
+                        with box.lock:
+                            if at >= len(messages): box.lock.wait(5)
+                            new = messages[at:]
+                        at += len(new)
+                        for m in new: line(m)
+                        if not new: line({"event": "keepalive", "id": "k"})
+                except OSError: pass
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+
+
+class Stun:
+    def __init__(self):
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.sock.bind(("127.0.0.1", 0))
+        self.address = "127.0.0.1:%d" % self.sock.getsockname()[1]
+        threading.Thread(target=self.run, daemon=True).start()
+    def run(self):
+        while True:
+            data, who = self.sock.recvfrom(2000)
+            if len(data) < 20 or data[:2] != b"\0\1": continue
+            ip = struct.unpack("!I", socket.inet_aton(who[0]))[0] ^ 0x2112A442
+            attr = struct.pack("!HHBBHI", 0x20, 8, 0, 1, who[1] ^ 0x2112, ip)
+            self.sock.sendto(b"\1\1" + struct.pack("!H", len(attr)) + data[4:20] + attr, who)
+
+
+class Relay:
+    """Sits between a player and the host and spoils the connection."""
+    def __init__(self, target, delay=0.0, jitter=0.0, loss=0.0):
+        self.target, self.delay, self.jitter, self.loss, self.cut = target, delay, jitter, loss, False
+        self.front = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.front.bind(("127.0.0.1", 0))
+        self.port = self.front.getsockname()[1]
+        self.backs, self.heap, self.cv, self.n, self.bytes = {}, [], threading.Condition(), 0, 0
+        threading.Thread(target=self.up, daemon=True).start()
+        threading.Thread(target=self.out, daemon=True).start()
+    def later(self, sock, data, to):
+        self.bytes += len(data)
+        if self.cut or random.random() < self.loss: return
+        with self.cv:
+            self.n += 1
+            heapq.heappush(self.heap, (time.time() + self.delay + random.random() * self.jitter, self.n, sock, data, to))
+            self.cv.notify()
+    def up(self):
+        while True:
+            data, who = self.front.recvfrom(65536)
+            if who not in self.backs:
+                back = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); back.bind(("127.0.0.1", 0))
+                self.backs[who] = back
+                threading.Thread(target=self.down, args=(back, who), daemon=True).start()
+            self.later(self.backs[who], data, self.target)
+    def down(self, back, who):
+        while True:
+            try: data, _ = back.recvfrom(65536)
+            except OSError: continue
+            self.later(self.front, data, who)
+    def out(self):
+        while True:
+            with self.cv:
+                while not self.heap or self.heap[0][0] > time.time():
+                    self.cv.wait(max(0.0, self.heap[0][0] - time.time()) if self.heap else None)
+                _, _, sock, data, to = heapq.heappop(self.heap)
+            try: sock.sendto(data, to)
+            except OSError: pass
+
+
+class Player:
+    def __init__(self, session, name):
+        self.dir, self.name, self.n = session.dir, name, 0
+        self.log = open(self.dir / f"{name}.log", "w")
+        self.proc = subprocess.Popen(["godot", "--headless", "--path", str(ROOT), "--max-fps", "60", "--script",
+            "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={name}", f"--player-name={name}",
+            f"--introducer={session.box.url}", f"--stun={session.stun.address}"], stdout=self.log, stderr=self.log)
+        self.wait(lambda m: m.get("up"))
+    def said(self):
+        path = self.dir / f"{self.name}.out"
+        return [json.loads(l) for l in path.read_text().splitlines() if l.endswith("}")] if path.exists() else []
+    def wait(self, test, limit=40, start=0):
+        end = time.time() + limit
+        while time.time() < end:
+            for m in self.said()[start:]:
+                if test(m): return m
+            assert self.proc.poll() is None, f"{self.name} stopped"
+            time.sleep(0.05)
+        raise AssertionError(f"{self.name}: nothing after {limit}s; last heard {self.said()[-4:]}")
+    def mark(self): return len(self.said())
+    def order(self, **what):
+        with open(self.dir / f"{self.name}.in", "a") as f: f.write(json.dumps(what) + "\n")
+    def call(self, method, *args): self.order(do="call", method=method, args=list(args))
+    def report(self):
+        self.n += 1
+        self.order(do="report", id=self.n)
+        return self.wait(lambda m: m.get("report") == self.n)
+    def until(self, test, limit=20):
+        end = time.time() + limit
+        while time.time() < end:
+            r = self.report()
+            if test(r): return r
+            time.sleep(0.2)
+        raise AssertionError(f"{self.name}: never happened; {json.dumps(r)[:1500]}")
+    def state(self, wanted, limit=40, start=0): return self.wait(lambda m: m.get("state") == wanted, limit, start)
+
+
+class Session:
+    def __init__(self):
+        self.dir = pathlib.Path(tempfile.mkdtemp(prefix="venturer_net_"))
+        self.box, self.stun, self.players = Mailbox(), Stun(), []
+    def player(self, name):
+        p = Player(self, name); self.players.append(p); return p
+    def host(self):
+        h = self.player("Ann"); h.call("host_session", {})
+        self.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+        self.port = h.report()["port"]
+        return h
+    def close(self):
+        errors = []
+        for p in self.players:
+            p.proc.kill(); p.proc.wait()
+            text = (self.dir / f"{p.name}.log").read_text()
+            errors += [f"{p.name}: {l}" for l in text.splitlines() if "ERROR" in l]
+        return errors
+
+
+def seat(report, name): return next((s for s in report["roster"] if s["name"].startswith(name)), None)
+
+
+def test_code_only(s):
+    """Three players find each other with nothing but the code, and a fourth is refused."""
+    h = s.host()
+    time.sleep(1)
+    a, b, c = s.player("Bob"), s.player("Cat"), s.player("Dan")
+    for p in (a, b):
+        p.call("join_session", s.code.lower()); p.state("lobby")
+    r = h.until(lambda r: len(r["roster"]) == 3)
+    assert len({x["station"] for x in r["roster"]}) == 3, r["roster"]
+    c.call("join_session", s.code)
+    assert "full" in c.wait(lambda m: "failed" in m)["failed"]
+    c.call("join_session", "ABCDE-ABCDE")
+    assert "Nobody" in c.wait(lambda m: "Nobody" in m.get("failed", ""), 40)["failed"]
+    c.call("join_session", f"ABCDE-ABCDE@127.0.0.1:{s.port}")
+    c.wait(lambda m: "answered" in m.get("failed", ""))
+    a.call("share_page", "torpedoes")
+    h.until(lambda r: r["pages"] == 1); b.until(lambda r: r["pages"] == 1)
+    text = json.dumps(s.box.topics)
+    assert s.code.replace("-", "") not in text and "127.0" not in text and str(s.port) not in text
+    h.call("leave_session")
+    assert "ended" in a.wait(lambda m: "failed" in m)["failed"]
+    a.call("join_session", s.code)
+    assert "gone home" in a.wait(lambda m: "gone home" in m.get("failed", ""))["failed"]
+
+
+def patrol(s, **bad):
+    h = s.host()
+    relay = Relay(("127.0.0.1", s.port), **bad)
+    a, b = s.player("Bob"), s.player("Cat")
+    a.call("join_session", f"{s.code}@127.0.0.1:{relay.port}"); a.state("lobby")
+    b.call("join_session", f"{s.code}@127.0.0.1:{s.port}"); b.state("lobby")
+    h.call("start_patrol", {"seed": 5})
+    for p in (h, a, b): p.state("in_patrol")
+    return h, a, b, relay
+
+
+def test_poor_link(s):
+    """120 to 200 ms each way with 10% loss: orders all arrive, events come in order, the picture keeps up."""
+    h, a, b, relay = patrol(s, delay=0.12, jitter=0.08, loss=0.10)
+    for p in (h, a, b): p.order(do="send", on=True)
+    before = a.report(); relay.bytes = 0
+    for angle in (5.0, 12.0, -20.0): a.call("send_command", "rudder", {"angle_deg": angle})
+    a.until(lambda r: r["snapshot"]["boat"]["rudder_deg"] == -20.0)
+    a.call("send_command", "rudder", {"angle_deg": 90.0})
+    assert "30" in a.wait(lambda m: m.get("ok") is False)["reason"]
+    a.call("request_time_rate", 8)
+    b.until(lambda r: r["vote"].get("by", "").startswith("Bob") and r["vote"]["needed"] == 3)
+    time.sleep(10)
+    after = a.report()
+    seconds = after["snapshot"]["clock"]["time_s"] - before["snapshot"]["clock"]["time_s"]
+    rate = (after["states"] - before["states"]) / seconds
+    lag = h.report()["snapshot"]["clock"]["time_s"] - after["snapshot"]["clock"]["time_s"]
+    assert rate > 3.5, f"only {rate:.1f} states a second"
+    ticks = after["ticks"]
+    assert ticks == list(range(ticks[0], ticks[0] + len(ticks))), ticks
+    assert len(after["voices"]) == 2 and len(after["poses"]) == 2, after["voices"]
+    ping = seat(h.report(), "Bob")["ping_ms"]
+    assert 200 < ping < 700, ping
+    assert abs(after["scene"]["ships"][0]["x_m"] - after["snapshot"]["clock"]["time_s"] * 5.0) < 0.001
+    print(f"    {rate:.1f} states/s, {lag:.1f} s between reports, ping {ping} ms, {relay.bytes / seconds / 1000:.0f} kB/s both ways with voice")
+
+
+def test_dropout(s):
+    """The link dies for 15 seconds mid-patrol. The crew covers, then the player returns to the same station."""
+    h, a, b, relay = patrol(s, delay=0.03)
+    was = seat(h.report(), "Bob")["station"]
+    m = a.mark(); relay.cut = True
+    a.state("reconnecting", 20, m)
+    r = h.until(lambda r: not seat(r, "Bob")["connected"])
+    assert was in r["stand_in"] and seat(r, "Bob")["stand_in"], r["stand_in"]
+    assert len(r["snapshot"]["clock"]["players"]) == 2
+    time.sleep(5); relay.cut = False
+    a.state("in_patrol", 40, m)
+    r = h.until(lambda r: seat(r, "Bob")["connected"])
+    assert seat(r, "Bob")["station"] == was and was not in r["stand_in"] and len(r["roster"]) == 3
+    r = a.until(lambda r: r["snapshot"].get("clock", {}).get("time_s", 0) > 5)
+    assert r["starts"] == 1, "the boat was loaded again"
+    # A crash instead: the game restarts and joins with the code.
+    a.proc.kill(); a.proc.wait(); (s.dir / "Bob.out").unlink(); (s.dir / "Bob.in").unlink()
+    h.until(lambda r: not seat(r, "Bob")["connected"])
+    a2 = s.player("Bob"); a2.call("join_session", s.code); a2.state("in_patrol")
+    r = h.until(lambda r: seat(r, "Bob")["connected"])
+    assert seat(r, "Bob")["station"] == was and len(r["roster"]) == 3
+    # Someone new replaces a player who went for good.
+    b.order(do="quit"); h.until(lambda r: not seat(r, "Cat")["connected"])
+    d = s.player("Dan"); d.call("join_session", s.code); d.state("in_patrol")
+    r = h.until(lambda r: seat(r, "Dan") is not None)
+    assert len(r["roster"]) == 3 and seat(r, "Cat") is None
+    h.call("remove_player", seat(r, "Dan")["peer_id"])
+    assert "removed" in d.wait(lambda m: "failed" in m)["failed"]
+    d.call("join_session", f"{s.code}@127.0.0.1:{s.port}")
+    d.wait(lambda m: "removed you from this crew" in m.get("failed", ""))
+    h.proc.kill()
+    a2.state("reconnecting", 30)
+
+
+def test_slow_loading(s):
+    """A computer that freezes for 15 seconds while loading is not dropped."""
+    h = s.host(); a = s.player("Bob")
+    a.call("join_session", f"{s.code}@127.0.0.1:{s.port}"); a.state("lobby")
+    h.call("start_patrol", {}); a.state("loading")
+    a.order(do="stop", ms=15000)
+    h.state("in_patrol", 40); a.state("in_patrol")
+    assert h.report()["roster"][1]["connected"]
+    assert not [m for m in a.said() if m.get("state") == "reconnecting"]
+
+
+def run(name, test):
+    s = Session()
+    start = time.time()
+    try: test(s); problem = ""
+    except Exception: problem = traceback.format_exc(limit=-2)
+    errors = s.close()
+    if problem or errors:
+        print("FAIL", name, problem, *errors[:8], f"(logs in {s.dir})", sep="\n    ", flush=True)
+        return False
+    shutil.rmtree(s.dir); print(f"ok   {name} ({time.time() - start:.0f}s)", flush=True)
+    return True
+
+
+if __name__ == "__main__":
+    wanted = sys.argv[1] if len(sys.argv) > 1 else ""
+    tests = [(n, t) for n, t in globals().items() if n.startswith("test_") and wanted in n]
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:  # each session has its own services and port
+        results = list(pool.map(lambda nt: run(*nt), tests))
+    sys.exit(0 if results and all(results) else 1)
