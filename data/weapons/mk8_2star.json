@@ -1,0 +1,25 @@
+{
+  "id": "mk8_2star",
+  "name": "21-inch Mark VIII**",
+  "speed_kn": 45.5,
+  "range_m": 4180,
+  "warhead_kg": 365,
+  "weight_t": 1.57,
+  "arming_run_m": 250,
+  "min_depth_m": 2.0,
+  "max_depth_m": 13.4,
+  "gyro_error_deg": 0.7,
+  "depth_error_m": 0.4,
+  "failure_chance": 0.05,
+  "wake": 1.0,
+  "summary": "Fast and reliable. It leaves a wake that lookouts can see by day.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/British_21-inch_torpedo"
+  ],
+  "estimated": [
+    "arming_run_m",
+    "gyro_error_deg",
+    "depth_error_m",
+    "failure_chance"
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "id": "ankara",
+  "name": "Ankara, supply ship",
+  "type": "merchant",
+  "nationality": "German",
+  "ships": [
+    "Ankara"
+  ],
+  "in_service_from": "1937",
+  "displacement_t": 11000,
+  "grt": 4768,
+  "length_m": 134,
+  "beam_m": 17.3,
+  "draught_m": 7.2,
+  "mast_height_m": 30,
+  "max_speed_kn": 14,
+  "cruise_speed_kn": 11,
+  "turning_radius_m": 410,
+  "acceleration_time_s": 150,
+  "noise": {
+    "base_db": 107,
+    "per_knot_db": 1.15,
+    "kind": "diesel",
+    "blades": 4,
+    "rpm_per_kn": 9
+  },
+  "sensors": {
+    "lookout": 0.55
+  },
+  "weapons": {
+    "gun": {
+      "name": "Defensive stern gun",
+      "count": 1,
+      "range_m": 6000,
+      "rate_per_min": 3,
+      "damage": 0.1
+    }
+  },
+  "toughness": 1.0,
+  "looks": "A modern, high-sided motor ship with heavy derricks for lifting tanks.",
+  "sounds": "A steady diesel beat under the slow thump of one big propeller.",
+  "tactics": "Holds her course and zigzags in daylight. When alarmed she turns away at full speed and leaves her escort to deal with you.",
+  "weak_points": [
+    "Slow to turn and slow to gather speed",
+    "Few lookouts",
+    "Only just slower than a T class on the surface"
+  ],
+  "sources": [
+    "German Wikipedia, checked by the reference thread"
+  ],
+  "estimated": [
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun"
+  ]
+}

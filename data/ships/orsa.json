@@ -1,0 +1,83 @@
+{
+  "id": "orsa",
+  "name": "Orsa-class torpedo boat",
+  "type": "escort",
+  "nationality": "Italian",
+  "ships": [
+    "Orsa",
+    "Orione",
+    "Pegaso",
+    "Procione"
+  ],
+  "in_service_from": "1938",
+  "displacement_t": 1575,
+  "grt": 0,
+  "length_m": 89.3,
+  "beam_m": 9.7,
+  "draught_m": 3.7,
+  "mast_height_m": 19.6,
+  "max_speed_kn": 28,
+  "cruise_speed_kn": 13,
+  "turning_radius_m": 280,
+  "acceleration_time_s": 35,
+  "noise": {
+    "base_db": 104,
+    "per_knot_db": 1.1,
+    "kind": "turbine",
+    "blades": 3,
+    "rpm_per_kn": 14
+  },
+  "sensors": {
+    "lookout": 1.0,
+    "hydrophone_db": 60,
+    "self_noise_from_kn": 6,
+    "self_noise_db_per_kn": 1.5,
+    "active_range_m": 1500,
+    "active_max_kn": 15,
+    "active_from": "1942-06"
+  },
+  "weapons": {
+    "gun": {
+      "name": "100 mm/47",
+      "count": 2,
+      "range_m": 9000,
+      "rate_per_min": 6,
+      "damage": 0.12
+    },
+    "charges": {
+      "weapon": "btg_100",
+      "count": 40,
+      "pattern": 6,
+      "throwers": 6
+    }
+  },
+  "hunt": {
+    "listen_kn": 5,
+    "search_kn": 12,
+    "attack_kn": 19,
+    "patience_s": 2100,
+    "skill": 1.0,
+    "creep": false
+  },
+  "toughness": 1.0,
+  "looks": "A long low hull with one funnel, a raised bow and a gun at each end.",
+  "sounds": "A fast, even whine of turbines with a quick, light propeller beat.",
+  "tactics": "Runs fast to the last place it saw or heard you, slows to listen, then charges in to drop. It is deaf while it is moving fast.",
+  "weak_points": [
+    "Cannot hear above about 14 knots",
+    "Loses you in the last 200 metres of an attack",
+    "Carries a limited number of charges"
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Orsa-class_torpedo_boat"
+  ],
+  "estimated": [
+    "mast_height_m",
+    "noise",
+    "sensors",
+    "weapons.charges.count",
+    "weapons.charges.pattern",
+    "hunt",
+    "sensors.active_from"
+  ]
+}

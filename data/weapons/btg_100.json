@@ -1,0 +1,23 @@
+{
+  "id": "btg_100",
+  "name": "B.T.G. 100 depth charge",
+  "charge_kg": 100,
+  "settings_m": [
+    25,
+    50,
+    75,
+    100
+  ],
+  "sink_mps": 2.6,
+  "lethal_m": 7,
+  "thrower_range_m": 60,
+  "summary": "Set to go off at one of four depths before it is dropped.",
+  "sources": [
+    "https://myownonpmirror.com/arms/italy/arms_it_asw.html"
+  ],
+  "estimated": [
+    "sink_mps",
+    "lethal_m",
+    "thrower_range_m"
+  ]
+}

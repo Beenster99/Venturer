@@ -21,6 +21,8 @@ var save := world.save_state(); SimWorld.from_save(save)   # exact resume, inclu
 The handbook should read its figures from those, never repeat them. `SimCommands.CATALOGUE` lists every command with its station,
 arguments, limits and help text; build validation and prompts from it.
 
+`SimTerrain.create(scenario_id, seed)` gives the seabed with no world: `depth_m(x, y)`, `kind(x, y)` and `features(rect)`.
+
 ## Units and axes
 
 Metres, seconds, degrees, knots, tonnes; every field name carries its unit (`_m`, `_s`, `_deg`, `_kn`, `_t`). Show feet, yards and
@@ -32,10 +34,10 @@ clockwise from north; relative bearings end `_rel_deg` (-180 to 180, starboard p
 ## Snapshot sections
 
 `clock`: `time_s` since start, `date` "1942-05-14", `time_of_day_h`, `multiplier`, `max_multiplier`, `limit_reason`, `steps`,
-`votes` {player: wanted multiplier}, `paused`, `pause_votes`.
+`votes` {player: wanted multiplier}, `paused`, `pause_votes` [player]. Steps are 1, 5, 15, 30, 60.
 
 `boat`: `class_id`, `name`, `x_m`, `y_m`, `heading_deg`, `turn_rate_dps`, `speed_kn`, `depth_m`, `depth_rate_mps`, `pitch_deg`,
-`roll_deg`, `surfaced`, `at_periscope_depth`, `under_keel_m`, `test_depth_m`, `rudder_deg`, `ordered_heading_deg` (null when
+`roll_deg`, `surfaced`, `bottomed`, `at_periscope_depth`, `periscope_depth_m`, `under_keel_m`, `test_depth_m`, `rudder_deg`, `ordered_heading_deg` (null when
 steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_planes_deg`, `after_planes_deg`, `telegraph`,
 `propulsion` ("motor", "diesel", "diesel_charge"), `rpm`, `alive`, `lost_reason`.
 
@@ -50,7 +52,7 @@ steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_plan
 `damage`: `hull` 1..0, `hull_stress` 0..1 (depth against safe depth), `compartments` [{`id`,`name`,`water_t`,`water`,`leak_tps`,
 `pump`,`teams`}], `equipment` [{`id`,`name`,`compartment`,`condition` 1..0,`works`,`repair`,`teams`}], `teams_total`, `teams_free`.
 
-`weapons`: `tubes` [{`id`,`name`,`kind` "internal"/"external",`state` "empty","loading","loaded","ready","fired",`progress`,
+`weapons`: `tubes` [{`id`,`name`,`kind` "internal"/"external",`facing` "bow"/"stern",`state` "empty","loading","loaded","opening","ready",`progress`,`seconds_left`,
 `torpedo`,`run_depth_m`}], `reloads`, `running` [{`id`,`fired_s`,`run_s`,`result`}], `gun` {`manned`,`rounds`,`target`,
 `firing`,`ready`}. `result` is "running" until the crew hears an explosion or the time runs out ("hit","missed").
 
@@ -77,7 +79,9 @@ cross), `torpedo_run_m`, `torpedo_run_s`, `track_angle_deg`, `quality` 0..1, `hi
 `threat`: `level` ("none","possible","hunted","under_attack"), `hearing_asdic`, `charges_in_water`, `summary`.
 
 `decision`: `active`, `contact`, `options` {`attack`,`defend`,`run`,`hide`: {`for`: [text], `against`: [text]}}, `stance` (last
-declared with the `stance` command, or null). Factors only; the sim never recommends.
+declared with the `stance` command, or null). Each option also has `outlook` ("good","fair","poor"). The sim never recommends one.
+
+`warnings`: [{`id`, `since_s`, `value`}] active now. Ids are the `code` values in the events table.
 
 `objective`: `title`, `brief`, `state` ("active","complete","failed"), `items` [{`id`,`text`,`done`}], `outcome` (null while playing;
 then {`result`,`title`,`score`,`reasons`}).
@@ -86,10 +90,11 @@ then {`result`,`title`,`score`,`reasons`}).
 
 ## Scene state (true, for drawing and spatial sound)
 
-`boat` {pose, `telegraph`, `speed_kn`}, `ships` [{`id`,`ship_id`,`x_m`,`y_m`,`heading_deg`,`speed_kn`,`roll_deg`,`pitch_deg`,`list_deg`,
+`t`, `boat` {pose, `class_id`, `telegraph`, `speed_kn`, planes, `rudder_deg`, `periscope`, `periscope_height`, `periscope_bearing_deg`, `blowing`,
+`main_vents_open`}, `ships` [{`id`,`ship_id`,`seen`,`x_m`,`y_m`,`depth_m`,`heading_deg`,`speed_kn`,`roll_deg`,`pitch_deg`,`list_deg`,
 `sinking` 0..1,`sunk`,`burning`,`smoke`,`searchlight_deg` or null,`gun_flash_s`}], `torpedoes` [{`id`,`x_m`,`y_m`,`depth_m`,
-`heading_deg`,`wake`}], `charges` [{`id`,`x_m`,`y_m`,`depth_m`}], `environment`, `sun_elevation_deg`, `sun_azimuth_deg`.
-Interpolate between two states; ships and ids are stable for the whole engagement.
+`heading_deg`,`wake`}], `charges` [{`id`,`x_m`,`y_m`,`depth_m`}] (negative depth is still in the air), `environment` (as the snapshot, plus the sun), `sun_elevation_deg`, `sun_azimuth_deg`.
+`seen` is true only while a crew member can see that ship. Interpolate between two states; ships and ids are stable for the whole engagement.
 
 ## Events
 
@@ -133,6 +138,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `trim_pump` | `mode`: "off","in","out","forward","aft","auto" | ballast |
 | `dive`, `crash_dive`, `surface`, `periscope_depth` | | command (drills that set several controls) |
 | `silent_running` | `on` | command |
+| `lighting` | `mode`: "white","red" | command |
 | `compressor` | `on` | motor_room |
 | `bilge_pump` | `compartment`, `on` | damage |
 | `repair` | `target` (equipment or compartment id), `teams` 0..3 | damage |
@@ -160,8 +166,16 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `time_vote` | `multiplier` | any |
 | `pause_vote` | `on` | any |
 
+`assist` jobs: `helm`, `depth`, `trim`, `hydrophone`, `periscope`, `plot`, `tubes`, `repair`. Turning a control by hand takes that job from the
+sailors; `assist` with `on` true gives it back.
+
 Compartment ids (T-class, bow to stern): `tube_space`, `torpedo_stowage`, `accommodation`, `control_room`, `engine_room`,
 `motor_room`, `after_ends`. Equipment ids: `tubes`, `fore_planes`, `after_planes`, `steering`, `motors`, `diesels`, `battery`,
 `ballast_pump`, `hp_air`, `hydrophone`, `search_periscope`, `attack_periscope`, `gyro`, `lighting`, `gun`.
 
 Additions may arrive without a version change. Renames and removals will not, without a message to every thread.
+
+## Ships in data/ships
+
+`type` is "escort" (hunts), "merchant", "warship" (large, protected by escorts) or "submarine". `nationality`, `hunt`, `sensors` and `weapons`
+describe how each one fights. Fields listed under `estimated` are tuned for play or not yet sourced; the handbook should not present them as record.
