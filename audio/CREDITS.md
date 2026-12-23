@@ -1,0 +1,7 @@
+# Audio credits
+
+| What | Made by | Source | Licence |
+| --- | --- | --- | --- |
+| All music (`menu_theme`, `underway_*`, `tension_*`, `cue_*`) | Composed for Venturer in `source/music.py` | Orchestral samples: [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios | Samples are CC0 1.0 |
+| Hydrophone voices, asdic, klaxon, wind, rain, thunder, room tone, drips, interface sounds | Synthesised for Venturer in `source/synth.py` | Original | Part of this project |
+| All other effects, kept in `licensed/`, outside the repository | Generated for Venturer with ElevenLabs text to sound effects, prompts in `source/generate.py` | [ElevenLabs](https://elevenlabs.io), project owner's account | [ElevenLabs sound effects terms](https://elevenlabs.io/sound-effects-terms): usable inside a game; must not be handed out as separate sound files or a sound library. Commercial use depends on the account's plan |

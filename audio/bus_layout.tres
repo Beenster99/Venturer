@@ -1,6 +1,57 @@
-[gd_resource type="AudioBusLayout" format=3]
+[gd_resource type="AudioBusLayout" load_steps=10 format=3]
+
+[sub_resource type="AudioEffectCompressor" id="night"]
+threshold = -26.0
+ratio = 6.0
+gain = 7.0
+attack_us = 2000.0
+release_ms = 350.0
+
+[sub_resource type="AudioEffectHardLimiter" id="limit"]
+ceiling_db = -0.8
+pre_gain_db = 0.0
+release = 0.12
+
+[sub_resource type="AudioEffectHighPassFilter" id="hp"]
+cutoff_hz = 170.0
+resonance = 0.6
+
+[sub_resource type="AudioEffectLowPassFilter" id="lp"]
+cutoff_hz = 4600.0
+resonance = 0.6
+
+[sub_resource type="AudioEffectDistortion" id="drive"]
+mode = 3
+pre_gain = 1.0
+post_gain = -1.0
+drive = 0.08
+
+[sub_resource type="AudioEffectLowPassFilter" id="elp"]
+cutoff_hz = 20000.0
+resonance = 0.5
+
+[sub_resource type="AudioEffectReverb" id="room"]
+predelay_msec = 12.0
+room_size = 0.34
+damping = 0.55
+spread = 0.8
+hipass = 0.12
+dry = 1.0
+wet = 0.13
+
+[sub_resource type="AudioEffectLowPassFilter" id="flp"]
+cutoff_hz = 20000.0
+resonance = 0.5
+
+[sub_resource type="AudioEffectLowPassFilter" id="slp"]
+cutoff_hz = 20000.0
+resonance = 0.5
 
 [resource]
+bus/0/effect/0/effect = SubResource("night")
+bus/0/effect/0/enabled = false
+bus/0/effect/1/effect = SubResource("limit")
+bus/0/effect/1/enabled = true
 bus/1/name = &"Hydrophone"
 bus/1/solo = false
 bus/1/mute = false
@@ -43,3 +94,47 @@ bus/7/mute = false
 bus/7/bypass_fx = false
 bus/7/volume_db = 0.0
 bus/7/send = &"Master"
+bus/8/name = &"Headphones"
+bus/8/solo = false
+bus/8/mute = false
+bus/8/bypass_fx = false
+bus/8/volume_db = 0.0
+bus/8/send = &"Hydrophone"
+bus/8/effect/0/effect = SubResource("hp")
+bus/8/effect/0/enabled = true
+bus/8/effect/1/effect = SubResource("lp")
+bus/8/effect/1/enabled = true
+bus/8/effect/2/effect = SubResource("drive")
+bus/8/effect/2/enabled = true
+bus/9/name = &"HullEngines"
+bus/9/solo = false
+bus/9/mute = false
+bus/9/bypass_fx = false
+bus/9/volume_db = 0.0
+bus/9/send = &"Engines"
+bus/9/effect/0/effect = SubResource("elp")
+bus/9/effect/0/enabled = true
+bus/10/name = &"HullEffects"
+bus/10/solo = false
+bus/10/mute = false
+bus/10/bypass_fx = false
+bus/10/volume_db = 0.0
+bus/10/send = &"Effects"
+bus/10/effect/0/effect = SubResource("room")
+bus/10/effect/0/enabled = true
+bus/10/effect/1/effect = SubResource("flp")
+bus/10/effect/1/enabled = true
+bus/11/name = &"Sea"
+bus/11/solo = false
+bus/11/mute = false
+bus/11/bypass_fx = false
+bus/11/volume_db = 0.0
+bus/11/send = &"Effects"
+bus/11/effect/0/effect = SubResource("slp")
+bus/11/effect/0/enabled = true
+bus/12/name = &"Score"
+bus/12/solo = false
+bus/12/mute = false
+bus/12/bypass_fx = false
+bus/12/volume_db = 0.0
+bus/12/send = &"Music"
