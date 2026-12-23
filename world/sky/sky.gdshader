@@ -73,8 +73,9 @@ void sky() {
 				}
 			}
 			base += disc * step(0.0, dir.y + 0.03);
-			float far = exp(-max(up.y, 0.0) * 26.0);
-			c.rgb = mix(c.rgb, base * (1.0 - c.a), far * 0.85);
+			// Low cloud is seen through a great depth of haze.
+			float far = max(exp(-max(up.y, 0.0) * 26.0), 1.0 - smoothstep(0.008, 0.075, up.y));
+			c.rgb = mix(c.rgb, base * (1.0 - c.a), far * 0.92);
 			vec3 col = base * c.a + c.rgb;
 			col = mix(col, haze.rgb, clamp(night.w * exp(-up.y * haze.w), 0.0, 1.0));
 			COLOR = col;

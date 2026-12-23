@@ -100,16 +100,17 @@ float remap01(float v, float lo, float hi) { return clamp((v - lo) / (hi - lo), 
 const float CLOUD_BASE = 900.0;
 
 // cover 0..1, kind 0 = flat grey layer, 1 = heaped fair-weather cloud
-float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, float kind, float top, float lod) {
+float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, float kind, float top, float lod, bool rough) {
 	float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
 	float wide = textureLod(shape, vec3(p.xz / 34000.0, 0.31), 0.0).r;
 	float local = clamp(cover + (wide - 0.5) * 0.75 * (1.0 - abs(cover * 2.0 - 1.0) * 0.6), 0.0, 1.0);
-	float s = textureLod(shape, vec3(p.xz / 7800.0, p.y / 2300.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
+	float s = textureLod(shape, vec3(p.xz / mix(7800.0, 5200.0, kind), p.y / 2600.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
 	float profile_heap = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.25, 1.0, h));
 	float profile_flat = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
 	float profile = mix(profile_flat, profile_heap, kind);
 	float d = remap01(s * (0.55 + 0.45 * profile), 1.0 - local * 0.86, 1.0) * profile;
-	if (d <= 0.0) return 0.0;
+	// The rough answer only says whether there might be cloud here.
+	if (d <= 0.0 || rough) return d;
 	float e = textureLod(detail, p / vec3(1150.0, 900.0, 1150.0), lod).r;
 	if (lod < 2.5) e = e * 0.62 + textureLod(detail, p / vec3(310.0, 270.0, 310.0) + 0.37, lod).r * 0.38;
 	else e = e * 0.62 + 0.19;
@@ -120,6 +121,11 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 }
 
 float hg(float c, float g) { return (1.0 - g * g) / (4.0 * SKY_PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
+
+vec3 cloud_point(vec3 dir, float t, vec2 drift) {
+	vec3 q = dir * t;
+	return vec3(q.x + drift.x, length(q + vec3(0.0, R_GROUND, 0.0)) - R_GROUND, q.z + drift.y);
+}
 
 // rgb = light from the cloud, a = how much sky shows through
 vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, vec3 light_col, vec3 amb_top, vec3 amb_low,
@@ -132,27 +138,45 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 	t1 = min(t1, t0 + 14000.0);
 	float dt = (t1 - t0) / float(steps);
 	float c = dot(dir, light_dir);
-	float phase = mix(hg(c, 0.72), hg(c, -0.18), 0.45) + 0.02;
+	float phase = min(mix(hg(c, 0.68), hg(c, -0.18), 0.45), 0.42) + 0.02;
 	float trans = 1.0;
 	vec3 sum = vec3(0.0);
-	// Long strides through clear air, short ones inside cloud.
+	// Long cheap strides through clear air, short full ones wherever there might be cloud.
 	float t = t0 + dt * jitter;
-	float fine = dt * 0.3;
+	float fine = dt * 0.4;
+	bool near_cloud = false;
 	bool inside = false;
 	int clear = 0;
-	for (int i = 0; i < steps + steps / 2; i++) {
+	for (int i = 0; i < steps * 2; i++) {
 		if (t > t1) break;
-		vec3 q = dir * t;
-		vec3 p = vec3(q.x + drift.x, length(q + vec3(0.0, R_GROUND, 0.0)) - R_GROUND, q.z + drift.y);
+		vec3 p = cloud_point(dir, t, drift);
 		float lod = clamp(log2(t / 24000.0), 0.0, 2.0);
-		float d = cloud_density(shape, detail, p, cover, kind, top, lod);
-		if (d > 0.001 && !inside) {
-			inside = true;
-			clear = 0;
-			t -= dt - fine;
+		if (!near_cloud) {
+			if (cloud_density(shape, detail, p, cover, kind, top, lod, true) > 0.0) {
+				near_cloud = true;
+				clear = 0;
+				t = max(t - dt + fine, t0);
+			} else {
+				t += dt;
+			}
 			continue;
 		}
+		float d = cloud_density(shape, detail, p, cover, kind, top, lod, false);
 		if (d > 0.001) {
+			if (!inside) {
+				// Close in on the cloud's face, so its outline is crisp instead of dithered.
+				inside = true;
+				float near = max(t - fine, t0);
+				float far = t;
+				for (int j = 0; j < 4; j++) {
+					float mid = 0.5 * (near + far);
+					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, false) > 0.001) far = mid;
+					else near = mid;
+				}
+				t = far + fine * 0.35;
+				p = cloud_point(dir, t, drift);
+				d = max(cloud_density(shape, detail, p, cover, kind, top, lod, false), d * 0.5);
+			}
 			clear = 0;
 			float sigma = d * 0.030;
 			float to_sun = 0.0;
@@ -160,7 +184,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			vec3 lp = p;
 			for (int j = 0; j < 5; j++) {
 				lp += light_dir * ls;
-				to_sun += cloud_density(shape, detail, lp, cover, kind, top, lod + 1.0) * ls * 0.030;
+				to_sun += cloud_density(shape, detail, lp, cover, kind, top, lod + 1.0, false) * ls * 0.030;
 				ls *= 1.9;
 			}
 			// Three softer copies of the same light stand in for light bouncing inside the cloud.
@@ -171,11 +195,12 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			sum += trans * (1.0 - step_t) * (lit + amb);
 			trans *= step_t;
 			if (trans < 0.01) { trans = 0.0; break; }
-		} else if (inside) {
+		} else {
+			inside = false;
 			clear++;
-			if (clear > 4) inside = false;
+			if (clear > 4) near_cloud = false;
 		}
-		t += inside ? fine : dt;
+		t += fine;
 	}
 	return vec4(sum, trans);
 }

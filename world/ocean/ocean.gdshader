@@ -87,7 +87,7 @@ void fragment() {
 	gust = mix(1.0, smoothstep(0.25, 0.75, gust) * 1.3 + 0.35, 0.8 - 0.5 * sea_state.y);
 	vec2 slope = s0.xy + s1.xy + s2.xy * gust;
 	float var = max(s0.w - dot(s0.xy, s0.xy), 0.0) + max(s1.w - dot(s1.xy, s1.xy), 0.0) + max(s2.w - dot(s2.xy, s2.xy), 0.0) * gust * gust;
-	var += sea_state.z * gust + 0.00006;
+	var += (sea_state.z * 1.6 + 0.0035 + 0.010 * sea_state.y) * gust + 0.00006;
 	// Rain dimples the surface.
 	var += sea_air.z * 0.006;
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
@@ -111,16 +111,19 @@ void fragment() {
 		// At a low angle only the faces turned towards us can be seen.
 		float facing = dot(n, v);
 		float lean = sqrt(var + 0.0022 + 0.02 * sea_state.y) * 0.95;
-		if (facing < lean) n = normalize(n + v * (lean - facing));
+		float shown = 0.5 * (facing + sqrt(facing * facing + lean * lean * 1.8));
+		n = normalize(n + v * (shown - facing));
 		float c = max(dot(n, v), 0.001);
 		float fr = fresnel_rough(c, var);
 		vec3 r = reflect(-v, n);
 		r.y = abs(r.y) + 0.002;
 		float sig = sqrt(var);
-		float lod = clamp(log2(1.0 + sig * 60.0), 0.0, 3.6);
+		float lod = clamp(log2(1.0 + sig * 170.0), 0.0, 5.0);
 		vec3 refl = sky_light(r, lod) * 0.4
-			+ sky_light(normalize(r + vec3(sig * 0.8, sig * 1.3, sig * 0.4)), lod + 1.3) * 0.35
-			+ sky_light(normalize(r + vec3(-sig * 1.4, sig * 2.9, -sig * 0.8)), lod + 2.4) * 0.25;
+			+ sky_light(normalize(r + vec3(sig * 0.8, sig * 1.3, sig * 0.4)), lod + 0.8) * 0.35
+			+ sky_light(normalize(r + vec3(-sig * 1.4, sig * 2.9, -sig * 0.8)), lod + 1.4) * 0.25;
+		// Sea water takes a little of the warmth out of what it mirrors.
+		refl *= vec3(0.84, 0.95, 1.04);
 		if (mirror_ships) {
 			vec3 nr = normalize(vec3(-slope.x * 0.45, 1.0, -slope.y * 0.45));
 			vec3 rr = reflect(-v, nr);
@@ -184,12 +187,14 @@ void fragment() {
 		float tex_near = texture(foam_tex, fuv / 11.125).r;
 		float tex_far = texture(foam_tex, fuv / 44.5).r;
 		float tex = mix(tex_near * 0.6 + tex_far * 0.4, 0.5 + (tex_far - 0.5) * 0.6, smoothstep(60.0, 900.0, dist));
-		float cover = smoothstep(1.0 - want, 1.0 - want + 0.32, tex) * smoothstep(0.02, 0.2, want);
+		float cover = smoothstep(1.0 - want, 1.0 - want + 0.5, tex) * smoothstep(0.02, 0.2, want);
 		float thin = smoothstep(0.75 - want * 0.8, 1.15 - want * 0.6, tex) * 0.22 * smoothstep(0.05, 0.5, want);
 		// Streaks in strong winds.
 		float streak = textureLod(foam_tex, vec2(along.x / 160.0, along.y / 13.0), 1.5).b * texture(foam_tex, fuv / 22.25).r;
 		cover = max(cover, smoothstep(0.45, 0.72, streak) * smoothstep(0.55, 1.0, sea_state.y) * 0.45);
-		float bubbles = 0.82 + 0.18 * texture(foam_tex, fuv / 5.56).g;
+		float lace = texture(foam_tex, fuv / 5.56).r;
+		cover *= mix(0.55 + 0.45 * lace, 0.8, smoothstep(40.0, 300.0, dist));
+		float bubbles = 0.72 + 0.28 * texture(foam_tex, fuv / 2.78).g;
 		vec3 white = down_light * 0.92 * bubbles + sea_sun_col.rgb * 0.12 * max(dot(n, light_dir), 0.0);
 		col = mix(col, white, clamp(cover + thin, 0.0, 0.96));
 		col = through_air(col, -to_eye);
