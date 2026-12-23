@@ -30,7 +30,9 @@ jobs:
       - name: Export
         run: |
           g=../tools/Godot_v$GODOT-stable_win64_console.exe
+          # Twice: a first import on a fresh copy can miss newly named classes.
           $g --headless --import > import.log 2>&1 || true
+          $g --headless --import >> import.log 2>&1 || true
           mkdir -p build && $g --headless --export-release Windows build/Venturer.exe 2>&1 | tail -20
           test -s build/Venturer.exe
           echo "::notice title=Export::$(stat -c %s build/Venturer.exe) bytes"
