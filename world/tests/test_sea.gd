@@ -88,3 +88,15 @@ func test_sea_floor_matches_the_rules() -> String:
 	bed.queue_free()
 	await tree.process_frame
 	return bad
+
+
+func test_harbour_opens() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var harbour: Node = (load("res://world/harbour.tscn") as PackedScene).instantiate()
+	tree.root.add_child(harbour)
+	for i in 3:
+		await tree.process_frame
+	var ok: bool = harbour.sea._boat != null
+	harbour.queue_free()
+	await tree.process_frame
+	return "" if ok else "no boat alongside"

@@ -9,6 +9,9 @@ var _mats: Dictionary = {}
 var _quad := QuadMesh.new()
 
 
+var calm := false      ## softer flashes, for eyes that cannot bear them
+
+
 func _init() -> void:
 	_quad.size = Vector2(1, 1)
 
@@ -117,7 +120,7 @@ func flash(at: Vector3, color: Color, energy: float, reach: float, seconds: floa
 	var l := OmniLight3D.new()
 	l.position = at
 	l.light_color = color
-	l.light_energy = energy
+	l.light_energy = energy * (0.25 if calm else 1.0)
 	l.omni_range = reach
 	add_child(l)
 	var t := create_tween()
@@ -184,7 +187,7 @@ func gun_flash(at: Vector3, dir: Vector3, calibre_mm: float) -> void:
 func burning(size: float) -> Node3D:
 	var n := Node3D.new()
 	n.add_child(emitter("fire", {"count": 40, "life": 1.7, "speed": [3.0, 7.0], "spread": 16.0, "gravity": wind * 0.25 + Vector3(0, 2, 0), "size": [4.5 * size, 9.0 * size], "color": Color(0.05, 0.04, 0.035, 0.85), "radius": 4.5 * size, "rough": 2.0}))
-	n.add_child(emitter("smoke", {"count": 90, "life": 26.0, "speed": [4.0, 8.0], "spread": 10.0, "gravity": wind * 0.06 + Vector3(0, 0.05, 0), "drag": [0.05, 0.2], "size": [5.0 * size, 48.0 * size], "color": Color(0.028, 0.027, 0.027, 0.82), "color_end": Color(0.16, 0.16, 0.16, 0.25), "radius": 2.0 * size, "rough": 1.5}))
+	n.add_child(emitter("smoke", {"count": 90, "life": 26.0, "speed": [4.0, 8.0], "spread": 10.0, "gravity": wind * 0.12 + Vector3(0, 0.05, 0), "drag": [0.05, 0.2], "size": [5.0 * size, 48.0 * size], "color": Color(0.016, 0.0155, 0.016, 0.86), "color_end": Color(0.16, 0.16, 0.16, 0.25), "radius": 2.0 * size, "rough": 1.5}))
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.5, 0.18)
 	l.light_energy = 2.5 * size

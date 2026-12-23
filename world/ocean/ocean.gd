@@ -93,6 +93,13 @@ func set_ships(ships: Array) -> void:
 	_mat.set_shader_parameter("ship_count", n)
 
 
+## Shore lamps that glint on the water: Vector4(x, y, z, brightness), six at most.
+func set_lamps(lamps: PackedVector4Array) -> void:
+	_mat.set_shader_parameter("lamp_count", mini(lamps.size(), 6))
+	lamps.resize(6)
+	_mat.set_shader_parameter("lamps", lamps)
+
+
 ## Height of the water at a place given relative to the boat.
 func height_at(rel: Vector2) -> float:
 	return sim.height_at(_origin.x + rel.x, _origin.y + rel.y, time)
