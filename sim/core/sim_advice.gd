@@ -24,7 +24,11 @@ func _judge_threat(w: SimWorld) -> void:
 			warship = true
 			if w.sensors.behaviour(w, c) == "attacking" and w.sensors.range_to(w, c) < 1500.0:
 				close_hunter = true
-	if not w.ordnance.charges.is_empty() or t - w.last_blast_s < 45.0 or (w.boat.surfaced() and _being_shot_at(w)):
+	if not w.ordnance.incoming(w).is_empty():
+		level = "under_attack"
+		summary = "There is a torpedo in the water, and it is not ours."
+		last_hunt_s = t
+	elif not w.ordnance.charges.is_empty() or t - w.last_blast_s < 45.0 or (w.boat.surfaced() and _being_shot_at(w)):
 		level = "under_attack"
 		summary = "We are under attack."
 		last_hunt_s = t
@@ -110,6 +114,10 @@ func evidence_view(w: SimWorld) -> Dictionary:
 	if b.measured_layer:
 		_fact(facts, "layer", "sea", "Colder water below %d feet." % roundi(SimUnits.feet(w.environment.layer_depth_m)), w.environment.layer_depth_m)
 	_fact(facts, "light", "sea", "Full daylight." if w.environment.daylight > 0.8 else ("Dark." if w.environment.daylight < 0.15 else "Half light."), w.environment.daylight)
+	var coming := w.ordnance.incoming(w)
+	if not coming.is_empty():
+		var bearing := w.bearing_to_point(coming[0].x, coming[0].y)
+		_fact(facts, "torpedo", "enemy", "Torpedo running, bearing %03d." % (roundi(bearing) % 360), bearing)
 	if t - w.last_ping_s < 600.0:
 		_fact(facts, "asdic", "enemy", "Asdic heard %s." % _ago(t - w.last_ping_s), t - w.last_ping_s)
 	if t - w.last_blast_s < 1800.0:

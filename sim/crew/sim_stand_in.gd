@@ -8,7 +8,7 @@ extends RefCounted
 ##   hand.step()        # once a simulated second, or more often; it paces itself
 
 const PACE_S := 3.0
-const SECTIONS := ["clock", "boat", "systems", "damage", "contacts", "weapons", "solution", "periscope", "threat", "environment", "noise"]
+const SECTIONS := ["clock", "boat", "systems", "damage", "contacts", "weapons", "solution", "periscope", "threat", "environment", "noise", "evidence"]
 
 var world: SimWorld
 var stations: Array = []
@@ -58,10 +58,10 @@ func _live_contacts() -> Array:
 	return _s.contacts.filter(func(c: Dictionary) -> bool: return c.status in ["tracked", "fading"])
 
 
-func _fighting_odds(c: Dictionary) -> float:
+func _escort_odds(c: Dictionary) -> float:
 	var odds := 0.0
 	for m in c.matches:
-		if SimData.ship(m.ship_id).type != "merchant":
+		if SimData.ship(m.ship_id).type == "escort":
 			odds += m.likelihood
 	return odds
 
@@ -69,7 +69,7 @@ func _fighting_odds(c: Dictionary) -> float:
 func _hunter() -> Dictionary:
 	var best := {}
 	for c in _live_contacts():
-		if _fighting_odds(c) > 0.55 and (best.is_empty() or c.range_m < best.range_m):
+		if _escort_odds(c) > 0.55 and (best.is_empty() or c.range_m < best.range_m):
 			best = c
 	return best
 
@@ -77,7 +77,7 @@ func _hunter() -> Dictionary:
 func _prey() -> Dictionary:
 	var best := {}
 	for c in _live_contacts():
-		if _fighting_odds(c) < 0.45 and (best.is_empty() or c.identity > best.identity):
+		if _escort_odds(c) < 0.45 and (best.is_empty() or c.identity > best.identity):
 			best = c
 	return best
 

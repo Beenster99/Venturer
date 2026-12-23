@@ -84,12 +84,14 @@ cross), `torpedo_run_m`, `torpedo_run_s`, `track_angle_deg`, `quality` 0..1, `hi
 
 `evidence`: `facts` [{`id`,`about`,`text`,`value`}]. Plain measurements and nothing else: no choices, scores, for-and-against or advice.
 `about` is a contact id, "boat", "sea" or "enemy". `id` is "identity","bearing","range","speed","age" (contacts); "battery","air","water",
-"noise","tubes" (boat); "layer","light" (sea); "asdic","charges" (enemy, only after we have heard one). `value` is the figure behind the text.
+"noise","tubes" (boat); "layer","light" (sea); "asdic","charges","torpedo" (enemy, only after we have heard one). `value` is the figure behind the text.
 
 `warnings`: [{`id`, `since_s`, `value`}] active now. Ids are the `code` values in the events table.
 
 `objective`: `title`, `brief`, `state` ("active","complete","failed"), `items` [{`id`,`text`,`done`}], `outcome` (null while playing;
-then {`result`,`title`,`score`,`reasons`}).
+then {`result`,`title`,`score`,`reasons`,`achievements` [{`text`,`points`}],`stats`,`time_s`}). The score is what the patrol achieved: ships sunk
+and damaged, contacts identified, contacts followed closely enough to report, and the boat brought home sound. Time counts for nothing.
+`stats` has `fired`, `hits`, `sunk_names`, `detected`, `charges` (depth charges dropped).
 
 `crew`: `assist` {`helm`,`depth`,`trim`,`hydrophone`,`periscope`,`plot`,`tubes`,`repair`: bool}. True means sailors do that job.
 
@@ -98,7 +100,7 @@ then {`result`,`title`,`score`,`reasons`}).
 `t`, `scenario_id`, `seed`, `boat` {pose, `class_id`, `telegraph`, `speed_kn`, planes, `rudder_deg`, `periscope`, `periscope_height`, `periscope_bearing_deg`, `blowing`,
 `main_vents_open`}, `ships` [{`id`,`ship_id`,`seen`,`x_m`,`y_m`,`depth_m`,`heading_deg`,`speed_kn`,`roll_deg`,`pitch_deg`,`list_deg`,
 `sinking` 0..1,`sunk`,`burning`,`smoke`,`searchlight_deg` or null,`gun_flash_s`}], `torpedoes` [{`id`,`x_m`,`y_m`,`depth_m`,
-`heading_deg`,`wake`}], `charges` [{`id`,`x_m`,`y_m`,`depth_m`}] (negative depth is still in the air), `environment` (as the snapshot, plus the sun), `sun_elevation_deg`, `sun_azimuth_deg`.
+`heading_deg`,`wake`}] (ours and the enemy's), `charges` [{`id`,`x_m`,`y_m`,`depth_m`}] (negative depth is still in the air), `environment` (as the snapshot, plus the sun), `sun_elevation_deg`, `sun_azimuth_deg`.
 `seen` is true only while a crew member can see that ship. Interpolate between two states; ships and ids are stable for the whole engagement.
 
 ## Events
@@ -112,6 +114,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `order_ack` | `command` |
 | `depth_reached`, `heading_reached`, `surfaced`, `dived`, `bottomed` | |
 | `torpedo_fired` | `tube`, `torpedo` |
+| `torpedo_incoming` | `bearing_deg` (an enemy torpedo has been heard, or its track seen) |
 | `torpedo_hit`, `torpedo_missed` | `torpedo`, `range_m`, `bearing_deg` |
 | `tube_ready`, `tube_loaded` | `tube` |
 | `gun_fired`, `gun_hit`, `shell_splash` | `bearing_deg`, `range_m`, `by` "us"/"enemy" |
@@ -182,8 +185,15 @@ Additions may arrive without a version change. Renames and removals will not, wi
 
 ## Ships in data/ships
 
-`type` is "escort" (hunts), "merchant", "warship" (large, protected by escorts) or "submarine". `nationality`, `hunt`, `sensors` and `weapons`
-describe how each one fights. Fields listed under `estimated` are tuned for play or not yet sourced; the handbook should not present them as record.
+`type` is "escort" (hunts), "merchant", "warship" (large, protected by escorts) or "submarine" (runs on the surface, dives when alarmed, may hunt us). `nationality`, `hunt`, `sensors` and `weapons`
+describe how each one fights. `commonness` is how often a crew would expect to meet one; it shapes `matches`.
+In the scene state a ship's `depth_m` is how far she is below her normal waterline: 0 on the surface, about 8.5 for a U-boat at periscope depth.
+A hit by an enemy torpedo arrives as `charge_explosion` with `shock` 1.0. Fields listed under `estimated` are tuned for play or not yet sourced; the handbook should not present them as record.
+
+## Traffic
+
+A scenario's `traffic` lists other sailings: `first_h`, `every_h` and `ships` (as in `ships`; `chance` 0..1 makes one optional). They cross the
+patrol area on their own timetable, coming in from beyond the horizon, so new ships may join `scene_state().ships` at any time.
 
 ## Sailors at empty stations
 

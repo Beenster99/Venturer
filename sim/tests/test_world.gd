@@ -144,3 +144,38 @@ func test_terrain_is_repeatable() -> String:
 	if a.depth_m(1234.0, -987.0) != b.depth_m(1234.0, -987.0) or a.features(Rect2(-4000, -4000, 8000, 8000)) != b.features(Rect2(-4000, -4000, 8000, 8000)):
 		return "the same seed gave a different seabed"
 	return "" if a.features(Rect2(-4000, -4000, 8000, 8000)).size() > 5 else "the seabed is bare"
+
+
+func test_ships_keep_sailing_for_a_crew_that_stays() -> String:
+	var w := _world()
+	var before := w.ships.size()
+	w.boat.telegraph = "stop"
+	for i in int(6 * 3600):
+		w.clock.tick_count += 5
+		w._sail_on_time()
+	if w.ships.size() < before + 3:
+		return "only %d more ships in six hours" % (w.ships.size() - before)
+	for s: SimShip in w.ships.slice(before):
+		if w.distance_to(s) < 12000.0:
+			return "%s appeared %.0f m away" % [s.id, w.distance_to(s)]
+		if s.ward != "" and w.ship(s.ward) == null:
+			return s.id + " has nobody to guard"
+	return ""
+
+
+func test_going_home_early_earns_nothing() -> String:
+	var early := _world()
+	early.head_home()
+	var late := _world()
+	late.clock.tick_count = int(3 * 3600 / SimClock.TICK)
+	late.head_home()
+	return "" if early.outcome.score == late.outcome.score and early.outcome.score <= 20.0 else "%.1f against %.1f" % [early.outcome.score, late.outcome.score]
+
+
+func test_no_depth_charge_is_reported_before_one_falls() -> String:
+	var w := _world()
+	_run(w, 60.0)
+	for f in w.snapshot(["evidence"]).evidence.facts:
+		if f.about == "enemy":
+			return f.text
+	return ""

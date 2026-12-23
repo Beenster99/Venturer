@@ -1,0 +1,28 @@
+{
+  "id": "g7e_t2",
+  "name": "G7e electric torpedo",
+  "speed_kn": 30,
+  "range_m": 5000,
+  "warhead_kg": 280,
+  "weight_t": 1.605,
+  "arming_run_m": 250,
+  "min_depth_m": 2.0,
+  "max_depth_m": 12.0,
+  "gyro_error_deg": 0.8,
+  "depth_error_m": 0.8,
+  "failure_chance": 0.12,
+  "wake": 0.12,
+  "summary": "Slow and electric. It leaves almost no track, so you are more likely to hear it than to see it.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/G7e_torpedo"
+  ],
+  "estimated": [
+    "arming_run_m",
+    "min_depth_m",
+    "max_depth_m",
+    "gyro_error_deg",
+    "depth_error_m",
+    "failure_chance",
+    "wake"
+  ]
+}
