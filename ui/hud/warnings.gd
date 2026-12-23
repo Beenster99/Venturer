@@ -17,6 +17,8 @@ func _init() -> void:
 
 func update(snapshot: Dictionary) -> void:
 	var active: Array = snapshot.get("warnings", []) if Settings.get_value("gameplay/hint_level") != "off" else []
+	if Settings.shared_value("gameplay/firing_aids") != "full":
+		active = active.filter(func(w: Dictionary) -> bool: return w.id != "solution_stale")
 	var ids: Array = active.map(func(w: Dictionary) -> String: return w.id)
 	_pages.clear()
 	for id: String in _shown.keys():

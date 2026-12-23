@@ -155,9 +155,9 @@ func _on_chart_input(event: InputEvent) -> void:
 				if event.pressed: _zoom_by(1)
 	elif event.is_action_pressed("ui_accept") and _cursor != null:
 		_steer_to(_cursor)
-	elif event.is_action_pressed("control_increase"):
+	elif event.is_action_pressed("adjust_up"):
 		_zoom_by(-1)
-	elif event.is_action_pressed("control_decrease"):
+	elif event.is_action_pressed("adjust_down"):
 		_zoom_by(1)
 	else:
 		return

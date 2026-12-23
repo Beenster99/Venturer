@@ -90,6 +90,11 @@ func _patrol() -> void:
 	UI.show_control_label({"id": "course_order", "name": "Course to steer", "detail": "Course 045"})
 	await _shot("patrol-contact")
 	UI.clear_control_label()
+	var target: String = Net.snapshot.contacts[0].id if not Net.snapshot.contacts.is_empty() else ""
+	Net.send_command("solution_target", {"contact": target})
+	Net.send_command("solution_set", {"range_m": 2500.0, "course_deg": 250.0, "speed_kn": 11.0})
+	Net.send_command("solve", {})
+	await get_tree().create_timer(0.5).timeout
 	for id: String in ["chart", "damage", "torpedo"]:
 		if _want("patrol-" + id):
 			UI.open_panel(id)

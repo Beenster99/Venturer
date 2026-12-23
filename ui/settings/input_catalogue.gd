@@ -26,9 +26,9 @@ const GROUPS := [
 	{"title": "Working the boat", "actions": [
 		["interact", "Use a control or station", ["key:E", "mouse:1", "pad:0"]],
 		["use_secondary", "Second use of a control", ["key:F", "mouse:2", "pad:2"]],
-		["control_increase", "Turn up or clockwise", ["mouse:4", "key:Up", "pad:11"]],
-		["control_decrease", "Turn down or back", ["mouse:5", "key:Down", "pad:12"]],
-		["station_exit", "Leave the station", ["key:X", "", "pad:1"]],
+		["adjust_up", "Turn up or clockwise", ["mouse:4", "key:Up", "pad:11"]],
+		["adjust_down", "Turn down or back", ["mouse:5", "key:Down", "pad:12"]],
+		["leave", "Leave the station", ["key:X", "", "pad:1"]],
 	]},
 	{"title": "Crew and time", "actions": [
 		["push_to_talk", "Push to talk", ["key:V", "", "pad:9"]],

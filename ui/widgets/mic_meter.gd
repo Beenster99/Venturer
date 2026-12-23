@@ -28,7 +28,7 @@ func _ready() -> void:
 
 
 func _update_running() -> void:
-	var on: bool = is_visible_in_tree() and Settings.get_value("multiplayer/voice_enabled")
+	var on: bool = is_visible_in_tree() and Settings.get_value("multiplayer/voice_chat")
 	if on and not _player.playing:
 		_player.play()
 	elif not on:

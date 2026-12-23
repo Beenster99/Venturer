@@ -35,7 +35,7 @@ func help_page() -> String:
 func update(s: Dictionary) -> void:
 	var weapons: Dictionary = s.get("weapons", {})
 	var tubes: Array = weapons.get("tubes", [])
-	var signature := JSON.stringify([weapons.get("reloads"), tubes.map(func(t: Dictionary) -> Array: return [t.id, t.state, roundi(t.progress * 40.0), snappedf(t.run_depth_m, 0.1)])])
+	var signature := JSON.stringify([_solution_words(s), weapons.get("reloads"), tubes.map(func(t: Dictionary) -> Array: return [t.id, t.state, roundi(t.progress * 40.0), snappedf(t.run_depth_m, 0.1)])])
 	if signature != _signature:
 		_signature = signature
 		keep_focus(_fill.bind(weapons, tubes))
@@ -45,6 +45,9 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 	Kit.clear(_body)
 	_body.add_child(Kit.label("Torpedo board", "PaperHeading"))
 	_body.add_child(Kit.label("%d spare torpedoes. Loading can be heard, and stops under silent routine." % weapons.get("reloads", 0), "PaperBody", true))
+	var solution := _solution_words(Net.snapshot)
+	if solution != "":
+		_body.add_child(Kit.label(solution, "PaperBody", true))
 	if not tubes.is_empty():
 		var now: float = tubes[0].run_depth_m
 		var set_row := Kit.row(12)
@@ -97,3 +100,22 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 				act.disabled = true
 		line.add_child(act)
 		_body.add_child(line)
+
+
+## The calculator's answer in words, as far as the host's firing aids allow.
+func _solution_words(s: Dictionary) -> String:
+	var aids: String = Settings.shared_value("gameplay/firing_aids")
+	var solution: Dictionary = s.get("solution", {})
+	if aids == "off" or not solution.get("solved", false):
+		return ""
+	var angle: float = solution.get("director_angle_deg", 0.0)
+	var words := "Contact %s: fire when she bears %s." % [solution.get("contact", ""), Units.relative(angle)]
+	if solution.get("time_to_fire_s") != null:
+		words += " That is in about %s." % Units.duration(maxf(solution.time_to_fire_s, 0.0))
+	if aids == "full":
+		var one: float = solution.get("hit_chance", 0.0)
+		var three := 1.0 - pow(1.0 - one, 3.0)
+		words += " One torpedo has about %d chances in 10 of hitting, and three have about %d." % [roundi(one * 10.0), roundi(three * 10.0)]
+		if solution.get("stale", false):
+			words += " These figures are out of date."
+	return words

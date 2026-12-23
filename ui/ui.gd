@@ -231,6 +231,10 @@ func open_panel(id: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
+func is_panel_open() -> bool:
+	return panel != null
+
+
 func close_panel() -> void:
 	if panel == null:
 		return
@@ -270,7 +274,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not in_patrol:
 		return
-	if panel and (event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("station_exit")):
+	if panel and (event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("leave")):
 		close_panel()
 	elif event.is_action_pressed("menu"):
 		push(PauseMenu.new())

@@ -1,7 +1,7 @@
 extends Node
 ## Player settings: one place that stores, saves and applies every option.
 ##
-##   Settings.get_value("graphics/field_of_view")
+##   Settings.get_value("graphics/fov")
 ##   Settings.shared_value("gameplay/difficulty")     follows the host during a patrol
 ##   Settings.changed(key, value)                     after a change has been applied
 ##   Settings.apply_viewport(sub_viewport)            for any SubViewport that draws a 3D scene
