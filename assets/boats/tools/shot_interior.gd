@@ -1,6 +1,6 @@
 extends SceneTree
 ## Renders stills of an interior. godot -s res://assets/boats/tools/shot_interior.gd -- scene.tscn out_dir WxH mode frames view[;view...]
-## A view is name:px,py,pz:tx,ty,tz:fov. The prefix "up-" raises both periscopes.
+## A view is name:px,py,pz:tx,ty,tz:fov. The prefix "up-" raises both periscopes, "up-s-" only the forward one.
 
 
 func _initialize() -> void:
@@ -30,11 +30,13 @@ func _run() -> void:
 		gi.bake()
 		print("baked ", Time.get_ticks_msec() - t, " ms")
 	room.set_lighting(a[3].trim_suffix("-nogi"), true)
+	if a.size() > 6:
+		ResourceSaver.save(gi.data, a[6])
 	for view in a[5].split(";"):
 		var v := view.split(":")
 		var up := v[0].begins_with("up-")
 		room.set_periscope("search", 1.0 if up else 0.0, true)
-		room.set_periscope("attack", 1.0 if up else 0.0, true)
+		room.set_periscope("attack", 1.0 if up and not v[0].begins_with("up-s-") else 0.0, true)
 		cam.position = _v(v[1])
 		cam.look_at(_v(v[2]))
 		cam.fov = float(v[3])

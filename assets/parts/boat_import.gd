@@ -113,12 +113,12 @@ func _lamp(node: Node3D, notes: Dictionary, scene: Node) -> void:
 	else:
 		var omni := OmniLight3D.new()
 		omni.omni_range = notes.range
-		omni.omni_attenuation = 1.35
+		omni.omni_attenuation = 1.7
 		light = omni
 	light.name = "Light"
 	light.position = Vector3(0, 0, notes.offset) if kind != "dial" else Vector3(0, -0.03, 0)
 	light.light_energy = notes.energy
-	light.light_color = Color(1.0, 0.09, 0.035) if kind == "red" else Color(1.0, 0.76, 0.50)
+	light.light_color = Color(1.0, 0.10, 0.04) if kind == "red" else Color(1.0, 0.84, 0.66)
 	light.light_size = 0.03
 	light.shadow_enabled = int(notes.shadow) == 1
 	light.shadow_bias = 0.03

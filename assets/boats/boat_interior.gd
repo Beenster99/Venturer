@@ -7,15 +7,16 @@ const LAMP_GLOW := {"white": 6.0, "chart": 6.0, "red": 5.0, "dial": 3.0}
 ## Share of full brightness that each kind of lamp gives in each lighting state.
 const LEVELS := {
 	"white": {"white": 1.0, "chart": 1.0, "dial": 1.0, "red": 0.0},
-	"red": {"white": 0.0, "chart": 0.0, "dial": 0.35, "red": 1.0},
+	"red": {"white": 0.0, "chart": 0.0, "dial": 0.9, "red": 1.0},
 	"emergency": {"white": 0.0, "chart": 0.35, "dial": 0.5, "red": 0.28},
 }
-const DIM_RED := Color(1.0, 0.16, 0.06)
+const DIM_AMBER := Color(1.0, 0.42, 0.16)
 
 var _lamps: Array[Dictionary] = []
 var _scopes: Dictionary = {}
 var _mode := "white"
 var _shock := 0.0
+var _relight := false
 var _time := 0.0
 var _flicker := RandomNumberGenerator.new()
 
@@ -57,6 +58,7 @@ func set_lighting(mode: String, at_once: bool = false) -> void:
 	if not LEVELS.has(mode) or (mode == _mode and not at_once):
 		return
 	_mode = mode
+	_relight = true
 	for lamp in _lamps:
 		lamp.wanted = LEVELS[mode][lamp.kind]
 		if at_once:
@@ -97,10 +99,11 @@ func _process(delta: float) -> void:
 	_time += delta
 	_shock = move_toward(_shock, 0.0, delta * 0.35)
 	var busy := _shock > 0.0
+	var changing := false
 	for lamp in _lamps:
 		if lamp.level != lamp.wanted:
 			lamp.level = move_toward(lamp.level, lamp.wanted, delta * 3.0)
-			busy = true
+			changing = true
 		var dip := 1.0
 		if _shock > 0.0:
 			var ripple := sin(_time * 31.0 + lamp.seed) * sin(_time * 13.0 + lamp.seed * 2.0)
@@ -115,8 +118,17 @@ func _process(delta: float) -> void:
 			scope.height = move_toward(scope.height, scope.wanted, delta / RAISE_SECONDS)
 			_place_scope(scope)
 			busy = true
-	if not busy:
+	if _relight and not changing:
+		_relight = false
+		_refresh_reflections()
+	if not busy and not changing:
 		set_process(false)
+
+
+## The reflection probes hold one picture each, so they must be taken again after the lamps change.
+func _refresh_reflections() -> void:
+	for probe: ReflectionProbe in find_children("*", "ReflectionProbe", true, false):
+		probe.max_distance = 8.0 if probe.max_distance > 8.0 else 8.01
 
 
 func _apply(lamp: Dictionary, dip: float) -> void:
@@ -124,7 +136,7 @@ func _apply(lamp: Dictionary, dip: float) -> void:
 	var level: float = lamp.level * dip
 	light.visible = level > 0.005
 	light.light_energy = lamp.energy * level
-	light.light_color = DIM_RED if lamp.kind == "dial" and _mode != "white" else lamp.colour
+	light.light_color = DIM_AMBER if lamp.kind == "dial" and _mode != "white" else lamp.colour
 	var swing := Vector3(sin(_time * 5.1 + lamp.seed), 0.0, cos(_time * 4.3 + lamp.seed)) * 0.05 * _shock
 	light.position = lamp.rest + (swing if lamp.kind != "dial" else Vector3.ZERO)
 	if lamp.glow:

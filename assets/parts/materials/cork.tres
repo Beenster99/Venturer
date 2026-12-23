@@ -6,7 +6,7 @@
 
 [resource]
 shader = ExtResource("1")
-shader_parameter/base_color = Color(0.7765, 0.7255, 0.5765, 1)
+shader_parameter/base_color = Color(0.7961, 0.7647, 0.6667, 1)
 shader_parameter/roughness = 0.52
 shader_parameter/metallic = 0.0
 shader_parameter/normal_strength = 1.15

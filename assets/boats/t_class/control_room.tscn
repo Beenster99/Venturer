@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://assets/boats/boat_interior.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/control_room_mesh.glb" id="2"]
 [ext_resource type="Environment" path="res://assets/boats/t_class/environment.tres" id="3"]
+[ext_resource type="VoxelGIData" path="res://assets/boats/t_class/control_room_bounce.res" id="4"]
 
 [node name="ControlRoom" type="Node3D"]
 script = ExtResource("1")
@@ -36,3 +37,4 @@ max_distance = 8.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0.8)
 subdiv = 1
 size = Vector3(5, 2.7, 11.4)
+data = ExtResource("4")

@@ -7,11 +7,11 @@
 [resource]
 shader = ExtResource("1")
 shader_parameter/base_color = Color(0.0902, 0.0902, 0.1020, 1)
-shader_parameter/roughness = 0.42
+shader_parameter/roughness = 0.4
 shader_parameter/metallic = 0.0
-shader_parameter/normal_strength = 0.35
+shader_parameter/normal_strength = 0.18
 shader_parameter/texture_size_m = 0.42
-shader_parameter/wear = 0.5
+shader_parameter/wear = 0.3
 shader_parameter/grime = 0.35
 shader_parameter/worn_color = Color(0.4314, 0.4157, 0.3843, 1)
 shader_parameter/worn_metallic = 0.75
