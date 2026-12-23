@@ -116,6 +116,12 @@ func _patrol() -> void:
 		UI.push(PauseMenu.new())
 		await _shot("patrol-pause")
 		UI.pop()
+	if _want("patrol-report"):
+		# A real ending, reached the quick way
+		Net.get_world().stats.fired = 3
+		Net.get_world()._finish("draw", "Contact broken off", ["We got away without being found."])
+		await get_tree().create_timer(3.5).timeout
+		await _shot("patrol-report")
 	Game.go_to_menu()
 
 

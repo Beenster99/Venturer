@@ -13,7 +13,7 @@ func _init(id: String) -> void:
 	ship_id = id
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size_flags_horizontal = SIZE_EXPAND_FILL
-	custom_minimum_size.y = 250 if has_picture(id) else 0
+	custom_minimum_size.y = 560 if has_picture(id) else 0
 
 
 static func plate_path(id: String) -> String:
