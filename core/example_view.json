@@ -1,0 +1,33 @@
+{
+  "v": 1, "t": 0.0, "utc": -874053000, "time_scale": 1, "time_requests": {}, "max_time_scale": 60,
+  "phase": "approach", "posture": "", "posture_votes": {}, "outcome": "",
+  "objective": {"title": "Stop the supply ship", "text": "A supply ship and one escort are expected to pass before dusk.", "done": false},
+  "env": {"sea_state": 2, "visibility_m": 14000, "sun_elevation": 18.0, "sun_azimuth": 245.0, "cloud": 0.35, "rain": 0.0, "wind_deg": 310, "layer_depth": 45.0, "bottom_depth": 380.0},
+  "boat": {
+    "class_id": "t_class", "name": "HMS Tamerlane", "pos": [0.0, 0.0], "heading": 90.0, "course_ordered": 90.0, "rudder": 0.0,
+    "speed": 1.3, "telegraph": 1, "depth": 9.8, "depth_ordered": 9.8, "pitch": 0.0, "roll": 0.0, "trim": 0.02, "ballast": 1.0,
+    "propulsion": "motors", "battery": 0.82, "battery_hours": 31.0, "fuel": 0.94, "air": 0.9, "hull": 1.0, "flooding": 0.0,
+    "noise": 0.12, "noise_parts": {"screws": 0.08, "machinery": 0.04, "work": 0.0}, "silent": false,
+    "periscope": 1.0, "scope_bearing": 0.0, "hydrophone_bearing": 0.0, "surfaced": false, "damage": []
+  },
+  "contacts": [
+    {"id": "C1", "label": "Contact 1", "bearing": 32.0, "bearing_sd": 2.0, "range": 7800.0, "range_sd": 1900.0, "course": 215.0, "course_sd": 25.0, "speed": 5.1, "speed_sd": 1.2,
+     "sources": ["hydrophone", "periscope"], "last_seen_t": 0.0, "strength": 0.4, "guesses": [{"class_id": "cargo_ship", "p": 0.7}, {"class_id": "orsa", "p": 0.3}], "identified": "", "searching": false, "pinging": false}
+  ],
+  "visible": [
+    {"id": "S1", "class_id": "cargo_ship", "offset": [4100.0, 6500.0], "heading": 215.0, "speed": 5.1, "sinking": 0.0, "fire": 0.0, "lost": false}
+  ],
+  "weapons": {
+    "tubes": [
+      {"id": 1, "kind": "bow", "state": "ready", "progress": 1.0}, {"id": 2, "kind": "bow", "state": "ready", "progress": 1.0},
+      {"id": 3, "kind": "bow", "state": "loaded", "progress": 1.0}, {"id": 4, "kind": "bow", "state": "loaded", "progress": 1.0},
+      {"id": 5, "kind": "bow", "state": "loaded", "progress": 1.0}, {"id": 6, "kind": "bow", "state": "loaded", "progress": 1.0},
+      {"id": 7, "kind": "external", "state": "loaded", "progress": 1.0}, {"id": 8, "kind": "external", "state": "loaded", "progress": 1.0},
+      {"id": 9, "kind": "external", "state": "loaded", "progress": 1.0}, {"id": 10, "kind": "external", "state": "loaded", "progress": 1.0}
+    ],
+    "reloads": 6, "running": []
+  },
+  "solution": {"contact_id": "C1", "bearing": 32.0, "range": 7800.0, "speed": 5.1, "angle_on_bow": 23.0, "director_angle": 8.4, "run_time": 340.0, "age": 12.0, "quality": 0.35},
+  "odds": {"detected": 0.08, "attack": 0.35, "defend": 0.2, "run": 0.7, "hide": 0.8, "reasons": ["The range is long for a good shot."]},
+  "stations": {"helm": 1, "listen": 0, "attack": 0}
+}

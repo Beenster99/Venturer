@@ -1,0 +1,85 @@
+{
+  "pages": [
+    {"id": "graphics", "title": "Graphics", "items": [
+      {"key": "graphics.preset", "title": "Quality preset", "type": "choice", "options": ["low", "medium", "high", "ultra", "custom"], "default": "high"},
+      {"key": "graphics.window_mode", "title": "Window mode", "type": "choice", "options": ["windowed", "borderless", "fullscreen"], "default": "borderless"},
+      {"key": "graphics.resolution", "title": "Resolution", "type": "choice", "options": ["native", "1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"], "default": "native"},
+      {"key": "graphics.vsync", "title": "Vertical sync", "type": "bool", "default": true},
+      {"key": "graphics.fps_limit", "title": "Frame limit", "type": "choice", "options": ["off", "30", "60", "120", "144", "240"], "default": "off"},
+      {"key": "graphics.render_scale", "title": "Render scale", "type": "range", "min": 0.5, "max": 1.0, "step": 0.05, "default": 1.0, "preset": {"low": 0.67, "medium": 0.85, "high": 1.0, "ultra": 1.0}},
+      {"key": "graphics.upscaling", "title": "Upscaling", "type": "choice", "options": ["bilinear", "fsr1", "fsr2"], "default": "fsr2", "preset": {"low": "fsr1", "medium": "fsr2", "high": "fsr2", "ultra": "fsr2"}},
+      {"key": "graphics.antialiasing", "title": "Anti-aliasing", "type": "choice", "options": ["off", "fxaa", "taa", "msaa2x", "msaa4x"], "default": "taa", "preset": {"low": "fxaa", "medium": "taa", "high": "taa", "ultra": "msaa4x"}},
+      {"key": "graphics.shadows", "title": "Shadows", "type": "choice", "options": ["low", "medium", "high", "ultra"], "default": "high", "preset": {"low": "low", "medium": "medium", "high": "high", "ultra": "ultra"}},
+      {"key": "graphics.global_illumination", "title": "Indirect lighting", "type": "choice", "options": ["off", "ssao", "ssil", "full"], "default": "ssil", "preset": {"low": "off", "medium": "ssao", "high": "ssil", "ultra": "full"}},
+      {"key": "graphics.reflections", "title": "Screen reflections", "type": "bool", "default": true, "preset": {"low": false, "medium": false, "high": true, "ultra": true}},
+      {"key": "graphics.volumetrics", "title": "Mist and light shafts", "type": "bool", "default": true, "preset": {"low": false, "medium": true, "high": true, "ultra": true}},
+      {"key": "graphics.water", "title": "Water quality", "type": "choice", "options": ["low", "medium", "high", "ultra"], "default": "high", "preset": {"low": "low", "medium": "medium", "high": "high", "ultra": "ultra"}},
+      {"key": "graphics.fov", "title": "Field of view", "type": "range", "min": 60, "max": 100, "step": 1, "default": 75},
+      {"key": "graphics.brightness", "title": "Brightness", "type": "range", "min": 0.6, "max": 1.6, "step": 0.05, "default": 1.0}
+    ]},
+    {"id": "sound", "title": "Sound", "items": [
+      {"key": "sound.master", "title": "Master", "type": "range", "min": 0, "max": 1, "step": 0.01, "default": 0.9, "bus": "Master"},
+      {"key": "sound.hydrophone", "title": "Hydrophone", "type": "range", "min": 0, "max": 1, "step": 0.01, "default": 1.0, "bus": "Hydrophone"},
+      {"key": "sound.engines", "title": "Engines and machinery", "type": "range", "min": 0, "max": 1, "step": 0.01, "default": 0.8, "bus": "Engines"},
+      {"key": "sound.voices", "title": "Crew voices", "type": "range", "min": 0, "max": 1, "step": 0.01, "default": 1.0, "bus": "Voices"},
+      {"key": "sound.effects", "title": "Effects", "type": "range", "min": 0, "max": 1, "step": 0.01, "default": 0.9, "bus": "Effects"},
+      {"key": "sound.music", "title": "Music", "type": "range", "min": 0, "max": 1, "step": 0.01, "default": 0.6, "bus": "Music"},
+      {"key": "sound.output_device", "title": "Output device", "type": "choice", "options": ["Default"], "dynamic": "audio_devices", "default": "Default"},
+      {"key": "sound.night_mode", "title": "Night mode (quieter loud sounds)", "type": "bool", "default": false}
+    ]},
+    {"id": "gameplay", "title": "Gameplay", "items": [
+      {"key": "gameplay.difficulty", "title": "Difficulty", "type": "choice", "options": ["calm", "standard", "hard"], "default": "standard", "shared": true},
+      {"key": "gameplay.navigation_aid", "title": "Navigation aid", "type": "choice", "options": ["full", "reduced"], "default": "full", "shared": true},
+      {"key": "gameplay.firing_aid", "title": "Firing aid", "type": "choice", "options": ["full", "reduced"], "default": "full", "shared": true},
+      {"key": "gameplay.crew_help", "title": "Crew help", "type": "choice", "options": ["full", "only empty stations"], "default": "full", "shared": true},
+      {"key": "gameplay.max_time_scale", "title": "Fastest time multiplier", "type": "choice", "options": ["10", "30", "60"], "default": "60", "shared": true},
+      {"key": "gameplay.units", "title": "Units", "type": "choice", "options": ["naval", "metric"], "default": "naval"},
+      {"key": "gameplay.hints", "title": "On-screen hints", "type": "choice", "options": ["full", "reduced", "off"], "default": "full"}
+    ]},
+    {"id": "controls", "title": "Controls", "items": [
+      {"key": "controls.mouse_sensitivity", "title": "Mouse sensitivity", "type": "range", "min": 0.1, "max": 3.0, "step": 0.05, "default": 1.0},
+      {"key": "controls.stick_sensitivity", "title": "Stick sensitivity", "type": "range", "min": 0.1, "max": 3.0, "step": 0.05, "default": 1.0},
+      {"key": "controls.invert_y", "title": "Invert look", "type": "bool", "default": false},
+      {"key": "controls.interact_mode", "title": "Operating controls", "type": "choice", "options": ["hold", "toggle"], "default": "hold"},
+      {"key": "controls.vibration", "title": "Vibration", "type": "bool", "default": true},
+      {"key": "controls.bindings", "title": "Key and button bindings", "type": "bindings", "default": {}}
+    ]},
+    {"id": "accessibility", "title": "Accessibility", "items": [
+      {"key": "accessibility.subtitles", "title": "Subtitles", "type": "bool", "default": true},
+      {"key": "accessibility.text_size", "title": "Text size", "type": "range", "min": 0.8, "max": 1.6, "step": 0.1, "default": 1.0},
+      {"key": "accessibility.colour_mode", "title": "Colour-blind mode", "type": "choice", "options": ["off", "red-green", "blue-yellow"], "default": "off"},
+      {"key": "accessibility.sound_cues", "title": "Show sounds on screen", "type": "bool", "default": false},
+      {"key": "accessibility.camera_motion", "title": "Camera movement", "type": "range", "min": 0, "max": 1, "step": 0.1, "default": 1.0}
+    ]},
+    {"id": "multiplayer", "title": "Multiplayer", "items": [
+      {"key": "multiplayer.player_name", "title": "Player name", "type": "text", "default": "Sailor"},
+      {"key": "multiplayer.voice_chat", "title": "Voice chat", "type": "bool", "default": true},
+      {"key": "multiplayer.voice_mode", "title": "Microphone", "type": "choice", "options": ["push to talk", "open"], "default": "push to talk"},
+      {"key": "multiplayer.voice_volume", "title": "Voice chat volume", "type": "range", "min": 0, "max": 1, "step": 0.01, "default": 1.0, "bus": "VoiceChat"},
+      {"key": "multiplayer.join_policy", "title": "Who can join", "type": "choice", "options": ["with code", "closed"], "default": "with code"}
+    ]}
+  ],
+  "actions": [
+    {"id": "move_forward", "title": "Move forward", "keys": ["W"], "pad_axis": [1, -1]},
+    {"id": "move_back", "title": "Move back", "keys": ["S"], "pad_axis": [1, 1]},
+    {"id": "move_left", "title": "Move left", "keys": ["A"], "pad_axis": [0, -1]},
+    {"id": "move_right", "title": "Move right", "keys": ["D"], "pad_axis": [0, 1]},
+    {"id": "look_up", "title": "Look up", "pad_axis": [3, -1]},
+    {"id": "look_down", "title": "Look down", "pad_axis": [3, 1]},
+    {"id": "look_left", "title": "Look left", "pad_axis": [2, -1]},
+    {"id": "look_right", "title": "Look right", "pad_axis": [2, 1]},
+    {"id": "interact", "title": "Use control or station", "keys": ["E"], "mouse": 1, "pad": 0},
+    {"id": "leave", "title": "Leave station", "keys": ["Q"], "pad": 1},
+    {"id": "adjust_up", "title": "Turn control up", "keys": ["Up"], "mouse": 4, "pad": 11},
+    {"id": "adjust_down", "title": "Turn control down", "keys": ["Down"], "mouse": 5, "pad": 12},
+    {"id": "zoom", "title": "Zoom or periscope power", "keys": ["Z"], "mouse": 2, "pad": 9},
+    {"id": "crouch", "title": "Duck", "keys": ["Ctrl"], "pad": 8},
+    {"id": "handbook", "title": "Open handbook", "keys": ["H", "F1"], "pad": 4},
+    {"id": "decision", "title": "Decision summary", "keys": ["Tab"], "pad": 3},
+    {"id": "chart", "title": "Chart", "keys": ["M"], "pad": 13},
+    {"id": "time_faster", "title": "Ask for faster time", "keys": ["Period"], "pad": 14},
+    {"id": "time_slower", "title": "Slow time", "keys": ["Comma"], "pad": 2},
+    {"id": "push_to_talk", "title": "Push to talk", "keys": ["V"], "pad": 10},
+    {"id": "pause", "title": "Menu", "keys": ["Escape"], "pad": 6}
+  ]
+}

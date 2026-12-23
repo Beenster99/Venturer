@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://core/patrol.gd" id="1"]
+[node name="Patrol" type="Node3D"]
+script = ExtResource("1")
+[node name="SeaView" type="SubViewport" parent="."]
+own_world_3d = true
+size = Vector2i(1280, 1280)
+render_target_update_mode = 0

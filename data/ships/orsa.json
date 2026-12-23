@@ -1,0 +1,1 @@
+{"title": "Orsa-class torpedo boat", "kind": "escort", "nation": "Italy", "scene": "res://assets/ships/orsa.tscn", "length_m": 89.3, "beam_m": 9.7, "draught_m": 3.7, "masthead_m": 18.0, "speed_kn": 28.0, "depth_charge_throwers": 6, "sonar": true}
