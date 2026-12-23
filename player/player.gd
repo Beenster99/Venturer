@@ -14,6 +14,7 @@ const STAND_HEIGHT := 1.74
 const CROUCH_HEIGHT := 1.18
 const REACH := 1.9
 const STEP_UP := 0.28
+const LEAN_REACH := 0.32
 const PIXELS_PER_STEP := 11.0
 const PIXELS_PER_CLICK := 55.0
 const POSE_EVERY := 1.0 / 15.0
@@ -26,6 +27,9 @@ var yaw := 0.0
 var pitch := 0.0
 
 var _eye := STAND_EYE
+var _crouched := false
+var _leaning := 0.0
+var _lean := 0.0
 var _tilt := Basis.IDENTITY
 var _shock := Vector3.ZERO
 var _shock_speed := Vector3.ZERO
@@ -83,8 +87,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _busy():
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var sensitivity: float = _setting("controls/mouse_sensitivity", 1.0)
-		_steer(event.screen_relative, sensitivity)
+		_steer(event.screen_relative, _setting("controls/mouse_sensitivity", 1.0), _setting("controls/invert_y", false))
 		return
 	if event.is_action_pressed("interact"):
 		_use()
@@ -111,8 +114,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## pixels: mouse travel, or the stick turned into the same measure.
-func _steer(pixels: Vector2, sensitivity: float) -> void:
-	var up := -pixels.y * (-1.0 if _setting("controls/invert_y", false) else 1.0)
+func _steer(pixels: Vector2, sensitivity: float, inverted := false) -> void:
+	var up := pixels.y if inverted else -pixels.y
+	var optics: float = _setting("controls/optics_sensitivity", 0.6)
 	match mode:
 		Mode.WALK:
 			yaw = wrapf(yaw - deg_to_rad(pixels.x * 0.09 * sensitivity), -PI, PI)
@@ -124,9 +128,9 @@ func _steer(pixels: Vector2, sensitivity: float) -> void:
 				held.turn(along / per)
 				_hold_moved = _hold_moved or _hold_time > 0.15 or absf(along) > 6.0
 		Mode.PERISCOPE:
-			stations.periscope.turn(pixels.x * 0.05 * sensitivity, up * 0.05 * sensitivity)
+			stations.periscope.turn(pixels.x * 0.083 * optics, up * 0.083 * optics)
 		Mode.OUTSIDE:
-			stations.outside.turn(pixels.x * 0.12 * sensitivity, -up * 0.12 * sensitivity)
+			stations.outside.turn(pixels.x * 0.2 * optics, -up * 0.2 * optics)
 
 
 func _use() -> void:
@@ -184,7 +188,7 @@ func _nudge(way: float) -> void:
 
 func _open_surface(control: BoatControl) -> void:
 	if control.entry.has("view"):
-		_scope = "attack" if "attack" in str(control.part.get_path()).to_lower() else "search"
+		_scope = "attack" if control.id.ends_with("_attack") else "search"
 		_go(Mode.PERISCOPE)
 		stations.periscope.look()
 	elif control.entry.has("handbook"):
@@ -213,6 +217,8 @@ func leave_station() -> void:
 
 
 func _go(next: Mode) -> void:
+	if mode in [Mode.PERISCOPE, Mode.OUTSIDE] or next in [Mode.PERISCOPE, Mode.OUTSIDE]:
+		UI.set_station_view({Mode.PERISCOPE: "periscope", Mode.OUTSIDE: "outside"}.get(next, ""))
 	mode = next
 	mode_changed.emit(mode)
 
@@ -245,7 +251,11 @@ func _physics_process(delta: float) -> void:
 	var crouching := false
 	if mode == Mode.WALK and not _busy():
 		wish = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-		crouching = Input.is_action_pressed("crouch")
+		if _setting("controls/crouch_mode", "toggle") == "hold":
+			_crouched = Input.is_action_pressed("crouch")
+		elif Input.is_action_just_pressed("crouch"):
+			_crouched = not _crouched
+	crouching = _crouched
 	if not crouching and _eye < STAND_EYE - 0.02:
 		crouching = _head_blocked()
 	var capsule := _shape.shape as CapsuleShape3D
@@ -326,7 +336,8 @@ func _stick(delta: float) -> void:
 	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if stick != Vector2.ZERO:
 		# A squared curve: fine near the centre, quick at the edge.
-		_steer(stick * stick.length() * 1500.0 * delta, _setting("controls/stick_sensitivity", 1.0))
+		_steer(stick * stick.length() * 1500.0 * delta, _setting("controls/stick_sensitivity", 1.0),
+			_setting("controls/invert_y_stick", false))
 	var way := Input.get_axis("control_decrease", "control_increase")
 	if absf(way) > 0.5:
 		_repeat -= delta
@@ -352,7 +363,8 @@ func _move_camera(delta: float) -> void:
 	var speed := Vector3(velocity.x, 0.0, velocity.z).length()
 	_bob += delta * speed * 4.4
 	_bob_size = lerpf(_bob_size, clampf(speed / WALK_SPEED, 0.0, 1.0), minf(1.0, delta * 8.0))
-	var bob := Vector3(cos(_bob) * 0.008, sin(_bob * 2.0) * 0.012, 0.0) * _bob_size * motion
+	var bob := Vector3(cos(_bob) * 0.008, sin(_bob * 2.0) * 0.012, 0.0) * _bob_size * float(_setting("accessibility/head_bob", true))
+	_lean_over(delta)
 
 	var fov: float = _setting("graphics/fov", 75.0)
 	if mode == Mode.HOLD:
@@ -368,10 +380,33 @@ func _move_camera(delta: float) -> void:
 
 	_step_ease *= exp(-delta * 9.0)
 	var feet := get_global_transform_interpolated().origin + Vector3.UP * _step_ease
-	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, -_lean * 0.5)
+	var aside := Basis(Vector3.UP, yaw) * Vector3(_lean, -absf(_lean) * 0.18, 0.0)
 	camera.global_transform = Transform3D(
 		tilt * look * Basis.from_euler(Vector3(_shock.y, _shock.x * 0.6, _shock.z) * motion),
-		feet + tilt * (Vector3.UP * _eye + look * bob) + _shock * 0.25 * motion)
+		feet + tilt * (Vector3.UP * _eye + aside + look * bob) + _shock * 0.25 * motion)
+
+
+## Leaning to see past a shipmate, as far as the pipes allow.
+func _lean_over(delta: float) -> void:
+	var wish := 0.0
+	if mode == Mode.WALK and not _busy():
+		var held_now := Input.get_axis("lean_left", "lean_right")
+		if _setting("controls/lean_mode", "hold") == "hold":
+			_leaning = signf(held_now)
+		else:
+			for way: Array in [["lean_left", -1.0], ["lean_right", 1.0]]:
+				if Input.is_action_just_pressed(way[0]):
+					_leaning = 0.0 if _leaning == way[1] else way[1]
+		wish = _leaning * LEAN_REACH
+	if wish != 0.0:
+		var from := global_position + Vector3.UP * _eye
+		var side := Basis(Vector3.UP, yaw).x * signf(wish)
+		var hit := get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(from, from + side * (LEAN_REACH + 0.15), 1))
+		if not hit.is_empty():
+			wish = signf(wish) * maxf(0.0, from.distance_to(hit.position) - 0.15)
+	_lean = lerpf(_lean, wish, 1.0 - exp(-delta * 9.0))
 
 
 func _on_event(event: Dictionary) -> void:
@@ -381,8 +416,7 @@ func _on_event(event: Dictionary) -> void:
 	var from := deg_to_rad(float(event.get("bearing_deg", 0.0)) - float(Net.snapshot.get("boat", {}).get("heading_deg", 0.0)))
 	_shock_speed += Vector3(-sin(from), -0.8, cos(from)) * shock * 3.2
 	var strength: float = shock * float(_setting("accessibility/camera_motion", 1.0))
-	if _setting("controls/vibration", true):
-		Input.start_joy_vibration(0, strength * 0.6, strength, 0.25 + shock * 0.6)
+	Settings.vibrate(strength * 0.6, strength, 0.25 + shock * 0.6)
 
 
 func _look_for_controls() -> void:
@@ -414,7 +448,7 @@ func _look_for_controls() -> void:
 func _show_label() -> void:
 	var next := {}
 	if focused != null:
-		next = {"name": focused.title, "verb": focused.entry.verb, "action": "interact",
+		next = {"id": focused.id, "name": focused.title, "verb": focused.entry.verb, "action": "interact",
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
 	if next == _label:
 		return

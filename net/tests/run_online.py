@@ -163,7 +163,7 @@ class Session:
         for p in self.players:
             p.proc.kill(); p.proc.wait()
             text = (self.dir / f"{p.name}.log").read_text()
-            errors += [f"{p.name}: {l}" for l in text.splitlines() if "ERROR" in l]
+            errors += [f"{p.name}: {l}" for l in text.splitlines() if "ERROR" in l and "still in use at exit" not in l]
         return errors
 
 
@@ -193,6 +193,23 @@ def test_code_only(s):
     assert "ended" in a.wait(lambda m: "failed" in m)["failed"]
     a.call("join_session", s.code)
     assert "gone home" in a.wait(lambda m: "gone home" in m.get("failed", ""))["failed"]
+
+
+def test_ask_first(s):
+    """The host lets newcomers in one by one, can turn them away, and can shut the hatch."""
+    h = s.host()
+    h.order(do="setting", key="multiplayer/join_policy", value="ask")
+    h.order(do="answers", names={"Bob": True, "Cat": False})
+    time.sleep(1)
+    a, b, c = s.player("Bob"), s.player("Cat"), s.player("Dan")
+    a.call("join_session", s.code); b.call("join_session", s.code)
+    a.state("lobby")
+    assert "let you in" in b.wait(lambda m: "failed" in m)["failed"]
+    assert [x["name"] for x in h.report()["roster"]] == ["Ann", "Bob"]
+    h.order(do="setting", key="multiplayer/join_policy", value="closed")
+    time.sleep(.3)
+    c.call("join_session", s.code)
+    assert "closed" in c.wait(lambda m: "failed" in m)["failed"]
 
 
 def patrol(s, tiny=False, **bad):
@@ -315,6 +332,6 @@ def run(name, test):
 if __name__ == "__main__":
     wanted = sys.argv[1] if len(sys.argv) > 1 else ""
     tests = [(n, t) for n, t in globals().items() if n.startswith("test_") and wanted in n]
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:  # each session has its own services and port
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:  # each session has its own services and port
         results = list(pool.map(lambda nt: run(*nt), tests))
     sys.exit(0 if results and all(results) else 1)

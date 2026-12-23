@@ -17,6 +17,7 @@ var pose_clock := 0.0
 var voice_clock := 0.0
 var voice_seq := 0
 var sending := false
+var answers := {}
 
 
 func _initialize() -> void:
@@ -36,6 +37,11 @@ func _initialize() -> void:
 	net.state_changed.connect(func(s: String) -> void: say({"state": s, "code": net.get_join_code()}))
 	net.join_failed.connect(func(r: String) -> void: say({"failed": r}))
 	net.notice.connect(func(t: String) -> void: say({"notice": t}))
+	net.join_requested.connect(func(id: int, called: String) -> void:
+		say({"asks": called})
+		if called in answers:
+			await create_timer(1.0).timeout
+			net.answer_join(id, answers[called]))
 	net.command_result.connect(func(c: String, ok: bool, r: String) -> void: say({"result": c, "ok": ok, "reason": r}))
 	net.snapshot_changed.connect(func() -> void: states += 1)
 	net.sim_event.connect(func(e: Dictionary) -> void: ticks.append(int(e.id)))
@@ -89,6 +95,10 @@ func obey(order: Dictionary) -> void:
 	match order["do"]:
 		"call":
 			net.callv(order.method, order.get("args", []))
+		"setting":
+			root.get_node("Settings")._values[order.key] = order.value  # for this run only, not saved
+		"answers":
+			answers = order.names
 		"send":
 			sending = order.on
 		"mailbox":

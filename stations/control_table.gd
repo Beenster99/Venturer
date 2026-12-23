@@ -68,6 +68,8 @@ const ALL := {
 		"read": "periscope.raised", "is": "attack", "order": ["periscope", "raise"], "send": ["none", "attack"], "off": "Down", "on": "Up"},
 	"periscope_train": {"station": "attack", "name": "Periscope", "verb": "Look through", "kind": "surface", "view": "periscope"},
 	"periscope_mark": {"station": "attack", "name": "Bearing mark", "verb": "Mark target", "kind": "press", "order": ["observe"]},
+	"periscope_train_attack": {"like": "periscope_train"},
+	"periscope_mark_attack": {"like": "periscope_mark"},
 	"solution_range": {"station": "attack", "name": "Target range", "verb": "Set", "kind": "dial", "lo": 100.0, "hi": 12000.0,
 		"step": 91.44, "read": "solution.inputs.range_m", "order": ["solution_set", "range_m"], "unit": "range"},
 	"solution_course": {"station": "attack", "name": "Target course", "verb": "Set", "kind": "dial", "lo": 0.0, "hi": 360.0,
