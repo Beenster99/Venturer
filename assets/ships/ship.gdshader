@@ -19,6 +19,7 @@ uniform float glow = 0.0;
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float dissolve = 0.0;
+uniform float growth = 0.0;           // weed, silt and shells on a wreck
 
 varying vec3 op;
 varying vec3 on;
@@ -86,7 +87,7 @@ void fragment() {
 		col = mix(col, boot * (0.8 + 0.4 * mid), 1.0 - smoothstep(edge - 0.02, edge + 0.02, op.y));
 		// Salt and weed along the waterline.
 		float weed = (1.0 - smoothstep(-0.5, 0.35, op.y)) * smoothstep(0.35, 0.7, run);
-		col = mix(col, vec3(0.030, 0.042, 0.020), weed * 0.6);
+		col = mix(col, vec3(0.022, 0.033, 0.020), weed * 0.5);
 		col = mix(col, under * (0.7 + 0.6 * mid), 1.0 - smoothstep(-0.75, -0.65, op.y));
 		col = mix(col, vec3(0.42), smoothstep(0.55, 0.8, run) * smoothstep(0.0, 0.3, op.y - boot_top) * (1.0 - smoothstep(0.3, 1.1, op.y - boot_top)) * 0.25 * wear * salt);
 	}
@@ -94,10 +95,20 @@ void fragment() {
 	float rain = sea_air.z;
 	col *= 1.0 - 0.25 * rain * (0.4 + 0.6 * clamp(on.y, 0.0, 1.0));
 	r = mix(r, 0.16, rain * 0.7);
-	ALBEDO = col * mix(1.0, ao, 0.35);
+	if (growth > 0.0) {
+		float g = smoothstep(0.30, 0.62, mid * 0.6 + small * 0.4 + 0.25 * on.y) * growth;
+		col = mix(col, mix(vec3(0.10, 0.075, 0.045), vec3(0.12, 0.13, 0.07), big), g);
+		col = mix(col, vec3(0.30, 0.27, 0.20), smoothstep(0.55, 0.95, on.y) * growth * 0.7);
+		r = mix(r, 0.97, g);
+	}
+	// Daylight fades with depth, and the waves above focus what is left.
+	vec3 sunk = exp(min(wp.y, 0.0) * WATER_K);
+	vec3 sunk_direct = sunk * (wp.y < -0.2 ? 0.55 + caustics(wp) : 1.0);
+	vec3 dry = col * mix(1.0, ao, 0.35);
+	ALBEDO = dry * sunk_direct;
 	ROUGHNESS = clamp(r + (small - 0.5) * 0.12, 0.05, 1.0);
-	METALLIC = metal;
-	SPECULAR = 0.45;
+	METALLIC = metal * smoothstep(-0.6, 0.0, wp.y);
+	SPECULAR = 0.45 * smoothstep(-0.6, 0.0, wp.y);
 	if (plates > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, bump.z, 0.0)).xyz);
 
 	// Light from the sky all round, and from the sea below.
@@ -109,13 +120,14 @@ void fragment() {
 	vec3 mirror = (rr.y > 0.0 ? sky_light(rr, 1.0 + ROUGHNESS * 5.0) : sea_deep.rgb * sea_amb.rgb * 3.0 + sky_light(vec3(rr.x, 0.15, rr.z), 5.0) * 0.12);
 	mirror *= smoothstep(-0.25, 0.05, wp.y); // no shine under water
 	vec3 f0 = mix(vec3(fr), ALBEDO, metal);
-	EMISSION = paint * glow + (ALBEDO * (1.0 - metal) * amb + mirror * f0) * ao;
+	EMISSION = paint * glow + (dry * (1.0 - metal * 0.7) * amb * sunk + mirror * f0) * ao;
 	if (dissolve > 0.0 && dissolve > small) discard;
-	if (CAMERA_POSITION_WORLD.y > -0.3) {
+	if (CAMERA_POSITION_WORLD.y > -0.15) {
 		float t = exp(-dist * sea_air.x);
 		FOG = vec4(sky_light(vec3(to.x, abs(to.y) * 0.2 + dist * 0.006, to.z), 3.0), 1.0 - t);
 	} else {
-		vec3 lit = sea_deep.rgb * (sea_sun_col.rgb * max(sea_sun_dir.y, 0.0) + sea_amb.rgb) * exp(min(CAMERA_POSITION_WORLD.y, 0.0) * vec3(0.05, 0.022, 0.018));
-		FOG = vec4(lit, 1.0 - exp(-dist * sea_deep.w));
+		EMISSION *= exp(-dist * WATER_SIDE);
+		ALBEDO *= exp(-dist * WATER_SIDE);
+		FOG = vec4(water_glow(wv, CAMERA_POSITION_WORLD.y + wv.y * 15.0), 1.0 - exp(-dist * sea_deep.w));
 	}
 }

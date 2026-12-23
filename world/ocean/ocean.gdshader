@@ -54,7 +54,7 @@ void vertex() {
 	vec2 sw = ship_wave(xz);
 	ship_foam = sw.y;
 	d.y += sw.x;
-	world = vec3(xz.x + d.x, d.y - earth_drop(xz - eye.xz), xz.y + d.z);
+	world = vec3(xz.x + d.x, d.y - (eye.y < -0.15 ? 0.0 : earth_drop(xz - eye.xz)), xz.y + d.z);
 	VERTEX = world;
 	NORMAL = vec3(0.0, 1.0, 0.0);
 }
@@ -95,7 +95,7 @@ void fragment() {
 	// Rain dimples the surface.
 	var += sea_air.z * 0.006;
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
-	bool below = CAMERA_POSITION_WORLD.y < world.y && !FRONT_FACING;
+	bool below = CAMERA_POSITION_WORLD.y < world.y && (!FRONT_FACING || CAMERA_POSITION_WORLD.y < -4.0);
 	vec3 light_dir = sea_sun_dir.xyz;
 	vec3 down_light = sea_sun_col.rgb * max(light_dir.y, 0.0) + sea_amb.rgb;
 	vec3 deep = sea_deep.rgb * down_light;
@@ -103,14 +103,20 @@ void fragment() {
 	if (below) {
 		// Looking up from under the water: a bright window overhead, dark mirror outside it.
 		vec3 up = -v;
-		vec3 nn = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.75));
+		vec3 nn = normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.8));
 		vec3 refr = refract(up, -nn, 1.333);
-		float through = dot(refr, refr) > 0.0 ? 1.0 - pow(1.0 - clamp(dot(up, nn), 0.0, 1.0), 4.0) : 0.0;
-		vec3 sky = sky_light(refr, 2.0) + sea_sun_col.rgb * pow(max(dot(refr, light_dir), 0.0), 180.0) * 12.0;
-		col = mix(deep * 0.9, sky * vec3(0.55, 0.85, 0.9), through);
-		float f = smoothstep(0.35, 0.8, s0.z + s1.z);
-		col = mix(col, down_light * 0.25, f * 0.7);
-		col = mix(deep * 0.8, col, exp(-dist * sea_deep.w * 0.7));
+		float open = dot(refr, refr) > 0.0 ? 1.0 - pow(1.0 - clamp(dot(refr, nn), 0.0, 1.0), 4.0) : 0.0;
+		vec3 sky = sky_light(refr, 2.5) + sea_sun_col.rgb * pow(max(dot(refr, light_dir), 0.0), 120.0) * 9.0;
+		vec3 mirror = reflect(up, -nn);
+		col = mix(water_glow(mirror, -1.0), sky * vec3(0.42, 0.80, 0.88), open);
+		// Foam seen from beneath glows softly.
+		float cap = clamp((s0.z * 1.15 + s1.z * 0.85) * sea_state.x + ship_foam, 0.0, 1.0);
+		float t = texture(foam_tex, (flat_xz + sea_origin_a.zw) / 11.125).r;
+		col = mix(col, down_light * vec3(0.10, 0.19, 0.20), smoothstep(1.0 - cap, 1.4 - cap, t) * 0.8);
+		// Light has further to come down through dark water, so the ceiling dims with the eye's depth.
+		float rise = max(-CAMERA_POSITION_WORLD.y, 0.0);
+		col *= exp(-rise * WATER_K);
+		col = through_water(col, -to_eye, CAMERA_POSITION_WORLD.y);
 	} else {
 		// At a low angle only the faces turned towards us can be seen.
 		float facing = dot(n, v);

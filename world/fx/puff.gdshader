@@ -74,9 +74,9 @@ void fragment() {
 	float near = length(wpos - CAMERA_POSITION_WORLD);
 	a *= smoothstep(0.5, 4.0, near);
 	if (under_water) {
-		vec3 deep = sea_deep.rgb * (sun * max(sea_sun_dir.y, 0.0) + amb) * exp(min(wpos.y, 0.0) * vec3(0.05, 0.022, 0.018));
-		col = mix(deep * 1.2, deep * 3.0 + tint.rgb * deep * 6.0, 0.6) + vec3(1.0, 0.75, 0.45) * fire * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0);
-		col = mix(deep, col, exp(-near * sea_deep.w));
+		vec3 here = daylight_at(wpos.y);
+		col = here * tint.rgb * (0.10 + 0.25 * clamp(col.g / max(amb.g + sun.g, 0.0001), 0.0, 1.0)) + vec3(1.0, 0.75, 0.45) * fire * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0);
+		col = through_water(col, wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD.y);
 	} else {
 		if (wpos.y < -0.4 && CAMERA_POSITION_WORLD.y > 0.0) a *= 0.0;
 		col = through_air(col, wpos - CAMERA_POSITION_WORLD);

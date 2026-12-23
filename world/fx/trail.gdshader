@@ -28,6 +28,7 @@ void fragment() {
 	vec3 light = sea_amb.rgb + sea_sun_col.rgb * max(sea_sun_dir.y, 0.0);
 	vec3 col = mix(vec3(0.85), vec3(0.42, 0.66, 0.68), bubbles) * light;
 	float d = length(w - CAMERA_POSITION_WORLD);
-	ALBEDO = through_air(col, w - CAMERA_POSITION_WORLD);
+	if (CAMERA_POSITION_WORLD.y < -0.15) ALBEDO = through_water(light * exp(CAMERA_POSITION_WORLD.y * WATER_K) * 0.22, w - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD.y);
+	else ALBEDO = through_air(col, w - CAMERA_POSITION_WORLD);
 	ALPHA = clamp(a, 0.0, 1.0) * mix(0.85, 0.7, bubbles);
 }

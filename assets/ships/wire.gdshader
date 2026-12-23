@@ -17,6 +17,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 light = sea_amb.rgb * 0.8 + sea_sun_col.rgb * 0.4;
-	ALBEDO = through_air(paint * light, wpos - CAMERA_POSITION_WORLD);
+	if (CAMERA_POSITION_WORLD.y < -0.15) ALBEDO = through_water(paint * daylight_at(wpos.y) * 0.6, wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD.y);
+	else ALBEDO = through_air(paint * light, wpos - CAMERA_POSITION_WORLD);
 	ALPHA = cover * 0.95;
 }

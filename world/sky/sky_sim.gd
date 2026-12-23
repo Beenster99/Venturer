@@ -6,6 +6,7 @@ extends Node
 var env := Environment.new()
 var sun_light: DirectionalLight3D
 var haze_col := Color.BLACK
+var eye_depth := 0.0          ## how far below the surface the eye is
 var exposure := 1.0
 ## Everything about the look of the moment. Change values, then call refresh().
 var state := {
@@ -171,7 +172,12 @@ func _light() -> void:
 	lum += haze_v.dot(Vector3(0.2126, 0.7152, 0.0722)) * 0.25
 	var target := minf(0.46 / pow(maxf(lum, 0.0006), 0.80), 34.0)
 	_eye_adapt = target if _eye_adapt < 0.0 else lerpf(_eye_adapt, target, 0.03)
+	# Below the surface the eye opens wider as the light goes, though never enough to lose the gloom.
 	exposure = _eye_adapt
+	if eye_depth > 0.0:
+		exposure *= lerpf(1.0, 4.4, smoothstep(0.0, 3.0, eye_depth)) * exp(minf(eye_depth, 90.0) * 0.022)
+		# On the blackest night the boat still shows as a shape.
+		exposure = maxf(exposure, 0.8 / (maxf(lum, 0.0002) * exp(-0.03 * minf(eye_depth, 90.0))) * smoothstep(0.0, 6.0, eye_depth))
 	env.tonemap_exposure = exposure
 
 	var rs := RenderingServer
