@@ -3,6 +3,10 @@
 The sim is plain GDScript with no nodes, scenes or rendering. The host owns the only `SimWorld`; clients only ever see
 snapshots, scene state and events. Everything that crosses this boundary is a Dictionary, Array, String, bool, int or float.
 
+Nothing is on rails. The sim has no modes, stances or stages, offers no list of choices and never recommends one. Ships go about
+their own business and act only on what they have seen, heard or been told by wireless. A patrol goes on until the crew gives
+`end_patrol` or the boat is lost, so sinking the target does not end it.
+
 ## Host usage
 
 ```gdscript
@@ -78,8 +82,9 @@ cross), `torpedo_run_m`, `torpedo_run_s`, `track_angle_deg`, `quality` 0..1, `hi
 
 `threat`: `level` ("none","possible","hunted","under_attack"), `hearing_asdic`, `charges_in_water`, `summary`.
 
-`decision`: `active`, `contact`, `options` {`attack`,`defend`,`run`,`hide`: {`for`: [text], `against`: [text]}}, `stance` (last
-declared with the `stance` command, or null). Each option also has `outlook` ("good","fair","poor"). The sim never recommends one.
+`evidence`: `facts` [{`id`,`about`,`text`,`value`}]. Plain measurements and nothing else: no choices, scores, for-and-against or advice.
+`about` is a contact id, "boat", "sea" or "enemy". `id` is "identity","bearing","range","speed","age" (contacts); "battery","air","water",
+"noise","tubes" (boat); "layer","light" (sea); "asdic","charges" (enemy, only after we have heard one). `value` is the figure behind the text.
 
 `warnings`: [{`id`, `since_s`, `value`}] active now. Ids are the `code` values in the events table.
 
@@ -90,7 +95,7 @@ then {`result`,`title`,`score`,`reasons`}).
 
 ## Scene state (true, for drawing and spatial sound)
 
-`t`, `boat` {pose, `class_id`, `telegraph`, `speed_kn`, planes, `rudder_deg`, `periscope`, `periscope_height`, `periscope_bearing_deg`, `blowing`,
+`t`, `scenario_id`, `seed`, `boat` {pose, `class_id`, `telegraph`, `speed_kn`, planes, `rudder_deg`, `periscope`, `periscope_height`, `periscope_bearing_deg`, `blowing`,
 `main_vents_open`}, `ships` [{`id`,`ship_id`,`seen`,`x_m`,`y_m`,`depth_m`,`heading_deg`,`speed_kn`,`roll_deg`,`pitch_deg`,`list_deg`,
 `sinking` 0..1,`sunk`,`burning`,`smoke`,`searchlight_deg` or null,`gun_flash_s`}], `torpedoes` [{`id`,`x_m`,`y_m`,`depth_m`,
 `heading_deg`,`wake`}], `charges` [{`id`,`x_m`,`y_m`,`depth_m`}] (negative depth is still in the air), `environment` (as the snapshot, plus the sun), `sun_elevation_deg`, `sun_azimuth_deg`.
@@ -161,7 +166,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `cancel_fire` | | command |
 | `gun` | `man`: bool | gun |
 | `gun_target` | `contact`, `fire`: bool | gun |
-| `stance` | `choice`: "attack","defend","run","hide" (declares the crew's decision; no effect on physics) | command |
+| `end_patrol` | (set course for home; refused with a reason while hunted, with weapons in the water, or with a warship close) | command |
 | `assist` | `job`, `on` | any |
 | `time_vote` | `multiplier` | any |
 | `pause_vote` | `on` | any |
@@ -179,3 +184,21 @@ Additions may arrive without a version change. Renames and removals will not, wi
 
 `type` is "escort" (hunts), "merchant", "warship" (large, protected by escorts) or "submarine". `nationality`, `hunt`, `sensors` and `weapons`
 describe how each one fights. Fields listed under `estimated` are tuned for play or not yet sourced; the handbook should not present them as record.
+
+## Sailors at empty stations
+
+`var hand := SimStandIn.new(world, ["helm", "sensors", "attack", "engineering"])`, then `hand.step()` every tick or second. The host runs
+one for the stations nobody is at. It does routine only: sweeps the hydrophone, marks and solves for the target the crew chose, mends,
+pumps and catches a boat that is sinking out of control. It never picks a target, a course or a depth, and never fires. Tubes are
+reloaded by the sailors whenever `assist.tubes` is on.
+
+## Simulated crews
+
+`SimTestCrew` plays whole patrols to test the rules. Its leanings ("attack", "defend", "run", "hide", "adaptive") are labels for how a
+test crew behaves; nothing in the sim reads them.
+
+```
+godot --headless --script res://sim/crew/run_engagements.gd -- runs=8 only=first_contact policies=attack,hide boat=u_class threads=1
+```
+
+The situations in `sim/tests/situations` exist only for these tests and are not part of the game.

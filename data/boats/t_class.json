@@ -12,7 +12,7 @@
   "draught_m": 4.5,
   "awash_depth_m": 8.8,
   "periscope_depth_m": 12.2,
-  "crew": 48,
+  "crew": 59,
   "test_depth_m": 91,
   "collapse_depth_m": 150,
   "dive_time_s": 60,
@@ -292,7 +292,8 @@
   "repair_teams": 3,
   "sources": [
     "https://en.wikipedia.org/wiki/British_T-class_submarine",
-    "https://www.rnsubmusfriends.org.uk/hezlet/volume1/notes/notes1.htm"
+    "https://www.rnsubmusfriends.org.uk/hezlet/volume1/notes/notes1.htm",
+    "Navypedia, checked by the reference thread"
   ],
   "estimated": [
     "awash_depth_m",

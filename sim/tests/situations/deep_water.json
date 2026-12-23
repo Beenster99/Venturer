@@ -1,0 +1,98 @@
+{
+ "id": "deep_water",
+ "title": "Two alert hunters overhead, deep water, full battery",
+ "brief": "",
+ "date": "1942-09-14",
+ "time": "11:00",
+ "seabed": {
+  "depth_m": 260,
+  "relief_m": 40
+ },
+ "environment": {
+  "latitude": 35.4,
+  "visibility_m": [
+   12000,
+   16000
+  ],
+  "sea_state": [
+   2.5,
+   3.5
+  ],
+  "moon": 0.2,
+  "cloud": [
+   0.3,
+   0.6
+  ],
+  "weather": "fair",
+  "layer_depth_m": [
+   42,
+   55
+  ]
+ },
+ "boat_id": "t_class",
+ "boat": {
+  "heading_deg": [
+   0,
+   360
+  ],
+  "battery": [
+   0.85,
+   0.95
+  ],
+  "depth_m": 30,
+  "telegraph": "slow"
+ },
+ "ships": [
+  {
+   "id": "escort",
+   "ship": "orsa",
+   "bearing_deg": [
+    0,
+    120
+   ],
+   "range_m": [
+    2200,
+    3200
+   ],
+   "aim_off_deg": [
+    -20,
+    20
+   ],
+   "speed_kn": 13,
+   "knows_within_m": [
+    500,
+    900
+   ]
+  },
+  {
+   "id": "escort2",
+   "ship": "orsa",
+   "bearing_deg": [
+    150,
+    300
+   ],
+   "range_m": [
+    2500,
+    3800
+   ],
+   "aim_off_deg": [
+    -20,
+    20
+   ],
+   "speed_kn": 13,
+   "knows_within_m": [
+    500,
+    900
+   ]
+  }
+ ],
+ "stakes": {
+  "target": "target",
+  "target_points": 38,
+  "escort_points": 8,
+  "delay_cost_per_h": 5,
+  "torpedo_cost": 0.7,
+  "items": [],
+  "time_limit_s": 6600
+ }
+}

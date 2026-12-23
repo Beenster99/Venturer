@@ -55,6 +55,8 @@ var air := 1.0
 var hull := 1.0
 var stress := 0.0
 var creak_t := 0.0
+var flood_t := 0.0           ## tonnes of water inside, weighed once a second
+var flood_moment := 0.0
 var compartments := {}      ## id -> {water, leak, pump, teams, hand}
 var equipment := {}         ## id -> {condition, teams, hand}
 var noise_db := 100.0
@@ -114,10 +116,17 @@ func surfaced() -> bool:
 
 
 func water_t() -> float:
-	var total := 0.0
-	for c in compartments.values():
-		total += c.water
-	return total
+	return flood_t
+
+
+func _weigh_water() -> void:
+	flood_t = 0.0
+	flood_moment = 0.0
+	for id in compartments:
+		var water: float = compartments[id].water
+		flood_t += water
+		flood_moment += water * _layout[id].arm
+	flood_moment /= _spec.ballast.main_t * 0.12
 
 
 ## Crew performance falls as the air goes foul.
@@ -235,10 +244,6 @@ func _vertical(w: SimWorld, dt: float) -> void:
 		_work_planes(way)
 	fore_planes = move_toward(fore_planes, fore_order, 5.0 * dt * clampf(condition("fore_planes"), 0.1, 1.0))
 	after_planes = move_toward(after_planes, after_order, 5.0 * dt * clampf(condition("after_planes"), 0.1, 1.0))
-	var flood_moment := 0.0
-	for id in compartments:
-		flood_moment += compartments[id].water * _layout[id].arm
-	flood_moment /= _spec.ballast.main_t * 0.12
 	var pitch_wanted := grip * (fore_planes * 0.22 + after_planes * 0.33) * signf(way) - (trim_moment + flood_moment) * 9.0 * (1.0 - 0.5 * grip)
 	if not under:
 		pitch_wanted = clampf(pitch_wanted, -4.0, 4.0) + sin(w.clock.time_s() * 0.6) * w.environment.sea_state * 0.35
@@ -316,8 +321,8 @@ func _flooding(w: SimWorld) -> void:
 			battery = maxf(0.0, battery - 0.000004)
 			if c.water <= 0.0:
 				c.pump = false
-	var flooded := water_t()
-	if flooded > _spec.ballast.main_t * 0.8:
+	_weigh_water()
+	if flood_t > _spec.ballast.main_t * 0.8:
 		_lose(w, "She was flooded beyond saving.")
 
 
@@ -326,8 +331,8 @@ func _pressure(w: SimWorld) -> void:
 	var crush: float = safe + (_spec.collapse_depth_m - safe) * (0.35 + 0.65 * hull)
 	stress = clampf(depth / safe, 0.0, 1.0) * 0.5 if depth <= safe else 0.5 + 0.5 * (depth - safe) / (crush - safe)
 	creak_t -= 1.0
-	if depth > safe * 0.85 and creak_t <= 0.0:
-		creak_t = w.rng.randf_range(12.0, 40.0) * (1.3 - minf(stress, 1.0))
+	if depth > safe * 0.92 and creak_t <= 0.0:
+		creak_t = w.rng.randf_range(25.0, 110.0) * (1.3 - minf(stress, 1.0))
 		w.raise("hull_creak", "info", "The hull groans under the pressure.", {"strength": clampf(stress, 0.0, 1.0)})
 	if depth > safe:
 		var danger := (depth - safe) / (crush - safe)
@@ -446,12 +451,9 @@ func equipment_name(id: String) -> String:
 func blast(w: SimWorld, distance: float, lethal: float, where: float) -> float:
 	var force := pow(lethal / maxf(distance, lethal), 2.1)
 	var shock := clampf(pow(lethal * 2.2 / maxf(distance, 1.0), 1.25), 0.0, 1.0)
-	if force >= 1.0:
-		hull = 0.0
-		_lose(w, "A depth charge burst against the hull.")
-		return 1.0
 	if force > 0.015:
-		_strike(w, force * w.rng.randf_range(0.35, 0.7), where, shock)
+		# Even the closest charge leaves a sound boat a chance, though never two.
+		_strike(w, minf(force, 0.95) * w.rng.randf_range(0.4, 0.8), where, shock)
 	return shock
 
 

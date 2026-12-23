@@ -1,0 +1,94 @@
+{
+ "id": "cornered",
+ "title": "Held down by one hunter with an empty battery",
+ "brief": "",
+ "date": "1942-09-14",
+ "time": "11:00",
+ "seabed": {
+  "depth_m": 62,
+  "relief_m": 10
+ },
+ "environment": {
+  "latitude": 35.4,
+  "visibility_m": [
+   12000,
+   16000
+  ],
+  "sea_state": [
+   1.5,
+   2.5
+  ],
+  "moon": 0.2,
+  "cloud": [
+   0.3,
+   0.6
+  ],
+  "weather": "fair",
+  "layer_depth_m": null
+ },
+ "boat_id": "t_class",
+ "boat": {
+  "heading_deg": [
+   0,
+   360
+  ],
+  "battery": [
+   0.1,
+   0.16
+  ],
+  "air": [
+   0.03,
+   0.045
+  ],
+  "depth_m": 35,
+  "telegraph": "silent"
+ },
+ "ships": [
+  {
+   "id": "escort",
+   "ship": "orsa",
+   "bearing_deg": [
+    0,
+    360
+   ],
+   "range_m": [
+    2200,
+    3200
+   ],
+   "aim_off_deg": [
+    -15,
+    15
+   ],
+   "speed_kn": 12,
+   "knows_within_m": [
+    250,
+    450
+   ],
+   "patience": 3.0
+  },
+  {
+   "id": "second",
+   "ship": "orsa",
+   "bearing_deg": [
+    0,
+    360
+   ],
+   "range_m": [
+    15000,
+    20000
+   ],
+   "beat_m": 10000,
+   "speed_kn": 13,
+   "patience": 3.0
+  }
+ ],
+ "stakes": {
+  "target": "target",
+  "target_points": 38,
+  "escort_points": 25,
+  "delay_cost_per_h": 5,
+  "torpedo_cost": 0.7,
+  "items": [],
+  "time_limit_s": 7000
+ }
+}

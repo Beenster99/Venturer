@@ -1,0 +1,97 @@
+{
+ "id": "head_start",
+ "title": "A sweep coming at dusk with a tired boat",
+ "brief": "",
+ "date": "1942-09-14",
+ "time": "19:10",
+ "seabed": {
+  "depth_m": 75,
+  "relief_m": 12
+ },
+ "environment": {
+  "latitude": 35.4,
+  "visibility_m": [
+   12000,
+   16000
+  ],
+  "sea_state": [
+   2.5,
+   3.5
+  ],
+  "moon": 0.05,
+  "cloud": [
+   0.6,
+   0.9
+  ],
+  "weather": "fair",
+  "layer_depth_m": null
+ },
+ "boat_id": "t_class",
+ "boat": {
+  "heading_deg": [
+   0,
+   360
+  ],
+  "battery": [
+   0.22,
+   0.32
+  ],
+  "air": 0.5,
+  "telegraph": "slow"
+ },
+ "ships": [
+  {
+   "id": "escort",
+   "ship": "orsa",
+   "bearing_deg": [
+    -12,
+    -2
+   ],
+   "range_m": [
+    8500,
+    10000
+   ],
+   "aim_off_deg": [
+    -6,
+    6
+   ],
+   "speed_kn": 10,
+   "knows_within_m": [
+    1100,
+    1700
+   ],
+   "patience": 1.6
+  },
+  {
+   "id": "escort2",
+   "ship": "orsa",
+   "bearing_deg": [
+    4,
+    14
+   ],
+   "range_m": [
+    8500,
+    10000
+   ],
+   "aim_off_deg": [
+    -6,
+    6
+   ],
+   "speed_kn": 10,
+   "knows_within_m": [
+    1100,
+    1700
+   ],
+   "patience": 1.6
+  }
+ ],
+ "stakes": {
+  "target": "target",
+  "target_points": 38,
+  "escort_points": 14,
+  "delay_cost_per_h": 12,
+  "torpedo_cost": 0.7,
+  "items": [],
+  "time_limit_s": 6600
+ }
+}

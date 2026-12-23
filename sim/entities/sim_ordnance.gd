@@ -44,12 +44,15 @@ func step(w: SimWorld, dt: float) -> void:
 
 func step_second(w: SimWorld) -> void:
 	for t in torpedoes:
-		if w.environment.daylight < 0.25:
-			continue
 		for s: SimShip in w.ships:
 			if not s.sunk and not s.id in t.seen_by:
 				var gap := Vector2(s.x - t.x, s.y - t.y).length()
-				if gap < 800.0 and w.rng.randf() < 0.05 * s.spec().sensors.lookout * w.environment.daylight * (1.0 - w.environment.sea_state * 0.12):
+				var chance: float = 0.0
+				if gap < 800.0:
+					chance = (0.14 if s.is_escort() else 0.05) * s.spec().sensors.lookout * w.environment.daylight * (1.0 - w.environment.sea_state * 0.12)
+				if s.is_escort() and gap < 1500.0 and s.speed < 15.0:
+					chance += 0.06  # torpedoes are loud, for a ship that is listening
+				if chance > 0.0 and w.rng.randf() < chance:
 					t.seen_by.append(s.id)
 					s.dodge_torpedo(w, t)
 	for r in watched:
@@ -89,7 +92,7 @@ func _hit(w: SimWorld, t: Dictionary, s: SimShip, kind: Dictionary) -> void:
 	var distance := w.distance_to(s)
 	w.raise("torpedo_hit", "notice", "Torpedo hit!", {"torpedo": t.id, "range_m": distance, "bearing_deg": w.bearing_to(s)})
 	reverb_until = maxf(reverb_until, w.clock.time_s() + 12.0)
-	s.hurt(w, w.rng.randf_range(0.5, 1.35) * kind.warhead_kg / 365.0 * pow(6500.0 / s.spec().displacement_t, 0.35), "torpedo")
+	s.hurt(w, w.rng.randf_range(0.6, 1.5) * kind.warhead_kg / 365.0 * pow(6500.0 / s.spec().displacement_t, 0.35), "torpedo")
 	w.alarm_everyone(t.from_x, t.from_y, lerpf(900.0, 450.0, w.environment.daylight), 15000.0)
 
 

@@ -1,9 +1,9 @@
 {
   "id": "first_contact",
-  "title": "First contact",
-  "brief": "A German supply ship is running tanks to Tripoli with one Italian escort. Find her, decide what to do, and bring the boat home.",
+  "title": "Off Tripoli",
+  "brief": "German supply ships have been running tanks to Tripoli through this water. Patrol the area, do what damage you can, and bring the boat home.",
   "date": "1942-09-14",
-  "time": "16:40",
+  "time": "13:30",
   "seabed": {
     "depth_m": 210,
     "relief_m": 55,
@@ -54,21 +54,24 @@
       "id": "target",
       "ship": "ankara",
       "bearing_deg": [
-        -35,
-        35
+        300,
+        390
       ],
-      "relative": true,
       "range_m": [
-        8800,
-        10500
+        13000,
+        18000
       ],
-      "aim_off_deg": [
-        -14,
-        14
+      "pass_m": [
+        -2600,
+        2600
+      ],
+      "bend_deg": [
+        -25,
+        25
       ],
       "speed_kn": [
-        10,
-        11.5
+        11,
+        13
       ]
     },
     {
@@ -83,51 +86,48 @@
         1100,
         1500
       ],
-      "speed_kn": 12,
+      "speed_kn": 13,
       "ward": "target"
-    }
-  ],
-  "arrivals": [
+    },
     {
-      "at_s": [
-        5400,
-        7200
+      "id": "patrol",
+      "ship": "orsa",
+      "bearing_deg": [
+        100,
+        260
       ],
-      "after_alarm": true,
-      "ship": {
-        "id": "second_escort",
-        "ship": "orsa",
-        "bearing_deg": [
-          0,
-          360
-        ],
-        "range_m": [
-          9000,
-          11000
-        ],
-        "aim_off_deg": [
-          -5,
-          5
-        ],
-        "speed_kn": 20,
-        "knows_within_m": 2500
-      }
+      "range_m": [
+        17000,
+        26000
+      ],
+      "course_deg": [
+        0,
+        360
+      ],
+      "beat_m": [
+        14000,
+        24000
+      ],
+      "speed_kn": [
+        12,
+        14
+      ]
     }
   ],
   "stakes": {
     "target": "target",
-    "target_points": 38,
+    "target_points": 45,
     "escort_points": 12,
     "delay_cost_per_h": 5,
     "torpedo_cost": 0.7,
     "items": [
       {
         "id": "sink",
-        "text": "Sink the supply ship if the chance is good enough"
+        "text": "Sink supply ships bound for Tripoli"
       },
       {
         "id": "home",
-        "text": "Break contact and keep the boat"
+        "text": "Bring the boat home"
       }
     ]
   }
