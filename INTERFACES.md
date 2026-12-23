@@ -114,3 +114,12 @@ German forces are the main opponents, with Italian escorts beside them in the Me
 - **Stage 5:** Norway and the Mediterranean, with German escorts, aircraft and large warships.
 
 The T-class boat is modelled on HMS Tribune under a fictional name.
+
+## Stage 2: the whole T-class (agreed frame, refine through the owner named)
+
+- `assets/boats/t_class/interior.tscn` (boat-art) puts every compartment together in one frame: origin unchanged, bow −Z. Each compartment is its own scene: `tube_space`, `stowage` (torpedo stowage and mess), `messes`, `wardroom`, `control_room`, `conning_tower`, `bridge`, `engine_room`, `motor_room`, `after_ends`. Deliver them one at a time; a compartment not finished is behind a shut door, never a blockout.
+- Doors are nodes named `Door_<from>_<to>` that a player can walk through, open and shut. Only the player's own compartment and those seen through open doors are drawn; each has its own baked light. Budget: under 4 million triangles a frame, shadows included.
+- Controls follow the same `use_` naming and `sim/INTERFACE.md` commands as the control room. New ones: reload gear and tube doors (stowage and tube space), diesels and clutches (engine room), motors and switchboard (motor room), hand steering and after planes (after ends), leaks and valves to mend (every compartment).
+- Flooding, fire, smoke, light and power are per compartment in the snapshot, under these same names.
+- Work must be shareable: two players can always run the boat, with sailors on routine jobs. Nothing requires three people at once.
+- The rule at the top still governs: jobs come from the state of the boat, never from a script.
