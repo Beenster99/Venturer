@@ -93,9 +93,9 @@ func _process(delta: float) -> void:
 
 func _fit() -> void:
 	var window := get_viewport().get_visible_rect().size
-	var side := window.y * 0.86
+	var side := window.y * 0.75  # clear of the clock above and the reports below
 	_picture.size = Vector2(side, side)
-	_picture.position = Vector2((window.x - side) * 0.5, window.y * 0.09)
+	_picture.position = Vector2((window.x - side) * 0.5, window.y * 0.172)
 	if sea_view != null:
 		var pixels := int(side * get_tree().root.get_final_transform().get_scale().y)
 		sea_view.size = Vector2i(pixels, pixels)
@@ -127,7 +127,7 @@ func _draw_scale() -> void:
 	var top := centre + Vector2(0, -inner)
 	_scale.draw_colored_polygon(PackedVector2Array([top + Vector2(0, 1), top + Vector2(-7, 13), top + Vector2(7, 13)]), Color(0.85, 0.3, 0.16))
 	var state: Dictionary = Net.snapshot.get("periscope", {})
-	var side := centre + Vector2(inner * 0.80, inner * 0.80)
+	var side := centre + Vector2(inner * 1.16, 0.0)
 	var relative := wrapf(bearing - float(Net.snapshot.get("boat", {}).get("heading_deg", 0.0)), -180.0, 180.0)
 	for line: Array in [["%03d°" % (roundi(bearing) % 360), 1.7, 0.0],
 			["%s %03d" % ["Green" if relative >= 0.0 else "Red", absi(roundi(relative))], 1.0, 1.5],
