@@ -34,10 +34,6 @@ func _walk_everywhere() -> void:
 
 
 func _face(control: BoatControl) -> void:
-	if control.id.contains("_train") or control.id.contains("_mark"):
-		if control.id.begins_with("periscope"):  # it has to be up to be used
-			Net.send_command("periscope", {"raise": "attack" if control.id.ends_with("_attack") else "search"})
-			await _wait(8.0)
 	var to: Vector3 = (control.part.find_children("*", "CollisionShape3D", true, false)[0] as Node3D).global_position
 	var spots := cells.keys().filter(func(c: Vector2i) -> bool:
 		return Vector3(c.x * CELL, 1.4, c.y * CELL).distance_to(to) < LocalPlayer.REACH)
@@ -47,9 +43,6 @@ func _face(control: BoatControl) -> void:
 		await _look_from(Vector3(spots[i].x * CELL, 0.02, spots[i].y * CELL), to)
 		if player.focused == control:
 			return
-		if OS.has_environment("WHY") and i < 15:
-			var hit := player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(player.camera.global_position, to, 1))
-			print(control.id, " at ", to, " from ", player.global_position, " got ", player.focused.id if player.focused else "-", " wall ", [hit.collider.name, hit.collider.get_parent().name, hit.position] if hit else [])
 
 
 func _look_from(at: Vector3, to: Vector3) -> void:
@@ -69,6 +62,11 @@ func _open() -> void:
 	_walk_everywhere()
 
 
+## The eyepieces are out of reach while they are lowered; test_periscope tries them.
+func _skips(id: String) -> bool:
+	return id.begins_with("periscope_train") or id.begins_with("periscope_mark")
+
+
 func test_walking() -> String:
 	await _open()
 	var floor_m2 := cells.size() * CELL * CELL
@@ -81,6 +79,28 @@ func test_walking() -> String:
 	if floor_m2 < 3.0:
 		return "only %.1f square metres to walk on" % floor_m2
 	return "" if missing.is_empty() else "cannot walk to " + ", ".join(missing)
+
+
+## Both periscopes, raised in turn, with the boat still at periscope depth.
+func test_periscope() -> String:
+	await _open()
+	var problems := []
+	for which in ["search", "attack"]:
+		Net.send_command("periscope", {"raise": "none"})
+		await _wait(5.0)
+		Net.send_command("periscope", {"raise": which})
+		await _wait(6.0)
+		var end := "_attack" if which == "attack" else ""
+		for id: String in ["periscope_mark" + end, "periscope_train" + end]:
+			await _face(stations.controls[id])
+			if player.focused != stations.controls[id]:
+				problems.append("%s cannot be pointed at (got %s)" % [id, player.focused.id if player.focused else "nothing"])
+		player._use()
+		if player.mode != LocalPlayer.Mode.PERISCOPE:
+			problems.append("the %s periscope did not open" % which)
+		player.leave_station()
+	await _close()
+	return ", ".join(problems)
 
 
 func test_poses() -> String:

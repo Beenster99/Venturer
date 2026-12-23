@@ -39,6 +39,10 @@ func _refused(command: String, reason: String) -> void:
 	refusals.append([command, reason])
 
 
+func _skips(_id: String) -> bool:
+	return false
+
+
 func _close() -> void:
 	Net.command_refused.disconnect(_refused)
 	patrol.queue_free()
@@ -67,6 +71,8 @@ func test_every_control() -> String:
 	var problems := []
 	for id: String in stations.controls:
 		var control: BoatControl = stations.controls[id]
+		if _skips(id):
+			continue
 		await _face(control)
 		if player.focused != control:
 			problems.append("%s cannot be pointed at (got %s)" % [id, player.focused.id if player.focused else "nothing"])
