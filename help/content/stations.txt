@@ -115,7 +115,19 @@ The chart always knows where you are. The navigator sees to that.
 - **A small patch** is a ship whose range you know. She is somewhere inside it. The better your readings, the smaller it gets.
 - **The dashed line ahead of you** is where you will be in ten minutes.
 
-Point anywhere to see the course and distance to it, how long it takes at this speed, and how much battery it uses. Choose the point to steer for it.
+# Laying a route
+
+Click on the sea to lay a point, and again to add the next. Drag a point to move it, and right-click to remove it. With a controller, move the cross, add with {key:interact} and remove with {key:decline}. Everyone in the crew sees the same route and can change it at any time.
+
+Choose a speed, and whether you travel dived or surfaced. For each leg the chart then works out:
+
+- the course and the distance
+- when you would arrive
+- the battery it takes when dived, or the fuel when surfaced
+
+Below that is what would be left at the end, and the least water you would cross. The sums are for the speed you chose there. They do not change the engines or the depth.
+
+**Follow this route** has the helmsman steer from point to point. Any helm order takes the wheel back, and the route stays on the chart.
 
 # Planning an approach
 
