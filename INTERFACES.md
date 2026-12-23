@@ -2,6 +2,16 @@
 
 The lead merges everything into `main` at https://github.com/Beenster99/Venturer, which is the source control for the whole game. If something here blocks you, message the lead thread with the change you want.
 
+## The rule above all others: nothing is on rails
+
+The person's core design rule. Players make freeform decisions by weighing the information they have, and change strategy whenever they like: shadow a ship to learn more, find the risk too high, slip away.
+
+- The game never presents "attack, defend, run, hide" as options, tiles, votes or a declared stance, and no rule reads one. What the crew does with the boat is the decision.
+- The situation summary gives facts and uncertainties only. It never advises or offers something to press.
+- No scenario forces a sequence, spawns something because the player did a step, or ends because one path was finished. Ships follow their own business and react to what they could really sense.
+- A patrol ends when the boat is lost or the crew chooses to finish it. Letting a target go is a legitimate result.
+- AI crew carry out their jobs from orders and the state of the boat, never from a declared strategy.
+
 ## Start
 
 ```
