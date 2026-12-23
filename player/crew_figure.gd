@@ -5,6 +5,7 @@ extends Node3D
 
 const DELAY_S := 0.13
 const WALK_SPEED := 1.25
+const TO_DOOR := 1.7
 
 enum { STAYING, GOING, AWAY, COMING }
 
@@ -149,8 +150,9 @@ func relieve(relieved: bool, at_once := false) -> void:
 		body.stance = _stance
 		return
 	visible = true
-	var turn_in := Vector3(_aisle, _place.origin.y, _place.origin.z)
-	var turn_out := Vector3(_aisle, _door.y, _door.z)
+	# Along the clear way down the boat, then square to the door.
+	var turn_out := Vector3(_door.x, _door.y, _door.z - TO_DOOR)
+	var turn_in := Vector3(_aisle, _place.origin.y, _place.origin.z) if _place.origin.z < turn_out.z - 0.4 else turn_out
 	if relieved:
 		_path = [turn_in, turn_out, _door]
 		_doing = GOING

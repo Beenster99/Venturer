@@ -174,7 +174,9 @@ def officers_cap(body, rig):
 def trim_hair(hair, above):
     """Hair that would poke through the cap."""
     bm = bmesh.new(); bm.from_mesh(hair.data)
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if (hair.matrix_world @ v.co).z > above + .012], context="VERTS")
+    into = hair.matrix_world.inverted()
+    up = (into.to_3x3() @ Vector((0, 0, 1))).normalized()
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=into @ Vector((0, 0, above + .012)), plane_no=up, clear_outer=True)
     bm.to_mesh(hair.data); bm.free()
 
 
