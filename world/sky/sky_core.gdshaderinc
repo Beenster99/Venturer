@@ -106,8 +106,10 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	// Gatherings and gaps at two sizes, and bases that are not all at one height.
 	float base = CLOUD_BASE + (middle - 0.5) * 420.0 * kind;
 	float h = clamp((p.y - base) / (top * (0.80 + 0.4 * middle) - base), 0.0, 1.0);
-	float local = clamp(cover + ((wide - 0.5) * 0.75 + (middle - 0.5) * 0.65 * kind) * (1.0 - abs(cover * 2.0 - 1.0) * 0.6), 0.0, 1.0);
+	float local = clamp(cover + ((wide - 0.5) * 0.75 + (middle - 0.5) * 0.65 * kind) * (1.0 - abs(cover * 2.0 - 1.0) * 0.6) * (1.0 - 0.8 * smoothstep(0.75, 0.95, cover)), 0.0, 1.0);
 	float s = textureLod(shape, vec3(p.xz / mix(7800.0, 5200.0, kind), p.y / 2600.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
+	// A sky that is meant to be closed has no holes in it.
+	s = max(s, 0.62 * smoothstep(0.78, 0.96, cover));
 	float profile_heap = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.25, 1.0, h));
 	float profile_flat = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
 	float profile = mix(profile_flat, profile_heap, kind);

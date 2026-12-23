@@ -30,7 +30,8 @@ var _have_scene := false
 var _boat: BoatView
 var _boat_tried := ""
 var _lightning_wait := 8.0
-var _rain: GPUParticles3D
+var _rain: MultiMeshInstance3D
+var _fallen := 0.0
 var bed := SeaBed.new()
 var deep := DeepWater.new()
 var _bed_for := ""
@@ -55,6 +56,15 @@ func _ready() -> void:
 	camera.far = 60000.0
 	camera.current = true
 	_apply_sea({})
+	var settings := get_node_or_null("/root/Settings")
+	if settings:
+		_on_setting("accessibility/reduce_flashes", settings.call("get_value", "accessibility/reduce_flashes"))
+		settings.connect("changed", _on_setting)
+
+
+func _on_setting(key: String, value: Variant) -> void:
+	if key == "accessibility/reduce_flashes":
+		fx.calm = value == true
 
 
 static func _setting(key: String, fallback: String) -> String:
@@ -213,6 +223,7 @@ func _apply_weather(scene: Dictionary) -> void:
 		wet = maxf(wet, 0.5)
 	if weather.contains("heavy") or weather.contains("thunder"):
 		wet = 1.0
+	s.cloud = maxf(s.cloud, 0.96 * smoothstep(0.0, 0.5, wet))
 	s.rain = move_toward(s.rain, wet, 0.02) if _have_scene else wet
 	var cover: float = s.cloud
 	s.cloud_kind = lerpf(1.0, 0.15, smoothstep(0.55, 0.95, cover))
@@ -389,10 +400,12 @@ func _process(delta: float) -> void:
 			(id as FoamTrail).step(delta, _origin_x, _origin_z)
 	hulls.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.pos.length_squared() < b.pos.length_squared())
 	ocean.set_ships(hulls)
-	_rainfall()
+	_rainfall(delta)
 
 
 func _move_camera() -> void:
+	if _view == &"free":
+		return      # someone else holds the camera, as in the harbour
 	if _view == &"outside":
 		var yaw := deg_to_rad(_outside.yaw) + _heading
 		var pitch := deg_to_rad(_outside.pitch)
@@ -415,40 +428,38 @@ func _lightning(delta: float) -> void:
 	if sky.state.rain > 0.8:
 		_lightning_wait -= delta
 		if _lightning_wait < 0.0:
-			sky.state.lightning = randf_range(0.5, 1.3)
+			sky.state.lightning = randf_range(0.5, 1.3) * (0.15 if fx.calm else 1.0)
 			_lightning_wait = 0.12 if randf() < 0.4 else randf_range(7.0, 26.0)
 
 
-func _rainfall() -> void:
+func _rainfall(delta: float) -> void:
 	var wet: float = sky.state.rain
 	if wet < 0.02 or camera.position.y < 0.0:
 		if _rain:
-			_rain.emitting = false
+			_rain.visible = false
 		return
 	if _rain == null:
-		_rain = GPUParticles3D.new()
-		_rain.amount = 2600
-		_rain.lifetime = 0.9
-		_rain.local_coords = false
-		_rain.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120))
-		var m := ParticleProcessMaterial.new()
-		m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-		m.emission_box_extents = Vector3(26, 1, 26)
-		m.spread = 2.0
-		m.gravity = Vector3.ZERO
-		m.initial_velocity_min = 17.0
-		m.initial_velocity_max = 21.0
-		_rain.process_material = m
-		var q := QuadMesh.new()
-		q.size = Vector2(0.012, 0.75)
-		_rain.draw_pass_1 = q
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = QuadMesh.new()
+		mm.instance_count = 7000
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 8
+		for i in mm.instance_count:
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(rng.randf(), rng.randf(), rng.randf())))
+			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0))
+		_rain = MultiMeshInstance3D.new()
+		_rain.multimesh = mm
 		var mat := ShaderMaterial.new()
 		mat.shader = load("res://world/fx/rain.gdshader")
 		_rain.material_override = mat
+		_rain.custom_aabb = AABB(Vector3.ONE * -50000, Vector3.ONE * 100000)
 		_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_rain)
-	_rain.emitting = true
-	_rain.amount_ratio = clampf(wet, 0.1, 1.0)
-	var fwd := -camera.global_basis.z
-	_rain.position = camera.position + Vector3(fwd.x, 0, fwd.z) * 14.0 + Vector3(0, 11, 0)
-	(_rain.process_material as ParticleProcessMaterial).direction = (Vector3(0, -18, 0) + fx.wind * 0.6).normalized()
+	_rain.visible = true
+	_fallen = fposmod(_fallen + delta * 9.0, 14.0)
+	var m := _rain.material_override as ShaderMaterial
+	m.set_shader_parameter("fall", _fallen)
+	m.set_shader_parameter("share", clampf(wet, 0.1, 1.0))
+	m.set_shader_parameter("drift", Vector3(fposmod(_origin_x, 20.0), 0, fposmod(_origin_z, 20.0)))

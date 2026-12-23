@@ -31,10 +31,16 @@ vec3 sky_light(vec3 dir, float lod) {
 	return textureLod(sea_pano, uv, lod).rgb;
 }
 
+// How much of a thing shows through the haze. A shape stays a shape until close to the limit of sight.
+float air_clear(float d) {
+	float far = d * sea_air.x;
+	return exp(-0.10 * far - 0.26 * far * far);
+}
+
 // Air between the eye and a point: the far view melts into the sky right behind it.
 vec3 through_air(vec3 col, vec3 from_eye) {
 	float d = length(from_eye);
-	float t = exp(-d * sea_air.x);
+	float t = air_clear(d);
 	vec3 back = sky_light(vec3(from_eye.x, abs(from_eye.y) * 0.2 + d * 0.006, from_eye.z), 3.0);
 	return mix(back, col, t);
 }

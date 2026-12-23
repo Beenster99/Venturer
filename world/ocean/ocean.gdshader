@@ -18,6 +18,9 @@ uniform sampler2D kelvin : filter_linear_mipmap, repeat_disable, hint_default_bl
 // Rings of disturbed water: x, z, radius, strength
 uniform vec4 boils[12];
 uniform int boil_count = 0;
+// Lamps on shore, for the streaks they lay on the water: place, brightness
+uniform vec4 lamps[6];
+uniform int lamp_count = 0;
 
 varying vec3 world;
 varying vec2 flat_xz;
@@ -182,6 +185,13 @@ void fragment() {
 		float shade = 1.0 / (1.0 + sig * 2.0 / max(light_dir.y, 0.05) * 0.25);
 		vec3 glitter = sea_sun_col.rgb * 3.14159 * f_h * lobe * shade / (4.0 * max(c, 0.12)) * step(0.0, light_dir.y);
 		glitter = min(glitter, vec3(60.0) * max(sea_sun_col.rgb, vec3(0.0)));
+		for (int i = 0; i < lamp_count; i++) {
+			vec3 to_lamp = lamps[i].xyz - world;
+			float far = length(to_lamp);
+			vec3 lh = normalize(v + to_lamp / far);
+			float lf = 0.02 + 0.98 * pow(1.0 - max(dot(v, lh), 0.0), 5.0);
+			glitter += vec3(1.0, 0.66, 0.34) * lamps[i].w * lf * beckmann(lh, n, max(var, 0.0012)) / (4.0 * max(c, 0.12) * (1.0 + far * far));
+		}
 		col = mix(body, refl, fr) + glitter;
 
 		// Whitecaps, streaks blown downwind, and churned water round ships and explosions.

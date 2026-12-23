@@ -123,7 +123,7 @@ void fragment() {
 	EMISSION = paint * glow + (dry * (1.0 - metal * 0.7) * amb * sunk + mirror * f0) * ao;
 	if (dissolve > 0.0 && dissolve > small) discard;
 	if (CAMERA_POSITION_WORLD.y > -0.15) {
-		float t = exp(-dist * sea_air.x);
+		float t = air_clear(dist);
 		FOG = vec4(sky_light(vec3(to.x, abs(to.y) * 0.2 + dist * 0.006, to.z), 3.0), 1.0 - t);
 	} else {
 		EMISSION *= exp(-dist * WATER_SIDE);
