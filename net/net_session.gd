@@ -23,6 +23,8 @@ signal patrol_starting(session: Dictionary)  ## On every machine: load now.
 signal patrol_ready                          ## This machine may show the patrol.
 signal desk_changed(key: String, value: Variant)  ## A small crew-wide setting that the simulation doesn't track.
 signal pose_received(peer_id: int, pose: PackedByteArray)
+signal join_requested(id: int, player_name: String)  ## The host has asked to approve newcomers. Reply with answer_join.
+signal join_request_ended(id: int)           ## Answered, given up or timed out.
 signal voice_received(peer_id: int, sequence: int, packet: PackedByteArray)
 
 const PROTOCOL := 1
@@ -39,6 +41,13 @@ const STATE_INTERVAL := 0.2
 const HISTORY := 40
 const REJOIN_LIMIT_S := 240.0
 const LOAD_LIMIT_S := 120.0
+const AUTH_LIMIT_S := 10.0
+const ASK_LIMIT_S := 60.0
+const GIVE_BACK_S := 30.0      ## with full help from the crew, a job left alone this long goes back to the sailors
+const JOB_ORDERS := {
+	"rudder": "helm", "helm": "helm", "planes": "depth", "depth": "depth", "trim_pump": "trim", "hydrophone_train": "hydrophone",
+	"hydrophone_sweep": "hydrophone", "periscope": "periscope", "periscope_train": "periscope", "periscope_zoom": "periscope",
+	"observe": "periscope", "tube_load": "tubes", "tube_ready": "tubes", "bilge_pump": "repair"}
 const CH_STATE := 1
 const CH_POSE := 2
 const CH_VOICE := 3
@@ -90,6 +99,10 @@ var _history := {}
 var _acked := {}
 var _acked_at := {}
 var _budget := {}
+var _asking := {}          # newcomers waiting for the host's yes
+var _allowed := {}         # player ids the host has said yes to
+var _worked_at := {}       # job -> when a player last worked it
+var _give_back_timer := 0.0
 var _punches: Array[Dictionary] = []
 var _punch_timer := 0.0
 var _keepalive := 0.0
@@ -122,7 +135,8 @@ func _ready() -> void:
 	api.server_relay = false
 	api.allow_object_decoding = false
 	api.auth_callback = _on_auth
-	api.auth_timeout = 10.0
+	api.auth_timeout = AUTH_LIMIT_S
+	api.peer_authentication_failed.connect(_stop_asking)
 	api.peer_authenticating.connect(_on_peer_authenticating)
 	api.peer_connected.connect(_on_peer_connected)
 	api.peer_disconnected.connect(_on_peer_disconnected)
@@ -178,7 +192,7 @@ func host_session(options: Dictionary = {}) -> Error:
 	_hosting = true
 	_reset_session()
 	_options = {"boat_id": "t_class", "scenario_id": "first_contact", "difficulty": "normal", "aids": {},
-		"max_rate": 60, "join_policy": "code"}
+		"max_rate": 60}
 	_options.merge(options, true)
 	_solo = _options.get("solo", false)
 	_options.erase("solo")
@@ -603,9 +617,11 @@ func _crew_changed() -> void:
 		if seat.connected:
 			ids.append(seat.peer_id)
 			manned.append(seat.station)
+	var help: String = _shared("gameplay/crew_help", "balanced")
 	var empty := []
 	for station in STATIONS:
-		if station not in manned:
+		# With the least help, sailors only fill in for a player who dropped out.
+		if station not in manned and (help != "minimal" or _seats.any(func(s: Dictionary) -> bool: return s.station == station)):
 			empty.append(station)
 	_world.get("clock").call("set_players", ids)
 	if empty != _stand_in_stations:
@@ -676,6 +692,8 @@ func _run_command(peer_id: int, command: String, args: Dictionary) -> void:
 	if command == "time_vote":
 		_vote_memory["by_id"] = peer_id if get_speed_vote().is_empty() else _vote_memory.get("by_id", peer_id)
 	var result: Dictionary = _world.call("command", command, args, peer_id)
+	if JOB_ORDERS.has(command):
+		_worked_at[JOB_ORDERS[command]] = Time.get_ticks_msec()
 	if peer_id == 1:
 		_take_result(command, result.get("ok", false), str(result.get("reason", "")))
 	else:
@@ -756,6 +774,14 @@ func _run_world(delta: float) -> void:
 			_stand_in_clock = now if steps == 60 else _stand_in_clock + steps
 			# Orders between two states see the same picture, so one step per state is as good as many.
 			_stand_in.call("step")
+	_give_back_timer += delta
+	if _give_back_timer > 1.0:
+		_give_back_timer = 0.0
+		if not _worked_at.is_empty() and _shared("gameplay/crew_help", "balanced") == "full":
+			for job: String in _worked_at.keys():
+				if Time.get_ticks_msec() - int(_worked_at[job]) > GIVE_BACK_S * 1000.0:
+					_worked_at.erase(job)
+					_world.call("command", "assist", {"job": job, "on": true}, 1)
 	_state_timer += delta
 	if _state_timer >= STATE_INTERVAL:
 		_state_timer = fmod(_state_timer, STATE_INTERVAL)
@@ -904,6 +930,7 @@ func _try_route(epoch: int, address: String, port: int, local_port: int, wait_s:
 	_peer = peer
 	_connected = false
 	_auth_reply = {}
+	(multiplayer as SceneMultiplayer).auth_timeout = AUTH_LIMIT_S
 	multiplayer.multiplayer_peer = peer
 	var waited := 0.0
 	while epoch == _epoch:
@@ -926,7 +953,7 @@ func _try_route(epoch: int, address: String, port: int, local_port: int, wait_s:
 		var status := peer.get_connection_status()
 		if status == MultiplayerPeer.CONNECTION_DISCONNECTED:
 			break
-		if waited > (wait_s if status == MultiplayerPeer.CONNECTION_CONNECTING else wait_s + 10.0):
+		if waited > (ASK_LIMIT_S + 5.0 if _auth_reply.has("wait") else wait_s if status == MultiplayerPeer.CONNECTION_CONNECTING else wait_s + 10.0):
 			break
 	if epoch == _epoch:
 		_shut_peer(false)
@@ -1005,6 +1032,10 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 		who["proof"] = RoomCode.hmac(_key(), "join".to_utf8_buffer() + message.s + _client_nonce + player_id.to_utf8_buffer())
 		_auth_reply["s"] = message.s
 		(multiplayer as SceneMultiplayer).send_auth(1, var_to_bytes(who))
+	elif message.has("wait"):
+		_auth_reply["wait"] = true
+		(multiplayer as SceneMultiplayer).auth_timeout = ASK_LIMIT_S + 10.0
+		_progress("Waiting for the host to let you in")
 	elif message.has("no"):
 		_auth_reply["no"] = str(message.no).left(200)
 	elif message.get("proof") is PackedByteArray and _auth_reply.has("s"):
@@ -1054,7 +1085,8 @@ func _judge(id: int, who: Dictionary) -> void:
 		seat = {}  # a second copy of the game on the same computer, not someone returning
 		who.id = (who.id + str(id)).sha256_text()
 	if seat.is_empty():
-		if _options.get("join_policy", "code") == "closed":
+		var policy: String = _shared("multiplayer/join_policy", "code")
+		if policy == "closed":
 			_refuse(id, "The host has closed the crew to new players.")
 			return
 		var aboard := 0
@@ -1063,10 +1095,63 @@ func _judge(id: int, who: Dictionary) -> void:
 		if aboard >= MAX_PLAYERS:
 			_refuse(id, "That boat already has a full crew of three.")
 			return
+		if policy == "ask" and not _allowed.has(who.id):
+			_ask_host(id, who, key, challenge)
+			return
+	_let_in(id, who, key, challenge)
+
+
+func _let_in(id: int, who: Dictionary, key: PackedByteArray, challenge: PackedByteArray) -> void:
 	_challenges[-id] = {"id": who.id, "name": clean_name(who.name)}
 	var api := multiplayer as SceneMultiplayer
 	api.send_auth(id, var_to_bytes({"proof": RoomCode.hmac(key, "host".to_utf8_buffer() + who.c + challenge)}))
 	api.complete_auth(id)
+
+
+## Keeps a newcomer waiting at the hatch while the host decides.
+func _ask_host(id: int, who: Dictionary, key: PackedByteArray, challenge: PackedByteArray) -> void:
+	var api := multiplayer as SceneMultiplayer
+	api.auth_timeout = ASK_LIMIT_S + 10.0
+	api.send_auth(id, var_to_bytes({"wait": true}))
+	_asking[id] = {"who": who, "key": key, "challenge": challenge}
+	join_requested.emit(id, clean_name(who.name))
+	var epoch := _epoch
+	await get_tree().create_timer(ASK_LIMIT_S).timeout
+	if epoch == _epoch and _asking.has(id):
+		_stop_asking(id)
+		_refuse(id, "The host didn't answer. Try again in a moment.")
+
+
+## The host's reply to join_requested.
+func answer_join(id: int, yes: bool) -> void:
+	if not _hosting or not _asking.has(id):
+		return
+	var asked: Dictionary = _asking[id]
+	_stop_asking(id)
+	if not yes:
+		_refuse(id, "The host didn't let you in this time.")
+		return
+	_allowed[asked.who.id] = true
+	var aboard := 0
+	for seat in _seats:
+		aboard += int(seat.connected)
+	if aboard >= MAX_PLAYERS:
+		_refuse(id, "That boat already has a full crew of three.")
+	elif id in (multiplayer as SceneMultiplayer).get_authenticating_peers():
+		_let_in(id, asked.who, asked.key, asked.challenge)
+
+
+func _stop_asking(id: int) -> void:
+	if _asking.erase(id):
+		join_request_ended.emit(id)
+	if _asking.is_empty():
+		(multiplayer as SceneMultiplayer).auth_timeout = AUTH_LIMIT_S
+
+
+func _shared(key: String, fallback: Variant) -> Variant:
+	var settings := get_node_or_null("/root/Settings")
+	var value: Variant = settings.call("shared_value", key) if settings != null else null
+	return value if value != null else fallback
 
 
 func _refuse(id: int, reason: String) -> void:
@@ -1515,6 +1600,9 @@ func _reset_session() -> void:
 	_punches.clear()
 	_banned.clear()
 	_challenges.clear()
+	_asking.clear()
+	_allowed.clear()
+	_worked_at.clear()
 	_history.clear()
 	_acked.clear()
 	_acked_at.clear()

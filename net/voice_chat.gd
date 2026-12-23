@@ -7,7 +7,10 @@ const START_FRAMES := 3        # 60 ms held back at the start of each burst, to 
 const MAX_WAITING := 12
 const HANG_S := 0.35           # open mode keeps sending this long after the last loud sound
 
+var muted := false             # the player's own microphone, by the mute key
+
 var _listening := false
+var _device := ""
 var _codec := VoiceCodec.new()
 var _sequence := 0
 var _waiting := PackedFloat32Array()   # at 16 kHz, less than one frame
@@ -57,12 +60,12 @@ func _mind_microphone() -> void:
 	for seat: Dictionary in Net._roster:
 		friends += int(seat.connected)
 	var wanted: bool = friends > 1 and Net.get_state() in ["lobby", "loading", "in_patrol"] and _setting("voice_chat", true)
+	var device := str(_setting("voice_input_device", "Default"))
+	if wanted and device != _device:
+		_device = device
+		AudioServer.input_device = device if device in AudioServer.get_input_device_list() else "Default"
 	if wanted != _listening:
 		_listening = wanted
-		if wanted:
-			var device: Variant = _setting("voice_input_device", "")
-			if device is String and device in AudioServer.get_input_device_list():
-				AudioServer.input_device = device
 		if AudioServer.set_input_device_active(wanted) != OK and wanted:
 			Net.notice.emit("The microphone can't be opened. Check that Windows lets games use it.")
 	if not _listening:
@@ -72,8 +75,17 @@ func _mind_microphone() -> void:
 		hear(AudioServer.get_input_frames(count), AudioServer.get_input_mix_rate(), _open_channel())
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if _listening and event.is_action_pressed("mute_voice"):
+		muted = not muted
+		Net.notice.emit("Your microphone is off." if muted else "Your microphone is on.")
+		get_viewport().set_input_as_handled()
+
+
 func _open_channel() -> int:
-	if str(_setting("voice_mode", "push to talk")).begins_with("push"):
+	if muted:
+		return 0
+	if str(_setting("voice_mode", "push_to_talk")).begins_with("push"):
 		return 1 if InputMap.has_action("push_to_talk") and Input.is_action_pressed("push_to_talk") else 0
 	return 2
 
@@ -100,7 +112,7 @@ func hear(sound: PackedVector2Array, rate: float, channel: int) -> void:
 		for s in samples:
 			loud += s * s
 		loud = sqrt(loud / VoiceCodec.FRAME)
-		if loud > float(_setting("voice_threshold", 0.012)):
+		if loud > db_to_linear(float(_setting("voice_threshold", 0.36)) * 60.0 - 60.0):
 			_hang = HANG_S
 		else:
 			_hang -= 0.02
