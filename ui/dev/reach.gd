@@ -20,7 +20,7 @@ func _ready() -> void:
 	await _check("lobby", UI.top())
 	UI.crew.leave()
 	UI.pop()
-	UI.open_handbook("choose")
+	UI.open_handbook("judging")
 	await _check("handbook", UI.handbook)
 	UI.handbook.close()
 	get_tree().quit()

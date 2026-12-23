@@ -1,7 +1,7 @@
 class_name HintRules
 extends RefCounted
 ## Which next step to suggest. Rules read only the snapshot, which is what the crew can know, and the
-## most urgent comes first. They suggest how to do a job, never which of the four choices to make.
+## most urgent comes first. They say what is happening and how to work the boat, never what to do about the enemy.
 
 
 static func for_state(s: Dictionary, station: StringName) -> Array:
@@ -9,40 +9,33 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 	var boat: Dictionary = s.get("boat", {})
 	var systems: Dictionary = s.get("systems", {})
 	var contacts: Array = s.get("contacts", []).filter(func(c: Dictionary) -> bool: return c.status in ["tracked", "fading"])
-	var decision: Dictionary = s.get("decision", {})
 	var solution: Dictionary = s.get("solution", {})
 	var scope: Dictionary = s.get("periscope", {})
 	var phones: Dictionary = s.get("hydrophone", {})
 	var tubes: Array = s.get("weapons", {}).get("tubes", [])
-	var threat: String = s.get("threat", {}).get("level", "none")
-	var stance: String = str(decision.get("stance")) if decision.get("stance") != null else ""
+	var threat: Dictionary = s.get("threat", {})
 	var under: bool = not boat.get("surfaced", false)
 	if s.get("objective", {}).get("outcome") != null:
 		return out
 
-	if threat in ["hunted", "under_attack"]:
-		if s.get("charges_in_water", false) or s.get("threat", {}).get("charges_in_water", false):
-			out.append(_hint("evade_charges", "Charges are in the water. Speed and a hard turn now help more than quiet does."))
-		if not systems.get("silent_running", false) and stance != "defend":
-			out.append(_hint("silent", "Order silent routine to make the boat harder to hear."))
-	if boat.get("surfaced", false) and not contacts.is_empty() and s.get("environment", {}).get("daylight", 1.0) > 0.3:
-		out.append(_hint("dive", "We can be seen up here. Open the main vents to dive, or sound the klaxon to go down fast."))
-	if decision.get("active", false) and stance == "":
-		out.append(_hint("decide", "Talk it over: attack, defend, run or hide. Press {key:decision_summary} to weigh them up."))
+	if threat.get("charges_in_water", false):
+		out.append(_hint("charges", "Charges are sinking towards us. The deeper we are, the longer they take."))
+	elif threat.get("level", "none") in ["hunted", "under_attack"]:
+		out.append(_hint("noise", "They are searching for us. The noise gauge shows how easily we can be heard."))
+	if not contacts.is_empty():
+		out.append(_hint("log", "Press {key:contact_log} for the contact log: what we know, how sure we are, and how old it is."))
 
-	if stance in ["attack", "defend"]:
+	# Once the crew has begun to set up a shot, help with the steps
+	if station in [&"fruit_machine", &"torpedo"] or solution.get("contact") != null:
 		if solution.get("contact") == null:
-			out.append(_hint("pick_target", "Choose the target at the torpedo calculator."))
+			if not contacts.is_empty():
+				out.append(_hint("pick_target", "The torpedo calculator needs a target. Set one of our contacts on it."))
 		elif not solution.get("solved", false):
 			out.append(_hint("solve", "Set the target’s range, course and speed on the calculator, then work out the angle."))
 		elif not tubes.any(func(t: Dictionary) -> bool: return t.state == "ready"):
-			out.append(_hint("ready_tubes", "Open the bow caps to make the tubes ready."))
+			out.append(_hint("ready_tubes", "A tube can fire only with its bow cap open."))
 		elif solution.get("fire_order") == null and not solution.get("stale", false):
-			out.append(_hint("fire", "All set. “Fire on the angle” lets the torpedoes go by themselves at the right moment."))
-	if stance == "run" and boat.get("telegraph", "") in ["stop", "silent", "slow"]:
-		out.append(_hint("run_speed", "Order more speed on the telegraphs. It costs battery and it can be heard."))
-	if stance == "hide" and under and s.get("noise", {}).get("layer_depth_m") != null and not s.get("noise", {}).get("below_layer", false):
-		out.append(_hint("layer", "There is a cold layer at %s. Sounds from below it are harder to hear." % Units.depth(s.noise.layer_depth_m)))
+			out.append(_hint("fire", "“Fire on the angle” sends the torpedoes by themselves when she reaches the angle. “Fire now” sends them at once."))
 
 	match station:
 		&"periscope":
@@ -62,6 +55,8 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 		&"helm":
 			out.append(_hint("steer", "Set a course and the helmsman will steer it, or take the wheel yourself."))
 		&"planes":
+			if s.get("noise", {}).get("layer_depth_m") != null:
+				out.append(_hint("layer", "We found a cold layer at %s. Sound bends where the water changes." % Units.depth(s.noise.layer_depth_m)))
 			out.append(_hint("depth", "Set a depth and the planesmen will hold it, or work the planes yourself."))
 		&"ballast":
 			if absf(systems.get("trim_error_t", 0.0)) > 3.0:
@@ -80,10 +75,10 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 static func learned_by(e: Dictionary) -> String:
 	match e.type:
 		"order_ack":
-			return {"silent_running": "silent", "main_vents": "dive", "dive": "dive", "crash_dive": "dive", "stance": "decide", "solution_target": "pick_target",
+			return {"solution_target": "pick_target",
 				"solve": "solve", "tube_ready": "ready_tubes", "fire_on_angle": "fire", "fire": "fire", "periscope": "raise_scope", "observe": "observe",
 				"periscope_depth": "periscope_depth", "hydrophone_sweep": "sweep", "hydrophone_train": "train", "helm": "steer", "depth": "depth",
-				"trim_pump": "trim", "time_vote": "time", "telegraph": "run_speed"}.get(e.get("command", ""), "")
+				"trim_pump": "trim", "time_vote": "time"}.get(e.get("command", ""), "")
 		"contact_new":
 			return "train"
 	return ""

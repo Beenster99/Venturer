@@ -19,7 +19,7 @@ Pages, labels, limits and help text come from `settings/settings_schema.gd`; key
 | `sound/*` volumes, background mute | `Settings` |
 | `sound/output_device`, `sound/night_mode` | `Audio` |
 | `gameplay/difficulty`, `crew_help`, `firing_aids`, `max_time_rate` | `Net` and the simulation, from the host's values |
-| `gameplay/navigation_aids`, `units`, `hint_level`, `decision_summary` | interface |
+| `gameplay/navigation_aids`, `units`, `hint_level`, `contact_reports` | interface |
 | `controls/*` sensitivity, inversion, crouch, lean, interact mode | player, stations |
 | `accessibility/*` text, colours, subtitles, sound cues | interface |
 | `accessibility/camera_motion`, `head_bob`, `reduce_flashes` | player, world |

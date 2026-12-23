@@ -1,27 +1,31 @@
-@ choose | choices | The four choices | decide decision attack defend run hide choose what to do summary
-Every meeting comes to the same question. Shall we attack, defend, run or hide? No answer is always right, and you may change your mind.
+@ judging | tactics | Judging a contact | decide decision evidence risk log report certain sure information
+A contact is a set of guesses that get better. The [[station-chart|chart]] and the contact log show each one with its margin of error and its age. Press {key:contact_log} for the log.
 
-Press {key:decision_summary} to see what speaks for and against each one, using only what the crew knows now.
+# What a report is worth
 
-| Choice | It suits you when | It costs |
-| [[attack|Attack]] | She will pass close, and you know her course and speed | Your secret |
-| [[defend|Defend]] | An escort is coming and you cannot shake it off | Torpedoes, and a great risk |
-| [[run|Run]] | They have not found you, or are busy elsewhere | Battery and noise |
-| [[hide|Hide]] | They know roughly where you are, but not exactly | Time and air |
+- **A bearing by ear** is good to a few degrees. It says nothing about range.
+- **A range from sound alone** can be wrong by half. It comes from how the bearing changes over time.
+- **A look through the periscope** gives a good bearing, a fair range and a rough course, for as long as she holds it.
+- **An old report** is a memory. A ship at 14 knots moves nearly 500 yards a minute.
 
-# Questions to ask each other
+# What more would cost
 
-1. Do they know we are here?
-2. How good are our figures? A guess at her speed is the usual reason for a miss.
-3. How much battery and air will we have *afterwards*?
-4. Where is the deep water?
+You can nearly always learn more by staying longer or going closer. Each has a price: battery, air, and the chance that somebody hears you or sees the periscope. That price goes up as you close.
 
-> Letting a ship go is a decision, not a failure. Most real patrols did it many times.
+# Signs that the picture has changed
 
-~ attack defend run hide
+- A steady bearing with a growing sound: she is coming towards you.
+- An escort that slows down or stops. It may be listening.
+- Pinging that grows quicker.
+- A second set of propellers you had not counted.
+- Your own battery or air falling faster than you allowed for.
+
+Captains who lived long changed their plans often. They also let a great many ships go by.
+
+~ station-hydrophone station-periscope hunt attack hide
 
 
-@ attack | choices | Attack | shoot target approach ambush position fire salvo
+@ attack | tactics | Getting into a firing position | shoot target approach ambush position fire salvo
 A submerged submarine is slower than nearly everything. You do not chase a ship. **You wait where she is going to be.**
 
 # Getting into place
@@ -44,10 +48,10 @@ Do not stay to watch. The wakes point straight back at you. Turn away, go deep a
 ~ firing torpedoes hide
 
 
-@ defend | choices | Defend | fight back escort counter attack evade surfaced gun
-Defending means dealing with the ship that is hunting you. It is the most dangerous choice, and now and then the only one left.
+@ defend | tactics | With an escort on top of you | fight back escort counter attack evade surfaced gun
+An escort that has found you will keep coming back. These are things that crews have done about it. None of them is safe.
 
-# Ways to do it
+# In close
 
 - **Spoil its attack.** Wait until it charges in, then turn hard towards it and use speed. It turns no tighter than you do, and it is deaf at that moment.
 - **Fire at it.** An escort is short, shallow and quick. Set the torpedoes shallow, fire two or three close in, and expect to miss. Even a miss can make it turn away.
@@ -58,8 +62,8 @@ Defending means dealing with the ship that is hunting you. It is the most danger
 ~ hunt depth-charges torpedoes gun
 
 
-@ run | choices | Run | escape flee withdraw speed distance leave surface night
-Running puts sea between you and them. It works best **early**, before they know where to look.
+@ run | tactics | Opening the distance | escape flee withdraw speed distance leave surface night
+Distance is the surest protection there is. It is easiest to gain **early**, before they know where to look.
 
 - Go **away from their track**, not along it.
 - Under water at half speed you cover about {boat.speeds.submerged.half|speed}, and the battery feels it. In short bursts, run while the escort is running, for then it cannot hear you.
@@ -69,8 +73,8 @@ Running puts sea between you and them. It works best **early**, before they know
 ~ hide boat-speed hunt
 
 
-@ hide | choices | Hide | evade silent deep quiet layer bottom creep shallow escape
-Hiding means giving them nothing to hear, and waiting.
+@ hide | tactics | Staying unheard | evade silent deep quiet layer bottom creep shallow escape
+An escort can only attack what it can find. This is how to give it nothing.
 
 1. **Silent routine.** Slowest speed, no pumps, no compressor, no loading.
 2. **Go below the cold layer** if you have found one.
@@ -82,6 +86,6 @@ Hiding means giving them nothing to hear, and waiting.
 
 If the sea bed is less than {boat.test_depth_m|depth} down, and soft, you can settle on it with everything stopped. Nothing is quieter. But you cannot dodge there, and if they know the spot you are a fixed target.
 
-> Hiding costs air. Know how many hours you have before you begin.
+> Waiting costs air. Know how many hours you have before you begin.
 
 ~ boat-noise hunt boat-air shallow-water

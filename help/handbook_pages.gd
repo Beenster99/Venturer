@@ -11,7 +11,7 @@ extends RefCounted
 ##   {boat.test_depth_m|depth}  {ship:orsa.max_speed_kn|speed}  {weapon:mk8_2star.range_m|distance}
 
 const SECTIONS := [
-	["start", "First watch"], ["boat", "Your boat"], ["enemy", "Ships you will meet"], ["choices", "Attack, defend, run, hide"],
+	["start", "First watch"], ["boat", "Your boat"], ["enemy", "Ships you will meet"], ["tactics", "Tactics"],
 	["weapons", "Weapons"], ["stations", "Stations"], ["sea", "Navigation and dangers"], ["history", "True accounts"], ["words", "Words used aboard"],
 ]
 static var _pages: Dictionary = {}   ## id -> {id, section, title, words, blocks, plain}
@@ -91,7 +91,7 @@ static func excerpt(id: String, text: String) -> String:
 static func _load() -> void:
 	if not _pages.is_empty():
 		return
-	for file: String in ["start", "boat", "enemy", "choices", "weapons", "stations", "sea", "history", "words"]:
+	for file: String in ["start", "boat", "enemy", "tactics", "weapons", "stations", "sea", "history", "words"]:
 		var path := Library.CONTENT + file + ".txt"
 		if FileAccess.file_exists(path):
 			_parse(FileAccess.get_file_as_string(path))

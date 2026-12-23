@@ -30,6 +30,8 @@ func build() -> void:
 		_add("Save the patrol", func() -> void:
 			Game.save_patrol()
 			UI.notice("Patrol saved."))
+	if SimCommands.CATALOGUE.has("end_patrol"):
+		_add("Set course for home", _go_home)
 	_add("Leave the patrol", _leave)
 	_pause_note = Kit.label("", "Quiet", true)
 	_pause_note.custom_minimum_size.x = 460
@@ -98,6 +100,13 @@ func _toggle_pause() -> void:
 	var mine: int = UI.crew.me().get("peer_id", 1)
 	var voted: bool = clock.get("paused", false) or (votes is Array and mine in votes)
 	UI.crew.pause_vote(not voted)
+
+
+## Ends the patrol whenever the crew has had enough. The boat has to be clear of the enemy first.
+func _go_home() -> void:
+	UI.confirm("Set course for home?", "The patrol ends here for the whole crew, and the report is written up.", "Set course for home", "Stay out", func() -> void:
+		UI.pop()
+		Net.send_command("end_patrol", {}))
 
 
 func _leave() -> void:

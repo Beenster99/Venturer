@@ -40,7 +40,7 @@ const GROUPS := [
 	]},
 	{"title": "Help and menus", "actions": [
 		["handbook", "Open the handbook", ["key:H", "key:F1", "pad:4"]],
-		["decision_summary", "Decision summary", ["key:Tab", "", "pad:3"]],
+		["contact_log", "Contact log", ["key:Tab", "", "pad:3"]],
 		["menu", "Menu", ["key:Escape", "", "pad:6"]],
 	]},
 ]

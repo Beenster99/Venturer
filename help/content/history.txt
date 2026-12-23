@@ -139,7 +139,7 @@ Then he saw how big she was. He fired six torpedoes from 2,500 yards, four minut
 
 He changed his mind. The first decision was to run, and it was a sensible one. When he learned more, he made a new one.
 
-~ choose recognition
+~ judging recognition
 
 
 @ upholder-conte-rosso | history | Upholder and the Conte Rosso, 1941 | upholder wanklyn conte rosso syracuse sicily u class troopship victoria cross
@@ -202,7 +202,7 @@ He is also remembered for July 1941, when men from vessels that Torbay had sunk 
 
 British accounts say that two ships were hit and probably sunk, and that 40 depth charges followed. Italian records count about 20.
 
-~ choose shallow-water
+~ judging shallow-water
 
 
 @ seraph-missions | history | Seraph’s special jobs, 1942 and 1943 | seraph jewell giraud mincemeat spain secret

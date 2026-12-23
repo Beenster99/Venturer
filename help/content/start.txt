@@ -1,5 +1,7 @@
 @ first-patrol | start | Your first patrol | begin tutorial how to play basics quick start goal
-You command one submarine between two or three of you. Find the ship in your orders, decide what to do about her, and bring the boat home. Getting home counts for more than any one ship.
+You command one submarine between two or three of you. Your orders tell you what is expected at sea. How you deal with it is up to you. Getting home counts for more than any one ship.
+
+The patrol lasts as long as you like. When you have done enough and nobody is hunting you, open the menu and set course for home.
 
 # The first ten minutes
 
@@ -7,7 +9,9 @@ You command one submarine between two or three of you. Find the ship in your ord
 2. **Listen.** Someone sits at the hydrophone and turns it slowly all the way round. You will hear a ship long before you can see her.
 3. **Come to periscope depth**, {boat.periscope_depth_m|depth}, and slow down. Take a short look along the bearing of the sound.
 4. **Work out where she is going.** Two or three readings a few minutes apart give her range, course and speed.
-5. **Talk it over.** Press {key:decision_summary} for a summary of what favours each choice. See [[choose|the four choices]].
+5. **Keep the log in view.** Press {key:contact_log} for the contact log: every report, how sure it is, and how old. See [[judging|judging a contact]].
+
+What you do next is up to you. Follow her to learn more, close in, stand off, slip away, and change your mind whenever the picture changes. The game never asks you to pick.
 
 # What you never have to do
 
@@ -17,7 +21,7 @@ You never have to do sums, either. The chart keeps your position, and the torped
 
 > Press {key:handbook} at any station and this book opens on the page for it.
 
-~ choose crew time station-chart
+~ judging crew time station-chart
 
 
 @ crew | start | Working together | crew players team co-op roles sailors talk voice stations two three
@@ -48,7 +52,7 @@ Whoever is free loads torpedoes and sees to damage.
 
 Take hold of a control and that job is yours. Ask the sailors to take it back from the crew page of the in-game menu, or change *Help from the crew* in the patrol settings.
 
-~ choose first-patrol time
+~ judging first-patrol time
 
 
 @ time | start | Making time pass faster | time multiplier speed up slow down waiting transit pause vote

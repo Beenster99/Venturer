@@ -7,7 +7,7 @@ var control_label: ControlLabel
 var time_strip: TimeStrip
 var warnings: Warnings
 var prompt: HintPrompt
-var board: DecisionBoard
+var contact_log: ContactLog
 var subtitles: Subtitles
 var cues: SoundCues
 var station: StringName = &""
@@ -39,11 +39,11 @@ func _make() -> void:
 	time_strip = TimeStrip.new()
 	warnings = Warnings.new()
 	prompt = HintPrompt.new()
-	board = DecisionBoard.new()
+	contact_log = ContactLog.new()
 	subtitles = Subtitles.new()
 	cues = SoundCues.new()
 	control_label = ControlLabel.new()
-	for part: Control in [cues, control_label, prompt, subtitles, warnings, time_strip, board]:
+	for part: Control in [cues, control_label, prompt, subtitles, warnings, time_strip, contact_log]:
 		add_child(part)
 
 
@@ -56,6 +56,7 @@ func rebuild() -> void:
 
 
 func enter() -> void:
+	ContactLog.start()
 	_active = true
 	rebuild()
 	Kit.appear(self, 0.8)
@@ -74,7 +75,7 @@ func _on_snapshot() -> void:
 	time_strip.update(Net.snapshot)
 	warnings.update(Net.snapshot)
 	prompt.update(Net.snapshot, station)
-	board.update(Net.snapshot)
+	contact_log.update(Net.snapshot)
 	if UI.panel:
 		UI.panel.update(Net.snapshot)
 
@@ -83,6 +84,7 @@ func _on_event(event: Dictionary) -> void:
 	if not _active:
 		return
 	subtitles.add_event(event)
+	contact_log.add_event(event)
 	cues.add_event(event)
 	prompt.learn_from(event)
 	if event.type == "ended":
@@ -128,8 +130,8 @@ func context_page() -> String:
 		return warnings.top_page()
 	if station != &"":
 		return ControlGuide.station_page(station)
-	if Net.snapshot.get("decision", {}).get("active", false):
-		return "choose"
+	if not Net.snapshot.get("contacts", []).is_empty():
+		return "judging"
 	return "contents"
 
 

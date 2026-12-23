@@ -86,12 +86,15 @@ func _patrol() -> void:
 	while Game.state != &"PATROL":
 		await get_tree().process_frame
 	await _shot("patrol-hud")
+	# The room is slow to draw without a graphics card, and nobody is looking at it yet
+	get_tree().root.disable_3d = true
 	Net.send_command("time_vote", {"multiplier": 15})
 	for i in 60:
 		await get_tree().create_timer(0.5).timeout
 		if Net.snapshot.get("contacts", []).size() > 0:
 			break
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(0.4).timeout
+	get_tree().root.disable_3d = false
 	print("contacts ", Net.snapshot.contacts.size(), " time ", Net.snapshot.clock.time_s)
 	UI.show_control_label({"id": "course_order", "name": "Course to steer", "detail": "Course 045"})
 	await _shot("patrol-contact")
@@ -108,10 +111,10 @@ func _patrol() -> void:
 				(UI.panel as ChartPanel)._cursor = (UI.panel as ChartPanel).centre() + Vector2(2500, 3000)
 			await _shot("patrol-" + id)
 			UI.close_panel()
-	if _want("patrol-decide"):
-		UI.hud.board.toggle()
-		await _shot("patrol-decide")
-		UI.hud.board.toggle()
+	if _want("patrol-log"):
+		UI.hud.contact_log.toggle()
+		await _shot("patrol-log")
+		UI.hud.contact_log.toggle()
 	if _want("patrol-pause"):
 		UI.push(PauseMenu.new())
 		await _shot("patrol-pause")

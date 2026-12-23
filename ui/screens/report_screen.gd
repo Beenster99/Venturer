@@ -1,6 +1,6 @@
 class_name ReportScreen
 extends Screen
-## The patrol report once an engagement is over: what happened and why, typed up for the captain.
+## The patrol report: what happened, typed up. It records the patrol and does not mark it.
 
 var _outcome: Dictionary
 var _go: Button
@@ -32,7 +32,7 @@ func build() -> void:
 	heads.add_child(Kit.label("Patrol report", "PaperPlate"))
 	heads.add_child(Kit.label(o.get("title", "Patrol over"), "PaperHeading", true))
 	top.add_child(heads)
-	var stamp := Stamp.new({"victory": "Success", "fought_off": "Well fought", "escaped": "Clear away", "lost": "Lost"}.get(o.get("result", ""), ""))
+	var stamp := Stamp.new("Lost" if o.get("result", "") == "lost" else "In harbour")
 	stamp.custom_minimum_size = Vector2(230, 80)
 	top.add_child(stamp)
 	col.add_child(top)
@@ -41,7 +41,7 @@ func build() -> void:
 	col.add_child(Kit.spacer(false, Vector2(0, 6)))
 	var stats: Dictionary = o.get("stats", {})
 	for line: Array in [
-		["Time in contact", Units.duration(o.get("time_s", 0.0))],
+		["Time on patrol", Units.duration(o.get("time_s", 0.0))],
 		["Torpedoes fired", str(roundi(stats.get("fired", 0)))],
 		["Hits", str(roundi(stats.get("hits", 0))) if stats.has("hits") else ""],
 		["Ships sunk", ", ".join(Array(stats.get("sunk_names", stats.get("sunk", []))).map(func(id: Variant) -> String: return str(id).capitalize())) if not stats.get("sunk", []).is_empty() else "None"],

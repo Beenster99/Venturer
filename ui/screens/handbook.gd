@@ -249,7 +249,7 @@ func _fill_contents() -> void:
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 40)
 	grid.add_theme_constant_override("v_separation", 14)
-	for item: Array in [["first-patrol", "How a patrol goes, from first contact to getting clear"], ["choose", "Weighing up attack, defend, run and hide"],
+	for item: Array in [["first-patrol", "How a patrol goes, from first contact to getting clear"], ["judging", "What the evidence can tell you, and what it cannot"],
 			["boat-noise", "What gives you away, and how to be quiet"], ["recognition", "Telling ships apart by sight and by sound"],
 			["firing", "Setting up a torpedo shot"], ["hunt", "How escorts hunt, and how to lose them"]]:
 		if HandbookPages.has(item[0]):
