@@ -22,8 +22,17 @@ func _ready() -> void:
 	stations = _add(Scenes.STATIONS, "Stations")
 	crew = _add(Scenes.CREW, "Crew")
 	_add(Scenes.BOAT_SOUND, "BoatSound")
+	_spare_the_graphics_card()
 	Net.snapshot_changed.connect(_on_snapshot)
 	Net.sim_event.connect(_on_event)
+
+
+## Anything marked as moving makes the baked room light redraw itself every frame, which cost more than the
+## rest of the picture put together. Moving things still receive that light; they just no longer add to it.
+func _spare_the_graphics_card() -> void:
+	for mesh: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if mesh.gi_mode == GeometryInstance3D.GI_MODE_DYNAMIC:
+			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 
 
 func _add(path: String, node_name: String) -> Node:
