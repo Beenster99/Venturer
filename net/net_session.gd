@@ -635,7 +635,9 @@ func _crew_changed() -> void:
 
 func _make_stand_in() -> void:
 	var script := _global_script("SimStandIn")
-	_stand_in = script.new(_world, _stand_in_stations) if script != null and not _stand_in_stations.is_empty() else null
+	# Sailors can only work a real patrol, not the small world the network tests use.
+	var real: bool = _world != null and _world.get_script() == _global_script("SimWorld")
+	_stand_in = script.new(_world, _stand_in_stations) if script != null and real and not _stand_in_stations.is_empty() else null
 
 
 func _start_world() -> void:
