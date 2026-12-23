@@ -1,6 +1,0 @@
-{
-  "title": "T-class", "names": ["HMS Tamerlane"], "interior_scene": "res://assets/boats/t_class/control_room.tscn", "exterior_scene": "res://assets/boats/t_class/exterior.tscn",
-  "length_m": 84.3, "beam_m": 8.1, "draught_m": 4.4, "crew": 48,
-  "speed_surfaced_kn": 15.25, "speed_submerged_kn": 9.0, "battery_hours_at_2_5_kn": 48, "battery_hours_at_9_kn": 1,
-  "test_depth_m": 91.4, "periscope_depth_m": 9.8, "tubes": {"bow": 6, "external": 4}, "reloads": 6, "torpedo": "mk8", "gun": "4 inch"
-}

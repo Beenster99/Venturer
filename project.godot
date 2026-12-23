@@ -13,15 +13,16 @@ boot_splash/show_image=false
 config/icon="res://core/icon.png"
 
 [autoload]
+Settings="*res://ui/settings/settings.gd"
 Events="*res://core/events.gd"
 Version="*res://core/version.gd"
-Data="*res://core/data.gd"
-Settings="*res://core/settings.gd"
-Net="*res://net/net.gd"
-Sim="*res://sim/sim.gd"
-Audio="*res://audio/audio.gd"
-Help="*res://help/help.gd"
+Net="*res://net/net_session.gd"
+UI="*res://ui/ui.gd"
 Game="*res://core/game.gd"
+
+[audio]
+driver/enable_input=true
+buses/default_bus_layout="res://audio/bus_layout.tres"
 
 [display]
 window/size/viewport_width=1920
@@ -30,9 +31,9 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
 [layer_names]
-3d_physics/layer_1="boat"
-3d_physics/layer_2="player"
-3d_physics/layer_3="interact"
+3d_physics/layer_1="room"
+3d_physics/layer_2="players"
+3d_physics/layer_3="controls"
 3d_physics/layer_4="loose"
 
 [physics]

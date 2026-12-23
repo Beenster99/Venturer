@@ -1,18 +1,78 @@
 extends Node
-## Owns the overall flow: BOOT > MENU > LOBBY > LOADING > PATROL > DEBRIEF.
-## UI calls the methods here and listens to Events.state_changed.
+## Owns the overall flow: BOOT > MENU > LOADING > PATROL > MENU.
+## UI draws every screen; Net keeps every machine in step; this loads and frees the patrol.
 
 var state: StringName = &"BOOT"
-## Chosen in the lobby by the host: {"scenario": id, "boat": id, "seed": int}
-var session: Dictionary = {"scenario": "first_contact", "boat": "t_class", "seed": 0}
-var patrol: Node = null  ## The running patrol scene, or null.
-var _screen: Node = null
-var _overlays: Dictionary = {}
+var session: Dictionary = {}
+var patrol: Node3D = null
+var _keep: Array[Resource] = []
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Events.menu_requested.connect(open_overlay)
+	UI.start_requested.connect(start_patrol)
+	UI.leave_requested.connect(go_to_menu)
+	Net.patrol_starting.connect(load_patrol)
+
+
+func go_to_menu() -> void:
+	_drop_patrol()
+	Net.leave()
+	if state == &"PATROL":
+		UI.leave_patrol()
+	UI.show_main_menu()
+	_set_state(&"MENU")
+
+
+## Host only. options: scenario_id, boat_id, seed, difficulty.
+func start_patrol(options: Dictionary = {}) -> void:
+	var new_session := {"scenario_id": "first_contact", "boat_id": "t_class", "seed": randi() & 0x7fffffff, "difficulty": "normal"}
+	new_session.merge(options, true)
+	Net.start_patrol(new_session)
+
+
+func load_patrol(new_session: Dictionary) -> void:
+	session = new_session
+	_drop_patrol()
+	_set_state(&"LOADING")
+	UI.begin_loading(session)
+	var paths: Array[String] = [Scenes.PATROL, interior_path(), Scenes.SEA_WORLD, Scenes.CREW, Scenes.STATIONS, Scenes.BOAT_SOUND]
+	for file in DirAccess.get_files_at("res://assets/ships"):
+		file = file.trim_suffix(".remap")
+		if file.ends_with(".tscn"):
+			paths.append("res://assets/ships/" + file)
+	paths = paths.filter(func(p: String) -> bool: return ResourceLoader.exists(p))
+	for i in paths.size():
+		ResourceLoader.load_threaded_request(paths[i], "", true)
+		var progress := []
+		while ResourceLoader.load_threaded_get_status(paths[i], progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			UI.set_loading((i + float(progress[0])) / paths.size() * 0.9, _label(paths[i]))
+			await get_tree().process_frame
+		_keep.append(ResourceLoader.load_threaded_get(paths[i]))
+	if state != &"LOADING":
+		return
+	UI.set_loading(0.93, "Taking stations")
+	patrol = (load(Scenes.PATROL) as PackedScene).instantiate()
+	add_child(patrol)
+	await get_tree().process_frame
+	UI.set_loading(0.97, "Waiting for the crew")
+	Net.report_loaded()
+	await Net.patrol_ready
+	if state != &"LOADING":
+		return
+	UI.set_loading(1.0, "Ready")
+	UI.finish_loading()
+	UI.enter_patrol()
+	_set_state(&"PATROL")
+
+
+func interior_path() -> String:
+	return "res://assets/boats/%s/control_room.tscn" % session.boat_id
+
+
+func quit() -> void:
+	Net.leave()
+	get_tree().quit()
 
 
 func _set_state(next: StringName) -> void:
@@ -21,115 +81,12 @@ func _set_state(next: StringName) -> void:
 	Events.state_changed.emit(next, previous)
 
 
-func go_to_menu() -> void:
-	Net.leave()
-	Sim.stop()
-	_clear()
-	_show(Scenes.MAIN_MENU, "Venturer")
-	_set_state(&"MENU")
-
-
-func go_to_lobby() -> void:
-	_clear()
-	_show(Scenes.LOBBY, "Crew lobby")
-	_set_state(&"LOBBY")
-
-
-## Host only. Net repeats this on every crew member's machine by calling load_patrol().
-func start_patrol(options: Dictionary = {}) -> void:
-	session.merge(options, true)
-	if int(session.seed) == 0:
-		session.seed = randi()
-	Net.broadcast_start(session)
-
-
-## Runs on every machine.
-func load_patrol(new_session: Dictionary) -> void:
-	session = new_session
-	_clear()
-	_show(Scenes.LOADING, "Loading")
-	_set_state(&"LOADING")
-	var boat: Dictionary = Data.boats[session.boat]
-	var paths: Array[String] = [Scenes.PATROL, boat.interior_scene, Scenes.SEA_WORLD, Scenes.CREW,
-		Scenes.STATIONS, Scenes.HUD, Scenes.HANDBOOK, Scenes.HINTS, Scenes.BOAT_SOUND]
-	for ship: Dictionary in Data.ships.values():
-		paths.append(ship.get("scene", ""))
-	paths = paths.filter(func(p: String) -> bool: return ResourceLoader.exists(p))
-	for i in paths.size():
-		ResourceLoader.load_threaded_request(paths[i], "", true)
-		var progress := []
-		while ResourceLoader.load_threaded_get_status(paths[i], progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			Events.loading_progress.emit((i + float(progress[0])) / paths.size() * 0.9, _label(paths[i]))
-			await get_tree().process_frame
-		_keep.append(ResourceLoader.load_threaded_get(paths[i]))
-	Events.loading_progress.emit(0.92, "Taking stations")
-	await get_tree().process_frame
-	patrol = (load(Scenes.PATROL) as PackedScene).instantiate()
-	patrol.visible = false
-	add_child(patrol)
-	Events.loading_progress.emit(0.97, "Waiting for crew")
-	await Net.everyone_ready()
-	Events.loading_progress.emit(1.0, "Ready")
-	if Net.is_host():
-		Sim.start(session)
-	_drop_screen()
-	patrol.visible = true
-	_set_state(&"PATROL")
-
-var _keep: Array[Resource] = []
-
-
-func end_patrol() -> void:
-	_set_state(&"DEBRIEF")
-	Sim.pause(true)
-	_drop_patrol()
-	_show(Scenes.DEBRIEF, "Patrol report")
-
-
-## Menus opened over the current screen: &"settings", &"pause", &"handbook".
-func open_overlay(menu: StringName) -> void:
-	if _overlays.has(menu):
-		return
-	var path: String = {&"settings": Scenes.SETTINGS, &"pause": Scenes.PAUSE, &"handbook": Scenes.HANDBOOK}.get(menu, "")
-	var node := Scenes.instance(path) if path != "" else null
-	if node:
-		_overlays[menu] = node
-		add_child(node)
-		node.tree_exited.connect(func() -> void: _overlays.erase(menu))
-
-
-func overlay_open() -> bool:
-	return not _overlays.is_empty()
-
-
-func quit() -> void:
-	Settings.save()
-	Net.leave()
-	get_tree().quit()
-
-
 func _label(path: String) -> String:
 	if "boats" in path: return "Boarding the submarine"
-	if "ships" in path: return "Recognition silhouettes"
+	if "ships" in path: return "Studying the recognition book"
 	if "world" in path: return "Reading the weather"
-	if "audio" in path: return "Listening watch"
+	if "audio" in path: return "Setting the listening watch"
 	return "Preparing the patrol"
-
-
-func _show(path: String, fallback_text: String) -> void:
-	_drop_screen()
-	_screen = Scenes.instance(path)
-	if _screen == null:
-		var label := Label.new()
-		label.text = fallback_text
-		_screen = label
-	add_child(_screen)
-
-
-func _drop_screen() -> void:
-	if _screen:
-		_screen.queue_free()
-		_screen = null
 
 
 func _drop_patrol() -> void:
@@ -137,10 +94,3 @@ func _drop_patrol() -> void:
 		patrol.queue_free()
 		patrol = null
 	_keep.clear()
-
-
-func _clear() -> void:
-	for node: Node in _overlays.values():
-		node.queue_free()
-	_drop_screen()
-	_drop_patrol()

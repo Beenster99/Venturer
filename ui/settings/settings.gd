@@ -1,8 +1,11 @@
 extends Node
-## Stored player settings. Read with Settings.get_value("graphics.fov"); write with set_value().
+## STUB by lead, replaced by the ui thread.
+## Stored player settings. Read with Settings.get_value("graphics/fov"); write with set_value().
 ## Items marked "shared" follow the host during a patrol: use Settings.shared_value().
 
-const SCHEMA_PATH := "res://core/settings_schema.json"
+signal changed(key: String, value: Variant)
+
+const SCHEMA_PATH := "res://ui/settings/settings_schema.json"
 const FILE_PATH := "user://settings.cfg"
 
 var schema: Dictionary = {}
@@ -54,19 +57,19 @@ func set_value(key: String, value: Variant) -> void:
 	if not items.has(key) or not _valid(items[key], value) or _values[key] == value:
 		return
 	_values[key] = value
-	if key == "graphics.preset" and value != "custom":
+	if key == "graphics/preset" and value != "custom":
 		for other: String in items:
 			if items[other].has("preset"):
 				_values[other] = items[other].preset[value]
-				Events.setting_changed.emit(other, _values[other])
+				changed.emit(other, _values[other])
 	elif items[key].has("preset"):
-		_values["graphics.preset"] = "custom"
-		Events.setting_changed.emit("graphics.preset", "custom")
-	if key.begins_with("graphics."):
+		_values["graphics/preset"] = "custom"
+		changed.emit("graphics/preset", "custom")
+	if key.begins_with("graphics/"):
 		apply_graphics()
-	elif key == "controls.bindings":
+	elif key == "controls/bindings":
 		apply_bindings()
-	Events.setting_changed.emit(key, value)
+	changed.emit(key, value)
 	_queue_save()
 
 
@@ -145,7 +148,7 @@ func default_events(action: Dictionary) -> Array[InputEvent]:
 
 ## controls.bindings maps an action id to an Array of InputEvents that replace the defaults.
 func apply_bindings() -> void:
-	var custom: Dictionary = _values["controls.bindings"]
+	var custom: Dictionary = _values["controls/bindings"]
 	for action: Dictionary in schema.actions:
 		InputMap.action_erase_events(action.id)
 		for ev: InputEvent in custom.get(action.id, default_events(action)):
@@ -163,35 +166,35 @@ func apply_graphics() -> void:
 		"fullscreen": DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
 	}
 	if not OS.has_feature("editor") and not "--windowed" in OS.get_cmdline_args():
-		DisplayServer.window_set_mode(modes[_values["graphics.window_mode"]])
-	if _values["graphics.window_mode"] == "windowed" and _values["graphics.resolution"] != "native":
-		var parts: PackedStringArray = _values["graphics.resolution"].split("x")
+		DisplayServer.window_set_mode(modes[_values["graphics/window_mode"]])
+	if _values["graphics/window_mode"] == "windowed" and _values["graphics/resolution"] != "native":
+		var parts: PackedStringArray = _values["graphics/resolution"].split("x")
 		DisplayServer.window_set_size(Vector2i(int(parts[0]), int(parts[1])))
 	DisplayServer.window_set_vsync_mode(
-		DisplayServer.VSYNC_ENABLED if _values["graphics.vsync"] else DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 0 if _values["graphics.fps_limit"] == "off" else int(_values["graphics.fps_limit"])
+		DisplayServer.VSYNC_ENABLED if _values["graphics/vsync"] else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0 if _values["graphics/fps_limit"] == "off" else int(_values["graphics/fps_limit"])
 	apply_viewport(get_tree().root)
-	var shadow: int = {"low": 1024, "medium": 2048, "high": 4096, "ultra": 8192}[_values["graphics.shadows"]]
+	var shadow: int = {"low": 1024, "medium": 2048, "high": 4096, "ultra": 8192}[_values["graphics/shadows"]]
 	RenderingServer.directional_shadow_atlas_set_size(shadow, false)
-	var quality: int = {"low": 1, "medium": 2, "high": 3, "ultra": 4}[_values["graphics.shadows"]]
+	var quality: int = {"low": 1, "medium": 2, "high": 3, "ultra": 4}[_values["graphics/shadows"]]
 	RenderingServer.positional_soft_shadow_filter_set_quality(quality as RenderingServer.ShadowQuality)
 	RenderingServer.directional_soft_shadow_filter_set_quality(quality as RenderingServer.ShadowQuality)
 
 
 ## Apply anti-aliasing, scaling and shadow size to a viewport. Call it for SubViewports too.
 func apply_viewport(viewport: Viewport) -> void:
-	var aa: String = _values["graphics.antialiasing"]
-	var fsr2: bool = _values["graphics.upscaling"] == "fsr2" and _values["graphics.render_scale"] < 1.0
+	var aa: String = _values["graphics/antialiasing"]
+	var fsr2: bool = _values["graphics/upscaling"] == "fsr2" and _values["graphics/render_scale"] < 1.0
 	viewport.use_taa = aa == "taa" and not fsr2
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.msaa_3d = {"msaa2x": Viewport.MSAA_2X, "msaa4x": Viewport.MSAA_4X}.get(aa, Viewport.MSAA_DISABLED)
-	viewport.positional_shadow_atlas_size = {"low": 2048, "medium": 4096, "high": 4096, "ultra": 8192}[_values["graphics.shadows"]]
+	viewport.positional_shadow_atlas_size = {"low": 2048, "medium": 4096, "high": 4096, "ultra": 8192}[_values["graphics/shadows"]]
 	viewport.scaling_3d_mode = {
 		"bilinear": Viewport.SCALING_3D_MODE_BILINEAR,
 		"fsr1": Viewport.SCALING_3D_MODE_FSR,
 		"fsr2": Viewport.SCALING_3D_MODE_FSR2,
-	}[_values["graphics.upscaling"]] if _values["graphics.render_scale"] < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = _values["graphics.render_scale"]
+	}[_values["graphics/upscaling"]] if _values["graphics/render_scale"] < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.scaling_3d_scale = _values["graphics/render_scale"]
 
 
 func _apply_scaling() -> void:
@@ -200,11 +203,11 @@ func _apply_scaling() -> void:
 
 ## Apply the player's effect choices to an Environment (control room, sea, menu scene).
 func apply_environment(env: Environment) -> void:
-	var gi: String = _values["graphics.global_illumination"]
+	var gi: String = _values["graphics/global_illumination"]
 	env.ssao_enabled = gi != "off"
 	env.ssil_enabled = gi in ["ssil", "full"]
 	env.sdfgi_enabled = false
-	env.ssr_enabled = _values["graphics.reflections"]
-	env.volumetric_fog_enabled = env.volumetric_fog_enabled and _values["graphics.volumetrics"]
+	env.ssr_enabled = _values["graphics/reflections"]
+	env.volumetric_fog_enabled = env.volumetric_fog_enabled and _values["graphics/volumetrics"]
 	env.adjustment_enabled = true
-	env.adjustment_brightness = _values["graphics.brightness"]
+	env.adjustment_brightness = _values["graphics/brightness"]

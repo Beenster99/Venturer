@@ -1,8 +1,8 @@
 extends Node
-## Entry point. Command line (after "--"):
-##   --quick            skip menus and start first_contact alone
+## Entry point. Game arguments go after "--":
+##   --quick            skip the menus and start first_contact alone
 ##   --shot=<file.png>  save a screenshot after --after=<seconds>, then quit
-##   --smoke            run menu > patrol > menu and quit with an exit code
+##   --smoke            menu, patrol, menu, then quit with an exit code
 
 func _ready() -> void:
 	var args := {}
@@ -12,13 +12,13 @@ func _ready() -> void:
 	await get_tree().process_frame
 	Game.go_to_menu()
 	if args.has("quick") or args.has("smoke"):
-		Net.host_solo()
-		Game.start_patrol({"seed": int(args.get("seed", "1")), "scenario": args.get("scenario", "first_contact")})
+		Net.host_game(true)
+		Game.start_patrol({"seed": int(args.get("seed", "1")), "scenario_id": args.get("scenario", "first_contact")})
 		while Game.state != &"PATROL":
 			await get_tree().process_frame
 	if args.has("smoke"):
 		await get_tree().create_timer(5.0).timeout
-		var ok: bool = Sim.view.get("t", 0.0) > 1.0
+		var ok: bool = Net.snapshot.get("clock", {}).get("time_s", 0.0) > 1.0
 		Game.go_to_menu()
 		await get_tree().create_timer(0.5).timeout
 		print("SMOKE ", "OK" if ok else "FAILED")
