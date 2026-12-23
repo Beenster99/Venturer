@@ -109,16 +109,17 @@ func _solution_words(s: Dictionary) -> String:
 	if aids == "off" or not solution.get("solved", false):
 		return ""
 	var angle: float = solution.get("director_angle_deg", 0.0)
-	var words := "Contact %s: fire when she bears %s." % [solution.get("contact", ""), Units.relative(angle)]
+	var words := "Contact %s: the firing angle is %s." % [solution.get("contact", ""), Units.relative(angle)]
 	if solution.get("time_to_fire_s") != null:
-		words += " That is in about %s." % Units.duration(maxf(solution.time_to_fire_s, 0.0))
+		words += " She reaches it in about %s." % Units.duration(maxf(solution.time_to_fire_s, 0.0))
 	if aids == "full":
 		var one: float = solution.get("hit_chance", 0.0)
 		var three := 1.0 - pow(1.0 - one, 3.0)
-		if three < 0.15:
-			words += " Even three torpedoes would probably miss."
-		else:
-			words += " Chance of a hit: about %d%% with one torpedo, %d%% with three." % [roundi(one * 20.0) * 5, roundi(three * 20.0) * 5]
+		words += " Estimated chance of a hit: %s with one torpedo, %s with three." % [_percent(one), _percent(three)]
 		if solution.get("stale", false):
 			words += " These figures are out of date."
 	return words
+
+
+func _percent(chance: float) -> String:
+	return "under 5%" if chance < 0.05 else "about %d%%" % (roundi(chance * 20.0) * 5)

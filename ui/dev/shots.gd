@@ -85,7 +85,7 @@ func _patrol() -> void:
 	Game.start_patrol({"seed": 3})
 	while Game.state != &"PATROL":
 		await get_tree().process_frame
-	await _shot("patrol-hud")
+	if _only.is_empty() or "patrol-hud" in _only: await _shot("patrol-hud")
 	# The room is slow to draw without a graphics card, and nobody is looking at it yet
 	get_tree().root.disable_3d = true
 	Net.send_command("time_vote", {"multiplier": 15})
