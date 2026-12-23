@@ -86,4 +86,10 @@ Graphics quality is the person's top priority, and the submarine's lighting shou
 
 ## Real vessels
 
-Reference picks a real Italian merchant ship; sim gives it a `ship_id`, and world-art and ui use that id. The first patrol has one Orsa-class torpedo boat and one merchant ship, in the Mediterranean in 1942. The T-class boat is modelled on HMS Tribune under a fictional name.
+German forces are the main opponents, with Italian escorts beside them in the Mediterranean. Large German warships are special targets. Every vessel is a real one, chosen by reference and given a `ship_id` by sim, which world-art and ui then use.
+
+- **Stage 1:** Mediterranean, 1942. One Orsa-class torpedo boat escorting one German supply ship.
+- **Stage 3:** adds a Type VIIC U-boat.
+- **Stage 5:** Norway and the Mediterranean, with German escorts, aircraft and large warships.
+
+The T-class boat is modelled on HMS Tribune under a fictional name.
