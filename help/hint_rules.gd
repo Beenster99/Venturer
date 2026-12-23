@@ -58,7 +58,7 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 			elif phones.get("sounds", []).is_empty():
 				out.append(_hint("sweep", "Turn slowly all the way round. Stop where a sound is loudest."))
 			else:
-				out.append(_hint("train", "Turn {key:adjust_up} and {key:adjust_down} until the beat is loudest. That is the ship’s bearing."))
+				out.append(_hint("train", "Turn {key:control_increase} and {key:control_decrease} until the beat is loudest. That is the ship’s bearing."))
 		&"helm":
 			out.append(_hint("steer", "Set a course and the helmsman will steer it, or take the wheel yourself."))
 		&"planes":

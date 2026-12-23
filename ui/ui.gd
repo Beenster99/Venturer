@@ -274,7 +274,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not in_patrol:
 		return
-	if panel and (event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("leave")):
+	if panel and (event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("station_exit")):
 		close_panel()
 	elif event.is_action_pressed("menu"):
 		push(PauseMenu.new())

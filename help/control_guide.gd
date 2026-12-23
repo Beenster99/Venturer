@@ -6,7 +6,7 @@ const STATION_PAGES := {"helm": "station-helm", "planes": "station-planes", "bal
 	"periscope": "station-periscope", "fruit_machine": "station-calculator", "chart": "station-chart", "torpedo": "station-torpedo", "damage": "boat-damage", "gun": "gun"}
 
 const USE := [["interact", "Use"]]
-const TURN := [["interact", "Hold"], ["adjust_up", "Up"], ["adjust_down", "Down"]]
+const TURN := [["interact", "Hold"], ["control_increase", "Up"], ["control_decrease", "Down"]]
 
 ## control_id: [name, uses, what it does, page]
 const CONTROLS := {
