@@ -3,6 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 bash audio/fetch_licensed.sh || { echo "Licensed sounds are missing"; exit 1; }
+cp /mnt/project-files/venturer/pictures/tribune_control_room.jpg help/pictures/ || { echo "The handbook photograph is missing"; exit 1; }
 godot --headless --import >/dev/null 2>&1
 if [ "$1" != "--allow-stand-ins" ]; then
   godot --headless -- --smoke >/tmp/venturer_smoke.log 2>&1 || { echo "Smoke test failed"; exit 1; }

@@ -90,13 +90,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_use()
 	elif event.is_action_released("interact"):
 		_unuse()
-	elif event.is_action_pressed("leave"):
+	elif event.is_action_pressed("station_exit"):
 		leave_station()
 	elif event.is_action_pressed("zoom") and mode == Mode.PERISCOPE:
 		stations.periscope.swap_power()
-	elif event.is_action_pressed("adjust_up"):
+	elif event.is_action_pressed("control_increase"):
 		_nudge(1.0)
-	elif event.is_action_pressed("adjust_down"):
+	elif event.is_action_pressed("control_decrease"):
 		_nudge(-1.0)
 	elif InputMap.has_action("outside_view") and event.is_action_pressed("outside_view"):
 		if mode == Mode.OUTSIDE:
@@ -327,7 +327,7 @@ func _stick(delta: float) -> void:
 	if stick != Vector2.ZERO:
 		# A squared curve: fine near the centre, quick at the edge.
 		_steer(stick * stick.length() * 1500.0 * delta, _setting("controls/stick_sensitivity", 1.0))
-	var way := Input.get_axis("adjust_down", "adjust_up")
+	var way := Input.get_axis("control_decrease", "control_increase")
 	if absf(way) > 0.5:
 		_repeat -= delta
 		if _repeat <= 0.0 and mode in [Mode.HOLD, Mode.WALK]:
