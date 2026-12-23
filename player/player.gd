@@ -333,8 +333,7 @@ func _mouse() -> void:
 
 
 func _stick(delta: float) -> void:
-	var dead: float = _setting("controls/stick_deadzone", 0.18)
-	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down", dead)
+	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if stick != Vector2.ZERO:
 		# A squared curve: fine near the centre, quick at the edge.
 		_steer(stick * stick.length() * 1500.0 * delta, _setting("controls/stick_sensitivity", 1.0),
