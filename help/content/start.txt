@@ -1,0 +1,67 @@
+@ first-patrol | start | Your first patrol | begin tutorial how to play basics quick start goal
+You command one submarine between two or three of you. Find the ship in your orders, decide what to do about her, and bring the boat home. Getting home counts for more than any one ship.
+
+# The first ten minutes
+
+1. **Look at the chart.** It shows where you are, how deep the water is, and everything the crew knows about other ships.
+2. **Listen.** Someone sits at the hydrophone and turns it slowly all the way round. You will hear a ship long before you can see her.
+3. **Come to periscope depth**, {boat.periscope_depth_m|depth}, and slow down. Take a short look along the bearing of the sound.
+4. **Work out where she is going.** Two or three readings a few minutes apart give her range, course and speed.
+5. **Talk it over.** Press {key:decision_summary} for a summary of what favours each choice. See [[choose|the four choices]].
+
+# What you never have to do
+
+You never have to work every station yourself. The boat has {boat.crew} sailors aboard, and they cover any station that no player is using. They are steady rather than brilliant. A player who pays attention will do better.
+
+You never have to do sums, either. The chart keeps your position, and the torpedo calculator finds the firing angle once you give it good readings.
+
+> Press {key:handbook} at any station and this book opens on the page for it.
+
+~ choose crew time station-chart
+
+
+@ crew | start | Working together | crew players team co-op roles sailors talk voice stations two three
+Anyone can work any station, and you can change places whenever you like. A good crew keeps talking, because each station knows something the others need.
+
+# Two players
+
+- **One drives.** Helm, planes and ballast sit close together in the control room.
+- **One finds the enemy.** Hydrophone, then periscope, then the calculator.
+
+Whoever is free loads torpedoes and sees to damage.
+
+# Three players
+
+- **Driver:** course, speed and depth.
+- **Ears and eyes:** hydrophone, periscope and contacts.
+- **Weapons and repairs:** calculator, tubes, pumps and repair parties.
+
+# Things worth saying out loud
+
+| Who | Says | Why it matters |
+| Hydrophone | “She has speeded up, and the bearing is steady” | She may be coming straight for you |
+| Periscope | “Down periscope, range two thousand” | The calculator needs a fresh range |
+| Driver | “Battery forty per cent” | It decides whether running is possible |
+| Anyone | “I do not like this” | You can still turn away |
+
+# Help from the sailors
+
+Take hold of a control and that job is yours. Ask the sailors to take it back from the crew page of the in-game menu, or change *Help from the crew* in the patrol settings.
+
+~ choose first-patrol time
+
+
+@ time | start | Making time pass faster | time multiplier speed up slow down waiting transit pause vote
+A submarine at {boat.speeds.submerged.slow|speed} takes a long while to get anywhere. When nothing is happening, make time run faster.
+
+- Press {key:time_faster} to ask for a faster rate. It changes once everyone has agreed.
+- Press {key:time_slower} to slow down. **One person is enough**, and it happens at once.
+- The boat goes back to real time by itself when something needs you: a new contact, a warning, an attack.
+
+The words under the clock say why time cannot go faster just now.
+
+> The battery and the air run down at the faster rate too. Check both before a long run.
+
+Pausing needs everyone to agree when friends are aboard. Alone, the menu pauses the game.
+
+~ boat-speed boat-air

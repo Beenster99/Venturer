@@ -1,0 +1,49 @@
+@ recognition | enemy | Telling ships apart | identify recognition masts sound propeller revolutions silhouette
+At first a contact is only a noise. Each new fact narrows it down.
+
+# By ear
+
+| You hear | Probably |
+| A steady beat under a slow, heavy thump | A motor ship, deep laden |
+| A fast even whine with a light, quick beat | Turbines: a warship or an escort |
+| A heavy diesel beat that suddenly stops | A corvette that may now be listening |
+| A thin, rising buzz | A torpedo. Turn at once |
+
+Ask the crew to count the propeller beats. For the same ship, a faster beat means a faster ship.
+
+# By eye
+
+Masts come over the horizon first, then the funnel, then the hull. Look for:
+
+- **Shape.** High sides and derricks mean cargo. A long low hull with guns at each end means trouble.
+- **Behaviour.** Cargo ships hold a course and zigzag. Escorts weave ahead and to each side.
+
+# How far off is she?
+
+The periscope measures how tall a mast looks. If you know what ship she is, you know her real mast height, and the range follows. **Name her wrongly and the range will be wrong too.**
+
+~ station-periscope station-hydrophone ship-orsa ship-ankara
+
+
+@ hunt | enemy | How an escort hunts you | escort asdic sonar ping search listen sprint drift hunted
+!figure hunt : Sprint, listen, attack
+
+An escort cannot do everything at once, and that is your chance.
+
+1. **It runs fast** towards the last place it saw or heard you. While it runs it is almost deaf.
+2. **It slows down to listen**, or sends out asdic pulses. This is when you must be quiet.
+3. **It charges in** to drop. In the last 200 yards or so it loses you, because its asdic beam passes over the top.
+
+# What the pinging means
+
+Asdic sends a pulse and waits for the echo. Slow pings mean it is searching. Quick pings, getting quicker, mean it has you and is on its way.
+
+# How it ends
+
+An escort carries only so many depth charges, and it has a ship to protect. If it hears nothing for long enough it gives up. That may take half an hour, and it may pretend to leave.
+
+- Show it your bow or stern. Your side gives the strongest echo.
+- Move when it moves. Creep when it stops.
+- Change depth after each attack.
+
+~ hide depth-charges boat-noise ship-orsa

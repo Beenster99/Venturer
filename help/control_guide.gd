@@ -1,0 +1,97 @@
+class_name ControlGuide
+extends RefCounted
+## Names, uses and handbook pages for every control aboard, and the wording of every warning.
+
+const STATION_PAGES := {"helm": "station-helm", "planes": "station-planes", "ballast": "station-ballast", "hydrophone": "station-hydrophone",
+	"periscope": "station-periscope", "fruit_machine": "station-calculator", "chart": "station-chart", "torpedo": "station-torpedo", "damage": "boat-damage", "gun": "gun"}
+
+const USE := [["interact", "Use"]]
+const TURN := [["interact", "Hold"], ["control_increase", "Up"], ["control_decrease", "Down"]]
+
+## control_id: [name, uses, what it does, page]
+const CONTROLS := {
+	"helm_wheel": ["Steering wheel", TURN, "Turns the rudder by hand", "station-helm"],
+	"course_order": ["Course to steer", TURN, "The helmsman steers what you set", "station-helm"],
+	"telegraph_port": ["Port telegraph", TURN, "Orders a speed from the motor room", "station-helm"],
+	"telegraph_starboard": ["Starboard telegraph", TURN, "Orders a speed from the motor room", "station-helm"],
+	"fore_planes": ["Fore planes", TURN, "Tilts the bow up or down", "station-planes"],
+	"after_planes": ["After planes", TURN, "Sets the angle of the boat", "station-planes"],
+	"depth_order": ["Depth to keep", TURN, "The planesmen hold the depth you set", "station-planes"],
+	"main_vents": ["Main vents", USE, "Open to flood the tanks and dive", "station-ballast"],
+	"blow_main": ["Main blow", USE, "Blows the tanks with air to surface. Loud", "station-ballast"],
+	"q_tank": ["Q tank", USE, "Extra weight for a fast dive. Blow it once you are deep", "station-ballast"],
+	"trim_pump": ["Trim pump", TURN, "Moves water to balance the boat", "station-ballast"],
+	"silent_running": ["Silent routine", USE, "Quiets the boat. Loading stops and repairs slow", "boat-noise"],
+	"periscope": ["Search periscope", USE, "Wide view for searching sea and sky", "station-periscope"],
+	"periscope_attack": ["Attack periscope", USE, "Slim head that is harder to spot", "station-periscope"],
+	"periscope_train": ["Periscope handles", TURN, "Turns the view", "station-periscope"],
+	"periscope_mark": ["Take a reading", USE, "Reads bearing, range and the angle on the bow", "station-periscope"],
+	"hydrophone_train": ["Hydrophone wheel", TURN, "Turns the direction you listen in", "station-hydrophone"],
+	"hydrophone_sweep": ["Sweep", USE, "Turns the hydrophone by itself, all round", "station-hydrophone"],
+	"solution_range": ["Target range", TURN, "How far off she is", "station-calculator"],
+	"solution_course": ["Target course", TURN, "Which way she is heading", "station-calculator"],
+	"solution_speed": ["Target speed", TURN, "How fast she is going", "station-calculator"],
+	"solution_plot": ["Set from the plot", USE, "Copies in the crew’s best estimate", "station-calculator"],
+	"solve": ["Work out the angle", USE, "Finds the angle to fire on, for this moment", "station-calculator"],
+	"torpedo_depth": ["Torpedo depth", TURN, "How deep the torpedoes run", "station-torpedo"],
+	"salvo_size": ["Torpedoes to fire", TURN, "More torpedoes, a better chance of a hit", "station-torpedo"],
+	"fire": ["Fire on the angle", USE, "Fires by itself as the target crosses the angle", "station-torpedo"],
+	"fire_now": ["Fire now", USE, "Fires at once along the angle", "station-torpedo"],
+	"tubes_external": ["External tubes", USE, "Cannot be reloaded at sea", "torpedoes"],
+	"propulsion": ["Motors or diesels", TURN, "Diesels need the surface. They also charge the battery", "boat-speed"],
+	"compressor": ["Air compressor", USE, "Refills the high-pressure air. Loud", "boat-air"],
+	"damage_board": ["Damage board", USE, "Send repair parties and start pumps", "boat-damage"],
+	"chart_table": ["Chart table", USE, "Your position, contacts and the sea bed", "station-chart"],
+	"handbook": ["Handbook", USE, "", "contents"],
+	"klaxon": ["Diving klaxon", USE, "Crash dive: everyone below, vents open, full ahead", "boat-depth"],
+}
+
+
+static func info(control_id: String, title: String) -> Dictionary:
+	if control_id.begins_with("tube_"):
+		return {"name": title if title != "" else "Tube " + control_id.trim_prefix("tube_"), "uses": USE, "detail": "Opens the bow cap, ready to fire", "page": "torpedoes"}
+	if CONTROLS.has(control_id):
+		var c: Array = CONTROLS[control_id]
+		return {"name": c[0], "uses": c[1], "detail": c[2], "page": c[3]}
+	return {"name": title, "uses": USE, "page": ""}
+
+
+static func station_page(station: String) -> String:
+	return STATION_PAGES.get(station, "contents")
+
+
+static func time_reason(reason: String) -> String:
+	return reason + ("" if reason == "" or reason.ends_with(".") else ".")
+
+
+## Title, explanation, colour and page for a warning. Explains the cause from what the crew can know.
+static func warning(id: String, s: Dictionary) -> Dictionary:
+	var boat: Dictionary = s.get("boat", {})
+	var systems: Dictionary = s.get("systems", {})
+	match id:
+		"battery_low":
+			var text := "%d%% left, %s at this speed. " % [roundi(systems.get("battery", 0.0) * 100), Units.hours(systems.get("battery_hours", 0.0))]
+			return {"title": "Battery low", "detail": text + ("Slow down to stretch it." if boat.get("speed_kn", 0.0) > 3.5 else "It charges only on the surface, with the diesels."), "kind": "caution", "page": "boat-speed"}
+		"air_foul":
+			return {"title": "Air is foul", "detail": "We need the surface within %s. The hatch lets in fresh air." % Units.hours(systems.get("air_hours", 0.0)), "kind": "danger", "page": "boat-air"}
+		"too_deep":
+			return {"title": "Below tested depth", "detail": "%s, and tested to %s. Leaks become likely." % [Units.depth(boat.get("depth_m", 0.0)), Units.depth(boat.get("test_depth_m", 91.0))], "kind": "danger", "page": "boat-depth"}
+		"shallow":
+			return {"title": "Bottom is close", "detail": "%s of water under the keel. Come up, or turn for deeper water." % Units.depth(maxf(boat.get("under_keel_m", 0.0), 0.0)), "kind": "caution", "page": "shallow-water"}
+		"noisy":
+			var causes: Array = s.get("noise", {}).get("causes", [])
+			var cause := String(causes[0].text).trim_suffix(".") + "." if not causes.is_empty() else "Slow down, or stop machinery."
+			return {"title": "We are easy to hear", "detail": cause, "kind": "caution", "page": "boat-noise"}
+		"trim_heavy":
+			return {"title": "Boat is heavy", "detail": "She sinks unless she keeps moving. Pump water out.", "kind": "caution", "page": "station-ballast"}
+		"trim_light":
+			return {"title": "Boat is light", "detail": "She wants to rise. Let water in.", "kind": "caution", "page": "station-ballast"}
+		"hp_air_low":
+			return {"title": "High-pressure air is low", "detail": "It is what brings us up. Run the compressor when it is safe to be heard.", "kind": "caution", "page": "boat-air"}
+		"periscope_exposed":
+			return {"title": "Periscope up too long", "detail": "Lookouts can spot it. Take short looks.", "kind": "caution", "page": "station-periscope"}
+		"solution_stale":
+			return {"title": "Firing angle is out of date", "detail": "The target has moved on. Take a new reading and work it out again.", "kind": "caution", "page": "firing"}
+	return {"title": id.capitalize(), "detail": "", "kind": "caution", "page": "contents"}
+
+

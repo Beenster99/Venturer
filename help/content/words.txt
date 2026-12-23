@@ -1,0 +1,46 @@
+@ glossary | words | Words used aboard | glossary dictionary meaning terms jargon
+**Angle on the bow.** How far round from her bow you are, seen from the target. Zero means she is pointing straight at you.
+
+**Asdic.** The British name for sonar. It sends a pulse of sound and times the echo.
+
+**Ballast.** Water taken in to make the boat heavier.
+
+**Bearing.** The direction of something, in degrees. North is 000 and east is 090.
+
+**Blow.** To push water out of a tank with compressed air.
+
+**Bow cap.** The outer door of a torpedo tube.
+
+**Cavitation.** Bubbles that form and burst on a propeller turning too fast. Very noisy.
+
+**Contact.** Anything heard or seen that might be a ship.
+
+**Draught.** How deep a ship reaches below the water.
+
+**Feather.** The streak of spray behind a moving periscope.
+
+**Fruit machine.** The torpedo calculator.
+
+**Knot.** One nautical mile an hour, a little over 1 mile an hour on land.
+
+**Layer.** The boundary between warm water above and cold water below.
+
+**Planes.** Fins that tilt the boat up or down.
+
+**Port and starboard.** Left and right when you face the bow.
+
+**Pressure hull.** The strong inner tube that keeps the sea out.
+
+**Q tank.** A tank flooded for a quick dive. The letter is only its name.
+
+**Red and green.** Bearings from your own bow: red to port, green to starboard. Red 30 is 30 degrees to the left.
+
+**Salvo.** Several torpedoes fired one after another.
+
+**Tons GRT.** A merchant ship’s size, measured by space inside and not by weight.
+
+**Trim.** The balance of the boat, both in weight and from end to end.
+
+**Zigzag.** Changing course every few minutes to spoil a submarine’s aim.
+
+~ boat firing station-ballast

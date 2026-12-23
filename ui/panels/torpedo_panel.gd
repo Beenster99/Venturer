@@ -1,0 +1,99 @@
+class_name TorpedoPanel
+extends BoardPanel
+## The torpedo board: every tube, what is in it, and orders to load, make ready or shut.
+
+const STATES := {"empty": "Empty", "loading": "Loading", "loaded": "Loaded, cap shut", "ready": "Ready to fire", "fired": "Fired"}
+
+var _body: VBoxContainer
+
+
+func _init() -> void:
+	super()
+	id = "torpedo"
+
+
+func _ready() -> void:
+	var paper := PaperPanel.new(44)
+	Kit.full_rect(paper)
+	paper.offset_left = 340
+	paper.offset_right = -340
+	paper.offset_top = 140
+	paper.offset_bottom = -110
+	add_child(paper)
+	_body = Kit.column(8)
+	paper.add_child(Kit.scroll(_body))
+	update(Net.snapshot)
+	var first := _body.find_child("Order*", true, false)
+	if first:
+		UI.quiet_focus.call_deferred(first as Control)
+
+
+func help_page() -> String:
+	return "torpedoes"
+
+
+func update(s: Dictionary) -> void:
+	var weapons: Dictionary = s.get("weapons", {})
+	var tubes: Array = weapons.get("tubes", [])
+	var signature := JSON.stringify([weapons.get("reloads"), tubes.map(func(t: Dictionary) -> Array: return [t.id, t.state, roundi(t.progress * 40.0), snappedf(t.run_depth_m, 0.1)])])
+	if signature != _signature:
+		_signature = signature
+		keep_focus(_fill.bind(weapons, tubes))
+
+
+func _fill(weapons: Dictionary, tubes: Array) -> void:
+	Kit.clear(_body)
+	_body.add_child(Kit.label("Torpedo board", "PaperHeading"))
+	_body.add_child(Kit.label("%d spare torpedoes. Loading can be heard, and stops under silent routine." % weapons.get("reloads", 0), "PaperBody", true))
+	if not tubes.is_empty():
+		var now: float = tubes[0].run_depth_m
+		var set_row := Kit.row(12)
+		var words := Kit.label("Running depth, all tubes", "PaperBody")
+		words.size_flags_horizontal = SIZE_EXPAND_FILL
+		set_row.add_child(words)
+		for step: Array in [["Shallower", -0.61], ["", 0.0], ["Deeper", 0.61]]:
+			if step[0] == "":
+				var value := Kit.label(Units.depth(now), "PaperSubheading")
+				value.custom_minimum_size.x = 90
+				value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				set_row.add_child(value)
+				continue
+			var b := Kit.button(step[0], "PaperButton", func() -> void: order("torpedo_depth", {"depth_m": clampf(now + step[1], 2.0, 13.0)}))
+			b.name = "OrderDepth" + step[0]
+			set_row.add_child(b)
+		_body.add_child(set_row)
+		_body.add_child(HSeparator.new())
+		(_body.get_child(-1) as Control).theme_type_variation = "PaperLine"
+	for t: Dictionary in tubes:
+		var line := Kit.row(16)
+		var name := Kit.label(t.name, "PaperSubheading")
+		name.size_flags_horizontal = SIZE_EXPAND_FILL
+		line.add_child(name)
+		var words: String = STATES.get(t.state, t.state)
+		if t.state == "loading":
+			words = "Loading, %s left" % Units.duration(t.seconds_left) if t.get("seconds_left") != null else "Loading, %d%%" % roundi(t.progress * 100)
+		elif t.state == "ready":
+			words += ", set to %s" % Units.depth(t.run_depth_m)
+		var state := Kit.label(words, "PaperBody")
+		state.custom_minimum_size.x = 330
+		line.add_child(state)
+		var act := Button.new()
+		act.name = "Order_%d" % t.id
+		act.theme_type_variation = "PaperButton"
+		act.custom_minimum_size.x = 170
+		match t.state:
+			"loaded":
+				act.text = "Make ready"
+				act.pressed.connect(func() -> void: order("tube_ready", {"tube": t.id, "ready": true}))
+			"ready":
+				act.text = "Shut the cap"
+				act.pressed.connect(func() -> void: order("tube_ready", {"tube": t.id, "ready": false}))
+			"empty", "fired":
+				act.text = "Load" if t.kind == "internal" else "Outside the hull"
+				act.disabled = t.kind != "internal" or weapons.get("reloads", 0) <= 0
+				act.pressed.connect(func() -> void: order("tube_load", {"tube": t.id}))
+			_:
+				act.text = "Loading"
+				act.disabled = true
+		line.add_child(act)
+		_body.add_child(line)

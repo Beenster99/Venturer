@@ -1,0 +1,145 @@
+@ station-helm | stations | Helm and telegraphs | steer wheel course speed rudder telegraph motors
+The helm steers. The telegraphs order speed from the motor room.
+
+- **Course to steer.** Set a course and the helmsman turns to it. This is the easy way, and it is a good one.
+- **Steering wheel.** Turns the rudder by hand, for hard turns when charges are falling. You must straighten her up yourself.
+- **Telegraphs.** Stop, silent, slow, half and full, ahead or astern. She takes the better part of a minute to answer.
+
+She turns in a circle about {boat.turning_radius_submerged_m|distance} from its centre to its edge under water. Below about one knot the rudder does very little.
+
+~ boat-speed boat-noise station-planes
+
+
+@ station-planes | stations | Planes and depth | planes depth keeping hydroplanes angle bubble pitch
+Two pairs of planes tilt the boat, as an aircraft’s tail does. They work only while she moves.
+
+- **Depth to keep.** Give a depth and the planesmen take her there. Use it for most things.
+- **After planes** set the angle of the boat. Bow down to go deeper, bow up to rise.
+- **Fore planes** push the bow up or down directly. They hold a small change in depth.
+
+# At periscope depth
+
+The waves try to lift her. Keep about 2 or 3 knots on. Slower, and the planes lose their grip. Faster, and the periscope throws up spray.
+
+If the planes have to stay tilted to hold a steady depth, she is out of trim. See [[station-ballast|ballast and trim]].
+
+~ boat-depth station-ballast
+
+
+@ station-ballast | stations | Ballast and trim | ballast vents blow q tank trim pump heavy light tanks
+# Main ballast
+
+- **Main vents open:** air escapes, water comes in, and she dives.
+- **Main blow:** high-pressure air pushes the water out, and she surfaces. Shut the vents first, or the air only bubbles away.
+
+# Q tank
+
+It holds extra weight to take her down quickly. Flood it to dive in a hurry, and blow it once she is on her way.
+
+# Trim
+
+Small tanks along the boat balance her exactly. Leaks, firing torpedoes and going deep all change her weight. The deeper she goes, the more the sea squeezes the hull and the heavier she becomes.
+
+| She does this | Pump |
+| Sinks when slow | Water out |
+| Rises when slow | Water in |
+| Hangs bow down | Water aft |
+| Hangs bow up | Water forward |
+
+Leave it on automatic and a sailor does it for you, using the pump whenever it is needed. Take it off automatic when you must be silent.
+
+~ boat-depth boat-air station-planes
+
+
+@ station-hydrophone | stations | Hydrophone | listen sound bearing headphones asdic sweep
+The hydrophone hears ships far beyond sight. It hears best in the direction it points.
+
+1. **Sweep all the way round**, slowly. *Sweep* does it by itself.
+2. When a sound grows, **turn back and forth across it** and stop where it is loudest. That is its bearing.
+3. Stay a moment. The crew write down the bearing and start to work out what it is.
+4. Come back to it every few minutes. How the bearing *changes* tells you most.
+
+!figure relative : What a changing bearing tells you
+
+- **Bearing steady, getting louder:** she is coming straight for you.
+- **Bearing moves quickly:** she is passing close.
+- **Bearing moves slowly:** she is far off, or going nearly the same way.
+
+# When you cannot hear
+
+Your own propellers drown out faint sounds, so ask the helm for slow speed. There is a blind space astern, about {boat.hydrophone.stern_blind_deg} degrees to each side. Turn the boat now and then to listen there.
+
+~ recognition boat-noise station-chart
+
+
+@ station-periscope | stations | Periscopes | periscope look observe reading range angle bow raise mast feather
+You have two. The **search periscope** lets in more light and shows more sky. The **attack periscope** has a thin head that is much harder to see.
+
+# A good look
+
+1. Slow to 3 knots or less.
+2. Point it along the bearing *before* you raise it.
+3. Raise it, put the crosswire on her, and take a reading.
+4. Lower it. Ten seconds is plenty.
+5. Now talk about what you saw.
+
+Each reading gives bearing, range and which way she is heading. A second one a few minutes later gives her speed.
+
+!figure angle : The angle on the bow: how much of her side you can see
+
+# Being seen
+
+Lookouts spot a periscope more easily in a calm sea, in daylight, close by, and when it moves fast. Take a quick look round the whole horizon first, for the ship you did *not* expect.
+
+~ recognition firing attack
+
+
+@ station-calculator | stations | Torpedo calculator | fruit machine solve solution range course speed angle
+British boats carried a calculating machine that crews called the **fruit machine**. It turns what you know about the target into the angle to fire on.
+
+1. **Choose the target** from the contacts you hold.
+2. **Set from the plot** copies in the crew’s best estimate of range, course and speed.
+3. **Correct it** if you know better. Trust a fresh periscope reading over an old sound bearing.
+4. **Work out the angle.** The answer holds for this moment. It gets worse as time passes and as she turns.
+
+The dial shows how good the figures are. When it is poor, the usual cause is speed. Take one more reading.
+
+~ firing station-periscope station-torpedo
+
+
+@ station-chart | stations | Chart table | map navigation position plot course contacts depth soundings
+The chart always knows where you are. The navigator sees to that.
+
+- **Tinted water is shoal.** The darkest tint is under 100 feet. Untinted water is deeper than you were tested for.
+- **A long wedge** is a sound: you know the direction and not the distance.
+- **A small patch** is a ship whose range you know. She is somewhere inside it. The better your readings, the smaller it gets.
+- **The dashed line ahead of you** is where you will be in ten minutes.
+
+Point anywhere to see the course and distance to it, how long it takes at this speed, and how much battery it uses. Choose the point to steer for it.
+
+# Planning an approach
+
+Look along the line she is steering. Pick a place ahead of her, 1,000 to 2,000 yards to one side. If you cannot get there before she does, let her go, or look for a turn in her zigzag that brings her nearer.
+
+~ attack shallow-water station-hydrophone
+
+
+@ station-torpedo | stations | Torpedo tubes and firing | fire tubes load ready bow cap salvo depth setting
+# Making ready
+
+1. Pick the tubes. Each must say *loaded*.
+2. Set the running depth.
+3. Open the bow caps. This takes about {boat.tube_ready_s|time} and makes a small noise. Do it early.
+
+# Firing
+
+- **Fire on the angle** waits until the target reaches the angle, then fires by itself. You can cancel.
+- **Fire now** sends them at once.
+
+She loses weight at the bow as each torpedo leaves. The sailors flood tanks to make up for it, and the planes need watching for a few seconds.
+
+# Loading again
+
+Spares go into the inside tubes only. Each takes about {boat.reload_time_s|time}, with the boat nearly level and silent routine off.
+
+~ torpedoes firing station-calculator

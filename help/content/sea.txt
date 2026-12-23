@@ -1,0 +1,35 @@
+@ navigation | sea | Finding your way | navigate route transit chart fix home course
+You do not have to work out your position. What you choose is the **route**, and it matters.
+
+- **Deep water** gives you somewhere to hide. Shallow water does not.
+- **Night** lets you travel on the surface, four times faster than by day under water, and charge as you go.
+- **Focal points**, such as capes and harbour mouths, are where ships must pass. They are also where escorts look.
+
+Plan the battery along with the course. The chart shows what a leg will use before you commit to it.
+
+~ station-chart boat-speed time daylight
+
+
+@ shallow-water | sea | Shallow water | bottom aground shoal seabed grounding keel depth
+Under about 200 feet a submarine loses most of her choices. She cannot go under the layer, she cannot dodge downwards, and asdic echoes come back more strongly.
+
+- Watch **water under us** on the chart and the depth gauge.
+- Going bow down, the bow is much deeper than the gauge says.
+- If you touch, stop the motors and come up gently. Hard ground at speed damages the hull.
+
+The bed is not all alike. Sand and mud are kind to a boat lying on them. Rock is not, though the echoes from rocks and wrecks can hide yours.
+
+~ hide boat-depth station-chart
+
+
+@ daylight | sea | Day, night and weather | night moon light sea state rain visibility waves cloud
+| Conditions | Helps you | Hurts you |
+| **Daylight** | You see masts at 9 miles or more | Lookouts and aircraft see you |
+| **Dark night** | You can use the surface | Hard to judge range and course |
+| **Moonlight** | Ships stand out against it | So do you, on the wrong side |
+| **Rough sea** | Hides the periscope and your noise | Hard to keep depth, and to listen |
+| **Flat calm** | Good listening | A periscope shows for miles |
+
+Dusk is the best time of day. Stay on the dark side with the target against the light, and she will be clear to you long before you are clear to her.
+
+~ station-periscope navigation run

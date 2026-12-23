@@ -1,0 +1,150 @@
+class_name Hud
+extends Control
+## What sits over the boat during a patrol. Deliberately sparse: the instruments are in the room.
+
+var notices := Notices.new()
+var control_label: ControlLabel
+var time_strip: TimeStrip
+var warnings: Warnings
+var prompt: HintPrompt
+var board: DecisionBoard
+var subtitles: Subtitles
+var cues: SoundCues
+var station: StringName = &""
+var view := ""
+var _active := false
+
+
+func _init() -> void:
+	Kit.full_rect(self)
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func _ready() -> void:
+	# Notices also appear over the menus, so they live above the screens and not inside this.
+	UI.add_over.call_deferred(notices)
+	_make()
+	Net.snapshot_changed.connect(_on_snapshot)
+	Net.sim_event.connect(_on_event)
+	if Net.has_signal("command_result"):
+		Net.connect("command_result", func(_n: String, ok: bool, reason: String) -> void: if not ok: _refused(reason))
+	elif Net.has_signal("command_refused"):
+		Net.connect("command_refused", func(_n: String, reason: String) -> void: _refused(reason))
+	Events.station_entered.connect(func(id: StringName) -> void: station = id)
+	Events.station_left.connect(func(_id: StringName) -> void: station = &"")
+	Events.control_focused.connect(_on_control_focused)
+
+
+func _make() -> void:
+	time_strip = TimeStrip.new()
+	warnings = Warnings.new()
+	prompt = HintPrompt.new()
+	board = DecisionBoard.new()
+	subtitles = Subtitles.new()
+	cues = SoundCues.new()
+	control_label = ControlLabel.new()
+	for part: Control in [cues, control_label, prompt, subtitles, warnings, time_strip, board]:
+		add_child(part)
+
+
+func rebuild() -> void:
+	Kit.clear(self)
+	_make()
+	set_view(view)
+	if _active:
+		_on_snapshot()
+
+
+func enter() -> void:
+	_active = true
+	rebuild()
+	Kit.appear(self, 0.8)
+
+
+func leave() -> void:
+	_active = false
+	station = &""
+	view = ""
+	hide()
+
+
+func _on_snapshot() -> void:
+	if not _active or Net.snapshot.is_empty():
+		return
+	time_strip.update(Net.snapshot)
+	warnings.update(Net.snapshot)
+	prompt.update(Net.snapshot, station)
+	board.update(Net.snapshot)
+	if UI.panel:
+		UI.panel.update(Net.snapshot)
+
+
+func _on_event(event: Dictionary) -> void:
+	if not _active:
+		return
+	subtitles.add_event(event)
+	cues.add_event(event)
+	prompt.learn_from(event)
+	if event.type == "ended":
+		await get_tree().create_timer(4.0).timeout
+		if _active and not UI.top() is ReportScreen:
+			UI.push(ReportScreen.new(event.get("outcome", {})))
+
+
+func _refused(reason: String) -> void:
+	if reason != "":
+		notices.add(reason, "caution")
+
+
+func _on_control_focused(control_id: String, title: String) -> void:
+	if control_id == "":
+		control_label.clear()
+	else:
+		control_label.show_info(ControlGuide.info(control_id, title))
+
+
+func _process(delta: float) -> void:
+	# The boat stays in view behind the in-game menu, but the display would only compete with it.
+	if _active:
+		modulate.a = move_toward(modulate.a, 0.0 if UI.is_blocking() else 1.0, delta * 5.0)
+
+
+## In a full-screen view only words and warnings stay. The clock returns when it matters.
+func set_view(kind: String) -> void:
+	view = kind
+	control_label.visible = kind == "" and UI.panel == null
+	prompt.offset_bottom = -210 if kind == "" else -260
+
+
+## The handbook page that fits what is happening now.
+func context_page() -> String:
+	if not _active:
+		return "contents"
+	if UI.panel:
+		return UI.panel.help_page()
+	if control_label.page() != "":
+		return control_label.page()
+	if warnings.top_page() != "":
+		return warnings.top_page()
+	if station != &"":
+		return ControlGuide.station_page(station)
+	if Net.snapshot.get("decision", {}).get("active", false):
+		return "choose"
+	return "contents"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _active or UI.is_blocking() or event.is_echo():
+		return
+	if event.is_action_pressed("time_faster"):
+		time_strip.ask(1)
+	elif event.is_action_pressed("time_slower"):
+		time_strip.ask(-1)
+	elif event.is_action_pressed("accept") and time_strip.has_request():
+		time_strip.agree()
+	elif event.is_action_pressed("accept") and notices.offered_page != "":
+		UI.open_handbook(notices.offered_page)
+		notices.offered_page = ""
+	else:
+		return
+	get_viewport().set_input_as_handled()

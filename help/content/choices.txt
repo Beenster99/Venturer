@@ -1,0 +1,87 @@
+@ choose | choices | The four choices | decide decision attack defend run hide choose what to do summary
+Every meeting comes to the same question. Shall we attack, defend, run or hide? No answer is always right, and you may change your mind.
+
+Press {key:decision_summary} to see what speaks for and against each one, using only what the crew knows now.
+
+| Choice | It suits you when | It costs |
+| [[attack|Attack]] | She will pass close, and you know her course and speed | Your secret |
+| [[defend|Defend]] | An escort is coming and you cannot shake it off | Torpedoes, and a great risk |
+| [[run|Run]] | They have not found you, or are busy elsewhere | Battery and noise |
+| [[hide|Hide]] | They know roughly where you are, but not exactly | Time and air |
+
+# Questions to ask each other
+
+1. Do they know we are here?
+2. How good are our figures? A guess at her speed is the usual reason for a miss.
+3. How much battery and air will we have *afterwards*?
+4. Where is the deep water?
+
+> Letting a ship go is a decision, not a failure. Most real patrols did it many times.
+
+~ attack defend run hide
+
+
+@ attack | choices | Attack | shoot target approach ambush position fire salvo
+A submerged submarine is slower than nearly everything. You do not chase a ship. **You wait where she is going to be.**
+
+# Getting into place
+
+1. Find her course from two or three readings.
+2. Steer to cross ahead of her, not at where she is now.
+3. Aim to be 1,000 to 2,000 yards off her track, looking at her side. See [[firing|the firing angle]].
+4. Slow down before you raise the periscope. A fast periscope makes a white feather of spray.
+
+# Before you fire
+
+- Bow caps open on the tubes you mean to use.
+- Range, course and speed fresh within a minute or two.
+- A way out: know which way you will turn, and how deep the water is.
+
+# After you fire
+
+Do not stay to watch. The wakes point straight back at you. Turn away, go deep and slow down. You will hear a hit from anywhere.
+
+~ firing torpedoes hide
+
+
+@ defend | choices | Defend | fight back escort counter attack evade surfaced gun
+Defending means dealing with the ship that is hunting you. It is the most dangerous choice, and now and then the only one left.
+
+# Ways to do it
+
+- **Spoil its attack.** Wait until it charges in, then turn hard towards it and use speed. It turns no tighter than you do, and it is deaf at that moment.
+- **Fire at it.** An escort is short, shallow and quick. Set the torpedoes shallow, fire two or three close in, and expect to miss. Even a miss can make it turn away.
+- **The gun.** Only against something small, slow or damaged. On the surface you lose any fight with a real escort.
+
+> If the escort is stopped or creeping to listen, it is a much better target than when it is charging.
+
+~ hunt depth-charges torpedoes gun
+
+
+@ run | choices | Run | escape flee withdraw speed distance leave surface night
+Running puts sea between you and them. It works best **early**, before they know where to look.
+
+- Go **away from their track**, not along it.
+- Under water at half speed you cover about {boat.speeds.submerged.half|speed}, and the battery feels it. In short bursts, run while the escort is running, for then it cannot hear you.
+- At night, once you are a few miles clear, the surface gives you {boat.speeds.surfaced.full|speed}. An escort still does {ship:orsa.max_speed_kn|speed}, so do not try it in sight of one.
+- Keep a steady course for at least twenty minutes. Turning about keeps you near the place they are searching.
+
+~ hide boat-speed hunt
+
+
+@ hide | choices | Hide | evade silent deep quiet layer bottom creep shallow escape
+Hiding means giving them nothing to hear, and waiting.
+
+1. **Silent routine.** Slowest speed, no pumps, no compressor, no loading.
+2. **Go below the cold layer** if you have found one.
+3. **Turn your bow or stern towards them.** It makes the echo small.
+4. **Move a little.** Creep away from the last place they were sure of. After each attack, change depth as well as course.
+5. **Wait.** Do not hurry the end. Listen all round before you come up.
+
+# Lying on the bottom
+
+If the sea bed is less than {boat.test_depth_m|depth} down, and soft, you can settle on it with everything stopped. Nothing is quieter. But you cannot dodge there, and if they know the spot you are a fixed target.
+
+> Hiding costs air. Know how many hours you have before you begin.
+
+~ boat-noise hunt boat-air shallow-water

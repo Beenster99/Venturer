@@ -1,0 +1,318 @@
+class_name ChartPanel
+extends BoardPanel
+## The aided chart. It always knows where the boat is; everything about the enemy is drawn only as
+## well as the crew knows it. Choosing a point orders the course to it.
+
+const ZOOMS := [2000.0, 4000.0, 8000.0, 16000.0, 32000.0]   ## Metres from the centre to the edge
+
+var _zoom := 2
+var _centre := Vector2.ZERO         ## Metres east and north
+var _follow := true
+var _sheet: Sheet
+var _side: VBoxContainer
+var _cursor: Variant = null         ## Metres, where the player points
+var _drag := false
+var _dragged := 0.0
+
+
+func _init() -> void:
+	super()
+	id = "chart"
+
+
+func _ready() -> void:
+	var paper := PaperPanel.new(0)
+	Kit.full_rect(paper)
+	paper.offset_left = 150
+	paper.offset_right = -150
+	paper.offset_top = 140
+	paper.offset_bottom = -110
+	add_child(paper)
+	var line := Kit.row(0)
+	paper.add_child(line)
+	_sheet = Sheet.new()
+	_sheet.panel = self
+	_sheet.clip_contents = true
+	_sheet.focus_mode = FOCUS_ALL
+	_sheet.gui_input.connect(_on_chart_input)
+	_sheet.mouse_exited.connect(func() -> void: _cursor = null)
+	line.add_child(Kit.fill(_sheet))
+	_side = Kit.column(8)
+	var holder := Kit.margin(Kit.scroll(_side), 26, 26, 22, 22)
+	holder.custom_minimum_size.x = 400
+	line.add_child(holder)
+	update(Net.snapshot)
+	UI.quiet_focus.call_deferred(_sheet)
+
+
+func help_page() -> String:
+	return "station-chart"
+
+
+func span() -> float:
+	return ZOOMS[_zoom]
+
+
+func centre() -> Vector2:
+	return _centre
+
+
+func cursor() -> Variant:
+	return _cursor
+
+
+func update(s: Dictionary) -> void:
+	var boat: Dictionary = s.get("boat", {})
+	if _follow:
+		_centre = Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
+	_sheet.queue_redraw()
+	_fill_side(s)
+
+
+func _fill_side(s: Dictionary) -> void:
+	var boat: Dictionary = s.get("boat", {})
+	var aids: String = Settings.shared_value("gameplay/navigation_aids")
+	var facts: Array = [["Course", Units.bearing(boat.get("heading_deg", 0.0))], ["Speed", Units.speed(snappedf(boat.get("speed_kn", 0.0), 0.5))],
+		["Depth", Units.depth(boat.get("depth_m", 0.0))], ["Water under us", Units.depth(maxf(boat.get("under_keel_m", 0.0), 0.0))]]
+	var trip: Array = []
+	if _cursor != null:
+		var away: Vector2 = _cursor - Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
+		var metres := away.length()
+		trip = [["Course to steer", Units.bearing(rad_to_deg(atan2(away.x, away.y)))], ["Distance", Units.distance(metres) if metres < 9000 else "%.1f miles" % (metres / 1852.0)]]
+		var kn := absf(boat.get("speed_kn", 0.0))
+		if aids == "full" and kn > 0.4:
+			var hours := metres / 1852.0 / kn
+			trip.append(["Time at this speed", Units.duration(hours * 3600.0)])
+			var left: float = s.get("systems", {}).get("battery_hours", 0.0)
+			if not boat.get("surfaced", false) and left > 0.0:
+				trip.append(["Battery it uses", "%d%%" % clampi(roundi(hours / left * s.systems.get("battery", 0.0) * 100.0), 0, 100) if hours < left else "More than we have"])
+	var contacts: Array = s.get("contacts", []).filter(func(c: Dictionary) -> bool: return c.status != "sunk")
+	var signature := JSON.stringify([facts, trip, contacts.map(func(c: Dictionary) -> Array: return [c.id, c.description, c.status, roundi(c.bearing_deg)]), Settings.using_pad])
+	if signature == _signature:
+		return
+	_signature = signature
+	Kit.clear(_side)
+	_side.add_child(Kit.label("Chart", "PaperHeading"))
+	for fact: Array in facts:
+		_side.add_child(_fact(fact[0], fact[1]))
+	if not trip.is_empty():
+		_side.add_child(Kit.margin(Kit.label("To this point", "PaperSubheading"), 0, 12, 0, 0))
+		for fact: Array in trip:
+			_side.add_child(_fact(fact[0], fact[1]))
+	_side.add_child(Kit.margin(Kit.label("Contacts", "PaperSubheading"), 0, 12, 0, 0))
+	if contacts.is_empty():
+		_side.add_child(Kit.label("None yet.", "PaperNote"))
+	for c: Dictionary in contacts:
+		var words := "%s: %s, %s" % [c.id, c.description if c.description != "" else "not identified", Units.bearing(c.bearing_deg)]
+		_side.add_child(Kit.label(words + (" (lost)" if c.status == "lost" else ""), "PaperBody", true))
+	_side.add_child(Kit.margin(Kit.label("Choose a point to steer for it. Drag to move the chart, and use the wheel to zoom." if not Settings.using_pad else "Move the cross with the left stick, steer for it with %s, and zoom with up and down on the D-pad." % FooterHints.menu_key("ui_accept"), "PaperNote", true), 0, 14, 0, 0))
+
+
+func _fact(title: String, value: String) -> Control:
+	var name := Kit.label(title, "PaperNote")
+	name.size_flags_horizontal = SIZE_EXPAND_FILL
+	var v := Kit.label(value, "PaperBody")
+	return Kit.row(8, [name, v])
+
+
+func _zoom_by(step: int) -> void:
+	var next := clampi(_zoom + step, 0, ZOOMS.size() - 1)
+	if next != _zoom:
+		_zoom = next
+		UI.sound("tick")
+		_sheet.queue_redraw()
+
+
+func _steer_to(point: Vector2) -> void:
+	var boat: Dictionary = Net.snapshot.get("boat", {})
+	var away := point - Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
+	UI.sound("confirm")
+	order("helm", {"heading_deg": fposmod(rad_to_deg(atan2(away.x, away.y)), 360.0)})
+
+
+func _on_chart_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_cursor = _sheet.to_sea(event.position)
+		if _drag:
+			_dragged += event.relative.length()
+			if _dragged > 8.0:
+				_follow = false
+				_centre -= Vector2(event.relative.x, -event.relative.y) / _sheet.scale_px()
+		_sheet.queue_redraw()
+	elif event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_LEFT:
+				if event.pressed:
+					_drag = true
+					_dragged = 0.0
+				else:
+					_drag = false
+					if _dragged <= 8.0:
+						_steer_to(_sheet.to_sea(event.position))
+			MOUSE_BUTTON_WHEEL_UP:
+				if event.pressed: _zoom_by(-1)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if event.pressed: _zoom_by(1)
+	elif event.is_action_pressed("ui_accept") and _cursor != null:
+		_steer_to(_cursor)
+	elif event.is_action_pressed("control_increase"):
+		_zoom_by(-1)
+	elif event.is_action_pressed("control_decrease"):
+		_zoom_by(1)
+	else:
+		return
+	_sheet.accept_event()
+
+
+func _process(delta: float) -> void:
+	var push := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	if push.length() > 0.2:
+		var at: Vector2 = _cursor if _cursor != null else _centre
+		_cursor = at + Vector2(push.x, -push.y) * span() * delta
+		_sheet.queue_redraw()
+
+
+## The drawing itself.
+class Sheet extends Control:
+	var panel: ChartPanel
+	var _terrain: SimTerrain
+	var _sea: ImageTexture
+	var _sea_key := ""
+	var _sea_rect := Rect2()
+
+	func scale_px() -> float:
+		return minf(size.x, size.y) * 0.5 / panel.span()
+
+	func to_px(sea: Vector2) -> Vector2:
+		var d := (sea - panel.centre()) * scale_px()
+		return size * 0.5 + Vector2(d.x, -d.y)
+
+	func to_sea(px: Vector2) -> Vector2:
+		var d := (px - size * 0.5) / scale_px()
+		return panel.centre() + Vector2(d.x, -d.y)
+
+	## The sea bed from the same terrain the rules use, redrawn when the view has moved far enough.
+	func _shade_sea() -> void:
+		if _terrain == null:
+			_terrain = SimTerrain.create(Game.session.get("scenario_id", "first_contact"), int(Game.session.get("seed", 0)))
+		var reach := size / scale_px()
+		var step := panel.span() * 0.25
+		var home := (panel.centre() / step).round() * step
+		var key := "%s|%s|%s" % [home, reach, VTheme.colour("paper")]
+		if key == _sea_key:
+			return
+		_sea_key = key
+		_sea_rect = Rect2(home - reach * 0.7, reach * 1.4)
+		var n := Vector2i(150, maxi(2, int(150.0 * reach.y / reach.x)))
+		var image := Image.create(n.x, n.y, false, Image.FORMAT_RGBA8)
+		var deep: float = Library.boat(HandbookPages.boat_id()).test_depth_m
+		var blue := VTheme.colour("info").darkened(0.2)
+		for y in n.y:
+			for x in n.x:
+				var at := Vector2(_sea_rect.position.x + _sea_rect.size.x * (x + 0.5) / n.x, _sea_rect.end.y - _sea_rect.size.y * (y + 0.5) / n.y)
+				var depth := _terrain.depth_m(at.x, at.y)
+				# Printed charts tint shoal water, where a submarine cannot hide.
+				var tint := 0.62 if depth < 30.0 else (0.40 if depth < 60.0 else (0.20 if depth < deep else 0.0))
+				image.set_pixel(x, y, Color(blue, tint))
+		_sea = ImageTexture.create_from_image(image)
+
+	func _draw() -> void:
+		if size.x < 10.0:
+			return
+		var ink := VTheme.colour("ink")
+		var soft := VTheme.colour("ink_soft")
+		var red := VTheme.colour("ink_red")
+		var font := VTheme.font("sans_medium")
+		var book := VTheme.font("book_italic")
+		var fs := VTheme.size(17)
+		_shade_sea()
+		var a := to_px(Vector2(_sea_rect.position.x, _sea_rect.end.y))
+		draw_texture_rect(_sea, Rect2(a, _sea_rect.size * scale_px()), false)
+		# Soundings on a grid that keeps its place as the chart moves
+		var gap := panel.span() / 3.0
+		var from := (to_sea(Vector2(0, size.y)) / gap).floor()
+		var to := (to_sea(Vector2(size.x, 0)) / gap).ceil()
+		for gx in range(int(from.x), int(to.x) + 1):
+			draw_line(to_px(Vector2(gx * gap, from.y * gap)), to_px(Vector2(gx * gap, to.y * gap)), Color(soft, 0.13), 1.0)
+			for gy in range(int(from.y), int(to.y) + 1):
+				if gx == int(from.x):
+					draw_line(to_px(Vector2(from.x * gap, gy * gap)), to_px(Vector2(to.x * gap, gy * gap)), Color(soft, 0.13), 1.0)
+				var at := Vector2(gx + 0.5, gy + 0.5) * gap
+				draw_string(book, to_px(at), Units.depth(_terrain.depth_m(at.x, at.y)).get_slice(" ", 0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, Color(soft, 0.65))
+		var s: Dictionary = Net.snapshot
+		var boat: Dictionary = s.get("boat", {})
+		var here := Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
+		for c: Dictionary in s.get("contacts", []):
+			_draw_contact(c, here, red if c.get("behaviour", "") == "attacking" else ink, font, fs)
+		# Our boat: position, course and where she will be
+		var p := to_px(here)
+		var heading := deg_to_rad(boat.get("heading_deg", 0.0))
+		var dir := Vector2(sin(heading), -cos(heading))
+		var ahead := here + Vector2(sin(heading), cos(heading)) * float(boat.get("speed_kn", 0.0)) * 0.514444 * 600.0
+		draw_dashed_line(p, to_px(ahead), ink, 1.6, 6.0)
+		var side := dir.orthogonal()
+		draw_colored_polygon([p + dir * 18, p + dir * 7 + side * 5, p - dir * 15 + side * 4, p - dir * 18, p - dir * 15 - side * 4, p + dir * 7 - side * 5], ink)
+		if boat.get("ordered_heading_deg") != null and absf(wrapf(boat.ordered_heading_deg - boat.heading_deg, -180, 180)) > 2.0:
+			var want := deg_to_rad(boat.ordered_heading_deg)
+			draw_line(p, p + Vector2(sin(want), -cos(want)) * 90.0, Color(red, 0.8), 2.0, true)
+		if panel.cursor() != null:
+			var q := to_px(panel.cursor())
+			draw_dashed_line(p, q, Color(red, 0.55), 1.2, 5.0)
+			draw_line(q - Vector2(9, 0), q + Vector2(9, 0), red, 1.6)
+			draw_line(q - Vector2(0, 9), q + Vector2(0, 9), red, 1.6)
+		_draw_scale(ink, font, fs)
+
+	## An unknown range is a line of bearing. As range is learned it becomes a patch she must be in.
+	func _draw_contact(c: Dictionary, here: Vector2, ink: Color, font: Font, fs: int) -> void:
+		if c.status == "sunk":
+			return
+		var faded := 0.35 if c.status == "lost" else 1.0
+		var bearing := deg_to_rad(c.bearing_deg)
+		var spread := deg_to_rad(clampf(float(c.get("bearing_err_deg", 5.0)) * 1.5, 1.0, 40.0))
+		var known: bool = c.get("range_m") != null and c.get("range_err_m") != null and c.range_err_m < c.range_m * 0.9
+		var near := maxf(c.range_m - c.range_err_m * 1.5, 150.0) if known else 300.0
+		var far: float = c.range_m + c.range_err_m * 1.5 if known else maxf(panel.span() * 1.2, 6000.0)
+		var patch := PackedVector2Array()
+		for i in 13:
+			var t := bearing - spread + spread * 2.0 * i / 12.0
+			patch.append(to_px(here + Vector2(sin(t), cos(t)) * far))
+		for i in 13:
+			var t := bearing + spread - spread * 2.0 * i / 12.0
+			patch.append(to_px(here + Vector2(sin(t), cos(t)) * near))
+		draw_colored_polygon(patch, Color(ink, 0.13 * faded))
+		patch.append(patch[0])
+		draw_polyline(patch, Color(ink, 0.55 * faded), 1.3, true)
+		# The letter sits on the ship, or where her bearing leaves the sheet
+		var way := Vector2(sin(bearing), -cos(bearing))
+		var from := to_px(here)
+		var tag: Vector2 = from + way * (far if not known else c.range_m) * scale_px()
+		var sheet := Rect2(Vector2(24, 30), size - Vector2(90, 54))
+		var on_sheet := sheet.has_point(tag)
+		if not on_sheet and sheet.has_point(from):
+			var reach := 1e6
+			if absf(way.x) > 0.001: reach = minf(reach, ((sheet.end.x if way.x > 0 else sheet.position.x) - from.x) / way.x)
+			if absf(way.y) > 0.001: reach = minf(reach, ((sheet.end.y if way.y > 0 else sheet.position.y) - from.y) / way.y)
+			tag = from + way * reach
+		if known and on_sheet:
+			draw_circle(tag, 4.0, Color(ink, faded), true, -1, true)
+			if c.get("course_deg") != null and c.get("course_err_deg", 180.0) < 45.0:
+				var t := deg_to_rad(c.course_deg)
+				var run := maxf(float(c.get("speed_kn", 5.0)), 2.0) * 0.514444 * 600.0 * scale_px()
+				draw_line(tag, tag + Vector2(sin(t), -cos(t)) * clampf(run, 26.0, 260.0), Color(ink, faded), 2.0, true)
+		draw_string(font, tag + Vector2(10, -8), str(c.id), HORIZONTAL_ALIGNMENT_LEFT, -1, fs + 4, Color(ink, faded))
+
+	func _draw_scale(ink: Color, font: Font, fs: int) -> void:
+		var unit := 0.9144 if Units.naval() else 1.0
+		var length := 500.0
+		while length * 2.0 * unit * scale_px() < size.x * 0.26:
+			length *= 2.0
+		var from := Vector2(34, size.y - 34)
+		var w := length * unit * scale_px()
+		draw_line(from, from + Vector2(w, 0), ink, 2.0)
+		for i in 3:
+			draw_line(from + Vector2(w * i * 0.5, -6), from + Vector2(w * i * 0.5, 6), ink, 2.0)
+		draw_string(font, from + Vector2(0, -14), "%s %s" % [Units.thousands(int(length)), "yards" if Units.naval() else "metres"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+		var n := Vector2(size.x - 44, 70)
+		draw_line(n, n + Vector2(0, -34), ink, 2.0, true)
+		draw_colored_polygon([n + Vector2(0, -44), n + Vector2(-6, -28), n + Vector2(6, -28)], ink)
+		draw_string(font, n + Vector2(-6, 20), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, fs + 2, ink)

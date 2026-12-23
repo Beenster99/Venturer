@@ -1,0 +1,241 @@
+@ history | history | About these accounts | true stories real history sources battles
+These things happened. Real crews did with real boats what you do in this game, and many of them did not come home. The accounts here cover both sides of that.
+
+The facts come mostly from patrol reports, matched after the war with the other side’s records. The two do not always agree. Where they differ, the page says so instead of choosing.
+
+Your own boat and her crew are invented. The T, U, S and V classes were real, and so were the ships you meet.
+
+!figure picture:tribune_control_room.jpg : The control room of HMS Tribune, a T-class boat, in 1942. Photograph by Lt L. C. Priest, Royal Navy
+
+# Where to begin
+
+- To learn patience: [[venturer-u864|Venturer and U-864]]
+- To learn to hide: [[unbroken-cruisers|Unbroken and two cruisers]]
+- To learn how escorts win: [[thorn-thunderbolt|Thorn and Thunderbolt]]
+- For the waters of your first patrol: [[ankara-convoys|the Ankara convoys]]
+
+~ venturer-u864 unbroken-cruisers thrasher-bombs
+
+
+@ ankara-convoys | history | The Ankara convoys, 1942 | ankara turbulent thrasher traveller taku benghazi tobruk libya
+The supply ship in your first orders was real. All through the summer of 1942 the *Ankara* carried heavy cargo to North Africa, and T-class submarines were sent again and again to stop her.
+
+**4 July, north of Benghazi.** HMS Turbulent saw masts at ten past eleven: three merchant ships, about eight escorts, and aircraft overhead. Half an hour later the escorts found her before she could fire. The first six charges were extremely close. Afterwards one torpedo boat stayed behind, moving slowly, listening. She left after twenty minutes. The torpedo boat *Pegaso* claimed a submarine sunk, but Turbulent was still there.
+
+**8 September, off Tobruk.** HMS Traveller heard the convoy five minutes before she saw it, and could get no nearer than 3,500 yards. HMS Thrasher ran in at full speed under water, and still watched it go by seven miles off.
+
+**17 September, west of Crete.** Thrasher met her again, with an escort ahead and one on each side. A mistake in setting up the attack lost the chance.
+
+# What decided it
+
+Position. The convoy made about 15 knots and a submerged boat could not catch it. Only a boat already waiting in the right place had a chance.
+
+> The escorts attacked Turbulent within about seven minutes of finding her, and their first pattern was their best.
+
+~ attack hunt ship-ankara ship-orsa
+
+
+@ venturer-u864 | history | Venturer and U-864, 1945 | venturer u-864 launders norway fedje submerged u-boat
+!figure track:venturer : The idea of the attack, not to scale
+
+On the morning of 9 February 1945, off the Norwegian island of Fedje, HMS Venturer’s hydrophone operator heard something faint. It faded, and half an hour later it came back.
+
+Lieutenant Jimmy Launders found a thin mast through the periscope, then another periscope. He was looking at a U-boat, under water, running on her diesels. She was U-864, a big long-range boat bound for Japan. She had turned back with engine trouble.
+
+He did not fire. For more than an hour he followed, using short looks and the sound of her engines, until he was sure she was zigzagging about a steady course at about 3½ knots. At twelve minutes past twelve he fired all four bow tubes at where he judged she would be. Two minutes later came an explosion, and the noise of a hull breaking up.
+
+All 73 men aboard U-864 died. It is the only time one submarine is known to have sunk another while both were submerged.
+
+# What decided it
+
+Waiting. Listening for longer turned a guess into a calculation.
+
+# Accounts disagree
+
+- Some say that the torpedoes were fired 17½ seconds apart and at different depths, and that U-864 avoided three and steered into the fourth. The summary of the log mentions neither.
+- The noise that gave her away may have been her diesels, or a fault in her machinery.
+
+~ station-hydrophone firing venturer-u771
+
+
+@ venturer-u771 | history | Venturer and U-771, 1944 | venturer u-771 andfjord norway surface quick
+Three months before she met U-864, Venturer had fought a very different action.
+
+On 11 November 1944 she was patrolling Andfjord in the north of Norway. At 8.39 in the morning a U-boat came into view on the surface, 3,500 yards away. There was no time for a long plot. Six minutes later, from 2,000 yards, Venturer fired four torpedoes. A minute and a half after that came one loud explosion. U-771 was gone.
+
+# What decided it
+
+Being ready. A crew that has practised can get from first sight to firing in six minutes. The tubes, the calculator and the periscope all had to be right the first time.
+
+~ venturer-u864 station-torpedo
+
+
+@ unbroken-cruisers | history | Unbroken and two cruisers, 1942 | unbroken mars bolzano attendolo u class depth charges hide
+!figure track:unbroken : The attack and the long way out, not to scale
+
+HMS Unbroken was a small U-class boat with only four bow tubes. On 13 August 1942 she lay north of Sicily, where Lieutenant Alastair Mars expected Italian warships to pass.
+
+At half past seven he heard propellers. Thirteen minutes later cruisers came into sight, heading straight towards him. He fired all four torpedoes just after eight o’clock. Two cruisers were hit: *Bolzano* and *Muzio Attendolo*. Neither fought again in the war.
+
+Then the escorts came. Over the next eight and a half hours they dropped 105 depth charges. Mars took her to 120 feet and crept away. The escorts seem to have lost her within the first hour, and spent the rest of the day bombing empty water. Unbroken had only slight damage.
+
+# What decided it
+
+A guess about where the enemy would pass, and then the nerve to leave slowly. Most of those charges fell where she was not.
+
+~ hide hunt depth-charges
+
+
+@ salmon-cruisers | history | Salmon and two cruisers, 1939 | salmon bickford leipzig nurnberg north sea s class
+!figure track:salmon : Waiting for the turn, not to scale
+
+On 13 December 1939 HMS Salmon, a small S-class boat, was on patrol in the North Sea. At a quarter to ten in the morning Lieutenant Commander Bickford saw large ships six miles off, and they were not coming his way.
+
+He could not catch them, so he watched. Eventually they altered course and gave him his chance. At 10.36, from about 5,000 yards, he fired six torpedoes. The light cruisers *Leipzig* and *Nürnberg* were both hit. *Leipzig* never went back to front-line service.
+
+Salmon was depth charged until noon and came away undamaged.
+
+# What decided it
+
+Patience at the periscope. Ships that zigzag or change course often turn towards you if you give them time.
+
+~ attack station-periscope
+
+
+@ trident-prinz-eugen | history | Trident and Prinz Eugen, 1942 | trident sladen prinz eugen scheer kristiansund norway t class drill
+Before dawn on 23 February 1942, HMS Trident was on the surface west of Kristiansund in snow and poor light. Shortly before six a dim shape appeared. It was a German squadron: the heavy ships *Admiral Scheer* and *Prinz Eugen*, with destroyers.
+
+Commander Sladen ordered seven torpedoes at 2,000 yards, diving as he fired. Only three left the boat. In the rush of the dive, the order to fire was stopped by mistake.
+
+One of the three was enough. It hit *Prinz Eugen* in the stern, and she limped into Trondheim.
+
+# What decided it
+
+Drill, for good and ill. Trident went from first sight to firing in eleven minutes, and one mistaken order cost her four shots.
+
+~ torpedoes station-torpedo crew
+
+
+@ truant-karlsruhe | history | Truant and Karlsruhe, 1940 | truant hutchinson karlsruhe kristiansand norway t class cruiser
+Germany invaded Norway on 9 April 1940. The night before, HMS Truant had listened in thick fog to ships she could not see.
+
+That evening, off Kristiansand, Lieutenant Commander Hutchinson found the light cruiser *Karlsruhe* leaving with her escorts. He fired all ten bow torpedoes from 4,500 yards. One hit wrecked the cruiser’s stern, and her own side sank her later that evening.
+
+The escorts hunted Truant for about four and a half hours. They dropped 31 depth charges, caused some damage and drove her down to 300 feet. She surfaced at 11.25 that night and went home for repairs.
+
+# What decided it
+
+Weight of fire. At that range a single hit from ten torpedoes was about what a captain could hope for. No other British class could fire so many at once.
+
+~ firing boat boat-depth
+
+
+@ spearfish-lutzow | history | Spearfish and Lützow, 1940 | spearfish forbes lutzow skagen denmark s class surface night
+On the night of 11 April 1940, HMS Spearfish was on the surface off the northern tip of Denmark. Lieutenant Commander Forbes saw a bow wave in the dark. He took it for a destroyer hunting him, and turned away.
+
+Then he saw how big she was. He fired six torpedoes from 2,500 yards, four minutes after the first sighting. They crippled the *Lützow*, one of Germany’s pocket battleships. She was out of action for more than a year.
+
+# What decided it
+
+He changed his mind. The first decision was to run, and it was a sensible one. When he learned more, he made a new one.
+
+~ choose recognition
+
+
+@ upholder-conte-rosso | history | Upholder and the Conte Rosso, 1941 | upholder wanklyn conte rosso syracuse sicily u class troopship victoria cross
+At dusk on 24 May 1941 HMS Upholder was off Syracuse, with two torpedoes left and her listening gear out of order. Lieutenant Commander David Wanklyn sighted three large liners carrying troops to North Africa. He fired his last two with a destroyer only 400 yards ahead of him.
+
+The *Conte Rosso*, of 17,879 tons, went down. About 1,291 people were lost, most of them soldiers trapped aboard. About 1,441 were rescued.
+
+The escorts dropped 37 depth charges in about twenty minutes, and the last four were very close. *Orsa*, *Procione* and *Pegaso* were among the escorting ships, the same class that you meet in this game.
+
+Wanklyn received the Victoria Cross for this attack and his other patrols.
+
+# What it cost
+
+Upholder was the most successful British submarine of the war. She was lost with all hands in April 1942, on what was to be her last patrol before going home.
+
+# Accounts disagree
+
+Older books say that *Pegaso* sank her on 14 April. Later research points out that *Pegaso*’s own report says she dropped no depth charges, and thinks a mine near Tripoli most likely. The wreck has not been found.
+
+~ ship-orsa attack thorn-thunderbolt
+
+
+@ unbeaten-u374 | history | Unbeaten and U-374, 1942 | unbeaten woodward u-374 calabria u-boat survivor
+On 12 January 1942, off the toe of Italy, HMS Unbeaten sighted a U-boat 1,800 yards away. Lieutenant Commander Woodward closed to 1,300 yards and fired four torpedoes, eight minutes after he first saw her. Two of them hit, and U-374 sank.
+
+Unbeaten then came to the surface, in daylight and close to an enemy coast, to pick up the only survivor. Then she dived again.
+
+# What decided it
+
+A short range and a quick decision. At 1,300 yards the torpedoes arrive in less than a minute.
+
+~ venturer-u771 torpedoes
+
+
+@ thrasher-bombs | history | Thrasher’s two bombs, 1942 | thrasher roberts gould crete victoria cross bomb casing
+On 16 February 1942 HMS Thrasher attacked a ship off Crete and was hunted and bombed. After dark she came up, and began to roll. Something was knocking about on deck.
+
+It was two bombs, unexploded, lodged in the thin outer casing above the pressure hull. Lieutenant Peter Roberts and Petty Officer Thomas Gould went out to them. The first could be dropped over the side. The second had gone right inside the casing, where a man could only lie flat. Gould lay on his back with the bomb held against him while Roberts pulled him along by the shoulders. They moved it about 20 feet, and it made a twanging noise whenever it shifted.
+
+If an aircraft had come, the boat might have had to dive with both of them still inside. Both men received the Victoria Cross.
+
+# Accounts disagree
+
+- It took 40 minutes, or 50. The bombs weighed 100 pounds, or 150.
+- The citation says a supply ship had been sunk. Later research finds that all the torpedoes missed.
+
+~ boat-damage crew
+
+
+@ torbay-corfu | history | Torbay at Corfu, 1942 | torbay miers corfu victoria cross anchorage harbour
+In March 1942 HMS Torbay followed a convoy to the channel at Corfu. Commander Anthony Miers took her into the enemy anchorage, waited there overnight, and attacked at first light. The *Maddalena G* was torpedoed, beached, and later repaired. Torbay got out again past the hunters.
+
+Miers received the Victoria Cross.
+
+# The rest of his story
+
+He is also remembered for July 1941, when men from vessels that Torbay had sunk were fired on in the water. His superiors reprimanded him for it. An honest account of his war has to include both.
+
+# Accounts disagree
+
+British accounts say that two ships were hit and probably sunk, and that 40 depth charges followed. Italian records count about 20.
+
+~ choose shallow-water
+
+
+@ seraph-missions | history | Seraph’s special jobs, 1942 and 1943 | seraph jewell giraud mincemeat spain secret
+Not every patrol was about sinking ships. HMS Seraph, under Lieutenant Bill Jewell, had a run of the strangest errands of the war.
+
+In November 1942 she lay close off the south coast of France at night and picked up General Giraud, a French commander the Allies wanted in North Africa. The next day she passed him to a flying boat in the open sea.
+
+In April 1943 she sailed for Spain with a body in a sealed container. The man was dressed as a Royal Marines officer and carried false letters. This was Operation Mincemeat, meant to persuade Germany that the Allies would not land in Sicily.
+
+# What decided it
+
+Not being seen. A submarine’s best weapon is that nobody knows she was there.
+
+~ hide navigation
+
+
+@ thorn-thunderbolt | history | Thorn and Thunderbolt | thorn thunderbolt thetis pegaso cicogna loss t class escort sunk
+!figure track:thorn : Repeated runs over the same spot, not to scale
+
+Two T-class boats were probably lost to the kinds of escort you face in this game. Nobody survived from either.
+
+**HMS Thorn, 7 August 1942.** An aircraft marked the place. *Pegaso* gained asdic contact at about 1,500 yards and made seven runs with depth charges in 46 minutes. Oil and air came to the surface, and the echo vanished.
+
+**HMS Thunderbolt, 14 March 1943.** The corvette *Cicogna* gained contact off the north-west of Sicily early in the morning. An hour and ten minutes after sighting a periscope, she dropped 24 charges. The hull broke surface, then went down.
+
+Thunderbolt had already sunk once. As HMS *Thetis* she was lost on trials in 1939 with 99 men, then raised, repaired and renamed.
+
+# What decided it
+
+The escorts did not lose touch. Each time an attack ended, they found the echo again before the submarine could get clear. The minutes just after an attack are the ones to use.
+
+# Accounts disagree
+
+By then Thorn should have left that area, so it is probable but not certain that she was the boat. Other causes for Thunderbolt’s loss are still possible.
+
+~ hunt depth-charges hide

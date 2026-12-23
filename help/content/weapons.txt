@@ -1,0 +1,80 @@
+@ torpedoes | weapons | Torpedoes | torpedo tube reload mark viii range wake external bow cap load
+You carry a torpedo in each of {boat.tubes|count} tubes, and {boat.reloads} spares. The outside tubes cannot be loaded again at sea.
+
+# Inside the hull: Mark VIII two-star
+
+!facts weapon:mk8_2star
+
+# In the outside tubes: Mark VIII star E
+
+!facts weapon:mk8_star_e
+
+# Using them well
+
+- **Set the depth to suit the target.** They should strike below the waterline and not run underneath. For an escort, set less than its draught.
+- **Not too close.** A torpedo must run {weapon:mk8_2star.arming_run_m|distance} before it is live.
+- **Not too far.** At 2,000 yards she has over a minute to see the wakes and turn.
+- **Loading** takes about {boat.reload_time_s|time} a tube. It can be heard, and stops under silent routine.
+
+~ firing station-torpedo station-calculator
+
+
+@ firing | weapons | The firing angle | aim lead director angle deflection solution salvo spread track
+A torpedo takes a minute or more to arrive, so you fire ahead of the ship. The calculator tells you how far ahead.
+
+!figure firing : Where to point, and where they meet
+
+# What it needs
+
+- **Range.** The least important when you are close and to one side.
+- **Course.** Which way she is heading.
+- **Speed.** The most important. An error of 2 knots is half a ship’s length or more at 2,000 yards.
+
+It gives one answer: the angle at which to fire. Hold your own course steady, wait for her to reach that angle, and fire. *Fire on the angle* does the waiting for you.
+
+# A good shot
+
+Try to meet her side on, with your torpedoes crossing her track at close to a right angle. Then she is at her longest, and a mistake in speed matters least.
+
+# More than one
+
+Fire three or four with a few seconds between them. They cover your mistakes by striking along her length. Two hits usually sink a merchant ship.
+
+> The answer goes stale. If she turns or zigzags, take a new reading and work it out again.
+
+~ station-calculator station-periscope torpedoes attack
+
+
+@ gun | weapons | The deck gun | gun surface shell four inch
+!facts weapon:qf4_mk12
+
+{weapon:qf4_mk12.summary}
+
+- Man it on the surface. The crew needs about {weapon:qf4_mk12.man_s|time} to get to it and start firing.
+- Close to within {weapon:qf4_mk12.effective_m|distance}. Beyond that, most shells miss in any sea.
+- You carry {boat.gun.rounds} rounds.
+- Clear the deck before you dive. That costs time you may not have.
+
+One shell hole in the pressure hull can stop you from diving. Never exchange fire with a warship.
+
+~ defend run
+
+
+@ depth-charges | weapons | Depth charges | charges explosion attack splash shake pattern evade
+A depth charge is a drum of explosive set to go off at one depth. It has to burst very close to break the hull. Further off, it breaks things inside.
+
+!facts weapon:btg_100
+
+# You have a few seconds
+
+You will hear the escort run over you, then the splashes. A charge sinks slowly, so a deep boat has time to move.
+
+- **The moment you hear splashes**, order full speed and put the rudder hard over. Quiet no longer helps.
+- **Being deep helps.** At {boat.test_depth_m|depth} a charge needs over half a minute to reach you.
+- **When the last one has gone off**, the water stays full of noise for a while. Use it. Move off, then go quiet before the escort listens again.
+
+# If you are hit
+
+Look at the damage board, close the leaks, and check that she is holding her depth.
+
+~ hunt boat-damage hide

@@ -1,0 +1,115 @@
+@ boat | boat | Your boat | t class submarine figures size about specification
+!figure profile : Your boat from the port side
+
+!facts boat
+
+{boat.summary}
+
+She floats on her main ballast tanks. Flood them and she weighs the same as the water round her. After that she rises or sinks by tilting her planes while she moves, as an aircraft does.
+
+So she needs three things to stay safe: **a little speed** to steer and hold depth, **battery** to give her that speed, and **air** to breathe and to blow her tanks when it is time to come up.
+
+~ boat-speed boat-depth boat-air boat-noise boat-damage
+
+
+@ boat-speed | boat | Speed and battery | motors diesel charge endurance range electric telegraph knots
+Under water she runs on electric motors and a battery. On the surface she runs on diesels, which can also charge it.
+
+!figure endurance : How long a full battery lasts at each speed
+
+| Order | Under water | On the surface |
+| Silent | {boat.speeds.submerged.silent|speed} | {boat.speeds.surfaced.silent|speed} |
+| Slow ahead | {boat.speeds.submerged.slow|speed} | {boat.speeds.surfaced.slow|speed} |
+| Half ahead | {boat.speeds.submerged.half|speed} | {boat.speeds.surfaced.half|speed} |
+| Full ahead | {boat.speeds.submerged.full|speed} | {boat.speeds.surfaced.full|speed} |
+
+**Speed is very expensive.** A full battery lasts about two days at a crawl and about one hour at full speed. Save full speed for the few minutes that matter.
+
+# Charging
+
+The diesels need air, so she charges on the surface. A flat battery takes about {boat.battery.charge_hours|hours} to fill. Diesels are the loudest thing aboard and anyone can see you, so charge at night and well away from ships.
+
+> Start a fight with at least half the battery. Hiding afterwards can take hours.
+
+~ boat-noise time station-helm
+
+
+@ boat-depth | boat | Depth and diving | dive surface crash klaxon test crush collapse pressure periscope deep
+!figure depth : The depths that matter
+
+- **Periscope depth, {boat.periscope_depth_m|depth}.** The hull is just covered. Hold it closely: a few feet too high and she shows herself.
+- **Tested depth, {boat.test_depth_m|depth}.** She was built and proved to this. Go here freely.
+- **Deeper.** The hull starts to creak and small leaks open. Nobody knows exactly where she would fail, and damage brings that depth nearer.
+
+# Going down
+
+Open the main vents and the tanks flood. A normal dive takes about {boat.dive_time_s|time}. The klaxon orders a **crash dive**: vents open, the quick-diving tank floods, and the motors go full ahead.
+
+> The quick-diving tank, called Q, makes her heavy. Blow it once you are deep, or she will keep sinking.
+
+# Coming up
+
+Come to periscope depth first and look all the way round. Then blow the main tanks with high-pressure air. It is very loud, and she cannot dive again quickly.
+
+~ station-ballast station-planes shallow-water
+
+
+@ boat-air | boat | Air | breathe oxygen high-pressure compressor hatch foul ventilate
+There are two kinds of air aboard, and running out of either is dangerous.
+
+# Air to breathe
+
+It lasts about {boat.air_endurance_h|hours} with the hatch shut. Foul air makes everyone slower: sailors take longer over loading, repairs and depth keeping. Only the surface puts it right. Open up for a short time and it clears.
+
+# High-pressure air
+
+This is what blows water out of the tanks and brings you up. Each time you blow, some of it goes. The compressor refills it in about {boat.hp_air.recharge_hours|hours}, and it is one of the louder machines aboard.
+
+> Always keep enough high-pressure air to surface once. Below about a quarter, stop using it for anything else.
+
+~ boat-depth boat-noise station-ballast
+
+
+@ boat-noise | boat | Noise and staying quiet | silent routine cavitation propeller hydrophone quiet loud heard layer
+Escorts find you mostly by ear. The noise gauge shows how far away you can be heard, and what is making most of the sound.
+
+!figure noise : Noise at each speed. The kink is where the propellers begin to cavitate
+
+# What makes noise
+
+- **Speed.** Above about {boat.noise.cavitation_kn|speed} near the surface, bubbles form on the propellers and burst. This is called cavitation. Going deeper lets you go a little faster before it starts.
+- **Blowing tanks.** The loudest thing you can do under water.
+- **Machinery.** The compressor, the pumps, loading torpedoes, and repair work.
+
+# Silent routine
+
+Order it when somebody may be listening. The sailors stop machines that can wait and move about in stockinged feet. Torpedo loading stops, and repairs go at about half speed.
+
+# The cold layer
+
+!figure layer : Sound bends away from a layer of colder water
+
+The sun warms the top of the sea. Where it meets the cold water below, sound bends, so a boat under this layer is harder to hear and harder to find by asdic. The crew find the layer when you dive through it, and it is then marked on the depth gauge.
+
+> It works both ways. You hear less from under the layer too.
+
+~ hide hunt station-hydrophone
+
+
+@ boat-damage | boat | Damage and repairs | leak flood pump repair party team flooding compartment equipment broken
+The damage board shows each compartment and everything that is broken. You have {boat.repair_teams} repair parties to send.
+
+1. **Stop the worst leak first.** Water makes her heavy, and she sinks deeper, which makes the leak worse.
+2. **Then pump.** Pumping before a leak is closed only slows it. Pumps are loud.
+3. **Then the motors, planes and steering.** They keep her moving and level.
+4. **Then everything else.**
+
+More than one party on a job finishes it sooner. You can also go and lend a hand yourself.
+
+# Holding her up
+
+A flooded boat needs speed to keep her depth. If she still sinks, pump trim water out. If that fails, a short puff into the main tanks will stop her. Come up only if you must.
+
+> Depth makes every leak faster. If it is safe, come shallower while you work.
+
+~ station-ballast boat-depth depth-charges

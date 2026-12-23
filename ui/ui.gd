@@ -1,17 +1,405 @@
 extends CanvasLayer
-## STUB by lead, replaced by the ui thread. Members used by core/game.gd are the contract.
+## Owns every screen, the display during a patrol, the handbook and the hints.
+## core/game.gd drives the flow through the first block of functions.
 
 signal start_requested(options: Dictionary)
 signal leave_requested
+signal panel_closed(id: String)      ## The player put a board or the chart away.
+
+const HARBOUR := "res://world/harbour.tscn"
+const PICTURE_SHADER := preload("res://ui/shaders/picture.gdshader")
+const VISION_SHADER := preload("res://ui/shaders/colour_vision.gdshader")
+
+var stack: Array[Screen] = []
+var hud: Hud
+var handbook: Handbook
+var in_patrol := false
+var crew: CrewLink
+var panel: BoardPanel
+
+var _root := Control.new()        ## Screens
+var _panel_root := Control.new()  ## Chart and boards, under the patrol display
+var _hud_root := Control.new()    ## Patrol display, under the screens
+var _over_root := Control.new()   ## Handbook, dialogs and notices, above the screens
+var _backdrop: Node
+var _loading: LoadingScreen
+var _picture: ColorRect
+var _vision: ColorRect
+var _fps: Label
+var _quiet := false
+var _mouse_before := Input.MOUSE_MODE_VISIBLE
+var _sound_node: Node
+
 
 func _init() -> void:
 	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
-func show_main_menu() -> void: pass
-func begin_loading(_info: Dictionary) -> void: pass
-func set_loading(_ratio: float, _label: String) -> void: pass
-func finish_loading() -> void: pass
-func enter_patrol() -> void: pass
-func leave_patrol() -> void: pass
-## Blocks player movement while a menu or the handbook is open.
-func is_blocking() -> bool: return false
+
+func _ready() -> void:
+	_add_picture_layers()
+	crew = CrewLink.new()
+	add_child(crew)
+	for part: Control in [_panel_root, _hud_root, _root, _over_root]:
+		Kit.full_rect(part)
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(part)
+	_fps = Kit.label("", "Small")
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_fps.offset_left = -150
+	_fps.offset_top = 10
+	_over_root.add_child(_fps)
+	_apply_theme()
+	hud = Hud.new()
+	_hud_root.add_child(hud)
+	hud.hide()
+	handbook = Handbook.new()
+	handbook.hide()
+	_over_root.add_child(handbook)
+	Settings.changed.connect(_on_setting)
+	Events.handbook_requested.connect(open_handbook)
+	crew.connection_changed.connect(_on_connection)
+	crew.page_shared.connect(_on_page_shared)
+	_on_setting("graphics/brightness", null)
+	_on_setting("accessibility/colour_mode", null)
+
+
+# --- Called by core/game.gd ---------------------------------------------------------------------
+
+func show_main_menu() -> void:
+	in_patrol = false
+	hud.leave()
+	_close_all()
+	_loading = null
+	_show_backdrop()
+	push(MainMenu.new())
+
+
+func begin_loading(info: Dictionary) -> void:
+	_close_all()
+	_loading = LoadingScreen.new()
+	_loading.info = info
+	push(_loading)
+	_hide_backdrop()
+
+
+func set_loading(ratio: float, label: String) -> void:
+	if _loading:
+		_loading.set_progress(ratio, label)
+	crew.set_load_progress(ratio, label)
+
+
+func finish_loading() -> void:
+	if _loading:
+		_loading.finish()
+
+
+func enter_patrol() -> void:
+	in_patrol = true
+	_close_all()
+	_loading = null
+	hud.enter()
+	_set_mouse_for_play()
+
+
+func leave_patrol() -> void:
+	in_patrol = false
+	close_panel()
+	hud.leave()
+	handbook.close()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## Players stand still and controls ignore them while this is true.
+func is_blocking() -> bool:
+	return not stack.is_empty() or handbook.visible or has_dialog()
+
+
+# --- Screens ------------------------------------------------------------------------------------
+
+func push(screen: Screen) -> void:
+	if not stack.is_empty():
+		stack.back().hide()
+	stack.append(screen)
+	_root.add_child(screen)
+	screen.open()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func back() -> void:
+	if stack.is_empty() or stack.back().on_back():
+		return
+	sound("back")
+	pop()
+
+
+func pop() -> void:
+	if stack.is_empty() or (stack.size() == 1 and not in_patrol):
+		return
+	stack.pop_back().queue_free()
+	if stack.is_empty():
+		_set_mouse_for_play()
+	else:
+		stack.back().open()
+
+
+func top() -> Screen:
+	return null if stack.is_empty() else stack.back()
+
+
+func _close_all() -> void:
+	for screen in stack:
+		screen.queue_free()
+	stack.clear()
+	for dialog in get_tree().get_nodes_in_group("ui_dialogs"):
+		dialog.queue_free()
+
+
+func _set_mouse_for_play() -> void:
+	if in_patrol and stack.is_empty() and not handbook.visible and not has_dialog() and panel == null:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## For things that sit above every screen, such as notices.
+func add_over(part: Control) -> void:
+	_over_root.add_child(part)
+
+
+func has_dialog() -> bool:
+	for dialog in get_tree().get_nodes_in_group("ui_dialogs"):
+		if not dialog.is_queued_for_deletion():
+			return true
+	return false
+
+
+## Ask before something that cannot be undone. The answers are what will happen, not yes and no.
+func confirm(title: String, body: String, yes: String, no: String, on_yes: Callable) -> void:
+	var dialog := ConfirmDialog.new()
+	dialog.setup(title, body, yes, no, on_yes)
+	_over_root.add_child(dialog)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	dialog.tree_exited.connect(func() -> void:
+		if not is_inside_tree(): return
+		if not stack.is_empty():
+			stack.back().focus_first()
+		_set_mouse_for_play.call_deferred())
+
+
+func open_handbook(page_id := "") -> void:
+	if _loading:
+		return
+	handbook.open(page_id if page_id != "" else hud.context_page())
+	_root.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func handbook_closed() -> void:
+	_root.show()
+	if not stack.is_empty():
+		stack.back().focus_first()
+	_set_mouse_for_play()
+
+
+func notice(text: String, kind := "info") -> void:
+	hud.notices.add(text, kind)
+
+
+# --- Used by stations and players ---------------------------------------------------------------
+
+## Name the control under the crosshair. info: {name, verb, action, detail}
+func show_control_label(info: Dictionary) -> void:
+	hud.control_label.show_info(info)
+
+
+func clear_control_label() -> void:
+	hud.control_label.clear()
+
+
+## Lean over the chart ("chart"), the damage board ("damage") or the torpedo board ("torpedo").
+func open_panel(id: String) -> void:
+	close_panel()
+	match id:
+		"chart": panel = ChartPanel.new()
+		"damage": panel = DamagePanel.new()
+		"torpedo", "tubes": panel = TorpedoPanel.new()
+		_: return
+	_panel_root.add_child(panel)
+	hud.control_label.hide()
+	Kit.appear(panel, 0.15)
+	sound("page")
+	clear_control_label()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func close_panel() -> void:
+	if panel == null:
+		return
+	var id := panel.id
+	panel.queue_free()
+	panel = null
+	hud.control_label.visible = hud.view == ""
+	sound("back")
+	panel_closed.emit(id)
+	_set_mouse_for_play()
+
+
+## A full-screen view has started ("periscope", "outside") or ended (""). The display steps aside.
+func set_station_view(kind: String, _info := {}) -> void:
+	hud.set_view(kind)
+
+
+# --- Input --------------------------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
+	if has_dialog():
+		return
+	if handbook.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("handbook"):
+			handbook.back_or_close()
+			get_viewport().set_input_as_handled()
+		return
+	if not stack.is_empty():
+		if event.is_action_pressed("ui_cancel") or (in_patrol and event.is_action_pressed("menu")):
+			back()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("handbook"):
+			open_handbook()
+			get_viewport().set_input_as_handled()
+		return
+	if not in_patrol:
+		return
+	if panel and (event.is_action_pressed("menu") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("station_exit")):
+		close_panel()
+	elif event.is_action_pressed("menu"):
+		push(PauseMenu.new())
+	elif event.is_action_pressed("handbook"):
+		open_handbook()
+	elif event.is_action_pressed("crew_list"):
+		push(PauseMenu.new("crew"))
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+# --- Sound --------------------------------------------------------------------------------------
+
+## Short interface sounds: "hover", "click", "back", "page", "tick", "hint", "warning", "stamp".
+## Buttons make their own.
+func sound(id: String) -> void:
+	if _quiet:
+		return
+	if _sound_node == null:
+		_sound_node = get_node_or_null("/root/Audio")
+	if _sound_node and _sound_node.has_method("ui"):
+		_sound_node.ui({"tick": "click", "stamp": "confirm"}.get(id, id))
+
+
+## Move the focus without the hover sound.
+func quiet_focus(target: Control) -> void:
+	_quiet = true
+	target.grab_focus()
+	_quiet = false
+
+
+# --- Look ---------------------------------------------------------------------------------------
+
+func _apply_theme() -> void:
+	var theme := VTheme.build()
+	for part: Control in [_root, _hud_root, _over_root, _panel_root]:
+		part.theme = theme
+
+
+func _on_setting(key: String, _value: Variant) -> void:
+	match key:
+		"accessibility/text_size", "accessibility/plain_text", "accessibility/high_contrast", "accessibility/colour_mode", "accessibility/colour_strength":
+			if key != "accessibility/colour_strength" and _value != null:
+				_restyle.call_deferred()
+			var mode: String = Settings.get_value("accessibility/colour_mode")
+			var strength: float = Settings.get_value("accessibility/colour_strength")
+			_vision.visible = mode != "off" and strength > 0.0
+			(_vision.material as ShaderMaterial).set_shader_parameter("mode", ["off", "protan", "deutan", "tritan"].find(mode))
+			(_vision.material as ShaderMaterial).set_shader_parameter("strength", strength)
+		"graphics/brightness", "graphics/contrast":
+			var brightness: float = Settings.get_value("graphics/brightness")
+			var contrast: float = Settings.get_value("graphics/contrast")
+			_picture.visible = not (is_equal_approx(brightness, 1.0) and is_equal_approx(contrast, 1.0))
+			(_picture.material as ShaderMaterial).set_shader_parameter("brightness", brightness)
+			(_picture.material as ShaderMaterial).set_shader_parameter("contrast", contrast)
+
+
+func _restyle() -> void:
+	_apply_theme()
+	for screen in stack:
+		screen.rebuild()
+	hud.rebuild()
+	handbook.rebuild()
+	if panel:
+		open_panel(panel.id)
+	if not stack.is_empty():
+		stack.back().focus_first()
+
+
+func _add_picture_layers() -> void:
+	var under := CanvasLayer.new()
+	under.layer = 5
+	_picture = ColorRect.new()
+	var picture := ShaderMaterial.new()
+	picture.shader = PICTURE_SHADER
+	_picture.material = picture
+	under.add_child(_picture)
+	add_child(under)
+	var above := CanvasLayer.new()
+	above.layer = 120
+	_vision = ColorRect.new()
+	var vision := ShaderMaterial.new()
+	vision.shader = VISION_SHADER
+	_vision.material = vision
+	above.add_child(_vision)
+	add_child(above)
+	for rect: ColorRect in [_picture, _vision]:
+		Kit.full_rect(rect)
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rect.hide()
+
+
+func _show_backdrop() -> void:
+	if _backdrop:
+		return
+	if ResourceLoader.exists(HARBOUR):
+		_backdrop = (load(HARBOUR) as PackedScene).instantiate()
+		get_tree().root.add_child.call_deferred(_backdrop)
+	else:
+		_backdrop = NightHarbour.new()
+		add_child(_backdrop)
+		move_child(_backdrop, 0)
+
+
+func _hide_backdrop() -> void:
+	if _backdrop:
+		_backdrop.queue_free()
+		_backdrop = null
+
+
+func _process(_delta: float) -> void:
+	_fps.visible = Settings.get_value("graphics/show_fps")
+	if _fps.visible:
+		_fps.text = "%d fps" % Engine.get_frames_per_second()
+
+
+# --- Crew ---------------------------------------------------------------------------------------
+
+func _on_connection(state: String) -> void:
+	var overlay := _over_root.get_node_or_null("Reconnecting")
+	if state == "reconnecting" and overlay == null:
+		overlay = ReconnectOverlay.new()
+		overlay.name = "Reconnecting"
+		_over_root.add_child(overlay)
+	elif state != "reconnecting" and overlay:
+		overlay.queue_free()
+		_set_mouse_for_play.call_deferred()
+
+
+func _on_page_shared(from_name: String, page_id: String) -> void:
+	hud.notices.add_page(from_name, page_id)
