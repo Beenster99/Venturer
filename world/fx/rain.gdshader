@@ -12,5 +12,5 @@ void vertex() {
 }
 void fragment() {
 	ALBEDO = sea_amb.rgb * 1.3;
-	ALPHA = 0.30 * (1.0 - abs(UV.y * 2.0 - 1.0)) * smoothstep(0.6, 3.0, length(w - CAMERA_POSITION_WORLD)) * step(0.0, w.y);
+	ALPHA = 0.30 * (1.0 - abs(UV.y * 2.0 - 1.0)) * smoothstep(2.5, 9.0, length(w - CAMERA_POSITION_WORLD)) * step(0.0, w.y);
 }

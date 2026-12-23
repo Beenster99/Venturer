@@ -138,7 +138,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 	t1 = min(t1, t0 + 14000.0);
 	float dt = (t1 - t0) / float(steps);
 	float c = dot(dir, light_dir);
-	float phase = mix(hg(c, 0.72), hg(c, -0.18), 0.45) + 0.02;
+	float phase = min(mix(hg(c, 0.68), hg(c, -0.18), 0.45), 0.42) + 0.02;
 	float trans = 1.0;
 	vec3 sum = vec3(0.0);
 	// Long cheap strides through clear air, short full ones wherever there might be cloud.
