@@ -20,6 +20,8 @@ func _initialize() -> void:
 				var full := "%s/%s:%s" % [area, file, method.name]
 				if not method.name.begins_with("test_") or (filter != "" and not filter in full):
 					continue
+				if OS.has_environment("TEST_NAMES"):
+					print("> ", full)
 				var result: Variant = await script.new().call(method.name)
 				if result is String and result != "":
 					print("FAIL %s  %s" % [full, result])
