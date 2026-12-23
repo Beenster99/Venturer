@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/ankara/ankara.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/ankara/ankara_ao.png" id="3"]
+[node name="Ankara" type="Node3D"]
+script = ExtResource("1")
+ship_id = "ankara"
+length_m = 134.0
+beam_m = 17.3
+draught_m = 7.2
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.36, 0.39, 0.41, 1), "plates": 1.0, "boot_top": 0.5, "wear": 1.0, "rough": 0.62},
+"white": {"paint": Color(0.55, 0.57, 0.57, 1), "wear": 0.8, "rough": 0.6},
+"paint": {"paint": Color(0.40, 0.42, 0.43, 1), "wear": 0.9},
+"mast": {"paint": Color(0.42, 0.40, 0.34, 1), "wear": 0.7},
+"funnel": {"paint": Color(0.36, 0.38, 0.40, 1), "wear": 0.9},
+"trim": {"paint": Color(0.30, 0.22, 0.15, 1)},
+"wooddeck": {"paint": Color(0.37, 0.31, 0.24, 1), "planks": 1.0, "rough": 0.85, "wear": 0.6},
+"deck": {"paint": Color(0.20, 0.165, 0.14, 1), "wear": 1.0, "rough": 0.85},
+"boat": {"paint": Color(0.62, 0.63, 0.61, 1), "wear": 0.5},
+"sand": {"paint": Color(0.50, 0.42, 0.28, 1), "wear": 0.5}
+}

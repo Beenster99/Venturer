@@ -1,0 +1,118 @@
+shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx, ambient_light_disabled;
+#include "res://world/ocean/sea.gdshaderinc"
+
+uniform vec3 paint : source_color = vec3(0.5);
+uniform vec3 camo : source_color = vec3(0.3);
+uniform float camo_on = 0.0;
+uniform vec4 camo_shape = vec4(0.05, 0.12, 0.0, 0.5); // along, up, seed, threshold
+uniform vec3 boot : source_color = vec3(0.06, 0.06, 0.06);
+uniform vec3 under : source_color = vec3(0.30, 0.07, 0.05);
+uniform float boot_top = -100.0;      // height where the boot-topping ends
+uniform float wear = 0.5;
+uniform float rough = 0.62;
+uniform float metal = 0.0;
+uniform float plates = 0.0;           // strength of plate seams
+uniform float planks = 0.0;           // wooden deck planking
+uniform float glow = 0.0;
+uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic;
+uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
+uniform float dissolve = 0.0;
+
+varying vec3 op;
+varying vec3 on;
+varying float curve_drop;
+
+void vertex() {
+	op = VERTEX;
+	on = NORMAL;
+}
+
+float n3(vec3 p, float lod) { return textureLod(noise_tex, p, lod).r; }
+
+void fragment() {
+	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 to = wp - CAMERA_POSITION_WORLD;
+	float dist = length(to);
+	float px = dist * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); // metres per pixel
+	float ao = texture(ao_tex, UV).r;
+	vec3 col = paint;
+	float side = 1.0 - abs(on.y);
+	if (camo_on > 0.5) {
+		float m = n3(vec3(op.z * camo_shape.x + op.y * camo_shape.x * 1.4, op.y * camo_shape.y, camo_shape.z), 0.0);
+		col = mix(col, camo, smoothstep(camo_shape.w - 0.006, camo_shape.w + 0.006, m) * camo_on);
+	}
+	float r = rough;
+	float big = n3(op / 37.0, 0.0);
+	float mid = n3(op / 6.3 + 0.3, 0.0);
+	float small = n3(op / 1.1, clamp(log2(px * 60.0), 0.0, 5.0));
+	// Weathered paint is never one colour.
+	col *= 1.0 + (big - 0.5) * 0.22 * wear + (mid - 0.5) * 0.18 * wear + (small - 0.5) * 0.12 * wear;
+	vec3 bump = vec3(0.0);
+	if (plates > 0.0) {
+		float w = max(0.018, px * 0.7);
+		float sy = abs(fract(op.y / 1.75 + 0.2) - 0.5) * 1.75;
+		float row = floor(op.y / 1.75 + 0.7);
+		float sz = abs(fract(op.z / 6.1 + row * 0.43) - 0.5) * 6.1;
+		float seam = max(1.0 - smoothstep(0.0, w, 0.875 - sy), 1.0 - smoothstep(0.0, w, 3.05 - sz)) * min(0.018 / w * 1.6, 1.0);
+		col *= 1.0 - seam * 0.35 * plates * side;
+		// Plates dished between their frames show as soft bands in raking light.
+		float frame = sin(op.z * 6.2832 / 0.61);
+		bump.z += frame * 0.012 * plates * side * (1.0 - smoothstep(0.05, 0.25, px));
+	}
+	if (planks > 0.0) {
+		float w = max(0.012, px * 0.7);
+		float e = abs(fract(op.x / 0.17) - 0.5) * 0.17;
+		float idx = floor(op.x / 0.17);
+		col *= 0.88 + 0.24 * fract(sin(idx * 12.9898 + floor(op.z / 4.0 + fract(idx * 0.37)) * 4.1) * 43758.5);
+		col *= 1.0 - (1.0 - smoothstep(0.0, w, 0.085 - e)) * min(0.012 / w, 1.0) * 0.6 * planks;
+	}
+	// Rust runs down from edges and fittings, and gathers where water sits.
+	float run = n3(vec3(op.x / 1.7, op.y / 23.0, op.z / 1.7), clamp(log2(px * 40.0), 0.0, 5.0));
+	float patch_n = n3(op / 11.0 + 0.7, 0.0);
+	float rust = smoothstep(0.70, 1.0, run * 0.65 + patch_n * 0.45) * side;
+	rust = max(rust, smoothstep(0.78, 0.98, small * 0.4 + mid * 0.65) * 0.7);
+	rust = clamp(rust * wear * (0.35 + 1.2 * (1.0 - ao)), 0.0, 1.0);
+	vec3 rust_col = mix(vec3(0.17, 0.065, 0.028), vec3(0.22, 0.10, 0.045), small);
+	col = mix(col, rust_col, rust * (1.0 - metal));
+	r = mix(r, 0.9, rust);
+	if (op.y < boot_top + 3.0 && boot_top > -50.0) {
+		float edge = boot_top + (mid - 0.5) * 0.05;
+		float wet = 1.0 - smoothstep(boot_top, boot_top + 1.5 + mid * 1.2, op.y);
+		col = mix(col, col * 0.62, wet * 0.7);
+		r = mix(r, 0.28, wet * 0.6);
+		col = mix(col, boot * (0.8 + 0.4 * mid), 1.0 - smoothstep(edge - 0.02, edge + 0.02, op.y));
+		// Salt and weed along the waterline.
+		float weed = (1.0 - smoothstep(-0.5, 0.35, op.y)) * smoothstep(0.35, 0.7, run);
+		col = mix(col, vec3(0.05, 0.065, 0.03), weed * 0.7);
+		col = mix(col, under * (0.7 + 0.6 * mid), 1.0 - smoothstep(-0.75, -0.65, op.y));
+		col = mix(col, vec3(0.42), smoothstep(0.55, 0.8, run) * smoothstep(0.0, 0.3, op.y - boot_top) * (1.0 - smoothstep(0.3, 1.1, op.y - boot_top)) * 0.25 * wear);
+	}
+	// Rain and spray darken and shine.
+	float rain = sea_air.z;
+	col *= 1.0 - 0.25 * rain * (0.4 + 0.6 * clamp(on.y, 0.0, 1.0));
+	r = mix(r, 0.16, rain * 0.7);
+	ALBEDO = col * mix(1.0, ao, 0.35);
+	ROUGHNESS = clamp(r + (small - 0.5) * 0.12, 0.05, 1.0);
+	METALLIC = metal;
+	SPECULAR = 0.45;
+	if (plates > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, bump.z, 0.0)).xyz);
+
+	// Light from the sky all round, and from the sea below.
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 amb = sky_ambient(wn);
+	vec3 wv = normalize(to);
+	vec3 rr = reflect(wv, wn);
+	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-wv, wn), 0.0, 1.0), 5.0) * (1.0 - ROUGHNESS * 0.85);
+	vec3 mirror = (rr.y > 0.0 ? sky_light(rr, 1.0 + ROUGHNESS * 5.0) : sea_deep.rgb * sea_amb.rgb * 3.0 + sky_light(vec3(rr.x, 0.15, rr.z), 5.0) * 0.12);
+	vec3 f0 = mix(vec3(fr), ALBEDO, metal);
+	EMISSION = paint * glow + (ALBEDO * (1.0 - metal) * amb + mirror * f0) * ao;
+	if (dissolve > 0.0 && dissolve > small) discard;
+	if (CAMERA_POSITION_WORLD.y > -0.3) {
+		float t = exp(-dist * sea_air.x);
+		FOG = vec4(sky_light(vec3(to.x, abs(to.y) * 0.2 + dist * 0.006, to.z), 3.0), 1.0 - t);
+	} else {
+		vec3 lit = sea_deep.rgb * (sea_sun_col.rgb * max(sea_sun_dir.y, 0.0) + sea_amb.rgb) * exp(min(CAMERA_POSITION_WORLD.y, 0.0) * vec3(0.05, 0.022, 0.018));
+		FOG = vec4(lit, 1.0 - exp(-dist * sea_deep.w));
+	}
+}

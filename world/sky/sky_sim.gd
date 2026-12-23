@@ -29,9 +29,7 @@ var _live_img := Image.create_empty(16, 1, false, Image.FORMAT_RGBAF)
 var _params := PackedFloat32Array()
 var _drift := Vector2.ZERO
 var _row := 0
-var _since_refresh := 0.0
 var _lut_for := Vector4(9, 9, 9, 9)
-var _refresh_flip := 0.0
 var _sky_time := 0.0
 var _eye_adapt := -1.0
 var _cpu_for := Vector4(9, 9, 9, 9)
@@ -55,12 +53,12 @@ func setup(quality: String) -> void:
 	_sky_mat.set_shader_parameter("cloud_steps", {"low": 16, "medium": 24, "high": 36, "ultra": 60}.get(quality, 36))
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.sky = sky
 	env.background_mode = Environment.BG_SKY
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.glow_enabled = true
 	env.glow_intensity = 0.5
@@ -83,11 +81,6 @@ func step(delta: float) -> void:
 	_drift -= Vector2(sin(wind_to), -cos(wind_to)) * (4.0 + state.wind_kn * 0.5) * delta
 	_drift = Vector2(fposmod(_drift.x, 7800.0 * 1150.0 * 34.0 / 50.0), fposmod(_drift.y, 7800.0 * 1150.0 * 34.0 / 50.0))
 	_light()
-	_since_refresh += delta
-	if _since_refresh > 2.5:
-		_since_refresh = 0.0
-		_refresh_flip = 1.0 - _refresh_flip
-		_sky_mat.set_shader_parameter("refresh", _refresh_flip)
 	if _ready_gpu:
 		var sun := direction(state.sun_elevation_deg, state.sun_azimuth_deg)
 		var key := Vector4(sun.x, sun.y, sun.z, state.haze)
@@ -102,7 +95,6 @@ func step(delta: float) -> void:
 func refresh() -> void:
 	_row = -1
 	_eye_adapt = -1.0
-	_since_refresh = 9.0
 
 
 func _light() -> void:

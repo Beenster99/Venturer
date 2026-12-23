@@ -44,3 +44,12 @@ vec3 sea_displace(vec2 xz, float spacing) {
 	if (w2 > 0.0) d += textureLod(sea_disp, vec3((xz + sea_origin_b.xy) / sea_patch.z, 2.0), 0.0).xyz * w2;
 	return d;
 }
+
+// Soft light arriving at a surface that faces n, from the sky and off the water.
+vec3 sky_ambient(vec3 n) {
+	vec3 side = sky_light(normalize(vec3(n.x, 0.35, n.z) + vec3(0.0001)), 6.0);
+	vec3 over = sky_light(vec3(0.25, 0.95, 0.1), 6.0);
+	vec3 up = mix(side, over, 0.35 + 0.35 * clamp(n.y, 0.0, 1.0));
+	vec3 low = (sea_deep.rgb * 2.0 + 0.07) * (sea_amb.rgb + sea_sun_col.rgb * max(sea_sun_dir.y, 0.0) * 0.5);
+	return mix(low, up, clamp(0.5 + 0.5 * n.y, 0.0, 1.0));
+}

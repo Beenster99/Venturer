@@ -6,9 +6,8 @@ uniform sampler2D lut : filter_linear, repeat_enable, hint_default_black;
 uniform sampler2D pano : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler3D shape_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler3D detail_tex : filter_linear_mipmap, repeat_enable;
-// One small float image instead of plain uniforms: changing a uniform would redraw the whole reflection map every frame.
+// One small float image instead of plain uniforms: changing a uniform would redraw the engine's own reflection map.
 uniform sampler2D live : filter_nearest, repeat_disable, hint_default_black;
-uniform float refresh = 0.0;
 uniform sampler2D stars : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
 uniform int cloud_steps = 40;
 
@@ -23,7 +22,7 @@ float hash12(vec2 p) {
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	if (AT_CUBEMAP_PASS) {
-		COLOR = textureLod(pano, pano_uv(dir), 2.0).rgb + vec3(refresh * 1e-9);
+		COLOR = textureLod(pano, pano_uv(dir), 2.0).rgb;
 	} else {
 		vec4 sun = v(0);
 		vec4 light_dir = v(1);
