@@ -20,9 +20,10 @@ var outcome := {}
 var signals: Array = []      ## enemy wireless reports on their way
 var stakes := {}
 var seabed := {}
+var traffic: Array = []      ## other sailings through these waters: {ships, every_h, next_s, count}
 var tick_second := 0
-var last_ping_s := -999.0
-var last_blast_s := -999.0
+var last_ping_s := -INF
+var last_blast_s := -INF
 var spotted_told := false
 var next_event := 1
 var lighting := "white"
@@ -75,7 +76,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		"latitude": e.get("latitude", 35.5)}
 	environment.wind_kn = 2.0 + environment.sea_state * 5.0
 	_sunlight()
-	stats = {"first_contact_s": INF, "patterns": 0, "closest_charge_m": INF, "fired": 0, "sunk": [], "detected": 0, "first_detected_s": INF}
+	stats = {"first_contact_s": INF, "patterns": 0, "closest_charge_m": INF, "fired": 0, "sunk": [], "sunk_names": [], "hits": 0, "charges": 0, "detected": 0, "first_detected_s": INF}
 	var b: Dictionary = data.boat
 	boat.setup(options.get("boat", data.get("boat_id", "t_class")))
 	boat.heading = SimUnits.wrap360(_pick(b.get("heading_deg", [0, 360])))
@@ -103,6 +104,8 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		if s.has("chance") and rng.randf() >= s.chance:
 			continue  # not every patrol meets the same traffic
 		_add_ship(s)
+	for sailing in data.get("traffic", []):
+		traffic.append({"ships": sailing.ships.duplicate(true), "every_h": sailing.every_h, "next_s": _pick(sailing.first_h) * 3600.0, "count": 0})
 	boat._noise(self)
 
 
@@ -117,12 +120,13 @@ static func _new_ship(kind: String) -> SimShip:
 
 func _add_ship(s: Dictionary) -> void:
 	var ship_object := _new_ship(s.ship)
+	var centre := Vector2.ZERO  # the middle of the patrol area, wherever the boat has got to
 	ship_object.setup(s.get("id", "S%d" % (ships.size() + 1)), s.ship)
 	var from := ship(s.near) if s.has("near") else null
 	var rad := deg_to_rad(_pick(s.bearing_deg) + (from.heading if from != null else (boat.heading if s.get("relative", false) else 0.0)))
 	var out := _pick(s.range_m)
-	ship_object.x = (from.x if from != null else boat.x) + sin(rad) * out
-	ship_object.y = (from.y if from != null else boat.y) + cos(rad) * out
+	ship_object.x = (from.x if from != null else centre.x) + sin(rad) * out
+	ship_object.y = (from.y if from != null else centre.y) + cos(rad) * out
 	var course: float
 	if from != null and not s.has("course_deg") and not s.has("aim_off_deg") and not s.has("pass_m"):
 		course = from.base_course
@@ -133,8 +137,8 @@ func _add_ship(s: Dictionary) -> void:
 	if s.has("pass_m"):
 		# A passage from port to port that goes by the patrol area at some distance, wherever that is.
 		var side := _pick(s.pass_m)
-		var line := deg_to_rad(SimUnits.bearing(boat.x - ship_object.x, boat.y - ship_object.y))
-		var nearest := Vector2(boat.x + cos(line) * side, boat.y - sin(line) * side)
+		var line := deg_to_rad(SimUnits.bearing(centre.x - ship_object.x, centre.y - ship_object.y))
+		var nearest := Vector2(centre.x + cos(line) * side, centre.y - sin(line) * side)
 		var onward := line + deg_to_rad(_pick(s.get("bend_deg", 0.0)))
 		ship_object.route = [[nearest.x, nearest.y], [nearest.x + sin(onward) * 90000.0, nearest.y + cos(onward) * 90000.0]]
 		course = SimUnits.bearing(nearest.x - ship_object.x, nearest.y - ship_object.y)
@@ -158,6 +162,33 @@ func _add_ship(s: Dictionary) -> void:
 	ships.append(ship_object)
 	if s.has("knows_within_m"):
 		ship_object.alarm(self, boat.x, boat.y, _pick(s.knows_within_m))
+
+
+## Ships sail to their own timetable, whatever the submarine does.
+func _sail_on_time() -> void:
+	for sailing in traffic:
+		if clock.time_s() < sailing.next_s:
+			continue
+		sailing.next_s += _pick(sailing.every_h) * 3600.0
+		sailing.count += 1
+		for s in sailing.ships:
+			if s.has("chance") and rng.randf() >= s.chance:
+				continue
+			var one: Dictionary = s.duplicate(true)
+			for key in ["id", "near", "ward"]:
+				if one.has(key):
+					one[key] = "%s %d" % [one[key], sailing.count]
+			if one.has("near") and ship(one.near) == null:
+				continue
+			if not one.has("near"):
+				# They come in from beyond the horizon, never out of the sea beside the boat.
+				for attempt in 8:
+					one.bearing_deg = _pick(s.bearing_deg)
+					one.range_m = _pick(s.range_m)
+					var from: Vector2 = Vector2(sin(deg_to_rad(one.bearing_deg)), cos(deg_to_rad(one.bearing_deg))) * one.range_m
+					if distance_to_point(from.x, from.y) > 16000.0:
+						break
+			_add_ship(one)
 
 
 # --- running ----------------------------------------------------------------
@@ -206,6 +237,7 @@ func _second() -> void:
 	if assist.tubes and tick_second % 5 == 0:
 		_sailors_load()
 	_deliver_signals()
+	_sail_on_time()
 	advice.step_second(self)
 	_limit_time()
 	_judge()
@@ -282,28 +314,55 @@ func head_home() -> Dictionary:
 	for c in sensors.contacts:
 		if c.status == "tracked" and sensors.range_to(self, c) < 6000.0 and advice.is_warship(self, c):
 			return SimCommands.no("Contact %s is too close. Get clear first." % c.id)
-	if stakes.target in stats.sunk:
-		_finish("victory", "Home, with the target sunk", ["The target was sunk.", "We got away."])
+	var prizes: Array = stats.sunk.filter(func(id: String) -> bool: return ship(id).spec().type in ["merchant", "warship"])
+	if not prizes.is_empty():
+		_finish("victory", "Home, with a ship sunk" if prizes.size() == 1 else "Home, with %d ships sunk" % prizes.size(), ["We got away."])
 	elif not stats.sunk.is_empty():
-		_finish("fought_off", "Home after a fight", ["We sank an enemy ship and got away."])
+		_finish("fought_off", "Home after a fight", ["We sank an enemy warship and got away."])
 	else:
 		_finish("escaped", "Home safe", ["We brought the boat back."])
 	return SimCommands.OK
 
 
+## What the patrol was worth: what was sunk, what was hurt, what was learnt, and the state of the boat.
+## Time counts for nothing either way, so there is no reward for going home early.
+func _achievements() -> Array:
+	var list: Array = []
+	for s: SimShip in ships:
+		var worth: float = s.spec().worth
+		if s.sunk:
+			list.append({"text": "Sank: %s" % s.spec().name, "points": worth})
+		elif s.health < 0.8:
+			list.append({"text": "Damaged: %s" % s.spec().name, "points": worth * 0.35})
+	var known := 0
+	var followed := 0
+	for c in sensors.contacts:
+		known += 1 if c.identity >= 0.62 else 0
+		followed += 1 if c.marks >= 2 or c.listen_s >= 900.0 else 0
+	if known > 0:
+		list.append({"text": "Identified %d %s" % [known, "contact" if known == 1 else "contacts"], "points": minf(known * 3.0, 12.0)})
+	if followed > 0:
+		list.append({"text": "Followed %d closely enough for a useful report" % followed, "points": minf(followed * 4.0, 12.0)})
+	return list
+
+
 func _finish(result: String, title: String, reasons: Array) -> void:
-	var hours := clock.time_s() / 3600.0
+	var achievements := _achievements()
 	var score := 0.0
-	var target_points: float = stakes.target_points if stakes.target in stats.sunk else 0.0
-	var escort_points: float = stakes.get("escort_points", 12.0) * stats.sunk.filter(func(id: String) -> bool: return id != stakes.target).size()
+	for a in achievements:
+		score += a.points
 	if result == "lost":
-		score = (target_points + escort_points) * 0.25
+		score *= 0.25
 	else:
-		score = 25.0 + 20.0 * boat.hull + target_points + escort_points + 5.0 * boat.battery - stats.fired * stakes.get("torpedo_cost", 0.7)
-		score -= hours * stakes.get("delay_cost_per_h", 4.0) + (stakes.get("detected_cost", 4.0) if stats.detected > 0 else 0.0)
+		achievements.append({"text": "Brought the boat home" if boat.hull > 0.8 else "Brought a damaged boat home", "points": 20.0 * boat.hull})
+		score += 20.0 * boat.hull - stats.fired * 0.5
 		if boat.hull < 0.6:
 			reasons.append("She needs a dockyard.")
-	outcome = {"result": result, "title": title, "score": snappedf(maxf(0.0, score), 0.1), "reasons": reasons, "stats": stats.duplicate(true), "time_s": clock.time_s()}
+	stats.hits = ordnance.hits
+	stats.charges = ordnance.charges_dropped
+	stats.sunk_names = stats.sunk.map(func(id: String) -> String: return ship(id).spec().name)
+	outcome = {"result": result, "title": title, "score": snappedf(maxf(0.0, score), 0.1), "reasons": reasons, "achievements": achievements,
+		"stats": stats.duplicate(true), "time_s": clock.time_s()}
 	raise("ended", "notice", title + ".", {"outcome": outcome.duplicate(true)})
 
 
@@ -475,7 +534,7 @@ func _environment_view() -> Dictionary:
 
 
 func _objective_view() -> Dictionary:
-	var sunk: bool = stakes.target in stats.sunk
+	var sunk: bool = stats.sunk.any(func(id: String) -> bool: return ship(id).spec().type == "merchant")
 	var items: Array = []
 	for i in stakes.get("items", []):
 		items.append({"id": i.id, "text": i.text, "done": sunk if i.id == "sink" else not outcome.is_empty() and boat.alive})
@@ -516,7 +575,7 @@ func scene_state() -> Dictionary:
 ## A plain Dictionary. Store it with FileAccess.store_var so whole numbers stay whole.
 func save_state() -> Dictionary:
 	var own := {}
-	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stats", "outcome", "signals", "stakes", "seabed",
+	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stats", "outcome", "signals", "stakes", "seabed", "traffic",
 			"tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
 		var value: Variant = get(key)
 		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value

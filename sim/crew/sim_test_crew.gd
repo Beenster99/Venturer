@@ -14,12 +14,15 @@ var salvoes := 0
 var salvo_from := 0
 var left_at := -1.0
 var quiet_from := 0.0
+var stay_s := 900.0          ## how long they wait with nothing about before going home
 var _look_at := 0.0
 var _looking_since := -1.0
 var _dodge_until := -1.0
 var _dodge_course := 0.0
 var _dodging_torpedo := false
 var _side := 0.0
+var _tracking := ""
+var _mean_way := Vector2.ZERO
 var _firing := -1.0
 var _firing_since := 0.0
 
@@ -89,7 +92,7 @@ func _consider_home() -> void:
 	var met: bool = world.stats.first_contact_s < INF
 	if _live_contacts().any(func(c: Dictionary) -> bool: return c.range_m < 8000.0 or c.behaviour != "opening") or _threatened() or (not met and _now < 7200.0):
 		quiet_from = _now
-	if _now - quiet_from > 420.0:
+	if _now - quiet_from > stay_s:
 		world.command("end_patrol", {}, player)
 
 
@@ -115,7 +118,7 @@ func _consider_firing() -> void:
 		return
 	var close := 1100.0 if aim == "defend" else 3600.0
 	var soon: bool = f.time_to_fire_s != null and f.time_to_fire_s < 60.0
-	var good: bool = soon and f.hit_chance > (0.16 if aim == "defend" else 0.24) and f.torpedo_run_m < close
+	var good: bool = soon and f.hit_chance > (0.16 if aim == "defend" else (0.38 if f.torpedo_run_m > 1600.0 and _now - _firing_since < 500.0 else 0.24)) and f.torpedo_run_m < close
 	if not good or (fired_at > 0.0 and _now - fired_at < 45.0):
 		return
 	world.command("solve", {}, player)
@@ -322,7 +325,8 @@ func _run_for_it(hunter: Dictionary) -> void:
 ## Get off to one side of her track, then turn in early and wait for her to cross.
 func _approach(target: Dictionary) -> void:
 	_order("silent_running", {"on": false})
-	var track := deg_to_rad(target.course_deg)
+	var base := _mean_course(target)
+	var track := deg_to_rad(base)
 	var along := Vector2(sin(track), cos(track))
 	var to_us := Vector2(_s.boat.x_m - target.x_m, _s.boat.y_m - target.y_m)
 	var ahead := to_us.dot(along)
@@ -330,7 +334,7 @@ func _approach(target: Dictionary) -> void:
 	if _side == 0.0 or (absf(off) > 600.0 and signf(off) != _side):
 		_side = 1.0 if off >= 0.0 else -1.0
 	off *= _side
-	var outward := SimUnits.wrap360(target.course_deg + 90.0 * _side)
+	var outward := SimUnits.wrap360(base + 90.0 * _side)
 	var time_left: float = ahead / (maxf(target.speed_kn, 3.0) * SimUnits.KN_TO_MPS)
 	if _firing < 0.0 and off < 900.0 and time_left > 600.0:
 		_steer(outward, "half")
@@ -347,6 +351,17 @@ func _approach(target: Dictionary) -> void:
 		_steer(SimUnits.wrap360(outward + 180.0 + 25.0 * _side), "half")
 	else:
 		_steer(SimUnits.wrap360(outward + 180.0), "slow")
+
+
+## Her zigzags averaged out, so the boat does not run back and forth across her track with every leg.
+func _mean_course(target: Dictionary) -> float:
+	var way := Vector2(sin(deg_to_rad(target.course_deg)), cos(deg_to_rad(target.course_deg)))
+	if _tracking != target.id:
+		_tracking = target.id
+		_mean_way = way
+	elif target.course_err_deg < 35.0:
+		_mean_way = _mean_way.lerp(way, 0.006)
+	return SimUnits.bearing(_mean_way.x, _mean_way.y)
 
 
 func _steer(course: float, order: String) -> void:

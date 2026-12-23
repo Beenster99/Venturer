@@ -11,6 +11,7 @@ var watched: Array = []      ## what the crew is timing with a stopwatch
 var next_id := 1
 var reverb_until := 0.0      ## nobody hears well until then
 var hits := 0
+var charges_dropped := 0
 
 
 func launch(w: SimWorld, tube_id: int) -> void:
@@ -72,6 +73,7 @@ func _notice(w: SimWorld, t: Dictionary) -> void:
 
 ## Drops one charge near (x, y), set for the depth the enemy guesses.
 func drop(w: SimWorld, x: float, y: float, weapon: String, setting: float, delay: float) -> void:
+	charges_dropped += 1
 	charges.append({"id": "D%d" % next_id, "x": x, "y": y, "depth": -delay * SimData.weapon(weapon).sink_mps, "set": setting, "kind": weapon, "splashed": false})
 	next_id += 1
 

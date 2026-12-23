@@ -89,7 +89,9 @@ cross), `torpedo_run_m`, `torpedo_run_s`, `track_angle_deg`, `quality` 0..1, `hi
 `warnings`: [{`id`, `since_s`, `value`}] active now. Ids are the `code` values in the events table.
 
 `objective`: `title`, `brief`, `state` ("active","complete","failed"), `items` [{`id`,`text`,`done`}], `outcome` (null while playing;
-then {`result`,`title`,`score`,`reasons`}).
+then {`result`,`title`,`score`,`reasons`,`achievements` [{`text`,`points`}],`stats`,`time_s`}). The score is what the patrol achieved: ships sunk
+and damaged, contacts identified, contacts followed closely enough to report, and the boat brought home sound. Time counts for nothing.
+`stats` has `fired`, `hits`, `sunk_names`, `detected`, `charges` (depth charges dropped).
 
 `crew`: `assist` {`helm`,`depth`,`trim`,`hydrophone`,`periscope`,`plot`,`tubes`,`repair`: bool}. True means sailors do that job.
 
@@ -187,6 +189,11 @@ Additions may arrive without a version change. Renames and removals will not, wi
 describe how each one fights. `commonness` is how often a crew would expect to meet one; it shapes `matches`.
 In the scene state a ship's `depth_m` is how far she is below her normal waterline: 0 on the surface, about 8.5 for a U-boat at periscope depth.
 A hit by an enemy torpedo arrives as `charge_explosion` with `shock` 1.0. Fields listed under `estimated` are tuned for play or not yet sourced; the handbook should not present them as record.
+
+## Traffic
+
+A scenario's `traffic` lists other sailings: `first_h`, `every_h` and `ships` (as in `ships`; `chance` 0..1 makes one optional). They cross the
+patrol area on their own timetable, coming in from beyond the horizon, so new ships may join `scene_state().ships` at any time.
 
 ## Sailors at empty stations
 

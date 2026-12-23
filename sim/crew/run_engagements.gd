@@ -1,21 +1,23 @@
 extends SceneTree
 ## Plays many engagements with simulated crews and reports how each way of playing fares.
-##   godot --headless --script res://sim/crew/run_engagements.gd -- [runs=40] [boat=t_class] [difficulty=normal] [only=first_contact] [threads=4] [trace]
+##   godot --headless --script res://sim/crew/run_engagements.gd -- [runs=40] [boat=t_class] [difficulty=normal] [only=first_contact] [threads=4] [stay=900] [trace]
 
 const POLICIES := SimTestCrew.LEANINGS
 const SITUATIONS := "res://sim/tests/situations/"
 
 var _jobs: Array = []
 var _results: Array = []
+var _stay := 900.0
 
 
 func _initialize() -> void:
-	var options := {"runs": "40", "boat": "t_class", "difficulty": "normal", "only": "", "threads": "-1", "policies": ",".join(POLICIES)}
+	var options := {"runs": "40", "boat": "t_class", "difficulty": "normal", "only": "", "threads": "-1", "stay": "900", "policies": ",".join(POLICIES)}
 	var trace := false
 	for arg in OS.get_cmdline_user_args():
 		if "=" in arg:
 			options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 		trace = trace or arg == "trace"
+	_stay = float(options.stay)
 	var table := play_all(int(options.runs), options.boat, options.difficulty, options.only, trace, int(options.threads), options.policies.split(","))
 	report(table)
 	quit()
@@ -34,7 +36,7 @@ func play_all(runs: int, boat: String, difficulty: String, only: String, trace: 
 			continue
 		for policy in policies:
 			for i in runs:
-				_jobs.append({"name": name, "data": situations[name], "policy": policy, "seed": i + 1, "boat": boat, "difficulty": difficulty, "trace": trace})
+				_jobs.append({"name": name, "data": situations[name], "policy": policy, "seed": i + 1, "boat": boat, "difficulty": difficulty, "trace": trace, "stay": _stay})
 	_results.resize(_jobs.size())
 	if trace:
 		for i in _jobs.size():
@@ -55,6 +57,7 @@ func _play(index: int) -> void:
 		world.event_raised.connect(_print_event.bind(world))
 	var limit: float = job.data.stakes.get("time_limit_s", 12000.0)
 	var crew := SimTestCrew.new(world, job.policy)
+	crew.stay_s = job.stay
 	while world.outcome.is_empty() and world.clock.time_s() < limit:
 		for i in 5:
 			world.tick()
