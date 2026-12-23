@@ -114,11 +114,12 @@ func test_u_boat_dives_and_shows_her_periscope() -> String:
 	var problem := ""
 	for stage: Array in [[0.0, true, false], [8.5, false, true], [30.0, false, false]]:
 		ship.depth_m = stage[0]
-		view.receive(ship, 0.1)
 		for i in 300:
+			if i % 2 == 0:
+				view.receive(ship, 0.1)
 			view.step(0.05, 0.0, 0.0, sea.ocean, Vector3.ZERO)
 		var watch: bool = (view.model.parts.watch as Node3D).visible
-		var lens := (view.model.parts.periscope_fwd as Node3D).position.y + 5.7 + view.position.y
+		var lens := (view.model.parts.periscope_fwd as Node3D).position.y + 0.22 + view.position.y
 		if watch != stage[1]:
 			problem = "bridge watch wrong at %s m" % stage[0]
 		if stage[2] and (lens < 0.3 or lens > 2.5):
