@@ -83,6 +83,15 @@ Graphics quality is the person's top priority, and the submarine's lighting shou
 
 `apply_scene(scene_state: Dictionary)`; `play_event(event: Dictionary)`; `set_eye(bearing_deg: float, elevation_deg: float, height_m: float, fov_deg: float)`, height above the sea, negative under water. It holds its own `Camera3D`, `WorldEnvironment` and sun, and is drawn in `Patrol/SeaView`, a SubViewport with its own world. Stations enables that viewport only while someone looks, sizes it, and calls `Settings.apply_viewport` on it.
 
+### Weather, time of day and the outside view
+
+The surface must look superb in every weather and at every hour, and under water must be gloomy, with a varied seabed.
+
+- `scene_state().environment` with the sun and moon drives the whole look: calm to gale, clear to fog and rain, dawn, noon, dusk, moonlight and black night. Nothing is chosen at random by the renderer, so every player sees the same sea.
+- **Seabed:** `sim/terrain.gd`, class `SimTerrain`, is the only source. It is made from the scenario and seed with no nodes: `depth_m(x_m, y_m) -> float`, `kind(x_m, y_m) -> String` ("mud", "sand", "rock", "weed") and `features(rect: Rect2) -> Array` of `{id, kind, x_m, y_m, heading_deg, size_m}` for wrecks, boulders and ridges. The sim uses it for grounding and echoes, and world-art builds the visible seabed from the same calls.
+- **Outside camera:** `set_view("eye" | "outside")` and `set_outside(yaw_deg, pitch_deg, distance_m)`, orbiting the boat above or below water. Action `outside_view`, provided by ui. Stations shows it full screen from the same SeaView.
+- **It must never give anything away.** Each ship in `scene_state().ships` carries `seen`, true only while a crew member could see it. The outside view draws ships only while `seen` is true. Torpedoes of ours, splashes and explosions are always drawn.
+
 ## Real vessels
 
 German forces are the main opponents, with Italian escorts beside them in the Mediterranean. Large German warships are special targets. Every vessel is a real one, chosen by reference and given a `ship_id` by sim, which world-art and ui then use.
