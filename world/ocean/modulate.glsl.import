@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bwbj4vmsh1oyd"
+path="res://.godot/imported/modulate.glsl-ef129ba67bc6c4b767d171f589eeef77.res"
+
+[deps]
+
+source_file="res://world/ocean/modulate.glsl"
+dest_files=["res://.godot/imported/modulate.glsl-ef129ba67bc6c4b767d171f589eeef77.res"]
+
+[params]
+

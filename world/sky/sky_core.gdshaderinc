@@ -1,0 +1,181 @@
+// Shared by the visible sky (Godot shader) and the panorama the sea reflects (compute shader).
+// Only functions that are valid in both languages.
+
+const float SKY_PI = 3.14159265359;
+const float R_GROUND = 6360000.0;
+const float R_TOP = 6460000.0;
+const vec3 BETA_R = vec3(5.802e-6, 13.558e-6, 33.1e-6);
+const float BETA_M = 3.996e-6;
+const vec3 BETA_O = vec3(0.650e-6, 1.881e-6, 0.085e-6);
+
+float ray_sphere_far(float r, float mu, float radius) {
+	float d = r * r * (mu * mu - 1.0) + radius * radius;
+	return d < 0.0 ? -1.0 : -r * mu + sqrt(d);
+}
+
+vec3 air_density(float h, float haze) {
+	return vec3(exp(-h / 8000.0), exp(-h / 1200.0) * haze, max(0.0, 1.0 - abs(h - 25000.0) / 15000.0));
+}
+
+vec3 optical_depth(float r, float mu, float haze) {
+	float len = ray_sphere_far(r, mu, R_TOP);
+	vec3 sum = vec3(0.0);
+	float last = 0.0;
+	for (int i = 1; i <= 12; i++) {
+		float f = float(i) / 12.0;
+		float t = len * f * f;
+		float m = 0.5 * (t + last);
+		float h = sqrt(r * r + m * m + 2.0 * r * m * mu) - R_GROUND;
+		sum += air_density(max(h, 0.0), haze) * (t - last);
+		last = t;
+	}
+	return sum;
+}
+
+vec3 transmittance(vec3 depth) {
+	return exp(-(BETA_R * depth.x + vec3(BETA_M * 1.11) * depth.y + BETA_O * depth.z));
+}
+
+// Sunlight scattered towards an observer near sea level. sun = unit vector.
+vec3 atmosphere(vec3 dir, vec3 sun, float haze) {
+	float r0 = R_GROUND + 20.0;
+	float mu = max(dir.y, 0.0005);
+	float len = ray_sphere_far(r0, mu, R_TOP);
+	float cos_s = dot(dir, sun);
+	float ph_r = 3.0 / (16.0 * SKY_PI) * (1.0 + cos_s * cos_s);
+	float g = 0.78;
+	float ph_m = 3.0 / (8.0 * SKY_PI) * ((1.0 - g * g) * (1.0 + cos_s * cos_s)) / ((2.0 + g * g) * pow(1.0 + g * g - 2.0 * g * cos_s, 1.5));
+	vec3 depth = vec3(0.0);
+	vec3 sum = vec3(0.0);
+	float last = 0.0;
+	for (int i = 1; i <= 28; i++) {
+		float f = float(i) / 28.0;
+		float t = len * f * f;
+		float dt = t - last;
+		float m = last + dt * 0.5;
+		last = t;
+		vec3 p = vec3(0.0, r0, 0.0) + dir * m;
+		float r = length(p);
+		float h = r - R_GROUND;
+		vec3 dens = air_density(h, haze);
+		vec3 here = depth + dens * dt * 0.5;
+		depth += dens * dt;
+		float mu_s = dot(p, sun) / r;
+		// Soft edge to the Earth's shadow.
+		float horizon = -sqrt(max(1.0 - (R_GROUND / r) * (R_GROUND / r), 0.0));
+		float lit = smoothstep(horizon - 0.01, horizon + 0.01, mu_s);
+		vec3 view_t = transmittance(here);
+		vec3 sun_t = lit > 0.0 ? transmittance(optical_depth(r, max(mu_s, horizon + 0.0005), haze)) * lit : vec3(0.0);
+		vec3 scat = BETA_R * dens.x;
+		vec3 mie = vec3(BETA_M * dens.y);
+		// Light that has bounced more than once, spread evenly.
+		float up = clamp(mu_s * 2.2 + 0.32, 0.0, 1.0);
+		vec3 multi = (scat + mie) * vec3(0.028, 0.034, 0.040) * up * up * 1.9;
+		sum += view_t * ((scat * ph_r + mie * ph_m) * sun_t + multi) * dt;
+	}
+	return sum * 20.0;
+}
+
+// The lookup squeezes most of its rows close to the horizon.
+vec2 sky_lut_uv(vec3 dir, vec3 sun) {
+	float az = atan(dir.z, dir.x) - atan(sun.z, sun.x);
+	float el = asin(clamp(dir.y, -1.0, 1.0));
+	return vec2(fract(az / (2.0 * SKY_PI)), sqrt(clamp(el / (0.5 * SKY_PI), 0.0, 1.0)) * 0.992 + 0.004);
+}
+
+vec2 pano_uv(vec3 dir) {
+	float el = asin(clamp(dir.y, -1.0, 1.0)) / (0.5 * SKY_PI);
+	return vec2(fract(atan(dir.z, dir.x) / (2.0 * SKY_PI)), 0.5 + 0.5 * sign(el) * sqrt(abs(el)));
+}
+
+vec3 pano_dir(vec2 uv) {
+	float s = uv.y * 2.0 - 1.0;
+	float el = sign(s) * s * s * 0.5 * SKY_PI;
+	float az = uv.x * 2.0 * SKY_PI;
+	return vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
+}
+
+float remap01(float v, float lo, float hi) { return clamp((v - lo) / (hi - lo), 0.0, 1.0); }
+
+const float CLOUD_BASE = 900.0;
+
+// cover 0..1, kind 0 = flat grey layer, 1 = heaped fair-weather cloud
+float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, float kind, float top, float lod) {
+	float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
+	float wide = textureLod(shape, vec3(p.xz / 34000.0, 0.31), 0.0).r;
+	float local = clamp(cover + (wide - 0.5) * 0.75 * (1.0 - abs(cover * 2.0 - 1.0) * 0.6), 0.0, 1.0);
+	float s = textureLod(shape, vec3(p.xz / 7800.0, p.y / 5200.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
+	float profile_heap = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.25, 1.0, h));
+	float profile_flat = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
+	float profile = mix(profile_flat, profile_heap, kind);
+	float d = remap01(s * (0.55 + 0.45 * profile), 1.0 - local * 0.86, 1.0) * profile;
+	if (d <= 0.0) return 0.0;
+	float e = textureLod(detail, p / vec3(1150.0, 900.0, 1150.0), lod).r;
+	if (lod < 2.5) e = e * 0.62 + textureLod(detail, p / vec3(310.0, 270.0, 310.0) + 0.37, lod).r * 0.38;
+	else e = e * 0.62 + 0.19;
+	e = mix(1.0 - e, e, clamp(h * 5.0, 0.0, 1.0));
+	// Eat into the edges and leave the thick middle alone.
+	d = remap01(d, (1.0 - e) * 0.62 * (1.0 - local * 0.35), 1.0);
+	return clamp(d * 1.7, 0.0, 1.0);
+}
+
+float hg(float c, float g) { return (1.0 - g * g) / (4.0 * SKY_PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
+
+// rgb = light from the cloud, a = how much sky shows through
+vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, vec3 light_col, vec3 amb_top, vec3 amb_low,
+		vec2 drift, float cover, float kind, float top, int steps, float jitter) {
+	if (cover < 0.01 || dir.y < 0.012) return vec4(0.0, 0.0, 0.0, 1.0);
+	float r0 = R_GROUND;
+	float t0 = ray_sphere_far(r0, dir.y, R_GROUND + CLOUD_BASE);
+	float t1 = ray_sphere_far(r0, dir.y, R_GROUND + top);
+	if (t0 > 60000.0) return vec4(0.0, 0.0, 0.0, 1.0);
+	t1 = min(t1, t0 + 14000.0);
+	float dt = (t1 - t0) / float(steps);
+	float c = dot(dir, light_dir);
+	float phase = mix(hg(c, 0.72), hg(c, -0.18), 0.45) + 0.02;
+	float trans = 1.0;
+	vec3 sum = vec3(0.0);
+	// Long strides through clear air, short ones inside cloud.
+	float t = t0 + dt * jitter;
+	float fine = dt * 0.3;
+	bool inside = false;
+	int clear = 0;
+	for (int i = 0; i < steps + steps / 2; i++) {
+		if (t > t1) break;
+		vec3 q = dir * t;
+		vec3 p = vec3(q.x + drift.x, length(q + vec3(0.0, R_GROUND, 0.0)) - R_GROUND, q.z + drift.y);
+		float lod = clamp(log2(t / 9000.0), 0.0, 3.0);
+		float d = cloud_density(shape, detail, p, cover, kind, top, lod);
+		if (d > 0.001 && !inside) {
+			inside = true;
+			clear = 0;
+			t -= dt - fine;
+			continue;
+		}
+		if (d > 0.001) {
+			clear = 0;
+			float sigma = d * 0.030;
+			float to_sun = 0.0;
+			float ls = 55.0;
+			vec3 lp = p;
+			for (int j = 0; j < 5; j++) {
+				lp += light_dir * ls;
+				to_sun += cloud_density(shape, detail, lp, cover, kind, top, lod + 1.0) * ls * 0.030;
+				ls *= 1.9;
+			}
+			// Three softer copies of the same light stand in for light bouncing inside the cloud.
+			vec3 lit = light_col * (exp(-to_sun) * phase + 0.42 * exp(-to_sun * 0.28) * 0.11 + 0.22 * exp(-to_sun * 0.07) * 0.075) * 4.2;
+			float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
+			vec3 amb = mix(amb_low, amb_top, 0.25 + 0.75 * h) * (0.55 + 0.45 * h);
+			float step_t = exp(-sigma * fine);
+			sum += trans * (1.0 - step_t) * (lit + amb);
+			trans *= step_t;
+			if (trans < 0.01) { trans = 0.0; break; }
+		} else if (inside) {
+			clear++;
+			if (clear > 4) inside = false;
+		}
+		t += inside ? fine : dt;
+	}
+	return vec4(sum, trans);
+}

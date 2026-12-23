@@ -1,0 +1,37 @@
+extends Node
+## Takes pictures of the sea in many weathers, for checking by eye. Not part of the game.
+## godot --path . res://world/tests/look.tscn -- shots.json out_dir
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var shots: Array = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
+	var w: SeaWorld = load("res://world/sea_world.tscn").instantiate()
+	add_child(w)
+	for s: Dictionary in shots:
+		w.sky.state.merge(s.get("sky", {}), true)
+		w._apply_sea(s.get("sea", {}))
+		w.sky.refresh()
+		var e: Dictionary = s.eye
+		w.set_eye(e.b, e.get("e", 0.0), e.h, e.get("fov", 40.0))
+		if s.has("scene"):
+			w.call("apply_scene", s.scene)
+			w.sky.refresh()
+		for ev: Dictionary in s.get("events", []):
+			w.call("play_event", ev)
+		w.ocean.time = s.get("t", 100.0)
+		for i in int(s.get("frames", 12)):
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(args[1].path_join(s.name + ".png"))
+		if s.get("pano", false):
+			RenderingServer.call_on_render_thread(func() -> void:
+				var rd := RenderingServer.get_rendering_device()
+				var im := Image.create_from_data(1024, 512, false, Image.FORMAT_RGBAH, rd.texture_get_data(w.sky._res.pano, 0).slice(0, 1024 * 512 * 8))
+				im.convert(Image.FORMAT_RGBAF)
+				for y in 512:
+					for x in 1024:
+						im.set_pixel(x, y, (im.get_pixel(x, y) * w.sky.exposure).linear_to_srgb())
+				im.flip_y()
+				im.save_png(args[1].path_join("pano.png")))
+			await get_tree().create_timer(1.0).timeout
+		print("shot ", s.name, " exposure ", snappedf(w.sky.exposure, 0.01), " haze ", w.sky.haze_col, " fps ", Engine.get_frames_per_second())
+	get_tree().quit()

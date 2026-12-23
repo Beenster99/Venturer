@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dij5dalcusb0d"
+path="res://.godot/imported/mips.glsl-7e51de5d2575c5c15ce12fdece2e6068.res"
+
+[deps]
+
+source_file="res://world/ocean/mips.glsl"
+dest_files=["res://.godot/imported/mips.glsl-7e51de5d2575c5c15ce12fdece2e6068.res"]
+
+[params]
+

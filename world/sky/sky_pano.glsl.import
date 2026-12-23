@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://e1o4qfsd1ip7"
+path="res://.godot/imported/sky_pano.glsl-c6f7ca692a23468cae769b6b0d8ac555.res"
+
+[deps]
+
+source_file="res://world/sky/sky_pano.glsl"
+dest_files=["res://.godot/imported/sky_pano.glsl-c6f7ca692a23468cae769b6b0d8ac555.res"]
+
+[params]
+
