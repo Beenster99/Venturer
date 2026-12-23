@@ -9,6 +9,7 @@ signal roster_changed
 signal state_changed(state: String)
 signal join_failed(reason: String)
 signal connection_progress(text: String)
+signal host_link_changed(status: String, text: String)  ## See get_host_link().
 signal options_changed
 signal speed_vote_changed
 signal page_shared(from_name: String, page_id: String)
@@ -20,6 +21,7 @@ signal command_result(command: String, ok: bool, reason: String)
 signal command_refused(command: String, reason: String)
 signal patrol_starting(session: Dictionary)  ## On every machine: load now.
 signal patrol_ready                          ## This machine may show the patrol.
+signal desk_changed(key: String, value: Variant)  ## A small crew-wide setting that the simulation doesn't track.
 signal pose_received(peer_id: int, pose: PackedByteArray)
 signal voice_received(peer_id: int, sequence: int, packet: PackedByteArray)
 
@@ -32,10 +34,6 @@ const STATION_NAMES := {
 const STATION_JOBS := {
 	"helm": ["helm", "depth"], "sensors": ["hydrophone", "plot"], "attack": ["periscope", "tubes"],
 	"engineering": ["trim", "repair"]}
-## Touching one of these by hand takes that job from the sailors.
-const MANUAL_JOBS := {
-	"rudder": "helm", "planes": "depth", "trim_pump": "trim", "hydrophone_train": "hydrophone",
-	"periscope_train": "periscope"}
 
 const STATE_INTERVAL := 0.2
 const HISTORY := 40
@@ -67,6 +65,7 @@ var _code: RoomCode
 var _code_ready := false
 var _hosting := false
 var _solo := false
+var _host_link := {"status": "", "text": "", "port": 0}
 var _loaded_session := ""               # the patrol this machine already has in memory
 var _options := {}
 var _seats: Array[Dictionary] = []      # host only, the authority
@@ -77,6 +76,7 @@ var _port := 0
 var _banned := {}
 var _challenges := {}
 var _vote_memory := {}
+var _desk := {}
 
 # Host: simulation and state sending
 var _world: Object
@@ -135,6 +135,12 @@ func get_state() -> String:
 
 func get_join_code() -> String:
 	return _code.display() if _code != null and _code_ready else ""
+
+
+## How friends can reach this host. status is "checking", "open" (the router opened the port), "manual" (it did not, so
+## the player may need to open `port` themselves) or "offline" (no internet address found).
+func get_host_link() -> Dictionary:
+	return _host_link.duplicate()
 
 
 func is_host() -> bool:
@@ -422,7 +428,7 @@ func send_pose(pose: PackedByteArray) -> void:
 		return
 	if _hosting:
 		for seat in _seats:
-			if seat.connected and seat.peer_id != 1:
+			if seat.live and seat.connected and seat.peer_id != 1:
 				_pose_from.rpc_id(seat.peer_id, 1, pose)
 	else:
 		_ask_pose.rpc_id(1, pose)
@@ -438,6 +444,15 @@ func send_voice(sequence: int, packet: PackedByteArray) -> void:
 		_ask_voice.rpc_id(1, sequence, packet)
 
 
+## Crew-wide odds and ends, such as how many torpedoes the next salvo has.
+func get_desk(key: String, fallback: Variant = null) -> Variant:
+	return _desk.get(key, fallback)
+
+
+func set_desk(key: String, value: Variant) -> void:
+	_to_host(_ask_desk, [key, value])
+
+
 ## The live simulation. Host only, null elsewhere. For saving and tests.
 func get_world() -> Object:
 	return _world
@@ -450,6 +465,7 @@ func _open_session(epoch: int) -> void:
 	_add_seat(1, player_id, _player_name())
 	await get_tree().process_frame
 	_port = _free_port()
+	_set_host_link("checking", "Asking your router to open port %d." % _port)
 	var outside := await finder.look_up_public(_port)
 	if epoch != _epoch:
 		return
@@ -462,6 +478,8 @@ func _open_session(epoch: int) -> void:
 	var candidates := AddressFinder.local_candidates(_port)
 	if not outside.is_empty():
 		candidates.push_front({"k": "wan", "a": outside.address, "p": outside.port})
+		if outside.port != _port:
+			candidates.push_front({"k": "map", "a": outside.address, "p": _port})  # a rule the player made by hand
 	_code_ready = true
 	_set_state("lobby")
 	_push_roster()
@@ -477,11 +495,20 @@ func _open_session(epoch: int) -> void:
 		finder.close_router_port()
 		return
 	if not mapped.is_empty():
+		_set_host_link("open", "Your router has opened port %d. Friends can join with the code." % _port)
 		candidates.push_front({"k": "map", "a": mapped.address, "p": mapped.port})
 		_make_offer(candidates)
 		introducer.send(_offer)
-	elif finder.strict_nat:
-		notice.emit("Your router may stop friends connecting. If they can't join, let someone else host or turn on UPnP.")
+	elif outside.is_empty():
+		_set_host_link("offline", "No internet connection was found. Friends on your home network can still join.")
+	else:
+		_set_host_link("manual", ("Your router did not open the port by itself. Friends may still get through. If they can't, "
+			+ "open UDP port %d to this computer in your router's settings, often called port forwarding.") % _port)
+
+
+func _set_host_link(status: String, text: String) -> void:
+	_host_link = {"status": status, "text": text, "port": _port}
+	host_link_changed.emit(status, text)
 
 
 func _make_offer(candidates: Array) -> void:
@@ -490,12 +517,15 @@ func _make_offer(candidates: Array) -> void:
 
 
 func _free_port() -> int:
+	var settings := get_node_or_null("/root/Settings")
+	var chosen: Variant = settings.call("get_value", "multiplayer/host_port") if settings != null else null
+	var first := int(chosen) if chosen != null and int(chosen) >= 1024 and int(chosen) < 65500 else DEFAULT_PORT
 	for offset in 12:
 		var probe := PacketPeerUDP.new()
-		var ok := probe.bind(DEFAULT_PORT + offset) == OK
+		var ok := probe.bind(first + offset) == OK
 		probe.close()
 		if ok:
-			return DEFAULT_PORT + offset
+			return first + offset
 	return 0
 
 
@@ -519,7 +549,7 @@ func _add_seat(peer_id: int, id: String, player_name: String) -> Dictionary:
 			station = candidate
 			break
 	var seat := {"peer_id": peer_id, "id": id, "name": _unique_name(player_name), "station": station, "ready": false,
-		"connected": true, "load_progress": 0.0, "load_label": "", "heard": Time.get_ticks_msec()}
+		"connected": true, "load_progress": 0.0, "load_label": "", "live": peer_id == 1, "heard": Time.get_ticks_msec()}
 	_seats.append(seat)
 	return seat
 
@@ -639,10 +669,6 @@ func _run_command(peer_id: int, command: String, args: Dictionary) -> void:
 	if command == "time_vote":
 		_vote_memory["by_id"] = peer_id if get_speed_vote().is_empty() else _vote_memory.get("by_id", peer_id)
 	var result: Dictionary = _world.call("command", command, args, peer_id)
-	if result.get("ok", false) and MANUAL_JOBS.has(command) and args.get("mode", "") != "auto":
-		var job: String = MANUAL_JOBS[command]
-		if snapshot.get("crew", {}).get("assist", {}).get(job, false):
-			_world.call("command", "assist", {"job": job, "on": false}, peer_id)
 	if peer_id == 1:
 		_take_result(command, result.get("ok", false), str(result.get("reason", "")))
 	else:
@@ -660,7 +686,7 @@ func _send_state() -> void:
 	var time := Time.get_ticks_msec()
 	for seat in _seats:
 		var id: int = seat.peer_id
-		if id == 1 or not seat.connected or seat.load_progress < 1.0:
+		if id == 1 or not seat.live or not seat.connected or seat.load_progress < 1.0:
 			continue
 		var base: int = _acked.get(id, 0)
 		if base != 0 and not _history.has(base):
@@ -751,7 +777,7 @@ func _measure_pings() -> void:
 				out[seat.peer_id] = int(link.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 	_take_pings(out)
 	for seat in _seats:
-		if seat.connected and seat.peer_id != 1:
+		if seat.live and seat.connected and seat.peer_id != 1:
 			_take_pings.rpc_id(seat.peer_id, out)
 
 
@@ -1087,6 +1113,7 @@ func _on_peer_connected(id: int) -> void:
 	seat.heard = Time.get_ticks_msec()
 	seat.load_progress = 0.0
 	seat.ready = false
+	seat.live = false
 	# If a stand-in's station was taken by someone else meanwhile, find a free one.
 	for other in _seats:
 		if other != seat and other.connected and other.station == seat.station:
@@ -1097,6 +1124,8 @@ func _on_peer_connected(id: int) -> void:
 	_budget[id] = 80.0
 	_set_patience(id)
 	_welcome.rpc_id(id, "lobby" if _state == "lobby" else "loading", _options)
+	for key: String in _desk:
+		_take_desk.rpc_id(id, key, _desk[key])
 	_crew_changed()
 	_tell_all("%s is back aboard." % seat.name if back else "%s has come aboard." % seat.name)
 
@@ -1168,6 +1197,14 @@ func _spend(seat: Dictionary) -> bool:
 	return true
 
 
+## Until this arrives the newcomer is still finishing its handshake, and hears nothing but ordered messages.
+@rpc("any_peer", "call_remote", "reliable")
+func _ask_hello() -> void:
+	var seat := _sender()
+	if not seat.is_empty():
+		seat.live = true
+
+
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_ready(ready: bool) -> void:
 	var seat := _sender()
@@ -1214,6 +1251,17 @@ func _ask_page(page_id: String) -> void:
 
 
 @rpc("any_peer", "call_remote", "reliable")
+func _ask_desk(key: String, value: Variant) -> void:
+	var seat := _sender()
+	if seat.is_empty() or not _spend(seat) or not _is_plain({key: value}) or (_desk.size() > 16 and not _desk.has(key)):
+		return
+	_take_desk(key, value)
+	for other in _seats:
+		if other.connected and other.peer_id != 1:
+			_take_desk.rpc_id(other.peer_id, key, value)
+
+
+@rpc("any_peer", "call_remote", "reliable")
 func _ask_command(command: String, args: Dictionary) -> void:
 	var seat := _sender()
 	if seat.is_empty() or _state != "in_patrol" or not _spend(seat):
@@ -1253,7 +1301,7 @@ func _ask_pose(pose: PackedByteArray) -> void:
 		return
 	pose_received.emit(seat.peer_id, pose)
 	for other in _seats:
-		if other != seat and other.connected and other.peer_id != 1:
+		if other != seat and other.live and other.connected and other.peer_id != 1:
 			_pose_from.rpc_id(other.peer_id, seat.peer_id, pose)
 
 
@@ -1267,7 +1315,7 @@ func _ask_voice(sequence: int, packet: PackedByteArray) -> void:
 
 func _spread_voice(from: int, sequence: int, packet: PackedByteArray) -> void:
 	for other in _seats:
-		if other.connected and other.peer_id != 1 and other.peer_id != from:
+		if other.live and other.connected and other.peer_id != 1 and other.peer_id != from:
 			_voice_from.rpc_id(other.peer_id, from, sequence, packet)
 
 
@@ -1275,6 +1323,7 @@ func _spread_voice(from: int, sequence: int, packet: PackedByteArray) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _welcome(state: String, options: Dictionary) -> void:
+	_ask_hello.rpc_id(1)
 	_options = options
 	options_changed.emit()
 	if state == "lobby":
@@ -1354,6 +1403,12 @@ func _take_notice(text: String) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _take_page(from_name: String, page_id: String) -> void:
 	page_shared.emit(from_name, page_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _take_desk(key: String, value: Variant) -> void:
+	_desk[key] = value
+	desk_changed.emit(key, value)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1458,6 +1513,7 @@ func _reset_session() -> void:
 	_acked_at.clear()
 	_budget.clear()
 	_vote_memory.clear()
+	_desk.clear()
 	roster_changed.emit()
 
 

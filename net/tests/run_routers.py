@@ -25,6 +25,7 @@ for router, home, address in (("ra", "pa", "9.9.0.10"), ("rb", "pb", "9.9.0.20")
     ip -n {home} addr add 192.168.1.2/24 dev card0; ip -n {home} link set card0 up; ip -n {home} route add default via 192.168.1.1
     ip netns exec {router} sysctl -qw net.ipv4.ip_forward=1
     ip netns exec {router} iptables -P FORWARD DROP
+    ip netns exec {router} iptables -A INPUT -i w -j DROP
     ip netns exec {router} iptables -A FORWARD -i home0 -j ACCEPT
     ip netns exec {router} iptables -A FORWARD -i w -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT""")
 
@@ -43,10 +44,14 @@ def in_home(args, **kw):
     return real(["ip", "netns", "exec", home] + args, **kw)
 online.subprocess.Popen = in_home
 
-def attempt(rule_a, rule_b):
+def attempt(rule_a, rule_b, opened=False):
     for r, rule in (("ra", rule_a), ("rb", rule_b)):
         sh(f"ip netns exec {r} iptables -t nat -F; ip netns exec {r} iptables -t nat -A POSTROUTING -o w -p udp -j {rule}; "
            f"ip netns exec {r} iptables -t nat -A POSTROUTING -o w -j MASQUERADE")
+    if opened:
+        sh("ip netns exec ra iptables -t nat -A PREROUTING -i w -p udp --dport 24642 -j DNAT --to 192.168.1.2:24642; "
+           "ip netns exec ra iptables -I FORWARD -i w -p udp --dport 24642 -j ACCEPT")
+    sh("for r in ra rb; do ip netns exec $r conntrack -F 2>/dev/null || true; done")
     s = online.Session.__new__(online.Session)
     s.dir = pathlib.Path(online.tempfile.mkdtemp(prefix="venturer_nat_")); s.box, s.stun, s.players = box, stun, []
     try:
@@ -57,11 +62,12 @@ def attempt(rule_a, rule_b):
     finally: s.close()
 
 ok = True
-for label, a, b, wanted in (
-        ("two ordinary routers", "MASQUERADE", "MASQUERADE", "joined"),
-        ("routers that change the port", "SNAT --to-source 9.9.0.10:30000-30000", "SNAT --to-source 9.9.0.20:31000-31000", "joined"),
-        ("a strict router at the friend's end", "MASQUERADE", "MASQUERADE --random-fully", "blocked")):
-    said, took = attempt(a, b)
+for label, a, b, opened, wanted in (
+        ("two ordinary routers", "MASQUERADE", "MASQUERADE", False, "joined"),
+        ("routers that change the port", "SNAT --to-source 9.9.0.10:30000-30000", "SNAT --to-source 9.9.0.20:31000-31000", False, "joined"),
+        ("a strict router at the friend's end", "MASQUERADE", "MASQUERADE --random-fully", False, "blocked"),
+        ("the same, with the host's port opened", "MASQUERADE", "MASQUERADE --random-fully", True, "joined")):
+    said, took = attempt(a, b, opened)
     good = wanted in said; ok &= good
     print("ok  " if good else "FAIL", f"{label}: {said} ({took:.0f}s)", flush=True)
 sys.exit(0 if ok else 1)

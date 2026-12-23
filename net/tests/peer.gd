@@ -38,7 +38,7 @@ func _initialize() -> void:
 	net.notice.connect(func(t: String) -> void: say({"notice": t}))
 	net.command_result.connect(func(c: String, ok: bool, r: String) -> void: say({"result": c, "ok": ok, "reason": r}))
 	net.snapshot_changed.connect(func() -> void: states += 1)
-	net.sim_event.connect(func(e: Dictionary) -> void: ticks.append(e.id))
+	net.sim_event.connect(func(e: Dictionary) -> void: ticks.append(int(e.id)))
 	net.page_shared.connect(func(_n: String, _p: String) -> void: pages += 1)
 	net.voice_received.connect(func(id: int, _s: int, _p: PackedByteArray) -> void: voices[id] = voices.get(id, 0) + 1)
 	net.pose_received.connect(func(id: int, _p: PackedByteArray) -> void: poses[id] = poses.get(id, 0) + 1)
@@ -46,6 +46,8 @@ func _initialize() -> void:
 		starts += 1
 		await create_timer(0.3).timeout
 		net.report_loaded())
+	if args.has("tiny-world"):
+		net.world_factory = func(_o: Dictionary) -> Object: return load("res://net/tests/fake_world.gd").new()
 	say({"up": true})
 
 
@@ -89,13 +91,14 @@ func obey(order: Dictionary) -> void:
 			net.callv(order.method, order.get("args", []))
 		"send":
 			sending = order.on
+		"mailbox":
+			net.introducer.base_url = order.url
 		"stop":
 			OS.delay_msec(int(order.ms))
 		"quit":
 			quit()
 		"report":
-			var world: Object = net.get_world()
-			say({"report": order.id, "state": net.get_state(), "roster": net.get_roster(), "snapshot": net.snapshot,
+				say({"report": order.id, "state": net.get_state(), "roster": net.get_roster(), "snapshot": net.snapshot,
 				"scene": net.scene_state, "starts": starts, "ticks": ticks, "states": states, "voices": voices,
 				"poses": poses, "pages": pages, "vote": net.get_speed_vote(), "options": net.get_options(),
-				"port": net._port, "id": net.local_peer_id(), "stand_in": net._stand_in_stations, "log": world.log if world else []})
+				"port": net._port, "id": net.local_peer_id(), "stand_in": net._stand_in_stations})

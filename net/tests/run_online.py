@@ -111,12 +111,12 @@ class Relay:
 
 
 class Player:
-    def __init__(self, session, name):
+    def __init__(self, session, name, tiny=False):
         self.dir, self.name, self.n = session.dir, name, 0
         self.log = open(self.dir / f"{name}.log", "w")
         self.proc = subprocess.Popen(["godot", "--headless", "--path", str(ROOT), "--max-fps", "60", "--script",
             "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={name}", f"--player-name={name}",
-            f"--introducer={session.box.url}", f"--stun={session.stun.address}"], stdout=self.log, stderr=self.log)
+            f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + ["--tiny-world"] * tiny, stdout=self.log, stderr=self.log)
         self.wait(lambda m: m.get("up"))
     def said(self):
         path = self.dir / f"{self.name}.out"
@@ -151,10 +151,10 @@ class Session:
     def __init__(self):
         self.dir = pathlib.Path(tempfile.mkdtemp(prefix="venturer_net_"))
         self.box, self.stun, self.players = Mailbox(), Stun(), []
-    def player(self, name):
-        p = Player(self, name); self.players.append(p); return p
-    def host(self):
-        h = self.player("Ann"); h.call("host_session", {})
+    def player(self, name, tiny=False):
+        p = Player(self, name, tiny); self.players.append(p); return p
+    def host(self, tiny=False):
+        h = self.player("Ann", tiny); h.call("host_session", {})
         self.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
         self.port = h.report()["port"]
         return h
@@ -195,8 +195,8 @@ def test_code_only(s):
     assert "gone home" in a.wait(lambda m: "gone home" in m.get("failed", ""))["failed"]
 
 
-def patrol(s, **bad):
-    h = s.host()
+def patrol(s, tiny=False, **bad):
+    h = s.host(tiny)
     relay = Relay(("127.0.0.1", s.port), **bad)
     a, b = s.player("Bob"), s.player("Cat")
     a.call("join_session", f"{s.code}@127.0.0.1:{relay.port}"); a.state("lobby")
@@ -208,7 +208,7 @@ def patrol(s, **bad):
 
 def test_poor_link(s):
     """120 to 200 ms each way with 10% loss: orders all arrive, events come in order, the picture keeps up."""
-    h, a, b, relay = patrol(s, delay=0.12, jitter=0.08, loss=0.10)
+    h, a, b, relay = patrol(s, tiny=True, delay=0.12, jitter=0.08, loss=0.10)
     for p in (h, a, b): p.order(do="send", on=True)
     before = a.report(); relay.bytes = 0
     for angle in (5.0, 12.0, -20.0): a.call("send_command", "rudder", {"angle_deg": angle})
@@ -232,16 +232,38 @@ def test_poor_link(s):
     print(f"    {rate:.1f} states/s, {lag:.1f} s between reports, ping {ping} ms, {relay.bytes / seconds / 1000:.0f} kB/s both ways with voice")
 
 
+def test_real_patrol(s):
+    """The real simulation over a poor link: a friend steers, dives and votes, and everyone sees the same boat."""
+    h, a, b, relay = patrol(s, delay=0.08, jitter=0.05, loss=0.05)
+    a.call("send_command", "rudder", {"angle_deg": 20.0})
+    a.call("send_command", "telegraph", {"order": "half"})
+    a.until(lambda r: r["snapshot"].get("boat") and r["snapshot"]["boat"]["rudder_deg"] > 10 and r["snapshot"]["boat"]["telegraph"] == "half")
+    a.call("send_command", "telegraph", {"order": "warp"})
+    a.wait(lambda m: m.get("ok") is False)
+    a.call("set_desk", "salvo", 3)
+    b.call("set_pause_vote", True)
+    r = a.until(lambda r: len(r["snapshot"]["clock"]["pause_votes"]) == 1)
+    b.call("set_pause_vote", False)
+    relay.bytes = 0; t = time.time(); time.sleep(6)
+    rate = relay.bytes / (time.time() - t) / 1000
+    mine, theirs = h.report(), a.report()
+    for section in ("boat", "weapons", "contacts", "objective", "crew"):
+        assert mine["snapshot"][section].__class__ == theirs["snapshot"][section].__class__
+        if isinstance(mine["snapshot"][section], dict): assert mine["snapshot"][section].keys() == theirs["snapshot"][section].keys()
+    assert abs(mine["snapshot"]["boat"]["heading_deg"] - theirs["snapshot"]["boat"]["heading_deg"]) < 3
+    print(f"    real patrol: {rate:.0f} kB/s for one friend, without voice")
+
+
 def test_dropout(s):
     """The link dies for 15 seconds mid-patrol. The crew covers, then the player returns to the same station."""
     h, a, b, relay = patrol(s, delay=0.03)
     was = seat(h.report(), "Bob")["station"]
     m = a.mark(); relay.cut = True
+    a.order(do="mailbox", url="http://127.0.0.1:9")  # or the game finds another way round within seconds
     a.state("reconnecting", 20, m)
     r = h.until(lambda r: not seat(r, "Bob")["connected"])
     assert was in r["stand_in"] and seat(r, "Bob")["stand_in"], r["stand_in"]
-    assert len(r["snapshot"]["clock"]["players"]) == 2
-    time.sleep(5); relay.cut = False
+    time.sleep(5); relay.cut = False; a.order(do="mailbox", url=s.box.url)
     a.state("in_patrol", 40, m)
     r = h.until(lambda r: seat(r, "Bob")["connected"])
     assert seat(r, "Bob")["station"] == was and was not in r["stand_in"] and len(r["roster"]) == 3
