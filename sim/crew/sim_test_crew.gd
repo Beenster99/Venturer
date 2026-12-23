@@ -64,16 +64,18 @@ func _think_again() -> void:
 	var hunter := _hunter()
 	var prey := _prey()
 	var tubes := world.tubes.loaded_tubes().size()
-	var tired: bool = _s.systems.battery < 0.2 or _s.systems.air_quality < 0.12
+	var spent: bool = _s.systems.battery < 0.08 or _s.systems.air_quality < 0.12
+	var hunters := _live_contacts().filter(func(c: Dictionary) -> bool: return _escort_odds(c) > 0.55 and c.range_m < 6000.0).size()
+	var outmatched: bool = hunters >= 3 or (hunters >= 2 and _s.environment.sea_state < 1.0)
 	if _threatened():
-		if tired and not hunter.is_empty() and hunter.range_m < 4000.0 and tubes >= 2:
+		if spent and hunters == 1 and not hunter.is_empty() and hunter.range_m < 4000.0 and tubes >= 2:
 			_change("defend")
-		elif not hunter.is_empty() and hunter.range_m > 5500.0 and _s.environment.daylight < 0.3:
+		elif hunters >= 2 or (not hunter.is_empty() and hunter.range_m > 5500.0 and _s.environment.daylight < 0.3):
 			_change("run")
 		elif aim != "attack" or _s.threat.level == "under_attack" or prey.is_empty() or prey.range_m > 2600.0:
 			_change("hide")
 		return
-	if not prey.is_empty() and tubes >= 3:
+	if not prey.is_empty() and tubes >= 3 and not outmatched:
 		var gone: bool = absf(SimUnits.wrap180(prey.course_deg - prey.bearing_deg)) < 60.0 and prey.range_m > 2500.0 and prey.course_err_deg < 30.0
 		if not gone:
 			_change("attack")

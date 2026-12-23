@@ -1,0 +1,98 @@
+{
+ "id": "enc_low_battery",
+ "title": "Battery nearly flat, one escort",
+ "brief": "",
+ "date": "1942-09-14",
+ "time": "13:30",
+ "seabed": {
+  "depth_m": 210,
+  "relief_m": 55,
+  "slope_m_per_km": 4,
+  "shoals_towards_deg": 200,
+  "least_m": 18
+ },
+ "environment": {
+  "latitude": 35.4,
+  "visibility_m": [
+   13000,
+   17000
+  ],
+  "sea_state": [
+   2.2,
+   3.2
+  ],
+  "wind_deg": [
+   290,
+   330
+  ],
+  "moon": 0.2,
+  "cloud": [
+   0.3,
+   0.6
+  ],
+  "weather": "fair",
+  "layer_depth_m": [
+   42,
+   58
+  ]
+ },
+ "boat_id": "t_class",
+ "boat": {
+  "heading_deg": [
+   20,
+   60
+  ],
+  "battery": [
+   0.12,
+   0.2
+  ],
+  "air": 0.95,
+  "telegraph": "slow"
+ },
+ "ships": [
+  {
+   "id": "target",
+   "ship": "ankara",
+   "bearing_deg": [
+    300,
+    390
+   ],
+   "range_m": [
+    7000,
+    10000
+   ],
+   "pass_m": [
+    -1800,
+    1800
+   ],
+   "bend_deg": [
+    -25,
+    25
+   ],
+   "speed_kn": [
+    11,
+    13
+   ]
+  },
+  {
+   "id": "escort",
+   "ship": "orsa",
+   "near": "target",
+   "bearing_deg": [
+    -30,
+    30
+   ],
+   "range_m": [
+    1100,
+    1500
+   ],
+   "speed_kn": 13,
+   "ward": "target"
+  }
+ ],
+ "stakes": {
+  "items": [],
+  "time_limit_s": 7500,
+  "why": "Battery nearly flat, one escort"
+ }
+}

@@ -61,7 +61,7 @@ steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_plan
 `firing`,`ready`}. `result` is "running" until the crew hears an explosion or the time runs out ("hit","missed").
 
 `hydrophone`: `works`, `bearing_deg`, `auto_sweep`, `own_noise` 0..1 (how much the boat masks), `sounds` [{`bearing_deg`,
-`strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm`, `blades`}]. `kind` is
+`strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm`, `blades`, sometimes `voice`}]. `voice` names a ship's own recording ("uboat", "cruiser"). `kind` is
 "turbine","diesel","steam_recip","electric","torpedo","asdic_ping","explosion","breaking_up","pump". Audio plays exactly this list.
 
 `periscope`: `raised` null/"search"/"attack", `height` 0..1, `bearing_deg`, `zoom` 1.5 or 6, `eye_height_m` (above sea, negative =

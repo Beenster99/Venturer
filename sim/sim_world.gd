@@ -39,6 +39,8 @@ var ships: Array = []
 var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
 
+const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
+
 const _PARTS := ["clock", "boat", "tubes", "ordnance", "sensors", "fire_control", "advice"]
 
 
@@ -354,8 +356,8 @@ func _finish(result: String, title: String, reasons: Array) -> void:
 	if result == "lost":
 		score *= 0.25
 	else:
-		achievements.append({"text": "Brought the boat home" if boat.hull > 0.8 else "Brought a damaged boat home", "points": 20.0 * boat.hull})
-		score += 20.0 * boat.hull - stats.fired * 0.5
+		achievements.append({"text": "Brought the boat home" if boat.hull > 0.8 else "Brought a damaged boat home", "points": BOAT_HOME * boat.hull})
+		score += BOAT_HOME * boat.hull - stats.fired * 0.5
 		if boat.hull < 0.6:
 			reasons.append("She needs a dockyard.")
 	stats.hits = ordnance.hits

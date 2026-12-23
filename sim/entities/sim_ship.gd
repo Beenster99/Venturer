@@ -193,8 +193,8 @@ func _look(w: SimWorld) -> void:
 	elif w.sensors.eye_height > 0.15 and w.sensors.scope != "":
 		var mast := 1.0 if w.sensors.scope == "search" else 0.6
 		var reach: float = w.sight_range(1500.0, 220.0) * mast * clampf(0.6 + w.sensors.eye_height * 0.35, 0.6, 1.4) \
-			* (0.7 + absf(boat.speed) * 0.16) / (0.6 + w.environment.sea_state * 0.22)
-		chance = 0.05 * clampf(1.15 - distance / reach, 0.0, 1.0) * _spec.sensors.lookout * (1.8 if alert > 0.3 else 1.0)
+			* (0.7 + absf(boat.speed) * 0.16) / (0.35 + w.environment.sea_state * 0.31)  # a periscope shows for miles on a flat sea
+		chance = 0.05 * clampf(1.15 - distance / reach, 0.0, 1.0) * _spec.sensors.lookout * (3.0 if alert > 0.3 else 1.0)
 		accuracy = 90.0
 	if chance > 0.0 and w.rng.randf() < chance:
 		last_visual = w.clock.time_s()
@@ -215,7 +215,7 @@ func _listen_for_boat(w: SimWorld) -> void:
 	var distance := maxf(w.distance_to(self), 20.0)
 	pinging = false
 	var skill: float = _spec.hunt.skill * w.enemy_skill
-	var own_db: float = sensors.hydrophone_db + maxf(0.0, speed - sensors.self_noise_from_kn) * sensors.self_noise_db_per_kn + (w.environment.sea_state - 2.0) * 1.5
+	var own_db: float = sensors.hydrophone_db + maxf(0.0, speed - sensors.self_noise_from_kn) * sensors.self_noise_db_per_kn + (w.environment.sea_state - 2.0) * 2.2
 	if w.clock.time_s() < w.ordnance.reverb_until:
 		own_db += 14.0
 	if not boat.surfaced() and w.below_layer(boat.depth):
@@ -258,8 +258,26 @@ func _fix(w: SimWorld, error_m: float, course_sense: float) -> void:
 	datum_vx = sin(deg_to_rad(w.boat.heading)) * way + w.rng.randfn(0.0, 0.25)
 	datum_vy = cos(deg_to_rad(w.boat.heading)) * way + w.rng.randfn(0.0, 0.25)
 	_react(w, true)
+	_tell_partners(w, error_m)
 	_report(w)
 	w.enemy_has_us(self, "sound")
+
+
+## Escorts hunting together pass bearings by voice and lamp, so one can listen while another runs in.
+func _tell_partners(w: SimWorld, error_m: float) -> void:
+	if not is_escort():
+		return
+	for s: SimShip in w.ships:
+		if s == self or not s.is_escort() or s.sunk or not s.hunting() or Vector2(s.x - x, s.y - y).length() > 3500.0:
+			continue
+		var passed := error_m * 1.5 + 60.0
+		s.last_contact = w.clock.time_s()
+		if s.sigma < 0.0 or s.sigma > passed:
+			s.datum_x = datum_x
+			s.datum_y = datum_y
+			s.datum_vx = datum_vx
+			s.datum_vy = datum_vy
+			s.sigma = passed
 
 
 ## What she does about a new idea of where we are.

@@ -405,7 +405,10 @@ func hydrophone_view(w: SimWorld) -> Dictionary:
 				continue
 			var kind: String = "breaking_up" if s.sinking > 0.0 else s.sound_kind()
 			var source := 122.0 if s.sinking > 0.0 else s.noise_db()
+			var before := sounds.size()
 			_add_sound(w, sounds, w.bearing_to(s), w.distance_to(s), source, kind, s.speed * s.spec().noise.rpm_per_kn, s.spec().noise.blades)
+			if sounds.size() > before and kind == s.spec().noise.kind and s.spec().noise.has("voice"):
+				sounds[-1].voice = s.spec().noise.voice
 			if s.pinging:
 				_add_sound(w, sounds, w.bearing_to(s), w.distance_to(s), 128.0, "asdic_ping", 0.0, 0)
 		for t in w.ordnance.torpedoes:

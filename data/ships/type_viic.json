@@ -24,7 +24,8 @@
     "per_knot_db": 1.25,
     "kind": "diesel",
     "blades": 3,
-    "rpm_per_kn": 27
+    "rpm_per_kn": 27,
+    "voice": "uboat"
   },
   "sensors": {
     "lookout": 1.7,

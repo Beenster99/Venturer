@@ -146,6 +146,9 @@ func speed_for(order: String) -> float:
 	wanted *= sqrt(clampf(machine, 0.0, 1.0))
 	if not on_top or propulsion == "motor":
 		wanted *= clampf(battery / 0.04, 0.0, 1.0)
+		# A nearly flat battery cannot give the current for high speed.
+		var most := lerpf(4.0, table.full, clampf(battery / 0.3, 0.0, 1.0))
+		wanted = clampf(wanted, -most, most)
 	return wanted
 
 
