@@ -65,33 +65,21 @@
     450
    ],
    "patience": 3.0
-  }
- ],
- "arrivals": [
+  },
   {
-   "at_s": [
-    3300,
-    4200
+   "id": "second",
+   "ship": "orsa",
+   "bearing_deg": [
+    0,
+    360
    ],
-   "ship": {
-    "id": "second",
-    "ship": "orsa",
-    "bearing_deg": [
-     0,
-     360
-    ],
-    "range_m": [
-     7000,
-     9000
-    ],
-    "aim_off_deg": [
-     -5,
-     5
-    ],
-    "speed_kn": 20,
-    "knows_within_m": 700,
-    "patience": 3.0
-   }
+   "range_m": [
+    15000,
+    20000
+   ],
+   "beat_m": 10000,
+   "speed_kn": 13,
+   "patience": 3.0
   }
  ],
  "stakes": {

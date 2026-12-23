@@ -43,7 +43,7 @@ const CATALOGUE := {
 	"cancel_fire": {"station": "command", "help": "Hold fire.", "args": {}},
 	"gun": {"station": "gun", "help": "Send the gun's crew up, or bring them in.", "args": {"man": {"kind": "bool"}}},
 	"gun_target": {"station": "gun", "help": "Give the gun a target.", "args": {"contact": {"kind": "text"}, "fire": {"kind": "bool"}}},
-	"stance": {"station": "command", "help": "Tell the crew what we have decided.", "args": {"choice": {"kind": "choice", "options": ["attack", "defend", "run", "hide", "none"]}}},
+	"end_patrol": {"station": "command", "help": "Set course for home. The patrol is over once we are clear.", "args": {}},
 	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair"]}, "on": {"kind": "bool"}}},
 	"time_vote": {"station": "any", "help": "Ask for a faster or slower clock.", "args": {"multiplier": {"kind": "number", "min": 1.0, "max": 60.0}}},
 	"pause_vote": {"station": "any", "help": "Ask to pause.", "args": {"on": {"kind": "bool"}}},
@@ -266,8 +266,8 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				return no("There is no contact by that letter.")
 			w.tubes.gun_target = args.contact
 			w.tubes.gun_firing = args.fire
-		"stance":
-			w.stance = "" if args.choice == "none" else args.choice
+		"end_patrol":
+			return w.head_home()
 		"assist":
 			w.assist[args.job] = args.on
 			if args.job == "helm":

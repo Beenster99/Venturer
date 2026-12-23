@@ -1,7 +1,7 @@
 class_name SimAdvice
 extends SimObject
-## Works out the warnings, how much danger the crew has reason to think they are in, and the
-## points for and against each response. It uses only what the crew knows and never picks one.
+## Works out the warnings, how much danger the crew has reason to think they are in, and the plain
+## evidence in front of them. It uses only what the crew knows and never suggests what to do.
 
 var level := "none"
 var summary := "All quiet."
@@ -68,7 +68,7 @@ func _check_warnings(w: SimWorld) -> void:
 	_warn(w, "trim_light", under and b.main_ballast > 0.98 and trim < -4.0, trim, "She is light.")
 	_warn(w, "hp_air_low", b.hp_air < 0.25, b.hp_air, "High-pressure air is low.")
 	_warn(w, "periscope_exposed", w.sensors.exposed_s > 25.0 and w.environment.daylight > 0.3, w.sensors.exposed_s, "Periscope has been up a long time.")
-	_warn(w, "solution_stale", w.fire_control.stale(w) and w.stance in ["attack", "defend"], 0.0, "The firing angle is out of date.")
+	_warn(w, "solution_stale", w.fire_control.stale(w) and (not w.tubes.ready_tubes().is_empty() or not w.fire_control.order.is_empty()), 0.0, "The firing angle is out of date.")
 
 
 func _warn(w: SimWorld, code: String, on: bool, value: float, text: String) -> void:
@@ -85,98 +85,41 @@ func threat_view(w: SimWorld) -> Dictionary:
 	return {"level": level, "hearing_asdic": w.clock.time_s() - w.last_ping_s < 10.0, "charges_in_water": not w.ordnance.charges.is_empty(), "summary": summary}
 
 
-func decision_view(w: SimWorld) -> Dictionary:
-	var target := {}
-	var hunter := {}
+## What the crew has to go on, stated plainly. No ranking, no suggestion, nothing they could not know.
+func evidence_view(w: SimWorld) -> Dictionary:
+	var facts: Array = []
+	var b := w.boat
+	var t := w.clock.time_s()
 	for c in w.sensors.contacts:
-		if not c.status in ["tracked", "fading"]:
+		if c.status == "lost" or c.status == "sunk":
 			continue
-		if is_warship(w, c):
-			if hunter.is_empty() or w.sensors.range_to(w, c) < w.sensors.range_to(w, hunter):
-				hunter = c
-		elif target.is_empty() or c.identity > target.identity:
-			target = c
-	var active: bool = not target.is_empty() or not hunter.is_empty()
-	var view := {"active": active, "contact": null, "stance": w.stance if w.stance != "" else null, "options": {}}
-	if not active:
-		return view
-	view.contact = hunter.id if target.is_empty() or (level in ["hunted", "under_attack"] and not hunter.is_empty()) else target.id
-	view.options = {"attack": _attack(w, target, hunter), "defend": _defend(w, hunter), "run": _run(w, hunter), "hide": _hide(w, hunter)}
-	for key in view.options:
-		var o: Dictionary = view.options[key]
-		var balance: int = o["for"].size() - o.against.size()
-		o.outlook = "good" if balance >= 1 else ("fair" if balance == 0 else "poor")
-	return view
+		var name := "Contact %s" % c.id
+		var louder: float = c.loudness - c.loud_slow
+		_fact(facts, "identity", c.id, "%s: %s." % [name, w.sensors.describe(w, c)], c.identity)
+		_fact(facts, "bearing", c.id, "%s: bearing %s%s." % [name, "steady" if absf(c.bearing_rate) < 0.5 else ("drawing right" if c.bearing_rate > 0.0 else "drawing left"), ", getting louder" if louder > 0.8 else (", getting fainter" if louder < -0.8 else "")], c.bearing_rate)
+		var away := w.sensors.range_to(w, c)
+		_fact(facts, "range", c.id, "%s: about %d yards, give or take %d." % [name, roundi(SimUnits.yards(away) / 100.0) * 100, maxi(100, roundi(SimUnits.yards(away * c.range_err) / 100.0) * 100)], away)
+		_fact(facts, "speed", c.id, "%s: about %d knots." % [name, roundi(c.speed)] if c.speed_err < 3.5 else "%s: speed not known." % name, c.speed)
+		if t - c.last_s > 30.0:
+			_fact(facts, "age", c.id, "%s: last seen or heard %d minutes ago." % [name, maxi(1, roundi((t - c.last_s) / 60.0))], t - c.last_s)
+	_fact(facts, "battery", "boat", "Battery lasts %d hours at this speed." % roundi(minf(99.0, b.battery / maxf(b.battery_load, 0.0001))) if b.propulsion == "motor" else "Running on the main engines.", b.battery)
+	_fact(facts, "air", "boat", "Good air for %d hours." % roundi(maxf(0.0, b.air - 0.25) * b.spec().air_endurance_h), b.air)
+	_fact(facts, "water", "boat", "%d feet of water under the keel." % roundi(SimUnits.feet(maxf(0.0, w.chart_depth(b.x, b.y) - b.depth))), w.chart_depth(b.x, b.y) - b.depth)
+	_fact(facts, "noise", "boat", b.noise_causes[0].text + "." if b.noise_level() > 0.3 else "We are making little noise.", b.noise_level())
+	_fact(facts, "tubes", "boat", "%d tubes loaded, %d spare torpedoes." % [w.tubes.loaded_tubes().size(), w.tubes.reloads], w.tubes.loaded_tubes().size())
+	if b.measured_layer:
+		_fact(facts, "layer", "sea", "Colder water below %d feet." % roundi(SimUnits.feet(w.environment.layer_depth_m)), w.environment.layer_depth_m)
+	_fact(facts, "light", "sea", "Full daylight." if w.environment.daylight > 0.8 else ("Dark." if w.environment.daylight < 0.15 else "Half light."), w.environment.daylight)
+	if t - w.last_ping_s < 600.0:
+		_fact(facts, "asdic", "enemy", "Asdic heard %s." % _ago(t - w.last_ping_s), t - w.last_ping_s)
+	if t - w.last_blast_s < 1800.0:
+		_fact(facts, "charges", "enemy", "Last depth charge %s." % _ago(t - w.last_blast_s), t - w.last_blast_s)
+	return {"facts": facts}
 
 
-func _pair(good: Array, bad: Array) -> Dictionary:
-	return {"for": good, "against": bad}
+func _fact(facts: Array, id: String, about: String, text: String, value: float) -> void:
+	facts.append({"id": id, "about": about, "text": text, "value": value})
 
 
-func _add(when: bool, list: Array, text: String) -> void:
-	if when:
-		list.append(text)
-
-
-func _attack(w: SimWorld, target: Dictionary, hunter: Dictionary) -> Dictionary:
-	var good: Array = []
-	var bad: Array = []
-	var c := target if not target.is_empty() else hunter
-	var gap := w.sensors.range_to(w, c)
-	_add(level == "none" or level == "possible", good, "They do not seem to know we are here")
-	_add(gap < 4000.0, good, "The target may be in torpedo range")
-	_add(c.identity > 0.6 and target.size() > 0, good, "The target is worth a torpedo")
-	_add(target.is_empty(), bad, "There is no cargo ship to aim at")
-	_add(gap > 7000.0, bad, "She is a long way off")
-	_add(c.course_err > 25.0, bad, "We do not know her course well enough yet")
-	_add(w.tubes.loaded_tubes().size() < 3, bad, "Few tubes are loaded")
-	_add(not hunter.is_empty() and w.sensors.range_to(w, hunter) < 2500.0, bad, "A warship is close, and firing gives us away")
-	return _pair(good, bad)
-
-
-func _defend(w: SimWorld, hunter: Dictionary) -> Dictionary:
-	var good: Array = []
-	var bad: Array = []
-	if hunter.is_empty():
-		return _pair([], ["There is no warship to fight"])
-	var gap := w.sensors.range_to(w, hunter)
-	_add(level in ["hunted", "under_attack"], good, "They have found us, so there is less to lose")
-	_add(hunter.speed < 9.0, good, "She is moving slowly, which makes an easier shot")
-	_add(w.boat.battery < 0.25 or w.boat.air < 0.35, good, "We cannot stay down much longer")
-	_add(level in ["none", "possible"], bad, "She has not found us")
-	_add(gap > 3000.0, bad, "She is too far off for a good shot")
-	_add(hunter.speed > 15.0, bad, "She is fast and hard to hit")
-	_add(w.boat.depth > w.boat.spec().periscope_depth_m + 15.0, bad, "We would have to come up to fire")
-	_add(w.tubes.loaded_tubes().size() < 2, bad, "Few tubes are loaded")
-	return _pair(good, bad)
-
-
-func _run(w: SimWorld, hunter: Dictionary) -> Dictionary:
-	var good: Array = []
-	var bad: Array = []
-	var dark: bool = w.environment.daylight < 0.25
-	var gap := w.sensors.range_to(w, hunter) if not hunter.is_empty() else 99999.0
-	_add(gap > 6000.0, good, "We have a head start")
-	_add(dark, good, "It is dark enough to run on the surface")
-	_add(w.boat.battery > 0.6, good, "The battery can stand it")
-	_add(w.boat.battery < 0.3 and not dark, bad, "The battery will not last at speed")
-	_add(gap < 3000.0, bad, "She is close enough to hear us speed up")
-	_add(not dark, bad, "In daylight we would have to stay under")
-	_add(not hunter.is_empty() and hunter.speed_err < 3.0 and hunter.speed > 15.0, bad, "She is faster than we are")
-	return _pair(good, bad)
-
-
-func _hide(w: SimWorld, hunter: Dictionary) -> Dictionary:
-	var good: Array = []
-	var bad: Array = []
-	var water := w.chart_depth(w.boat.x, w.boat.y)
-	_add(water > w.boat.spec().test_depth_m + 15.0, good, "There is deep water under us")
-	_add(w.boat.battery > 0.45 and w.boat.air > 0.5, good, "We have battery and air to wait")
-	_add(w.boat.measured_layer, good, "There is a colder layer to hide beneath")
-	_add(w.environment.sea_state > 3.5, good, "The rough sea covers our noise")
-	_add(w.boat.battery < 0.25, bad, "The battery is low")
-	_add(w.boat.air < 0.35, bad, "The air is foul")
-	_add(water < 60.0, bad, "The water is shallow")
-	_add(w.boat.water_t() > 15.0, bad, "We are taking in water")
-	_add(hunter.is_empty(), bad, "Waiting lets the target get away")
-	return _pair(good, bad)
+func _ago(seconds: float) -> String:
+	return "just now" if seconds < 60.0 else "%d minutes ago" % roundi(seconds / 60.0)

@@ -7,7 +7,7 @@ signal event_raised(event: Dictionary)
 const MAX_TICKS_PER_CALL := 90
 const SKILL := {"calm": 0.65, "normal": 0.85, "hard": 1.1}
 const SECTIONS := ["clock", "boat", "systems", "noise", "damage", "weapons", "hydrophone", "periscope", "contacts", "solution",
-	"environment", "threat", "decision", "warnings", "objective", "crew"]
+	"environment", "threat", "evidence", "warnings", "objective", "crew"]
 
 var scenario_id := ""
 var seed_value := 0
@@ -15,16 +15,14 @@ var difficulty := "normal"
 var enemy_skill := 1.0
 var environment := {}
 var assist := {"helm": true, "depth": true, "trim": true, "hydrophone": true, "periscope": true, "plot": true, "tubes": true, "repair": true}
-var stance := ""
 var stats := {}
 var outcome := {}
-var arrivals: Array = []
+var signals: Array = []      ## enemy wireless reports on their way
 var stakes := {}
 var seabed := {}
 var tick_second := 0
 var last_ping_s := -999.0
 var last_blast_s := -999.0
-var quiet_since := 0.0
 var spotted_told := false
 var next_event := 1
 var lighting := "white"
@@ -103,8 +101,6 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	sensors.scope_wanted_bearing = boat.heading
 	for s in data.ships:
 		_add_ship(s)
-	for a in data.get("arrivals", []):
-		arrivals.append({"at_s": _pick(a.at_s), "after_alarm": a.get("after_alarm", false), "ship": a.ship.duplicate(true), "text": a.get("text", "")})
 	boat._noise(self)
 
 
@@ -122,12 +118,26 @@ func _add_ship(s: Dictionary) -> void:
 	ship_object.x = (from.x if from != null else boat.x) + sin(rad) * out
 	ship_object.y = (from.y if from != null else boat.y) + cos(rad) * out
 	var course: float
-	if from != null and not s.has("course_deg") and not s.has("aim_off_deg"):
+	if from != null and not s.has("course_deg") and not s.has("aim_off_deg") and not s.has("pass_m"):
 		course = from.base_course
 	elif s.has("aim_off_deg"):
 		course = SimUnits.bearing(boat.x - ship_object.x, boat.y - ship_object.y) + _pick(s.aim_off_deg)
 	else:
-		course = _pick(s.course_deg)
+		course = _pick(s.get("course_deg", [0, 360]))
+	if s.has("pass_m"):
+		# A passage from port to port that goes by the patrol area at some distance, wherever that is.
+		var side := _pick(s.pass_m)
+		var line := deg_to_rad(SimUnits.bearing(boat.x - ship_object.x, boat.y - ship_object.y))
+		var nearest := Vector2(boat.x + cos(line) * side, boat.y - sin(line) * side)
+		var onward := line + deg_to_rad(_pick(s.get("bend_deg", 0.0)))
+		ship_object.route = [[nearest.x, nearest.y], [nearest.x + sin(onward) * 90000.0, nearest.y + cos(onward) * 90000.0]]
+		course = SimUnits.bearing(nearest.x - ship_object.x, nearest.y - ship_object.y)
+	elif s.has("beat_m"):
+		# A patrol line, up and down.
+		var beat := deg_to_rad(course)
+		var half := _pick(s.beat_m) * 0.5
+		ship_object.route = [[ship_object.x + sin(beat) * half, ship_object.y + cos(beat) * half], [ship_object.x - sin(beat) * half, ship_object.y - cos(beat) * half]]
+		ship_object.route_loops = true
 	ship_object.base_course = SimUnits.wrap360(course)
 	ship_object.heading = ship_object.base_course
 	ship_object.heading_order = ship_object.heading
@@ -187,9 +197,9 @@ func _second() -> void:
 		if not c.is_empty() and c.status == "tracked" and fire_control.order.is_empty() and (fire_control.input_at < c.last_mark_s or fire_control.input_at < 0.0):
 			fire_control.from_plot(self)
 			fire_control.solve(self)
-	if assist.tubes and stance in ["attack", "defend"] and tick_second % 5 == 0:
+	if assist.tubes and tick_second % 5 == 0:
 		_sailors_load()
-	_arrive()
+	_deliver_signals()
 	advice.step_second(self)
 	_limit_time()
 	_judge()
@@ -203,17 +213,20 @@ func _sailors_load() -> void:
 				return
 
 
-func _arrive() -> void:
-	for i in range(arrivals.size() - 1, -1, -1):
-		var a: Dictionary = arrivals[i]
-		var from := 0.0
-		if a.after_alarm:
-			if stats.first_detected_s == INF:
-				continue
-			from = stats.first_detected_s
-		if clock.time_s() >= from + a.at_s:
-			arrivals.remove_at(i)
-			_add_ship(a.ship)
+## An enemy ship reports a submarine by wireless. Others act on it as they see fit.
+func report_submarine(from: SimShip) -> void:
+	signals.append({"at_s": clock.time_s() + rng.randf_range(60.0, 200.0), "from": from.id, "x": from.datum_x, "y": from.datum_y, "error_m": maxf(from.sigma, 700.0)})
+
+
+func _deliver_signals() -> void:
+	for i in range(signals.size() - 1, -1, -1):
+		var message: Dictionary = signals[i]
+		if clock.time_s() < message.at_s:
+			continue
+		signals.remove_at(i)
+		for s: SimShip in ships:
+			if s.id != message.from:
+				s.hear_report(self, message.x, message.y, message.error_m)
 
 
 func _sunlight() -> void:
@@ -252,29 +265,24 @@ func _judge() -> void:
 	if not boat.alive:
 		_finish("lost", "Lost with all hands", [boat.lost_reason])
 		return
-	var t := clock.time_s()
-	var danger: bool = stats.first_contact_s == INF and t < stakes.get("time_limit_s", 10800.0)
-	for s: SimShip in ships:
-		if s.sunk:
-			continue
-		var gap := distance_to(s)
-		if s.hunting() and gap < 9000.0:
-			danger = true
-		elif gap < stakes.get("clear_m", 7000.0):
-			danger = true
-	for a in arrivals:
-		if a.after_alarm and stats.first_detected_s < INF:
-			danger = danger or a.at_s + stats.first_detected_s - t < 300.0
-	if danger or not ordnance.torpedoes.is_empty():
-		quiet_since = t
-	if t - quiet_since > 420.0 or t > stakes.get("time_limit_s", 10800.0):
-		var sunk_target: bool = stakes.target in stats.sunk
-		if sunk_target:
-			_finish("victory", "Target sunk and clear away", ["The target was sunk.", "We got away."])
-		elif not stats.sunk.is_empty():
-			_finish("fought_off", "Fought clear", ["We sank an enemy ship and got away."])
-		else:
-			_finish("escaped", "Clear away", ["We broke contact and kept the boat."])
+
+
+## The crew decides when a patrol is over. They must have shaken off whoever is near first.
+func head_home() -> Dictionary:
+	if advice.level in ["hunted", "under_attack"]:
+		return SimCommands.no("Not while they are hunting us.")
+	if not ordnance.torpedoes.is_empty() or not ordnance.charges.is_empty():
+		return SimCommands.no("Not while there are weapons in the water.")
+	for c in sensors.contacts:
+		if c.status == "tracked" and sensors.range_to(self, c) < 6000.0 and advice.is_warship(self, c):
+			return SimCommands.no("Contact %s is too close. Get clear first." % c.id)
+	if stakes.target in stats.sunk:
+		_finish("victory", "Home, with the target sunk", ["The target was sunk.", "We got away."])
+	elif not stats.sunk.is_empty():
+		_finish("fought_off", "Home after a fight", ["We sank an enemy ship and got away."])
+	else:
+		_finish("escaped", "Home safe", ["We brought the boat back."])
+	return SimCommands.OK
 
 
 func _finish(result: String, title: String, reasons: Array) -> void:
@@ -409,7 +417,7 @@ func snapshot(sections: Array = SECTIONS) -> Dictionary:
 			"solution": view.solution = fire_control.snapshot(self)
 			"environment": view.environment = _environment_view()
 			"threat": view.threat = advice.threat_view(self)
-			"decision": view.decision = advice.decision_view(self)
+			"evidence": view.evidence = advice.evidence_view(self)
 			"warnings": view.warnings = advice.warnings.values()
 			"objective": view.objective = _objective_view()
 			"crew": view.crew = {"assist": assist.duplicate()}
@@ -490,7 +498,7 @@ func scene_state() -> Dictionary:
 	var env := _environment_view()
 	env.sun_elevation_deg = environment.sun_elevation_deg
 	env.sun_azimuth_deg = environment.sun_azimuth_deg
-	return {"t": t, "boat": {"class_id": boat.spec_id, "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
+	return {"t": t, "scenario_id": scenario_id, "seed": seed_value, "boat": {"class_id": boat.spec_id, "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
 			"speed_kn": boat.speed, "telegraph": boat.telegraph, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes, "rudder_deg": boat.rudder,
 			"periscope": sensors.scope, "periscope_height": sensors.scope_height, "periscope_bearing_deg": sensors.scope_bearing, "blowing": boat.blowing, "main_vents_open": boat.main_vents_open},
 		"ships": ship_list, "torpedoes": runs, "charges": falling, "environment": env,
@@ -502,8 +510,8 @@ func scene_state() -> Dictionary:
 ## A plain Dictionary. Store it with FileAccess.store_var so whole numbers stay whole.
 func save_state() -> Dictionary:
 	var own := {}
-	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stance", "stats", "outcome", "arrivals", "stakes", "seabed",
-			"tick_second", "last_ping_s", "last_blast_s", "quiet_since", "spotted_told", "next_event", "lighting"]:
+	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stats", "outcome", "signals", "stakes", "seabed",
+			"tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
 		var value: Variant = get(key)
 		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	var parts := {}

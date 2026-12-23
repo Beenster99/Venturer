@@ -27,6 +27,9 @@ var state_for := 0.0
 var base_course := 0.0
 var base_speed := 0.0
 var zigzag := true
+var route: Array = []        ## [x, y] points still to visit
+var route_loops := false
+var reported_at := -9999.0
 var ward := ""               ## the ship this one protects
 var alert := 0.0
 var datum_x := 0.0
@@ -147,6 +150,7 @@ func step_second(w: SimWorld) -> void:
 		health -= 0.25 / 900.0
 		if health <= 0.0:
 			hurt(w, 0.01, "flooding")
+	_follow_route()
 	_look(w)
 	if is_escort():
 		_listen_for_boat(w)
@@ -235,6 +239,7 @@ func _fix(w: SimWorld, error_m: float, course_sense: float) -> void:
 	datum_vy = cos(deg_to_rad(w.boat.heading)) * way + w.rng.randfn(0.0, 0.25)
 	if not hunting() and state != "dodge" and w.clock.time_s() > rest_until:
 		_enter(w, "investigate")
+	_report(w)
 	w.enemy_has_us(self, "sound")
 
 
@@ -254,6 +259,37 @@ func alarm(w: SimWorld, at_x: float, at_y: float, error_m: float) -> void:
 		sigma = error_m
 	if is_escort() and not hunting():
 		_enter(w, "investigate")
+	if error_m <= 600.0:
+		_report(w)
+
+
+func _report(w: SimWorld) -> void:
+	if w.clock.time_s() - reported_at > 900.0:
+		reported_at = w.clock.time_s()
+		w.report_submarine(self)
+
+
+## A wireless report from another ship. An escort with nobody to protect comes to help if it can
+## get there in a couple of hours; one with a convoy stays unless it is close; others keep clear.
+func hear_report(w: SimWorld, at_x: float, at_y: float, error_m: float) -> void:
+	var gap := Vector2(at_x - x, at_y - y).length()
+	var guarding := ward != "" and w.ship(ward) != null and not w.ship(ward).sunk
+	if is_escort() and gap < (5000.0 if guarding else 60000.0):
+		alarm(w, at_x, at_y, error_m)
+	elif not is_escort() and gap < 15000.0:
+		alarm(w, at_x, at_y, error_m)
+
+
+func _follow_route() -> void:
+	if route.is_empty():
+		return
+	var gap := Vector2(route[0][0] - x, route[0][1] - y)
+	if gap.length() < 600.0:
+		if route_loops:
+			route.append(route[0])
+		if route_loops or route.size() > 1:
+			route.pop_front()
+	base_course = SimUnits.bearing(route[0][0] - x, route[0][1] - y)
 
 
 func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
@@ -319,7 +355,7 @@ func _command_escort(w: SimWorld) -> void:
 	var longest: float = hunt.patience_s * patience_factor * (1.1 if guarding else 2.3)
 	if charges <= 0:
 		longest = minf(longest, 420.0 if guarding else 1500.0)
-	if hunting() and state != "attack" and (t - last_contact > patience or t - hunt_since > longest):
+	if hunting() and state != "attack" and ((t - last_contact > patience and state != "investigate") or t - hunt_since > longest):
 		rest_until = t + 1200.0
 		sigma = -1.0
 		alert = 0.35
@@ -408,6 +444,8 @@ func _press_attack(w: SimWorld) -> void:
 	var ax := datum_x + datum_vx * minf(seconds, 90.0)
 	var ay := datum_y + datum_vy * minf(seconds, 90.0)
 	var left := _steer_to(ax, ay)
+	if gap > 380.0:
+		heading_order += sin(w.clock.time_s() / 7.0) * 20.0  # weaves, in case of torpedoes
 	if left < 45.0 or (left < 160.0 and left > goal_x):
 		_drop_pattern(w)
 		_enter(w, "open_out", w.rng.randf_range(65.0, 100.0))

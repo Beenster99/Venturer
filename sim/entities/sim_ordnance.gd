@@ -49,7 +49,7 @@ func step_second(w: SimWorld) -> void:
 				var gap := Vector2(s.x - t.x, s.y - t.y).length()
 				var chance: float = 0.0
 				if gap < 800.0:
-					chance = (0.09 if s.is_escort() else 0.05) * s.spec().sensors.lookout * w.environment.daylight * (1.0 - w.environment.sea_state * 0.12)
+					chance = (0.14 if s.is_escort() else 0.05) * s.spec().sensors.lookout * w.environment.daylight * (1.0 - w.environment.sea_state * 0.12)
 				if s.is_escort() and gap < 1500.0 and s.speed < 15.0:
 					chance += 0.06  # torpedoes are loud, for a ship that is listening
 				if chance > 0.0 and w.rng.randf() < chance:

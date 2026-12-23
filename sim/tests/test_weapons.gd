@@ -6,7 +6,7 @@ extends RefCounted
 func _shot(seed_value: int, distance: float, angle_on_bow: float, speed: float, course_err: float, speed_err: float) -> Array:
 	var w := SimWorld.create("first_contact", {"seed": seed_value})
 	w.ships.resize(1)
-	w.arrivals.clear()
+	w.ships[0].route.clear()
 	w.environment.daylight = 0.0
 	var s: SimShip = w.ships[0]
 	var b := w.boat

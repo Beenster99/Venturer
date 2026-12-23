@@ -46,11 +46,11 @@ func test_views_are_plain_data() -> String:
 func test_snapshot_hides_the_truth() -> String:
 	var w := _world()
 	_run(w, 300.0)
-	return "a ship id leaked" if "\"target\"" in JSON.stringify(w.snapshot(["contacts", "solution", "threat", "decision"])) else ""
+	return "a ship id leaked" if "\"target\"" in JSON.stringify(w.snapshot(["contacts", "solution", "threat", "evidence"])) else ""
 
 
 func test_every_section_survives_a_whole_engagement() -> String:
-	for policy in ["attack", "defend", "run", "hide"]:
+	for policy in SimTestCrew.LEANINGS:
 		var w := _world({"seed": 9})
 		var crew := SimTestCrew.new(w, policy)
 		while w.outcome.is_empty() and w.clock.time_s() < 3000.0:

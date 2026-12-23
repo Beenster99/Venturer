@@ -1,8 +1,8 @@
 extends SceneTree
-## Plays many engagements with simulated crews and reports how each response fares.
+## Plays many engagements with simulated crews and reports how each way of playing fares.
 ##   godot --headless --script res://sim/crew/run_engagements.gd -- [runs=40] [boat=t_class] [difficulty=normal] [only=first_contact] [threads=4] [trace]
 
-const POLICIES := ["attack", "defend", "run", "hide"]
+const POLICIES := SimTestCrew.LEANINGS
 const SITUATIONS := "res://sim/tests/situations/"
 
 var _jobs: Array = []
@@ -53,12 +53,16 @@ func _play(index: int) -> void:
 	if job.trace:
 		print("=== %s %s %d" % [job.name, job.policy, job.seed])
 		world.event_raised.connect(_print_event.bind(world))
+	var limit: float = job.data.stakes.get("time_limit_s", 12000.0)
 	var crew := SimTestCrew.new(world, job.policy)
-	while world.outcome.is_empty() and world.clock.time_s() < 14400.0:
+	while world.outcome.is_empty() and world.clock.time_s() < limit:
 		for i in 5:
 			world.tick()
 		crew.step()
+	if world.outcome.is_empty():
+		world._finish("escaped", "Still at sea", [])
 	_results[index] = world.outcome
+	_results[index].changes = crew.changes
 
 
 func _print_event(e: Dictionary, world: SimWorld) -> void:
@@ -71,13 +75,13 @@ func _print_event(e: Dictionary, world: SimWorld) -> void:
 
 
 func report(table: Dictionary) -> void:
-	print("%-14s %-8s %6s %5s %6s %6s %6s %6s %5s" % ["situation", "response", "score", "lost", "target", "escort", "found", "drops", "min"])
+	print("%-14s %-8s %6s %5s %6s %6s %6s %6s %5s %7s" % ["situation", "response", "score", "lost", "target", "escort", "found", "drops", "min", "changes"])
 	for name in table:
 		var best := ""
 		var top := -1.0
 		for policy in table[name]:
 			var runs: Array = table[name][policy]
-			var sum := {"score": 0.0, "lost": 0.0, "target": 0.0, "escort": 0.0, "found": 0.0, "time": 0.0, "closest": 0.0}
+			var sum := {"score": 0.0, "lost": 0.0, "target": 0.0, "escort": 0.0, "found": 0.0, "time": 0.0, "closest": 0.0, "changes": 0.0}
 			for r in runs:
 				sum.score += r.score
 				sum.lost += 1.0 if r.result == "lost" else 0.0
@@ -85,9 +89,10 @@ func report(table: Dictionary) -> void:
 				sum.escort += 1.0 if r.stats.sunk.any(func(id: String) -> bool: return id != "target") else 0.0
 				sum.found += 1.0 if r.stats.detected > 0 else 0.0
 				sum.closest += r.stats.patterns
+				sum.changes += r.changes
 				sum.time += r.time_s / 60.0
 			var n := float(runs.size())
-			print("%-14s %-8s %6.1f %4.0f%% %5.0f%% %5.0f%% %5.0f%% %6.1f %5.0f" % [name, policy, sum.score / n, sum.lost / n * 100, sum.target / n * 100, sum.escort / n * 100, sum.found / n * 100, sum.closest / n, sum.time / n])
+			print("%-14s %-8s %6.1f %4.0f%% %5.0f%% %5.0f%% %5.0f%% %6.1f %5.0f %7.1f" % [name, policy, sum.score / n, sum.lost / n * 100, sum.target / n * 100, sum.escort / n * 100, sum.found / n * 100, sum.closest / n, sum.time / n, sum.changes / n])
 			if sum.score / n > top:
 				top = sum.score / n
 				best = policy
