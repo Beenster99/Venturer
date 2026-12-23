@@ -17,6 +17,7 @@ Settings="*res://ui/settings/settings.gd"
 Events="*res://core/events.gd"
 Version="*res://core/version.gd"
 Net="*res://net/net_session.gd"
+Audio="*res://audio/audio.gd"
 UI="*res://ui/ui.gd"
 Game="*res://core/game.gd"
 

@@ -2,6 +2,8 @@
 # Lead only. Makes build/Venturer-v<version>-windows.zip holding Venturer-v<version>.exe
 set -e
 cd "$(dirname "$0")/.."
+bash audio/fetch_licensed.sh || { echo "Licensed sounds are missing"; exit 1; }
+godot --headless --import >/dev/null 2>&1
 if [ "$1" != "--allow-stand-ins" ]; then
   godot --headless -- --smoke >/tmp/venturer_smoke.log 2>&1 || { echo "Smoke test failed"; exit 1; }
   ! grep -E 'Stand-in|SCRIPT ERROR' /tmp/venturer_smoke.log || { echo "Not ready to release"; exit 1; }

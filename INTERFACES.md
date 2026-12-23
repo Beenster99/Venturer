@@ -7,6 +7,7 @@ The lead merges everything into `main` at https://github.com/Beenster99/Venturer
 ```
 git clone https://github.com/Beenster99/Venturer ~/venturer && cd ~/venturer
 git config user.name "<area>"; git config user.email noreply@anthropic.com
+bash audio/fetch_licensed.sh        # licensed sounds that may not be in a public repository
 tools/check.sh                     # import, tests, short headless patrol
 tools/get_main.sh                  # later: rebase on the newest main
 tools/deliver.sh <area>            # commit first; pushes branch area/<area>; then message the lead thread
@@ -46,7 +47,7 @@ tools/deliver.sh <area>            # commit first; pushes branch area/<area>; th
 | `world/sea_world.tscn`, `world/harbour.tscn` | world-art | Methods below. Harbour is the main menu backdrop, with its own slow camera |
 | `audio/bus_layout.tres`, `audio/boat_sound.tscn` | audio | Buses Master, Hydrophone, Engines, Voices, Effects, Music, Interface, Voice (voice chat). `boat_sound.tscn` reads `Net` |
 
-Autoload order: Settings, Events, Version, Net, UI, Game. Ask the lead for another one.
+Autoload order: Settings, Events, Version, Net, Audio, UI, Game. [audio/INTERFACE.md](audio/INTERFACE.md) lists what each area may call. Ask the lead for another one.
 
 ## Flow
 
