@@ -10,6 +10,7 @@ var id := ""
 var entry := {}
 var part: Node3D
 var title := ""
+var target_size := 0.0       ## how much room it takes up, to choose between two that overlap
 var _rest: Transform3D
 var _axis := Vector3.BACK
 var _min := 0.0
@@ -37,6 +38,9 @@ func setup(node: Node3D) -> void:
 	_max = node.get_meta("max_deg", 0.0)
 	_slide = node.get_meta("slide_m", 0.0)
 	name = "Drive_" + id
+	for area: Area3D in node.find_children("*", "Area3D", true, false):
+		for shape: CollisionShape3D in area.find_children("*", "CollisionShape3D", true, false):
+			target_size += shape.shape.get_debug_mesh().get_aabb().size.length()
 	if not entry.is_empty() and entry.kind == "dial" and entry.get("wrap", false):
 		_min = 0.0
 		_max = 360.0 * (1.0 if _max >= _min else -1.0)

@@ -61,7 +61,7 @@ func _post_sailors(interior: Node3D) -> void:
 	# The way out: a marker named Door if the room has one, otherwise past the furthest place people start from.
 	var door := interior.find_child("Door", true, false) as Node3D
 	var aft: Transform3D = _spawns.reduce(func(a: Transform3D, b: Transform3D) -> Transform3D: return a if a.origin.z > b.origin.z else b)
-	var way_out := door.global_position if door != null else aft.origin + Vector3(0.0, 0.0, 1.0)
+	var way_out := door.global_position if door != null else aft.origin + Vector3(0.0, 0.0, CrewFigure.TO_DOOR)
 	for i in orders.size():
 		var at: Transform3D = orders[i][0].global_transform
 		var stance: String = orders[i][0].get_meta("pose", "sit" if orders[i][0].get_meta("eye_height", 1.62) < 1.4 else "stand")

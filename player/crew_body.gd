@@ -90,7 +90,7 @@ func move(delta: float) -> void:
 
 	var pace := Vector2(_sideways, _speed).length()
 	var walking := smoothstep(0.08, 0.5, pace)
-	var stride := clampf(0.32 + pace * 0.24, 0.3, 0.8) * _size
+	var stride := clampf(0.30 + pace * 0.22, 0.28, 0.8) * _size
 	_step = fposmod(_step + delta * pace / (2.0 * stride), 1.0)
 	var breath := sin(_time * 1.55)
 	var sway := sin(_time * 0.37) * 0.6 + sin(_time * 0.23 + 1.7) * 0.4
@@ -104,7 +104,7 @@ func move(delta: float) -> void:
 		hips = Vector3(0.0, 0.53, -0.02)
 		stoop = 0.07
 	else:
-		hips.y -= (0.012 + 0.34 * _crouch + 0.022 * walking + absf(sin(_step * TAU)) * 0.025 * walking) * _size
+		hips.y -= (0.012 + 0.34 * _crouch + 0.012 * walking + absf(sin(_step * TAU)) * 0.025 * walking) * _size
 		hips.z -= 0.16 * _crouch
 		hips.x += (sway * 0.022 * (1.0 - walking)) + sin(_step * TAU) * 0.018 * walking
 	if leaning:

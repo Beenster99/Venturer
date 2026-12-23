@@ -8,6 +8,10 @@ var player: LocalPlayer
 var refusals: Array = []
 
 
+func _room() -> Node3D:
+	return load("res://stations/tests/test_room.gd").new()
+
+
 func _open() -> void:
 	Net.host_game(true)
 	var game := tree.root.get_node("Game")
@@ -18,7 +22,8 @@ func _open() -> void:
 	await tree.process_frame
 	await tree.process_frame
 	patrol = Node3D.new()
-	var room: Node3D = load("res://stations/tests/test_room.gd").new()
+	var room := _room()
+	room.name = "Interior"
 	patrol.add_child(room)
 	stations = load("res://stations/stations.tscn").instantiate()
 	patrol.add_child(stations)
@@ -32,6 +37,10 @@ func _open() -> void:
 
 func _refused(command: String, reason: String) -> void:
 	refusals.append([command, reason])
+
+
+func _skips(_id: String) -> bool:
+	return false
 
 
 func _close() -> void:
@@ -62,6 +71,8 @@ func test_every_control() -> String:
 	var problems := []
 	for id: String in stations.controls:
 		var control: BoatControl = stations.controls[id]
+		if _skips(id):
+			continue
 		await _face(control)
 		if player.focused != control:
 			problems.append("%s cannot be pointed at (got %s)" % [id, player.focused.id if player.focused else "nothing"])

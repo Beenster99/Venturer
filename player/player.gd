@@ -428,15 +428,25 @@ func _look_for_controls() -> void:
 		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 4)
 		ray.collide_with_areas = true
 		ray.collide_with_bodies = false
-		var hit := space.intersect_ray(ray)
-		if not hit.is_empty():
-			var wall := PhysicsRayQueryParameters3D.create(from, hit.position, 1)
-			var stop := space.intersect_ray(wall)
-			# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
-			if stop.is_empty() or stop.position.distance_to(hit.position) < 0.4:
-				found = stations.control_at(hit.collider)
-				if found != null and not found.usable():
-					found = null
+		# Everything along the line of sight counts, and the smallest wins: a lever can be reached through the spokes
+		# of a wheel, and a book lying on the chart table can be picked up.
+		var passed: Array[RID] = []
+		var reach_end := INF
+		for i in 6:
+			ray.exclude = passed
+			var hit := space.intersect_ray(ray)
+			if hit.is_empty():
+				break
+			passed.append(hit.rid)
+			if reach_end == INF:
+				var stop := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1))
+				# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
+				reach_end = REACH if stop.is_empty() else from.distance_to(stop.position) + 0.4
+			if from.distance_to(hit.position) > reach_end:
+				break
+			var control: BoatControl = stations.control_at(hit.collider)
+			if control != null and control.usable() and (found == null or control.target_size < found.target_size):
+				found = control
 	elif mode != Mode.HOLD:
 		found = null
 	if found != focused:
