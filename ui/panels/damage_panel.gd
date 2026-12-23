@@ -118,7 +118,7 @@ class Plan extends Control:
 			return
 		var ink := VTheme.colour("ink")
 		var font := VTheme.font("sans_narrow")
-		var fs := VTheme.size(16)
+		var fs := VTheme.size(20)
 		var w := (size.x - 40.0) / rooms.size()
 		for i in rooms.size():
 			var room: Dictionary = rooms[i]
