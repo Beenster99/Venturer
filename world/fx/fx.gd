@@ -1,0 +1,203 @@
+class_name SeaFx
+extends Node3D
+## Water, smoke and fire. Every effect here is started by SeaWorld when the sim says something happened.
+
+const PUFF := preload("res://world/fx/puff.gdshader")
+var amount := 1.0          ## Share of the particles drawn, from the graphics settings.
+var wind := Vector3.ZERO   ## Metres a second, for smoke.
+var _mats: Dictionary = {}
+var _quad := QuadMesh.new()
+
+
+func _init() -> void:
+	_quad.size = Vector2(1, 1)
+
+
+func _material(kind: String) -> ShaderMaterial:
+	if not _mats.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = PUFF
+		m.set_shader_parameter("puff_a", load("res://world/fx/puff_a.png"))
+		m.set_shader_parameter("puff_b", load("res://world/fx/puff_b.png"))
+		m.set_shader_parameter("spray", load("res://world/fx/spray.png"))
+		m.set_shader_parameter("use_spray", 1.0 if kind.begins_with("water") else 0.0)
+		m.set_shader_parameter("stretch", 1.8 if kind == "water_tall" else 1.0)
+		m.set_shader_parameter("fire", {"fire": 9.0, "blast": 30.0, "deep_blast": 5.0}.get(kind, 0.0))
+		m.set_shader_parameter("under_water", kind.begins_with("deep"))
+		m.set_shader_parameter("soft", 6.0 if kind in ["mist", "smoke", "blast", "steam"] else 1.2)
+		_mats[kind] = m
+	return _mats[kind]
+
+
+## Options: count, life, once, speed [min, max], spread, dir, gravity, drag [min, max], size [start, end] metres, color,
+## radius, fade_in, spin, lifetime_random, burst (0 steady .. 1 all at once), box
+func emitter(kind: String, o: Dictionary) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	var m := ParticleProcessMaterial.new()
+	p.amount = maxi(int(o.get("count", 40) * amount), 4)
+	p.lifetime = o.get("life", 4.0)
+	p.one_shot = o.get("once", false)
+	p.explosiveness = o.get("burst", 0.0)
+	p.randomness = 0.4
+	p.fixed_fps = 0
+	p.interpolate = true
+	p.local_coords = o.get("local", false)
+	p.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
+	m.direction = o.get("dir", Vector3.UP)
+	m.spread = o.get("spread", 15.0)
+	var speed: Array = o.get("speed", [2.0, 4.0])
+	m.initial_velocity_min = speed[0]
+	m.initial_velocity_max = speed[1]
+	m.gravity = o.get("gravity", Vector3.ZERO)
+	var drag: Array = o.get("drag", [0.0, 0.0])
+	m.damping_min = drag[0]
+	m.damping_max = drag[1]
+	var size: Array = o.get("size", [2.0, 8.0])
+	var big: float = maxf(size[0], size[1])
+	m.scale_min = big * 0.7
+	m.scale_max = big * 1.25
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, size[0] / big), 0, 2.0 * (size[1] - size[0]) / big)
+	sc.add_point(Vector2(1, size[1] / big), 0.3 * (size[1] - size[0]) / big, 0)
+	var sct := CurveTexture.new()
+	sct.curve = sc
+	m.scale_curve = sct
+	m.angle_min = -180.0
+	m.angle_max = 180.0
+	m.angular_velocity_min = -float(o.get("spin", 6.0))
+	m.angular_velocity_max = o.get("spin", 6.0)
+	m.anim_offset_min = 0.0
+	m.anim_offset_max = 0.999
+	m.lifetime_randomness = o.get("lifetime_random", 0.35)
+	if o.has("radius"):
+		m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		m.emission_sphere_radius = o.radius
+	if o.has("box"):
+		m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		m.emission_box_extents = o.box
+	var c: Color = o.get("color", Color(1, 1, 1, 1))
+	var g := Gradient.new()
+	var fin: float = o.get("fade_in", 0.06)
+	g.offsets = PackedFloat32Array([0.0, fin, o.get("hold", 0.35), 1.0])
+	var c2: Color = o.get("color_end", c)
+	g.colors = PackedColorArray([Color(c, 0.0), c, c.lerp(c2, 0.5), Color(c2, 0.0)])
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	gt.use_hdr = true
+	m.color_ramp = gt
+	if o.get("rough", 0.0) > 0.0:
+		m.turbulence_enabled = true
+		m.turbulence_noise_strength = o.rough
+		m.turbulence_noise_scale = 3.0
+		m.turbulence_influence_min = 0.02
+		m.turbulence_influence_max = 0.08
+	p.process_material = m
+	p.draw_pass_1 = _quad
+	p.material_override = _material(kind)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visibility_aabb = AABB(Vector3(-400, -60, -400), Vector3(800, 400, 800))
+	p.emitting = not p.one_shot
+	return p
+
+
+func burst(kind: String, at: Vector3, o: Dictionary, delay := 0.0) -> void:
+	o["once"] = true
+	o.get_or_add("burst", 0.92)
+	var p := emitter(kind, o)
+	p.position = at
+	add_child(p)
+	if delay > 0.0:
+		await get_tree().create_timer(delay).timeout
+	p.restart()
+	p.emitting = true
+	get_tree().create_timer(p.lifetime * 1.6 + 1.0).timeout.connect(p.queue_free)
+
+
+func flash(at: Vector3, color: Color, energy: float, reach: float, seconds: float) -> void:
+	var l := OmniLight3D.new()
+	l.position = at
+	l.light_color = color
+	l.light_energy = energy
+	l.omni_range = reach
+	add_child(l)
+	var t := create_tween()
+	t.tween_property(l, "light_energy", 0.0, seconds).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_EXPO)
+	t.tween_callback(l.queue_free)
+
+
+## Height in metres that the water is thrown.
+func water_column(at: Vector3, height: float, width: float, tint := Color(0.94, 0.96, 0.98)) -> void:
+	var v := sqrt(2.0 * 9.81 * height)
+	var fall := Vector3(0, -9.81, 0)
+	var t := v / 9.81
+	# A solid white heart, ragged jets breaking out of it, then mist that hangs and drifts.
+	burst("steam", at, {"count": 70, "life": 1.9 * t, "speed": [v * 0.25, v * 0.92], "spread": 4.0, "gravity": fall, "size": [width * 0.45, width * 1.0],
+		"color": Color(tint, 0.95), "radius": width * 0.2, "hold": 0.6, "spin": 25.0, "lifetime_random": 0.1})
+	burst("water_tall", at, {"count": 110, "life": 2.1 * t, "speed": [v * 0.45, v * 1.12], "spread": 9.0, "gravity": fall, "size": [width * 0.35, width * 0.8],
+		"color": Color(tint, 0.95), "radius": width * 0.35, "burst": 0.86, "hold": 0.6, "spin": 0.0, "lifetime_random": 0.1})
+	burst("water_tall", at, {"count": 90, "life": 1.5 * t, "speed": [v * 0.25, v * 0.8], "spread": 30.0, "gravity": fall, "size": [width * 0.2, width * 0.55],
+		"color": Color(tint, 0.85), "radius": width * 0.45, "hold": 0.5, "spin": 0.0})
+	burst("steam", at + Vector3(0, height * 0.08, 0), {"count": 30, "life": 3.4 * t, "speed": [v * 0.03, v * 0.28], "spread": 55.0, "gravity": Vector3(wind.x * 0.4, -1.0, wind.z * 0.4),
+		"size": [width * 0.5, width * 1.9], "color": Color(tint, 0.22), "radius": width * 0.6, "drag": [1.0, 3.0], "burst": 0.7}, 0.3)
+
+
+func torpedo_hit(at: Vector3) -> void:
+	flash(at + Vector3(0, 6, 0), Color(1.0, 0.62, 0.3), 60.0, 160.0, 0.6)
+	water_column(at, 68.0, 19.0, Color(0.80, 0.80, 0.78))
+	burst("blast", at + Vector3(0, 5, 0), {"count": 36, "life": 3.2, "speed": [10.0, 34.0], "spread": 48.0, "drag": [7.0, 12.0], "gravity": wind * 0.2 + Vector3(0, 1.5, 0),
+		"size": [6.0, 26.0], "color": Color(0.10, 0.09, 0.08, 0.95), "radius": 4.0})
+	burst("smoke", at + Vector3(0, 10, 0), {"count": 70, "life": 22.0, "speed": [5.0, 26.0], "spread": 30.0, "drag": [1.2, 2.4], "gravity": wind * 0.10 + Vector3(0, 0.6, 0),
+		"size": [10.0, 52.0], "color": Color(0.055, 0.05, 0.048, 0.9), "color_end": Color(0.2, 0.2, 0.2, 0.3), "radius": 7.0, "burst": 0.7}, 0.2)
+	# Plates and fittings thrown clear.
+	burst("smoke", at + Vector3(0, 6, 0), {"count": 26, "life": 6.0, "speed": [16.0, 40.0], "spread": 42.0, "gravity": Vector3(0, -9.81, 0), "size": [1.0, 1.4], "color": Color(0.02, 0.02, 0.02, 1.0), "hold": 0.9, "spin": 200.0})
+
+
+func depth_charge(at: Vector3, depth: float) -> void:
+	var strength := clampf(1.0 - depth / 140.0, 0.12, 1.0)
+	burst("water", at, {"count": 60, "life": 1.6, "speed": [2.0, 9.0 * strength + 2.0], "spread": 80.0, "gravity": Vector3(0, -9.8, 0), "size": [3.0, 9.0], "color": Color(0.95, 0.97, 1.0, 0.7), "box": Vector3(13, 0.5, 13), "spin": 0.0})
+	await get_tree().create_timer(0.35 + depth * 0.012).timeout
+	water_column(at, 9.0 + 30.0 * strength, 7.0 + 8.0 * strength)
+
+
+func deep_blast(at: Vector3) -> void:
+	flash(at, Color(1.0, 0.85, 0.6), 30.0, 90.0, 0.35)
+	burst("deep_blast", at, {"count": 30, "life": 1.4, "speed": [8.0, 26.0], "spread": 180.0, "drag": [16.0, 26.0], "size": [3.0, 14.0], "color": Color(0.9, 0.95, 1.0, 0.8), "radius": 2.0})
+	burst("deep", at, {"count": 80, "life": 9.0, "speed": [2.0, 10.0], "spread": 180.0, "drag": [2.0, 4.0], "gravity": Vector3(0, 1.4, 0), "size": [2.0, 11.0], "color": Color(0.8, 0.9, 0.95, 0.45), "radius": 5.0, "burst": 0.8, "rough": 1.0}, 0.15)
+
+
+func shell_splash(at: Vector3, calibre_mm: float) -> void:
+	water_column(at, calibre_mm * 0.17, calibre_mm * 0.024 + 0.6)
+
+
+func small_splash(at: Vector3) -> void:
+	water_column(at, 5.0, 1.6)
+
+
+func gun_flash(at: Vector3, dir: Vector3, calibre_mm: float) -> void:
+	var s := calibre_mm / 100.0
+	flash(at, Color(1.0, 0.7, 0.4), 25.0 * s, 45.0, 0.18)
+	burst("blast", at, {"count": 10, "life": 0.5, "dir": dir, "speed": [10.0, 34.0], "spread": 14.0, "drag": [40.0, 60.0], "size": [1.0 * s, 4.0 * s], "color": Color(0.5, 0.42, 0.34, 0.8)})
+	burst("smoke", at, {"count": 14, "life": 4.0, "dir": dir, "speed": [4.0, 20.0], "spread": 16.0, "drag": [8.0, 12.0], "gravity": wind * 0.3, "size": [1.5 * s, 8.0 * s], "color": Color(0.5, 0.48, 0.45, 0.5)})
+
+
+## Black oil smoke with flames at its foot.
+func burning(size: float) -> Node3D:
+	var n := Node3D.new()
+	n.add_child(emitter("fire", {"count": 40, "life": 1.7, "speed": [3.0, 7.0], "spread": 16.0, "gravity": wind * 0.25 + Vector3(0, 2, 0), "size": [4.5 * size, 9.0 * size], "color": Color(0.05, 0.04, 0.035, 0.85), "radius": 4.5 * size, "rough": 2.0}))
+	n.add_child(emitter("smoke", {"count": 90, "life": 26.0, "speed": [4.0, 8.0], "spread": 10.0, "gravity": wind * 0.06 + Vector3(0, 0.05, 0), "drag": [0.05, 0.2], "size": [5.0 * size, 48.0 * size], "color": Color(0.028, 0.027, 0.027, 0.82), "color_end": Color(0.16, 0.16, 0.16, 0.25), "radius": 2.0 * size, "rough": 1.5}))
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.5, 0.18)
+	l.light_energy = 2.5 * size
+	l.omni_range = 60.0 * size
+	l.position.y = 5.0
+	n.add_child(l)
+	return n
+
+
+func funnel_smoke(diesel: bool) -> GPUParticles3D:
+	return emitter("smoke", {"count": 70, "life": 20.0, "speed": [2.0, 4.0], "spread": 9.0, "gravity": wind * 0.05 + Vector3(0, 0.03, 0), "drag": [0.05, 0.2],
+		"size": [1.6, 24.0], "color": Color(0.16, 0.16, 0.17, 0.20) if diesel else Color(0.09, 0.085, 0.08, 0.36), "color_end": Color(0.35, 0.35, 0.36, 0.06), "radius": 0.7, "rough": 1.0})
+
+
+func bow_spray(beam: float) -> GPUParticles3D:
+	return emitter("water", {"count": 60, "life": 1.3, "speed": [2.5, 6.5], "spread": 38.0, "gravity": Vector3(0, -9.8, 0), "size": [0.7, 3.2], "color": Color(0.95, 0.97, 1.0, 0.55), "box": Vector3(beam * 0.16, 0.2, 3.0), "spin": 0.0})

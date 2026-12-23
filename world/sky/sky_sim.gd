@@ -118,7 +118,7 @@ func _light() -> void:
 	cloud_light = cloud_light.lerp(grey_sun, hidden * 0.85)
 	var fog := clampf(1.0 - (state.visibility_m - 600.0) / 7000.0, 0.0, 1.0)
 	var direct := (moon_t if use_moon else sun_t) * (1.0 - hidden * 0.985) * (1.0 - fog * 0.94) / PI
-	var night_sky := Vector3(0.12, 0.17, 0.27) * 0.0024 * night * (1.0 + moon_up * 9.0) * (1.0 - hidden * 0.5)
+	var night_sky := Vector3(0.12, 0.17, 0.27) * 0.0015 * night * (1.0 + moon_up * 5.0) * (1.0 - hidden * 0.5)
 	var zenith: Vector3 = (_cpu.zenith as Vector3) + night_sky
 	var horizon: Vector3 = (_cpu.horizon as Vector3) + night_sky
 	var above := cloud_light * maxf(light_dir.y, 0.0) / PI
@@ -169,13 +169,13 @@ func _light() -> void:
 	var lum := (mean_sky + direct * 0.35 * maxf(light_dir.y, 0.0)).dot(Vector3(0.2126, 0.7152, 0.0722))
 	lum *= 1.0 + 0.25 * float(state.rain)   # rain should feel dark
 	lum += haze_v.dot(Vector3(0.2126, 0.7152, 0.0722)) * 0.25
-	var target := minf(0.46 / pow(maxf(lum, 0.0006), 0.80), 38.0)
+	var target := minf(0.46 / pow(maxf(lum, 0.0006), 0.80), 34.0)
 	_eye_adapt = target if _eye_adapt < 0.0 else lerpf(_eye_adapt, target, 0.03)
 	exposure = _eye_adapt
 	env.tonemap_exposure = exposure
 
 	var rs := RenderingServer
-	rs.global_shader_parameter_set("sea_air", Vector4(3.0 / maxf(state.visibility_m, 50.0), _sky_time, state.rain, state.lightning))
+	rs.global_shader_parameter_set("sea_air", Vector4(2.3 / maxf(state.visibility_m, 50.0), _sky_time, state.rain, state.lightning))
 	rs.global_shader_parameter_set("sea_sun_dir", Vector4(light_dir.x, light_dir.y, light_dir.z, 1.0 - hidden))
 	var direct_s := direct * smoothstep(-0.02, 0.03, light_dir.y)
 	rs.global_shader_parameter_set("sea_sun_col", Vector4(direct_s.x, direct_s.y, direct_s.z, 0.0))

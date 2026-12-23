@@ -1,0 +1,49 @@
+extends RefCounted
+## The sea must accept everything the sim says, with no graphics card present.
+
+func test_shows_a_real_patrol() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var world := SimWorld.create("first_contact", {"boat": "t_class", "seed": 5, "difficulty": "normal"})
+	for i in 6:
+		world.advance(0.2)
+		sea.apply_scene(world.scene_state())
+		await tree.process_frame
+	if sea._ships.size() != world.scene_state().ships.size():
+		return "ships shown: %d" % sea._ships.size()
+	for kind: String in ["torpedo_hit", "charge_splash", "charge_explosion", "shell_splash", "gun_hit", "gun_fired", "asdic_ping", "unknown"]:
+		sea.play_event({"type": kind, "bearing_deg": 40.0, "range_m": 900.0, "distance_m": 120.0, "above_m": -20.0, "by": "us"})
+	sea.set_view("outside")
+	sea.set_outside(30.0, -10.0, 90.0)
+	await tree.process_frame
+	sea.set_view("eye")
+	sea.set_eye(90.0, 1.0, -0.5, 6.0)
+	await tree.process_frame
+	await tree.process_frame
+	sea.queue_free()
+	await tree.process_frame
+	return ""
+
+
+func test_unseen_ships_stay_hidden_outside() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var ship := {"id": "a", "ship_id": "orsa", "seen": false, "x_m": 300.0, "y_m": 500.0, "heading_deg": 10.0, "speed_kn": 9.0}
+	sea.apply_scene({"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 20.0}, "ships": [ship], "environment": {}})
+	sea.set_view("outside")
+	await tree.process_frame
+	await tree.process_frame
+	var view: ShipView = sea._ships["a"]
+	var hidden := not view.visible and not view.trail.visible
+	sea.queue_free()
+	return "" if hidden else "the outside view gives away an unseen ship"
+
+
+func test_every_scenario_ship_has_a_model() -> String:
+	for id: String in SimData.ids("scenarios"):
+		for s: Dictionary in SimData.scenario(id).get("ships", []):
+			if not ResourceLoader.exists("res://assets/ships/%s.tscn" % s.ship):
+				return "no model for " + String(s.ship)
+	return ""

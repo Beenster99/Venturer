@@ -1,16 +1,36 @@
 class_name SeaWorld
 extends Node3D
 ## Everything outside the boat. Draws what the sim says is there and never decides anything.
-## The boat stays at the origin; north is -Z.
+## The boat stays at the origin; north is -Z. See INTERFACES.md, "Sea world methods".
+
+const HEIGHTS := [0.03, 0.12, 0.45, 0.95, 1.9, 3.2, 5.0]   # wave height for sea states 0 to 6
 
 var sky := SkySim.new()
 var ocean := Ocean.new()
 var environment := WorldEnvironment.new()
 var camera := Camera3D.new()
+var fx := SeaFx.new()
 
 var _origin_x := 0.0   # the boat's true place: x east, z south
 var _origin_z := 0.0
+var _heading := 0.0
+var _depth := 0.0
+var _boat_from := {}
+var _boat_to := {}
+var _blend := 1.0
+var _span := 0.1
+var _since := 0.0
 var _eye := {"bearing": 0.0, "elevation": 0.0, "height": 6.0, "fov": 40.0}
+var _view := &"eye"
+var _outside := {"yaw": 140.0, "pitch": 12.0, "distance": 110.0}
+var _ships: Dictionary = {}
+var _torpedoes: Dictionary = {}
+var _charges: Dictionary = {}
+var _have_scene := false
+var _boat_model: Node3D
+var _lightning_wait := 8.0
+var _rain: GPUParticles3D
+var _bed: Node3D
 
 
 func _ready() -> void:
@@ -21,8 +41,10 @@ func _ready() -> void:
 	environment.environment = sky.env
 	add_child(ocean)
 	ocean.setup(quality, 1)
+	fx.amount = {"low": 0.4, "medium": 0.7, "high": 1.0, "ultra": 1.4}.get(quality, 1.0)
+	add_child(fx)
 	add_child(camera)
-	camera.near = 0.08
+	camera.near = 0.1
 	camera.far = 60000.0
 	camera.current = true
 	_apply_sea({})
@@ -37,19 +59,145 @@ static func _setting(key: String, fallback: String) -> String:
 	return fallback
 
 
+# --- What the rest of the game calls ----------------------------------------
+
 func set_eye(bearing_deg: float, elevation_deg: float, height_m: float, fov_deg: float) -> void:
 	_eye = {"bearing": bearing_deg, "elevation": elevation_deg, "height": height_m, "fov": fov_deg}
 
 
-func _process(delta: float) -> void:
-	camera.position = Vector3(0, _eye.height, 0)
-	camera.rotation = Vector3(deg_to_rad(_eye.elevation), -deg_to_rad(_eye.bearing), 0)
-	camera.fov = _eye.fov
-	sky.step(delta)
-	ocean.step(delta, _origin_x, _origin_z, camera)
+## "eye" looks from the periscope or bridge; "outside" circles the boat.
+func set_view(mode: String) -> void:
+	_view = StringName(mode)
 
 
-const HEIGHTS := [0.03, 0.12, 0.45, 0.95, 1.9, 3.2, 5.0]
+func set_outside(yaw_deg: float, pitch_deg: float, distance_m: float) -> void:
+	_outside = {"yaw": yaw_deg, "pitch": clampf(pitch_deg, -80.0, 85.0), "distance": clampf(distance_m, 25.0, 400.0)}
+
+
+func apply_scene(scene: Dictionary) -> void:
+	_span = clampf(_since, 0.05, 0.5) if _have_scene else 0.1
+	_since = 0.0
+	var boat: Dictionary = scene.get("boat", {})
+	_boat_from = _boat_now() if _have_scene else boat
+	_boat_to = boat
+	_blend = 0.0 if _have_scene else 1.0
+	if not _have_scene:
+		_take_boat(1.0)
+	_apply_weather(scene)
+	_sync_ships(scene.get("ships", []))
+	_sync_torpedoes(scene.get("torpedoes", []))
+	_sync_charges(scene.get("charges", []))
+	if not _have_scene:
+		sky.refresh()
+	_have_scene = true
+
+
+func play_event(event: Dictionary) -> void:
+	match event.get("type", ""):
+		"torpedo_hit":
+			var at := _place(event)
+			var near := _nearest_ship(at)
+			if near:
+				at = Vector2(near.position.x, near.position.z)
+				var to_us := -at.normalized()
+				at += to_us * near.model.beam_m * 0.4
+			fx.torpedo_hit(Vector3(at.x, _drop(at), at.y))
+			ocean.add_boil(at.x + _origin_x, at.y + _origin_z, 34.0, 1.0, 26.0)
+		"charge_splash":
+			pass   # the falling charge itself makes the splash
+		"charge_explosion":
+			var at := _place(event)
+			var deep: float = _depth - float(event.get("above_m", 0.0))
+			fx.depth_charge(Vector3(at.x, _drop(at), at.y), deep)
+			fx.deep_blast(Vector3(at.x, -maxf(deep, 3.0), at.y))
+			ocean.add_boil(at.x + _origin_x, at.y + _origin_z, 24.0, 0.95, 24.0)
+		"shell_splash":
+			var at := _place(event)
+			fx.shell_splash(Vector3(at.x, _drop(at), at.y), 102.0)
+			ocean.add_boil(at.x + _origin_x, at.y + _origin_z, 6.0, 0.8, 8.0)
+		"gun_hit":
+			var at := _place(event)
+			var near := _nearest_ship(at)
+			var y := 5.0
+			if near and event.get("by", "us") == "us":
+				at = Vector2(near.position.x, near.position.z) + Vector2(randf_range(-8, 8), randf_range(-8, 8))
+			fx.gun_flash(Vector3(at.x, y + _drop(at), at.y), Vector3.UP, 170.0)
+		"gun_fired":
+			if event.get("by", "us") == "us":
+				var b := deg_to_rad(event.get("bearing_deg", 0.0))
+				var dir := Vector3(sin(b), 0.05, -cos(b))
+				fx.gun_flash(dir * 9.0 + Vector3(0, 5.0, 0), dir, 102.0)
+
+
+# --- Reading the sim ---------------------------------------------------------
+
+func _place(e: Dictionary) -> Vector2:
+	var b := deg_to_rad(e.get("bearing_deg", 0.0))
+	var r: float = e.get("range_m", e.get("distance_m", 300.0))
+	return Vector2(sin(b), -cos(b)) * r
+
+
+func _drop(at: Vector2) -> float:
+	return -at.length_squared() / (2.0 * 7400000.0)
+
+
+func _nearest_ship(at: Vector2) -> ShipView:
+	var best: ShipView = null
+	var d := 400.0
+	for s: ShipView in _ships.values():
+		var q := Vector2(s.position.x, s.position.z).distance_to(at)
+		if q < d:
+			d = q
+			best = s
+	return best
+
+
+func _boat_now() -> Dictionary:
+	var d := _boat_to.duplicate()
+	d.x_m = _origin_x
+	d.y_m = -_origin_z
+	d.heading_deg = rad_to_deg(_heading)
+	d.depth_m = _depth
+	return d
+
+
+func _take_boat(f: float) -> void:
+	_origin_x = lerpf(_boat_from.get("x_m", 0.0), _boat_to.get("x_m", 0.0), f)
+	_origin_z = -lerpf(_boat_from.get("y_m", 0.0), _boat_to.get("y_m", 0.0), f)
+	_heading = lerp_angle(deg_to_rad(_boat_from.get("heading_deg", 0.0)), deg_to_rad(_boat_to.get("heading_deg", 0.0)), f)
+	_depth = lerpf(_boat_from.get("depth_m", 0.0), _boat_to.get("depth_m", 0.0), f)
+
+
+func _apply_weather(scene: Dictionary) -> void:
+	var e: Dictionary = scene.get("environment", {})
+	if e.is_empty():
+		return
+	var weather := String(e.get("weather", "fair")).to_lower()
+	var s := sky.state
+	s.sun_elevation_deg = scene.get("sun_elevation_deg", e.get("sun_elevation_deg", 40.0))
+	s.sun_azimuth_deg = scene.get("sun_azimuth_deg", e.get("sun_azimuth_deg", 180.0))
+	s.moon = e.get("moon", 0.3)
+	# The moon trails the sun across the sky by an angle set by its phase.
+	var pole := Vector3(0, sin(deg_to_rad(36.0)), -cos(deg_to_rad(36.0)))
+	var m := SkySim.direction(s.sun_elevation_deg, s.sun_azimuth_deg).rotated(pole, acos(clampf(1.0 - 2.0 * float(s.moon), -1.0, 1.0)))
+	s.moon_elevation_deg = rad_to_deg(asin(clampf(m.y, -1.0, 1.0)))
+	s.moon_azimuth_deg = rad_to_deg(atan2(m.x, -m.z))
+	s.cloud = clampf(e.get("cloud", 0.3), 0.0, 1.0)
+	s.visibility_m = e.get("visibility_m", 15000.0)
+	s.haze = clampf(16000.0 / maxf(s.visibility_m, 2500.0), 0.7, 5.0)
+	var wet := 0.0
+	if weather.contains("rain") or weather.contains("squall"):
+		wet = 0.6
+	if weather.contains("storm") or weather.contains("gale"):
+		wet = maxf(wet, 0.5)
+	if weather.contains("heavy") or weather.contains("thunder"):
+		wet = 1.0
+	s.rain = move_toward(s.rain, wet, 0.02) if _have_scene else wet
+	var cover: float = s.cloud
+	s.cloud_kind = lerpf(1.0, 0.15, smoothstep(0.55, 0.95, cover))
+	s.cloud_top = lerpf(2300.0, 1900.0, smoothstep(0.6, 1.0, cover)) + (1500.0 if weather.contains("thunder") or weather.contains("squall") else 0.0)
+	_apply_sea(e)
+
 
 func _apply_sea(e: Dictionary) -> void:
 	var state: float = clampf(e.get("sea_state", 3.0), 0.0, 6.0)
@@ -59,14 +207,198 @@ func _apply_sea(e: Dictionary) -> void:
 	var wind_deg: float = e.get("wind_deg", 300.0)
 	var to := deg_to_rad(wind_deg + 180.0)
 	var dir := Vector2(sin(to), -cos(to))
-	ocean.sim.set_sea(h, dir.angle(), 0.18 + h * 0.18, dir.angle() + 0.7, 7.5 + h * 0.6)
-	var wind01 := clampf(wind_kn / 45.0, 0.0, 1.0)
+	ocean.sim.set_sea(snappedf(h, 0.02), snappedf(dir.angle(), 0.02), 0.18 + snappedf(h, 0.02) * 0.18, snappedf(dir.angle(), 0.02) + 0.7, 7.5 + snappedf(h, 0.1) * 0.6)
 	var rs := RenderingServer
 	var l := ocean.sim.patch_len
 	rs.global_shader_parameter_set("sea_patch", Vector4(l.x, l.y, l.z, h))
-	rs.global_shader_parameter_set("sea_origin_b", Vector4(fposmod(_origin_x, l.z * 34.0), fposmod(_origin_z, l.z * 34.0), dir.x, dir.y))
-	rs.global_shader_parameter_set("sea_state", Vector4(smoothstep(8.0, 26.0, wind_kn) + smoothstep(26.0, 45.0, wind_kn) * 0.7, wind01, 0.0007 + wind_kn * 0.00042, _eye.height))
+	rs.global_shader_parameter_set("sea_state", Vector4(smoothstep(8.0, 26.0, wind_kn) + smoothstep(26.0, 45.0, wind_kn) * 0.7, clampf(wind_kn / 45.0, 0.0, 1.0), 0.0007 + wind_kn * 0.00042, 0.0))
 	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.045))
-	ocean.sim.choppiness = 1.2
+	_wind_dir = dir
 	sky.state.wind_kn = wind_kn
 	sky.state.wind_deg = wind_deg
+	fx.wind = Vector3(dir.x, 0, dir.y) * wind_kn * 0.5144
+
+var _wind_dir := Vector2(0, 1)
+
+
+func _sync_ships(list: Array) -> void:
+	var here := {}
+	for s: Dictionary in list:
+		here[s.id] = true
+		if _ships.has(s.id):
+			(_ships[s.id] as ShipView).receive(s, _span)
+		else:
+			var v := ShipView.new()
+			add_child(v)
+			v.setup(s, fx)
+			v.receive(s, 0.1)
+			add_child(v.trail)
+			_ships[s.id] = v
+	for id: Variant in _ships.keys():
+		if not here.has(id):
+			(_ships[id] as ShipView).leave()
+			_ships.erase(id)
+
+
+func _sync_torpedoes(list: Array) -> void:
+	var here := {}
+	for t: Dictionary in list:
+		here[t.id] = true
+		if not _torpedoes.has(t.id):
+			var body := MeshInstance3D.new()
+			body.mesh = TorpedoMesh.shape()
+			body.material_override = TorpedoMesh.paint()
+			var trail := FoamTrail.new()
+			trail.setup(true)
+			trail.life = 70.0
+			trail.start_width = 1.3
+			trail.end_width = 5.0
+			trail.spacing = 22.0
+			add_child(body)
+			add_child(trail)
+			_torpedoes[t.id] = {"body": body, "trail": trail, "x": float(t.x_m), "z": -float(t.y_m), "vx": 0.0, "vz": 0.0, "data": t}
+		var o: Dictionary = _torpedoes[t.id]
+		var span := maxf(_span, 0.05)
+		o.vx = (float(t.x_m) - o.x) / span
+		o.vz = (-float(t.y_m) - o.z) / span
+		o.data = t
+	for id: Variant in _torpedoes.keys():
+		if not here.has(id):
+			_torpedoes[id].body.queue_free()
+			_torpedoes[id].trail.dead = true
+			_torpedoes.erase(id)
+
+
+func _sync_charges(list: Array) -> void:
+	var here := {}
+	for c: Dictionary in list:
+		here[c.id] = true
+		if not _charges.has(c.id):
+			var n := MeshInstance3D.new()
+			var drum := CylinderMesh.new()
+			drum.top_radius = 0.24
+			drum.bottom_radius = 0.24
+			drum.height = 0.75
+			n.mesh = drum
+			n.material_override = TorpedoMesh.paint()
+			add_child(n)
+			_charges[c.id] = {"body": n, "x": float(c.x_m), "z": -float(c.y_m), "d": float(c.depth_m), "vd": 0.0, "wet": float(c.depth_m) > 0.0}
+		var o: Dictionary = _charges[c.id]
+		var span := maxf(_span, 0.05)
+		o.vd = (float(c.depth_m) - o.d) / span
+		o.vx = (float(c.x_m) - o.x) / span
+		o.vz = (-float(c.y_m) - o.z) / span
+	for id: Variant in _charges.keys():
+		if not here.has(id):
+			_charges[id].body.queue_free()
+			_charges.erase(id)
+
+
+# --- Every frame --------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	_since += delta
+	if _have_scene:
+		_blend = minf(_blend + delta / _span, 1.6)
+		_take_boat(_blend)
+	_move_camera()
+	var l := ocean.sim.patch_len
+	RenderingServer.global_shader_parameter_set("sea_origin_b", Vector4(fposmod(_origin_x, l.z * 34.0), fposmod(_origin_z, l.z * 34.0), _wind_dir.x, _wind_dir.y))
+	_lightning(delta)
+	sky.step(delta)
+	ocean.step(delta, _origin_x, _origin_z, camera)
+	var hulls: Array = []
+	for s: ShipView in _ships.values():
+		s.step(delta, _origin_x, _origin_z, ocean, camera.position)
+		s.trail.step(delta, _origin_x, _origin_z)
+		var show := _view == &"eye" or s.seen
+		s.visible = show
+		s.trail.visible = show
+		if show and s.position.y > -8.0:
+			hulls.append({"pos": Vector2(s.position.x, s.position.z), "yaw": s.heading, "length": s.model.length_m, "beam": s.model.beam_m, "speed_mps": s.speed})
+	for t: Dictionary in _torpedoes.values():
+		t.x += t.vx * delta
+		t.z += t.vz * delta
+		var body: Node3D = t.body
+		body.position = Vector3(t.x - _origin_x, -float(t.data.get("depth_m", 3.0)), t.z - _origin_z)
+		body.rotation = Vector3(0, -deg_to_rad(t.data.heading_deg), 0)
+		var wake: Variant = t.data.get("wake", 1.0)
+		t.trail.lay(t.x, t.z, float(wake))
+		t.trail.step(delta, _origin_x, _origin_z)
+	for c: Dictionary in _charges.values():
+		c.d += c.vd * delta
+		c.x += c.get("vx", 0.0) * delta
+		c.z += c.get("vz", 0.0) * delta
+		var n: Node3D = c.body
+		n.position = Vector3(c.x - _origin_x, -c.d, c.z - _origin_z)
+		n.rotate_x(delta * 3.0)
+		if c.d > 0.0 and not c.wet:
+			c.wet = true
+			fx.small_splash(Vector3(n.position.x, 0, n.position.z))
+			ocean.add_boil(c.x, c.z, 3.5, 0.8, 6.0)
+	for id: Variant in get_children():
+		if id is FoamTrail and (id as FoamTrail).dead:
+			(id as FoamTrail).step(delta, _origin_x, _origin_z)
+	hulls.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.pos.length_squared() < b.pos.length_squared())
+	ocean.set_ships(hulls)
+	_rainfall()
+
+
+func _move_camera() -> void:
+	if _view == &"outside":
+		var yaw := deg_to_rad(_outside.yaw) + _heading
+		var pitch := deg_to_rad(_outside.pitch)
+		var d: float = _outside.distance
+		var centre := Vector3(0, 2.0 - _depth, 0)
+		var pos := centre + Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)) * d
+		camera.position = pos
+		camera.look_at(centre)
+		camera.fov = 55.0
+	else:
+		camera.position = Vector3(0, _eye.height, 0)
+		camera.rotation = Vector3(deg_to_rad(_eye.elevation), -deg_to_rad(_eye.bearing), 0)
+		camera.fov = _eye.fov
+
+
+func _lightning(delta: float) -> void:
+	sky.state.lightning = move_toward(sky.state.lightning, 0.0, delta * 5.0)
+	if sky.state.rain > 0.8:
+		_lightning_wait -= delta
+		if _lightning_wait < 0.0:
+			sky.state.lightning = randf_range(0.5, 1.3)
+			_lightning_wait = 0.12 if randf() < 0.4 else randf_range(7.0, 26.0)
+
+
+func _rainfall() -> void:
+	var wet: float = sky.state.rain
+	if wet < 0.02 or camera.position.y < 0.0:
+		if _rain:
+			_rain.emitting = false
+		return
+	if _rain == null:
+		_rain = GPUParticles3D.new()
+		_rain.amount = 2600
+		_rain.lifetime = 0.9
+		_rain.local_coords = false
+		_rain.visibility_aabb = AABB(Vector3(-60, -30, -60), Vector3(120, 60, 120))
+		var m := ParticleProcessMaterial.new()
+		m.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		m.emission_box_extents = Vector3(26, 1, 26)
+		m.spread = 2.0
+		m.gravity = Vector3.ZERO
+		m.initial_velocity_min = 17.0
+		m.initial_velocity_max = 21.0
+		_rain.process_material = m
+		var q := QuadMesh.new()
+		q.size = Vector2(0.012, 0.75)
+		_rain.draw_pass_1 = q
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://world/fx/rain.gdshader")
+		_rain.material_override = mat
+		_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_rain)
+	_rain.emitting = true
+	_rain.amount_ratio = clampf(wet, 0.1, 1.0)
+	var fwd := -camera.global_basis.z
+	_rain.position = camera.position + Vector3(fwd.x, 0, fwd.z) * 14.0 + Vector3(0, 11, 0)
+	(_rain.process_material as ParticleProcessMaterial).direction = (Vector3(0, -18, 0) + fx.wind * 0.6).normalized()

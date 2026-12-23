@@ -110,7 +110,7 @@ void fragment() {
 	} else {
 		// At a low angle only the faces turned towards us can be seen.
 		float facing = dot(n, v);
-		float lean = sqrt(var) * 0.55;
+		float lean = sqrt(var + 0.0022 + 0.02 * sea_state.y) * 0.95;
 		if (facing < lean) n = normalize(n + v * (lean - facing));
 		float c = max(dot(n, v), 0.001);
 		float fr = fresnel_rough(c, var);

@@ -104,7 +104,7 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
 	float wide = textureLod(shape, vec3(p.xz / 34000.0, 0.31), 0.0).r;
 	float local = clamp(cover + (wide - 0.5) * 0.75 * (1.0 - abs(cover * 2.0 - 1.0) * 0.6), 0.0, 1.0);
-	float s = textureLod(shape, vec3(p.xz / 7800.0, p.y / 5200.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
+	float s = textureLod(shape, vec3(p.xz / 7800.0, p.y / 2300.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
 	float profile_heap = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.25, 1.0, h));
 	float profile_flat = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
 	float profile = mix(profile_flat, profile_heap, kind);
@@ -144,7 +144,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 		if (t > t1) break;
 		vec3 q = dir * t;
 		vec3 p = vec3(q.x + drift.x, length(q + vec3(0.0, R_GROUND, 0.0)) - R_GROUND, q.z + drift.y);
-		float lod = clamp(log2(t / 9000.0), 0.0, 3.0);
+		float lod = clamp(log2(t / 24000.0), 0.0, 2.0);
 		float d = cloud_density(shape, detail, p, cover, kind, top, lod);
 		if (d > 0.001 && !inside) {
 			inside = true;
