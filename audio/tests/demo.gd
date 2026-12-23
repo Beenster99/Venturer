@@ -137,5 +137,5 @@ func _process(delta: float) -> void:
 		var away: float = 900.0 - (_t - _ship.from) * 42.0
 		_scene = {"boat": {"x_m": 0.0, "y_m": 0.0}, "ships": [{"id": "e", "x_m": 60.0, "y_m": away, "speed_kn": 18.0}]}
 		_put("hydrophone", {"sounds": [{"kind": "turbine", "rpm": 230.0, "bearing_deg": rad_to_deg(atan2(60.0, away)), "strength": 0.0, "peak": 0.9, "blades": 3}]})
-		Net.scene = _scene
+		Net.scene_state = _scene
 	Net.snapshot_changed.emit()

@@ -34,6 +34,7 @@ const SOUNDS := {
 	"pencil": {"files": ["pencil_mark"], "db": -25.0},
 	"spanner": {"files": ["spanner_1", "spanner_2"], "db": -15.0, "pitch": 0.1, "size": 3.0},
 	"klaxon": {"files": ["klaxon"], "db": -8.0, "pitch": 0.0, "size": 8.0, "limit": 1},
+	"alarm": {"files": ["alarm_bell"], "db": -11.0, "pitch": 0.0, "size": 6.0, "limit": 1},
 	"step": {"files": ["step_plate_1", "step_plate_2", "step_plate_3"], "db": -23.0, "pitch": 0.09, "limit": 8},
 	"step_ladder": {"files": ["step_ladder"], "db": -20.0, "pitch": 0.09, "limit": 4},
 	# Weapons

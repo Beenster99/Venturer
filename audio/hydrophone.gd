@@ -10,6 +10,9 @@ const VOICES := {
 	"diesel": [110, 180, 290, 400],
 	"motor_ship": [45, 70, 105, 150],  ## A diesel with one four-bladed screw: a cargo ship, not a corvette.
 	"steam_recip": [50, 75, 110],
+	"steam_escort": [110, 180, 290],  ## Fast piston engines, as in a minesweeper.
+	"uboat": [120, 200, 320, 460],
+	"cruiser": [90, 150, 230, 320],
 	"electric": [60, 110, 190],
 	"torpedo": [],
 	"pump": [],
@@ -58,7 +61,12 @@ func _set_active(on: bool) -> void:
 
 ## The voice for a sound in the sim's list. "" when there is none.
 static func voice_for(sound: Dictionary) -> String:
+	var own: String = sound.get("voice", "")  ## A vessel may name its own voice.
+	if VOICES.has(own):
+		return own
 	var kind: String = sound.get("kind", "")
+	if kind == "steam_recip" and int(sound.get("blades", 4)) == 3:
+		return "steam_escort"
 	if kind == "diesel" and int(sound.get("blades", 3)) >= 4:
 		return "motor_ship"
 	return kind if VOICES.has(kind) else ""

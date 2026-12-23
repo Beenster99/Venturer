@@ -32,7 +32,8 @@ const PLACES := {
 }
 const TUBES := Vector3(0, 0.8, -20.0)
 const CLOSE_SHIP_M := 900.0    ## Within this, screws are heard through the hull with no headphones.
-const MACHINERY: Array[String] = ["turbine", "diesel", "motor_ship", "steam_recip", "electric"]
+const MACHINERY: Array[String] = ["turbine", "diesel", "motor_ship", "steam_recip", "steam_escort", "uboat", "cruiser", "electric"]
+const TORPEDO_HEARD_M := 1400.0
 const DANGER := {"none": -1, "possible": 0, "hunted": 1, "under_attack": 2}
 
 var outside := false
@@ -44,6 +45,7 @@ var _players := {}
 var _before := {}       ## The last values, for noticing changes.
 var _hull_ships := {}   ## ship id: {player, gain, want, kind, rpm, at}
 var _torpedo: AudioStreamPlayer3D
+var _incoming := {}     ## enemy torpedo id: {player, gain, want}
 var _creak_wait := 20.0
 var _drip_wait := 6.0
 var _thunder_wait := 15.0
@@ -175,6 +177,7 @@ func _on_snapshot() -> void:
 	_danger(snap)
 	_phones.update_sounds(snap.get("hydrophone", {}))
 	_ships(snap.get("hydrophone", {}))
+	_torpedoes()
 
 
 func _rising(key: String, value: float) -> bool:
@@ -290,6 +293,44 @@ func _ships(hydrophone: Dictionary) -> void:
 		s.player.position = _direction(rad_to_deg(atan2(offset.x, offset.y))) * 5.0 + Vector3.UP * lerpf(2.0, 7.0, s.want)
 
 
+## An enemy torpedo running in: its whine swells through the plating from the side it is on.
+func _torpedoes() -> void:
+	for id: String in _incoming:
+		_incoming[id].want = 0.0
+	var boat: Dictionary = Net.scene.get("boat", {})
+	for t: Dictionary in Net.scene.get("torpedoes", []):
+		var id := str(t.get("id", ""))
+		if not _incoming.has(id):
+			continue
+		var offset := Vector2(t.x_m - boat.get("x_m", 0.0), t.y_m - boat.get("y_m", 0.0))
+		var bearing := rad_to_deg(atan2(offset.x, offset.y))
+		_incoming[id].want = pow(clampf(1.0 - offset.length() / TORPEDO_HEARD_M, 0.0, 1.0), 2.0)
+		_incoming[id].player.position = _direction(bearing) * 4.0 + Vector3.UP
+
+
+func _torpedo_coming(bearing: float) -> void:
+	Audio.play("alarm", Vector3(-0.7, 2.0, 1.0))
+	var boat: Dictionary = Net.scene.get("boat", {})
+	var best := ""
+	var nearest := 20.0
+	for t: Dictionary in Net.scene.get("torpedoes", []):
+		var offset := Vector2(t.x_m - boat.get("x_m", 0.0), t.y_m - boat.get("y_m", 0.0))
+		var off := absf(wrapf(rad_to_deg(atan2(offset.x, offset.y)) - bearing, -180.0, 180.0))
+		if off < nearest and not _incoming.has(str(t.get("id", ""))):
+			nearest = off
+			best = str(t.get("id", ""))
+	if best == "":
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = SoundTable.stream("hydro_torpedo", true)
+	p.bus = &"HullEffects"
+	p.unit_size = 12.0
+	p.volume_db = -80.0
+	add_child(p)
+	p.play(randf() * p.stream.get_length())
+	_incoming[best] = {"player": p, "gain": 0.0, "want": 0.0}
+
+
 ## The kind of engine in that direction, as the hydrophone has it. Nothing, if it hears nothing there.
 func _machinery(hydrophone: Dictionary, bearing: float) -> Dictionary:
 	var best := {}
@@ -329,6 +370,8 @@ func _on_event(e: Dictionary) -> void:
 			Audio.play("charge_splash", _direction(bearing) * 4.0 + Vector3.UP * 6.0, lerpf(-16.0, 2.0, strength))
 		"charge_explosion":
 			_explosion(bearing, e.get("distance_m", 400.0), e.get("above_m", 0.0), e.get("shock", 0.0))
+		"torpedo_incoming":
+			_torpedo_coming(bearing)
 		"hull_creak":
 			_creak(strength)
 		"leak":
@@ -384,6 +427,8 @@ func _explosion(bearing: float, distance: float, above: float, shock: float) -> 
 	if _phones.active:
 		Audio.play("phones_explosion", null, lerpf(-9.0, 3.0, clampf(shock * 2.0, 0.0, 1.0)))
 	var from := _direction(bearing) * 5.0 + Vector3.UP * clampf(above / 6.0, -4.0, 6.0)
+	if distance < 3.0 and shock > 0.9:  # A torpedo has struck us.
+		Audio.play("torpedo_hit", from, 4.0)
 	if shock > 0.35:
 		Audio.play("charge_near", from, lerpf(-6.0, 1.0, shock))
 		Audio.play("rattle", Vector3(randf_range(-1, 1), 1.2, randf_range(-2, 2)), lerpf(-10.0, 3.0, shock))
@@ -451,6 +496,13 @@ func _process(delta: float) -> void:
 		if s.gain <= 0.0 and s.want <= 0.0:
 			s.player.queue_free()
 			_hull_ships.erase(id)
+	for id: String in _incoming.keys():
+		var t: Dictionary = _incoming[id]
+		t.gain = move_toward(t.gain, t.want, delta * (0.5 if t.want > 0.0 else 1.6))
+		t.player.volume_db = -6.0 + linear_to_db(maxf(t.gain, 0.0001))
+		if t.gain <= 0.0 and t.want <= 0.0:
+			t.player.queue_free()
+			_incoming.erase(id)
 	_wandering(delta)
 
 
