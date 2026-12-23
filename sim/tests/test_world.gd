@@ -1,0 +1,133 @@
+extends RefCounted
+## The rules hold together: views are plain data, saves resume exactly, orders are checked.
+
+
+func _world(options: Dictionary = {}) -> SimWorld:
+	return SimWorld.create("first_contact", {"seed": 7}.merged(options, true))
+
+
+func _run(w: SimWorld, seconds: float) -> void:
+	for i in int(seconds / SimClock.TICK):
+		w.tick()
+
+
+func _odd_value(value: Variant, path: String) -> String:
+	if value is Dictionary:
+		for key in value:
+			var found := _odd_value(value[key], path + "." + str(key))
+			if found != "":
+				return found
+	elif value is Array:
+		for i in value.size():
+			var found := _odd_value(value[i], "%s[%d]" % [path, i])
+			if found != "":
+				return found
+	elif value is float and not is_finite(value):
+		return path + " is not a finite number"
+	elif not (value == null or value is bool or value is int or value is float or value is String):
+		return path + " is " + type_string(typeof(value))
+	return ""
+
+
+func test_views_are_plain_data() -> String:
+	var w := _world()
+	for i in 20:
+		_run(w, 60.0)
+		for view in [w.snapshot(), w.scene_state()]:
+			var odd := _odd_value(view, "view")
+			if odd != "":
+				return odd
+	for section in SimWorld.SECTIONS:
+		if not w.snapshot().has(section):
+			return "missing section " + section
+	return ""
+
+
+func test_snapshot_hides_the_truth() -> String:
+	var w := _world()
+	_run(w, 300.0)
+	return "a ship id leaked" if "\"target\"" in JSON.stringify(w.snapshot(["contacts", "solution", "threat", "decision"])) else ""
+
+
+func test_save_resumes_exactly() -> String:
+	var w := _world()
+	w.command("silent_running", {"on": true})
+	_run(w, 900.0)
+	var copy := SimWorld.from_save(bytes_to_var(var_to_bytes(w.save_state())))
+	_run(w, 900.0)
+	_run(copy, 900.0)
+	return "" if var_to_bytes(w.save_state()) == var_to_bytes(copy.save_state()) else "the resumed engagement went a different way"
+
+
+func test_every_boat_dives_holds_and_surfaces() -> String:
+	for id in SimData.ids("boats"):
+		var w := _world({"boat": id})
+		w.ships.clear()
+		w.command("surface")
+		_run(w, 240.0)
+		if not w.boat.surfaced():
+			return "%s did not surface, depth %.1f" % [id, w.boat.depth]
+		w.command("propulsion", {"mode": "diesel"})
+		w.command("telegraph", {"order": "full"})
+		_run(w, 300.0)
+		if absf(w.boat.speed - w.boat.spec().speeds.surfaced.full) > 0.5:
+			return "%s made %.1f knots surfaced" % [id, w.boat.speed]
+		w.command("crash_dive")
+		_run(w, 75.0)
+		if w.boat.depth < w.boat.spec().periscope_depth_m - 1.0:
+			return "%s is still at %.1f m 75 s after a crash dive" % [id, w.boat.depth]
+		w.command("q_tank", {"flood": false})
+		w.command("telegraph", {"order": "slow"})
+		for depth in [w.boat.spec().periscope_depth_m, 50.0, w.boat.spec().periscope_depth_m]:
+			w.command("depth", {"depth_m": depth})
+			_run(w, 420.0)
+			var worst := 0.0
+			for i in 120:
+				_run(w, 1.0)
+				worst = maxf(worst, absf(w.boat.depth - depth))
+			if worst > 1.3:
+				return "%s wandered %.1f m from %.0f m" % [id, worst, depth]
+		w.command("helm", {"heading_deg": 180.0})
+		_run(w, 560.0)
+		if absf(SimUnits.wrap180(w.boat.heading - 180.0)) > 2.0:
+			return "%s steered %.1f instead of 180" % [id, w.boat.heading]
+	return ""
+
+
+func test_battery_matches_the_record() -> String:
+	var w := _world()
+	for pair in [[2.5, 48.0], [9.0, 1.0]]:
+		var hours: float = 1.0 / w.boat.battery_drain(pair[0])
+		if absf(hours / pair[1] - 1.0) > 0.12:
+			return "%.1f knots lasts %.1f hours" % [pair[0], hours]
+	return ""
+
+
+func test_orders_are_checked() -> String:
+	var w := _world()
+	for bad in [["warp", {}], ["telegraph", {"order": "ludicrous"}], ["depth", {"depth_m": INF}], ["fire", {"tubes": ["x"]}], ["helm", {}], ["tube_load", {"tube": 9}], ["tube_ready", {"tube": 12, "ready": true}]]:
+		var result := w.command(bad[0], bad[1])
+		if result.ok or result.reason == "":
+			return "%s was accepted" % bad[0]
+	return ""
+
+
+func test_time_needs_everyone() -> String:
+	var c := SimClock.new()
+	c.set_players([1, 2])
+	c.vote(1, 30)
+	if c.multiplier != 1:
+		return "one player sped up time alone"
+	c.vote(2, 60)
+	if c.multiplier != 30:
+		return "two votes gave x%d" % c.multiplier
+	c.vote(2, 5)
+	return "" if c.multiplier == 5 else "one player could not slow time"
+
+
+func test_terrain_is_repeatable() -> String:
+	var a := SimTerrain.create("first_contact", 5)
+	var b := SimTerrain.create("first_contact", 5)
+	if a.depth_m(1234.0, -987.0) != b.depth_m(1234.0, -987.0) or a.features(Rect2(-4000, -4000, 8000, 8000)) != b.features(Rect2(-4000, -4000, 8000, 8000)):
+		return "the same seed gave a different seabed"
+	return "" if a.features(Rect2(-4000, -4000, 8000, 8000)).size() > 5 else "the seabed is bare"

@@ -1,0 +1,525 @@
+class_name SimWorld
+extends SimObject
+## One engagement or patrol. The host owns it; everyone else sees snapshots. See sim/INTERFACE.md.
+
+signal event_raised(event: Dictionary)
+
+const MAX_TICKS_PER_CALL := 90
+const SKILL := {"calm": 0.65, "normal": 0.85, "hard": 1.1}
+const SECTIONS := ["clock", "boat", "systems", "noise", "damage", "weapons", "hydrophone", "periscope", "contacts", "solution",
+	"environment", "threat", "decision", "warnings", "objective", "crew"]
+
+var scenario_id := ""
+var seed_value := 0
+var difficulty := "normal"
+var enemy_skill := 1.0
+var environment := {}
+var assist := {"helm": true, "depth": true, "trim": true, "hydrophone": true, "periscope": true, "plot": true, "tubes": true, "repair": true}
+var stance := ""
+var stats := {}
+var outcome := {}
+var arrivals: Array = []
+var stakes := {}
+var tick_second := 0
+var last_ping_s := -999.0
+var last_blast_s := -999.0
+var quiet_since := 0.0
+var spotted_told := false
+var next_event := 1
+var lighting := "white"
+
+var clock := SimClock.new()
+var boat := SimBoat.new()
+var tubes := SimWeapons.new()
+var ordnance := SimOrdnance.new()
+var sensors := SimSensors.new()
+var fire_control := SimFireControl.new()
+var advice := SimAdvice.new()
+var ships: Array = []
+var rng := RandomNumberGenerator.new()
+var terrain: SimTerrain
+
+const _PARTS := ["clock", "boat", "tubes", "ordnance", "sensors", "fire_control", "advice"]
+
+
+static func scenario_ids() -> PackedStringArray:
+	return SimData.ids("scenarios")
+
+
+static func create(scenario: String, options: Dictionary = {}) -> SimWorld:
+	var data: Dictionary = options.get("scenario_data", SimData.scenario(scenario))
+	if data.is_empty():
+		return null
+	var world := SimWorld.new()
+	world._build(scenario, data, options)
+	return world
+
+
+func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
+	scenario_id = scenario
+	seed_value = int(options.get("seed", 1))
+	if seed_value == 0:
+		seed_value = 1
+	rng.seed = seed_value
+	difficulty = options.get("difficulty", "normal")
+	enemy_skill = SKILL.get(difficulty, 0.85)
+	stakes = data.stakes.duplicate(true)
+	stakes.title = data.title
+	stakes.brief = data.brief
+	terrain = SimTerrain.new(data.get("seabed", {}), seed_value)
+	clock.start_unix = Time.get_unix_time_from_datetime_string(data.date + "T" + data.time + ":00")
+	var e: Dictionary = data.environment
+	environment = {"visibility_m": _pick(e.visibility_m), "sea_state": _pick(e.sea_state), "wind_deg": _pick(e.get("wind_deg", [0, 360])),
+		"wind_kn": 0.0, "moon": _pick(e.get("moon", 0.5)), "cloud": _pick(e.get("cloud", 0.3)), "weather": e.get("weather", "clear"),
+		"layer_depth_m": _pick(e.layer_depth_m) if e.get("layer_depth_m") != null else null, "daylight": 1.0, "sun_elevation_deg": 0.0, "sun_azimuth_deg": 0.0,
+		"latitude": e.get("latitude", 35.5)}
+	environment.wind_kn = 2.0 + environment.sea_state * 5.0
+	_sunlight()
+	stats = {"first_contact_s": INF, "patterns": 0, "closest_charge_m": INF, "fired": 0, "sunk": [], "detected": 0, "first_detected_s": INF}
+	var b: Dictionary = data.boat
+	boat.setup(options.get("boat", data.get("boat_id", "t_class")))
+	boat.heading = SimUnits.wrap360(_pick(b.get("heading_deg", [0, 360])))
+	boat.heading_order = boat.heading
+	boat.battery = _pick(b.get("battery", 0.9))
+	boat.air = _pick(b.get("air", 0.95))
+	boat.hp_air = _pick(b.get("hp_air", 1.0))
+	tubes.setup(boat.spec_id)
+	if b.get("surfaced", false):
+		boat.depth = boat.spec().draught_m
+		boat.depth_order = boat.depth
+		boat.propulsion = "diesel"
+	else:
+		boat.main_ballast = 1.0
+		boat.main_vents_open = true
+		boat.depth = _pick(b.depth_m) if b.has("depth_m") else boat.spec().periscope_depth_m
+		boat.depth_order = boat.depth
+		boat.was_surfaced = false
+	boat.telegraph = b.get("telegraph", "slow")
+	boat.speed = boat.speed_for(boat.telegraph)
+	sensors.hydrophone_wanted = boat.heading
+	sensors.scope_bearing = boat.heading
+	sensors.scope_wanted_bearing = boat.heading
+	for s in data.ships:
+		_add_ship(s)
+	for a in data.get("arrivals", []):
+		arrivals.append({"at_s": _pick(a.at_s), "after_alarm": a.get("after_alarm", false), "ship": a.ship.duplicate(true), "text": a.get("text", "")})
+	boat._noise(self)
+
+
+## Scenario numbers may be a plain value or a [low, high] range.
+func _pick(value: Variant) -> float:
+	return rng.randf_range(value[0], value[1]) if value is Array else float(value)
+
+
+func _add_ship(s: Dictionary) -> void:
+	var ship_object := SimShip.new()
+	ship_object.setup(s.get("id", "S%d" % (ships.size() + 1)), s.ship)
+	var from := ship(s.near) if s.has("near") else null
+	var rad := deg_to_rad(_pick(s.bearing_deg) + (from.heading if from != null else (boat.heading if s.get("relative", false) else 0.0)))
+	var out := _pick(s.range_m)
+	ship_object.x = (from.x if from != null else boat.x) + sin(rad) * out
+	ship_object.y = (from.y if from != null else boat.y) + cos(rad) * out
+	var course: float
+	if from != null and not s.has("course_deg") and not s.has("aim_off_deg"):
+		course = from.base_course
+	elif s.has("aim_off_deg"):
+		course = SimUnits.bearing(boat.x - ship_object.x, boat.y - ship_object.y) + _pick(s.aim_off_deg)
+	else:
+		course = _pick(s.course_deg)
+	ship_object.base_course = SimUnits.wrap360(course)
+	ship_object.heading = ship_object.base_course
+	ship_object.heading_order = ship_object.heading
+	ship_object.base_speed = _pick(s.get("speed_kn", ship_object.spec().cruise_speed_kn))
+	ship_object.speed = ship_object.base_speed
+	ship_object.speed_order = ship_object.speed
+	ship_object.zigzag = s.get("zigzag", true)
+	ship_object.ward = s.get("ward", "")
+	ship_object.patience_factor = s.get("patience", 1.0)
+	if s.has("charges"):
+		ship_object.charges = int(s.charges)
+	ships.append(ship_object)
+	if s.has("knows_within_m"):
+		ship_object.alarm(self, boat.x, boat.y, _pick(s.knows_within_m))
+
+
+# --- running ----------------------------------------------------------------
+
+## Moves the engagement on by real seconds, times the multiplier.
+func advance(real_delta: float) -> void:
+	var due := mini(clock.ticks_due(real_delta), MAX_TICKS_PER_CALL)
+	for i in due:
+		if not outcome.is_empty():
+			return
+		var before := clock.multiplier
+		tick()
+		if clock.multiplier < before:
+			clock.backlog_s = 0.0
+			return
+
+
+func tick() -> void:
+	clock.tick_count += 1
+	var dt := SimClock.TICK
+	boat.step(self, dt)
+	sensors.step(self, dt)
+	for s: SimShip in ships:
+		s.step(dt)
+	ordnance.step(self, dt)
+	fire_control.step(self)
+	if clock.tick_count % 5 == 0:
+		_second()
+
+
+func _second() -> void:
+	tick_second += 1
+	if tick_second % 20 == 1:
+		_sunlight()
+	boat.step_second(self)
+	tubes.step_second(self)
+	ordnance.step_second(self)
+	for s: SimShip in ships:
+		s.step_second(self)
+	sensors.step_second(self)
+	if assist.plot and fire_control.target != "" and tick_second % 5 == 0:
+		var c := sensors.contact(fire_control.target)
+		if not c.is_empty() and c.status == "tracked" and fire_control.order.is_empty() and (fire_control.input_at < c.last_mark_s or fire_control.input_at < 0.0):
+			fire_control.from_plot(self)
+			fire_control.solve(self)
+	if assist.tubes and stance in ["attack", "defend"] and tick_second % 5 == 0:
+		_sailors_load()
+	_arrive()
+	advice.step_second(self)
+	_limit_time()
+	_judge()
+
+
+func _sailors_load() -> void:
+	if tubes.loading == 0 and tubes.reloads > 0 and not boat.silent:
+		for t in tubes.tubes:
+			if t.state == "empty" and tubes.tube_spec(t.id).kind == "internal":
+				SimCommands.load_tube(self, t.id)
+				return
+
+
+func _arrive() -> void:
+	for i in range(arrivals.size() - 1, -1, -1):
+		var a: Dictionary = arrivals[i]
+		var from := 0.0
+		if a.after_alarm:
+			if stats.first_detected_s == INF:
+				continue
+			from = stats.first_detected_s
+		if clock.time_s() >= from + a.at_s:
+			arrivals.remove_at(i)
+			_add_ship(a.ship)
+
+
+func _sunlight() -> void:
+	var day: float = Time.get_datetime_dict_from_unix_time(clock.start_unix).month * 30.4 - 15.0
+	var tilt := deg_to_rad(-23.44 * cos(TAU * (day + 10.0) / 365.0))
+	var lat := deg_to_rad(environment.latitude)
+	var hour := deg_to_rad((clock.time_of_day_h() - 12.0) * 15.0)
+	var up := asin(sin(lat) * sin(tilt) + cos(lat) * cos(tilt) * cos(hour))
+	environment.sun_elevation_deg = rad_to_deg(up)
+	environment.sun_azimuth_deg = SimUnits.wrap360(180.0 + rad_to_deg(atan2(sin(hour), cos(hour) * sin(lat) - tan(tilt) * cos(lat))))
+	environment.daylight = smoothstep(-9.0, 4.0, environment.sun_elevation_deg)
+
+
+func _limit_time() -> void:
+	var most := 60
+	var reason := ""
+	var t := clock.time_s()
+	if not ordnance.charges.is_empty() or t - last_blast_s < 60.0 or not ordnance.torpedoes.is_empty():
+		most = 1
+		reason = "Weapons are in the water"
+	elif t - last_ping_s < 60.0 or advice.level in ["hunted", "under_attack"]:
+		most = 1
+		reason = "We are being hunted"
+	else:
+		for c in sensors.contacts:
+			if c.status in ["tracked", "fading"]:
+				var limit := 1 if sensors.range_to(self, c) < 9000.0 else 5
+				if limit < most:
+					most = limit
+					reason = "Contact %s is close" % c.id if limit == 1 else "Contact %s is being tracked" % c.id
+	if clock.limit(most, reason):
+		raise("time_changed", "notice", "%s. Real time." % reason if most == 1 else "%s. Slowing down." % reason, {"multiplier": clock.multiplier, "reason": reason})
+
+
+func _judge() -> void:
+	if not boat.alive:
+		_finish("lost", "Lost with all hands", [boat.lost_reason])
+		return
+	var t := clock.time_s()
+	var danger: bool = stats.first_contact_s == INF and t < stakes.get("time_limit_s", 10800.0)
+	for s: SimShip in ships:
+		if s.sunk:
+			continue
+		var gap := distance_to(s)
+		if s.hunting() and gap < 9000.0:
+			danger = true
+		elif gap < stakes.get("clear_m", 7000.0):
+			danger = true
+	for a in arrivals:
+		if a.after_alarm and stats.first_detected_s < INF:
+			danger = danger or a.at_s + stats.first_detected_s - t < 300.0
+	if danger or not ordnance.torpedoes.is_empty():
+		quiet_since = t
+	if t - quiet_since > 420.0 or t > stakes.get("time_limit_s", 10800.0):
+		var sunk_target: bool = stakes.target in stats.sunk
+		if sunk_target:
+			_finish("victory", "Target sunk and clear away", ["The target was sunk.", "We got away."])
+		elif not stats.sunk.is_empty():
+			_finish("fought_off", "Fought clear", ["We sank an enemy ship and got away."])
+		else:
+			_finish("escaped", "Clear away", ["We broke contact and kept the boat."])
+
+
+func _finish(result: String, title: String, reasons: Array) -> void:
+	var hours := clock.time_s() / 3600.0
+	var score := 0.0
+	var target_points: float = stakes.target_points if stakes.target in stats.sunk else 0.0
+	var escort_points: float = stakes.get("escort_points", 12.0) * stats.sunk.filter(func(id: String) -> bool: return id != stakes.target).size()
+	if result == "lost":
+		score = (target_points + escort_points) * 0.25
+	else:
+		score = 25.0 + 20.0 * boat.hull + target_points + escort_points + 5.0 * boat.battery - stats.fired * stakes.get("torpedo_cost", 0.7)
+		score -= hours * stakes.get("delay_cost_per_h", 4.0) + (stakes.get("detected_cost", 4.0) if stats.detected > 0 else 0.0)
+		if boat.hull < 0.6:
+			reasons.append("She needs a dockyard.")
+	outcome = {"result": result, "title": title, "score": snappedf(maxf(0.0, score), 0.1), "reasons": reasons, "stats": stats.duplicate(true), "time_s": clock.time_s()}
+	raise("ended", "notice", title + ".", {"outcome": outcome.duplicate(true)})
+
+
+# --- shared questions -------------------------------------------------------
+
+func ship(id: String) -> SimShip:
+	for s: SimShip in ships:
+		if s.id == id:
+			return s
+	return null
+
+
+func distance_to(s: SimShip) -> float:
+	return distance_to_point(s.x, s.y)
+
+
+func distance_to_point(px: float, py: float) -> float:
+	return Vector2(px - boat.x, py - boat.y).length()
+
+
+func bearing_to(s: SimShip) -> float:
+	return bearing_to_point(s.x, s.y)
+
+
+func bearing_to_point(px: float, py: float) -> float:
+	return SimUnits.bearing(px - boat.x, py - boat.y)
+
+
+func chart_depth(px: float, py: float) -> float:
+	return terrain.depth_m(px, py)
+
+
+func below_layer(depth: float) -> bool:
+	return environment.layer_depth_m != null and depth > environment.layer_depth_m
+
+
+## How far an object can be made out, given how far it shows by day and by a dark night.
+func sight_range(day_m: float, night_m: float) -> float:
+	var moonlight: float = environment.moon * (1.0 - environment.cloud * 0.8)
+	return minf(lerpf(night_m * (0.7 + 1.1 * moonlight), day_m, environment.daylight), environment.visibility_m)
+
+
+func active_sonar_fitted(s: SimShip) -> bool:
+	var from: String = s.spec().sensors.get("active_from", "9999")
+	return Time.get_date_string_from_unix_time(clock.start_unix).left(7) >= from
+
+
+func alarm_everyone(px: float, py: float, error_m: float, reach_m: float) -> void:
+	for s: SimShip in ships:
+		if Vector2(s.x - px, s.y - py).length() < reach_m:
+			s.alarm(self, px, py, error_m)
+	stats.first_detected_s = minf(stats.first_detected_s, clock.time_s())
+	stats.detected = maxi(stats.detected, 1)
+
+
+func enemy_has_us(_s: SimShip, _how: String) -> void:
+	stats.detected += 1
+	stats.first_detected_s = minf(stats.first_detected_s, clock.time_s())
+
+
+func ship_sunk(s: SimShip) -> void:
+	stats.sunk.append(s.id)
+	ordnance.reverb_until = maxf(ordnance.reverb_until, clock.time_s() + 10.0)
+
+
+func fire_tube(id: int) -> void:
+	var t := tubes.tube(id)
+	if t.is_empty() or t.state != "ready":
+		return
+	t.state = "empty"
+	t.progress = 0.0
+	tubes.fired_total += 1
+	stats.fired += 1
+	boat.trim_t -= 0.4
+	boat.trim_moment -= 0.05
+	boat.transient_db = maxf(boat.transient_db, 13.0)
+	ordnance.launch(self, id)
+
+
+func raise(type: String, severity: String, text: String, extra: Dictionary) -> void:
+	var e := {"id": next_event, "type": type, "t": clock.time_s(), "severity": severity, "text": text}
+	next_event += 1
+	e.merge(extra)
+	if type == "asdic_ping":
+		last_ping_s = clock.time_s()
+	elif type == "charge_explosion":
+		last_blast_s = clock.time_s()
+	elif type == "contact_new" or type == "contact_regained":
+		if clock.multiplier > 1:
+			clock.drop()
+			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "New contact. Real time.", "multiplier": 1, "reason": "New contact"})
+			next_event += 1
+	event_raised.emit(e)
+
+
+func command(name: String, args: Dictionary = {}, player: int = 1) -> Dictionary:
+	return SimCommands.run(self, name, args, player)
+
+
+# --- views ------------------------------------------------------------------
+
+func snapshot(sections: Array = SECTIONS) -> Dictionary:
+	var view := {}
+	for section in sections:
+		match section:
+			"clock": view.clock = clock.snapshot()
+			"boat": view.boat = _boat_view()
+			"systems": view.systems = _systems_view()
+			"noise":
+				view.noise = {"level": boat.noise_level(), "label": _noise_label(), "causes": boat.noise_causes.duplicate(true), "cavitating": boat.cavitating,
+					"layer_depth_m": environment.layer_depth_m if boat.measured_layer else null, "below_layer": boat.measured_layer and below_layer(boat.depth)}
+			"damage": view.damage = _damage_view()
+			"weapons": view.weapons = tubes.snapshot(self)
+			"hydrophone": view.hydrophone = sensors.hydrophone_view(self)
+			"periscope": view.periscope = sensors.periscope_view(self)
+			"contacts": view.contacts = sensors.contacts_view(self)
+			"solution": view.solution = fire_control.snapshot(self)
+			"environment": view.environment = _environment_view()
+			"threat": view.threat = advice.threat_view(self)
+			"decision": view.decision = advice.decision_view(self)
+			"warnings": view.warnings = advice.warnings.values()
+			"objective": view.objective = _objective_view()
+			"crew": view.crew = {"assist": assist.duplicate()}
+	return view
+
+
+func _noise_label() -> String:
+	var level := boat.noise_level()
+	return "silent" if level < 0.08 else ("quiet" if level < 0.3 else ("noticeable" if level < 0.6 else "loud"))
+
+
+func _boat_view() -> Dictionary:
+	var spec := boat.spec()
+	return {"class_id": boat.spec_id, "name": spec.name, "x_m": boat.x, "y_m": boat.y, "heading_deg": boat.heading, "turn_rate_dps": boat.turn_rate,
+		"speed_kn": boat.speed, "depth_m": boat.depth, "depth_rate_mps": boat.depth_rate, "pitch_deg": boat.pitch, "roll_deg": boat.roll, "surfaced": boat.surfaced(),
+		"at_periscope_depth": absf(boat.depth - spec.periscope_depth_m) < 1.2, "under_keel_m": chart_depth(boat.x, boat.y) - boat.depth, "bottomed": boat.bottomed,
+		"test_depth_m": spec.test_depth_m, "periscope_depth_m": spec.periscope_depth_m, "rudder_deg": boat.rudder, "ordered_heading_deg": boat.heading_order if boat.auto_helm else null,
+		"ordered_depth_m": boat.depth_order if boat.auto_depth else null, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes,
+		"telegraph": boat.telegraph, "propulsion": boat.propulsion, "rpm": absf(boat.speed) * (24.0 if boat.surfaced() else 30.0), "alive": boat.alive,
+		"lost_reason": boat.lost_reason}
+
+
+func _systems_view() -> Dictionary:
+	return {"battery": boat.battery, "battery_hours": minf(99.0, boat.battery / maxf(boat.battery_load, 0.0001)), "fuel": boat.fuel, "hp_air": boat.hp_air,
+		"air_quality": boat.air, "air_hours": maxf(0.0, boat.air - 0.25) * boat.spec().air_endurance_h, "charging": boat.propulsion != "motor" and boat.battery < boat.condition("battery"),
+		"compressor": boat.compressor, "main_ballast": boat.main_ballast, "main_vents_open": boat.main_vents_open, "blowing": boat.blowing, "q_tank": boat.q_tank,
+		"trim_error_t": boat.weight_excess() if not boat.surfaced() else boat.trim_t, "trim_moment": boat.trim_moment, "trim_pump": boat.trim_pump, "trim_auto": boat.trim_auto,
+		"silent_running": boat.silent, "lighting": "emergency" if not boat.works("lighting") else lighting}
+
+
+func _damage_view() -> Dictionary:
+	var rooms: Array = []
+	for c in boat.spec().compartments:
+		var now: Dictionary = boat.compartments[c.id]
+		rooms.append({"id": c.id, "name": c.name, "water_t": now.water, "water": now.water / c.volume_t, "leak_tps": now.leak, "pump": now.pump, "teams": now.teams})
+	var gear: Array = []
+	for e in boat.spec().equipment:
+		var now: Dictionary = boat.equipment[e.id]
+		gear.append({"id": e.id, "name": e.name, "compartment": e.compartment, "condition": now.condition, "works": boat.works(e.id), "repair": inverse_lerp(0.0, 0.95, minf(now.condition, 0.95)), "teams": now.teams})
+	return {"hull": boat.hull, "hull_stress": clampf(boat.stress, 0.0, 1.0), "compartments": rooms, "equipment": gear, "teams_total": int(boat.spec().repair_teams), "teams_free": int(boat.spec().repair_teams) - boat.teams_busy()}
+
+
+func _environment_view() -> Dictionary:
+	var e := {}
+	for key in ["daylight", "visibility_m", "sea_state", "wind_deg", "wind_kn", "moon", "cloud", "weather"]:
+		e[key] = environment[key]
+	e.chart_depth_m = chart_depth(boat.x, boat.y)
+	return e
+
+
+func _objective_view() -> Dictionary:
+	var sunk: bool = stakes.target in stats.sunk
+	var items: Array = []
+	for i in stakes.get("items", []):
+		items.append({"id": i.id, "text": i.text, "done": sunk if i.id == "sink" else not outcome.is_empty() and boat.alive})
+	return {"title": stakes.title, "brief": stakes.brief, "state": "active" if outcome.is_empty() else ("failed" if outcome.result == "lost" else "complete"),
+		"items": items, "outcome": outcome.duplicate(true) if not outcome.is_empty() else null}
+
+
+func scene_state() -> Dictionary:
+	var ship_list: Array = []
+	var t := clock.time_s()
+	for s: SimShip in ships:
+		var sea: float = environment.sea_state
+		var c := sensors.contact_for(s.id)
+		var seen: bool = not c.is_empty() and t - c.last_sight_s < 4.0
+		ship_list.append({"id": s.id, "ship_id": s.spec_id, "x_m": s.x, "y_m": s.y, "depth_m": s.depth, "heading_deg": s.heading, "speed_kn": s.speed,
+			"roll_deg": sin(t * 0.7 + s.length()) * sea * 1.3 + s.list_deg, "pitch_deg": sin(t * 0.5 + s.length()) * sea * 0.4, "list_deg": s.list_deg,
+			"sinking": s.sinking, "sunk": s.sunk, "burning": s.burning, "smoke": clampf(s.speed / s.spec().max_speed_kn, 0.05, 1.0), "seen": seen,
+			"searchlight_deg": SimUnits.bearing(s.datum_x - s.x, s.datum_y - s.y) if s.is_escort() and s.hunting() and environment.daylight < 0.1 and t - s.last_visual < 60.0 else null,
+			"gun_flash_s": s.gun_flash_s})
+	var runs: Array = []
+	for r in ordnance.torpedoes:
+		runs.append({"id": r.id, "x_m": r.x, "y_m": r.y, "depth_m": r.depth, "heading_deg": r.heading, "wake": SimData.weapon(r.kind).wake})
+	var falling: Array = []
+	for c in ordnance.charges:
+		falling.append({"id": c.id, "x_m": c.x, "y_m": c.y, "depth_m": c.depth})
+	var env := _environment_view()
+	env.sun_elevation_deg = environment.sun_elevation_deg
+	env.sun_azimuth_deg = environment.sun_azimuth_deg
+	return {"t": t, "boat": {"class_id": boat.spec_id, "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
+			"speed_kn": boat.speed, "telegraph": boat.telegraph, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes, "rudder_deg": boat.rudder,
+			"periscope": sensors.scope, "periscope_height": sensors.scope_height, "periscope_bearing_deg": sensors.scope_bearing, "blowing": boat.blowing, "main_vents_open": boat.main_vents_open},
+		"ships": ship_list, "torpedoes": runs, "charges": falling, "environment": env,
+		"sun_elevation_deg": environment.sun_elevation_deg, "sun_azimuth_deg": environment.sun_azimuth_deg}
+
+
+# --- saving -----------------------------------------------------------------
+
+## A plain Dictionary. Store it with FileAccess.store_var so whole numbers stay whole.
+func save_state() -> Dictionary:
+	var own := {}
+	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stance", "stats", "outcome", "arrivals", "stakes",
+			"tick_second", "last_ping_s", "last_blast_s", "quiet_since", "spotted_told", "next_event", "lighting"]:
+		var value: Variant = get(key)
+		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	var parts := {}
+	for part in _PARTS:
+		parts[part] = get(part).to_state()
+	return {"version": 1, "world": own, "parts": parts, "ships": ships.map(func(s: SimShip) -> Dictionary: return s.to_state()), "rng": rng.state, "rng_seed": rng.seed, "seabed": SimData.scenario(scenario_id).get("seabed", {})}
+
+
+static func from_save(save: Dictionary) -> SimWorld:
+	var world := SimWorld.new()
+	world.from_state(save.world)
+	for part in _PARTS:
+		world.get(part).from_state(save.parts[part])
+	for state in save.ships:
+		var s := SimShip.new()
+		s.from_state(state)
+		world.ships.append(s)
+	world.rng.seed = save.rng_seed
+	world.rng.state = save.rng
+	world.terrain = SimTerrain.new(save.seabed, world.seed_value)
+	return world
