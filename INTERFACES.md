@@ -70,6 +70,16 @@ If coop has already agreed something different with boat-art, tell the lead and 
 - Gauges to include: depth (shallow and deep), heading, rudder, both planes, trim, speed, battery, air, hydrophone bearing, periscope bearing, director angle, clock hour and minute.
 - `Light3D` nodes in group `lamps_white` or `lamps_red`. The scene root offers `set_lighting("white" | "red" | "emergency")`, matching `systems.lighting`.
 
+## Interior lighting
+
+Graphics quality is the person's top priority, and the submarine's lighting should be strongly atmospheric.
+
+- `control_room.tscn` holds the interior's `WorldEnvironment` (group `game_environment`), so boat-art controls the whole look: AgX tone mapping, near-black ambient, SSAO, SSIL, screen reflections, light volumetric haze and restrained glow.
+- Light comes from things in the room: caged lamps, dial lights, the chart lamp, the periscope eyepiece, the hatch. Pools of warm light and real darkness between them, never an even fill.
+- Bounce light: a `VoxelGI` covering the room, because lighting changes between white, red and emergency. Bake it into the scene if it bakes here; otherwise call `bake()` while loading.
+- Wet paint, brass and glass need roughness variation and reflection probes to catch the lamps.
+- The attack lit in red, and lamps that flicker and swing under depth charges, are the pictures to aim for. Always check that dials stay readable.
+
 ## Sea world methods
 
 `apply_scene(scene_state: Dictionary)`; `play_event(event: Dictionary)`; `set_eye(bearing_deg: float, elevation_deg: float, height_m: float, fov_deg: float)`, height above the sea, negative under water. It holds its own `Camera3D`, `WorldEnvironment` and sun, and is drawn in `Patrol/SeaView`, a SubViewport with its own world. Stations enables that viewport only while someone looks, sizes it, and calls `Settings.apply_viewport` on it.
