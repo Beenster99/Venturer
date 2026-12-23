@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/parts/surface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/parts/textures/noise.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/parts/textures/wood_n.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/parts/textures/wood_d.jpg" id="4"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/base_color = Color(0.1961, 0.1020, 0.0510, 1)
+shader_parameter/roughness = 0.32
+shader_parameter/metallic = 0.0
+shader_parameter/normal_strength = 0.5
+shader_parameter/texture_size_m = 0.55
+shader_parameter/wear = 0.45
+shader_parameter/grime = 0.4
+shader_parameter/worn_color = Color(0.4314, 0.2902, 0.1569, 1)
+shader_parameter/worn_metallic = 0.0
+shader_parameter/worn_roughness = 0.6
+shader_parameter/wetness = 0.0
+shader_parameter/sheen = 0.0
+shader_parameter/roughness_variation = 0.3
+shader_parameter/noise_tex = ExtResource("2")
+shader_parameter/normal_tex = ExtResource("3")
+shader_parameter/use_pattern = true
+shader_parameter/pattern_tex = ExtResource("4")
+shader_parameter/pattern_strength = 1.0

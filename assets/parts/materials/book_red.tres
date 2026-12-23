@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/parts/surface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/parts/textures/noise.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/parts/textures/cloth_n.jpg" id="3"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/base_color = Color(0.3608, 0.1020, 0.0863, 1)
+shader_parameter/roughness = 0.7
+shader_parameter/metallic = 0.0
+shader_parameter/normal_strength = 0.6
+shader_parameter/texture_size_m = 0.12
+shader_parameter/wear = 0.5
+shader_parameter/grime = 0.3
+shader_parameter/worn_color = Color(0.6275, 0.5490, 0.4078, 1)
+shader_parameter/worn_metallic = 0.0
+shader_parameter/worn_roughness = 0.8
+shader_parameter/wetness = 0.0
+shader_parameter/sheen = 0.0
+shader_parameter/roughness_variation = 0.3
+shader_parameter/noise_tex = ExtResource("2")
+shader_parameter/normal_tex = ExtResource("3")

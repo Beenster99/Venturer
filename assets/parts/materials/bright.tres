@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/parts/surface.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/parts/textures/noise.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/parts/textures/paint_n.png" id="3"]
+
+[resource]
+shader = ExtResource("1")
+shader_parameter/base_color = Color(0.7882, 0.7765, 0.7412, 1)
+shader_parameter/roughness = 0.23
+shader_parameter/metallic = 1.0
+shader_parameter/normal_strength = 0.07
+shader_parameter/texture_size_m = 0.25
+shader_parameter/wear = 0.3
+shader_parameter/grime = 0.38
+shader_parameter/worn_color = Color(0.9373, 0.9255, 0.8941, 1)
+shader_parameter/worn_metallic = 1.0
+shader_parameter/worn_roughness = 0.14
+shader_parameter/wetness = 0.0
+shader_parameter/sheen = 0.0
+shader_parameter/roughness_variation = 0.3
+shader_parameter/noise_tex = ExtResource("2")
+shader_parameter/normal_tex = ExtResource("3")
