@@ -19,6 +19,11 @@ func _init(id: String) -> void:
 	custom_minimum_size.y = {"profile": 230, "endurance": 300, "noise": 300, "depth": 330, "firing": 380, "layer": 280, "hunt": 380, "relative": 320, "angle": 260, "track": 340, "watch": 0}.get(id.get_slice(":", 0), 250)
 
 
+## Figures keep their shape on very wide screens.
+func _width() -> float:
+	return minf(size.x, 980.0)
+
+
 func _draw() -> void:
 	_ink = VTheme.colour("ink")
 	_soft = VTheme.colour("ink_soft")
@@ -100,8 +105,8 @@ func _boat() -> Dictionary:
 ## Side view of the boat with her main spaces, to the proportions in the data.
 func _profile() -> void:
 	var b := _boat()
-	var length := minf(size.x - 40.0, 980.0)
-	var left := (size.x - length) * 0.5
+	var length := minf(_width() - 40.0, 980.0)
+	var left := (_width() - length) * 0.5
 	var scale := length / float(b.get("length_m", 84.0))
 	var water := size.y * 0.47
 	var at := func(x: float, y: float) -> Vector2: return Vector2(left + x * length, water - y * scale)
@@ -166,7 +171,7 @@ func _endurance_points() -> PackedVector2Array:
 
 
 func _endurance() -> void:
-	var plot := Rect2(64, 44, size.x - 130, size.y - 104)
+	var plot := Rect2(64, 44, _width() - 130, size.y - 104)
 	_axes(plot, "Speed under water, knots", "Hours until the battery is flat")
 	var top := float(_boat().get("speeds", {}).get("submerged", {}).get("full", 9.0))
 	var place := func(kn: float, h: float) -> Vector2: return Vector2(plot.position.x + plot.size.x * kn / (top + 0.5), plot.end.y - plot.size.y * minf(h, 48.0) / 48.0)
@@ -198,7 +203,7 @@ func _noise() -> void:
 	var b := _boat()
 	var n: Dictionary = b.get("noise", {})
 	var top := float(b.get("speeds", {}).get("submerged", {}).get("full", 9.0))
-	var plot := Rect2(118, 34, size.x - 190, size.y - 94)
+	var plot := Rect2(118, 34, _width() - 190, size.y - 94)
 	_axes(plot, "Speed under water, knots", "")
 	var level := func(db: float) -> float: return clampf((db - 102.0) / 22.0, 0.0, 1.0)
 	var place := func(kn: float, l: float) -> Vector2: return Vector2(plot.position.x + plot.size.x * kn / (top + 0.5), plot.end.y - plot.size.y * l)
@@ -231,7 +236,7 @@ func _depth() -> void:
 	var bottom := 130.0
 	var top := 40.0
 	var y := func(m: float) -> float: return top + (size.y - top - 14) * m / bottom
-	var right := size.x - 20.0
+	var right := _width() - 20.0
 	for i in 14:
 		var m := i * 10.0
 		draw_rect(Rect2(20, y.call(m), right - 20, y.call(10) - y.call(0)), Color(VTheme.colour("info").darkened(0.5), 0.04 + i * 0.022))
@@ -257,10 +262,10 @@ func _depth() -> void:
 
 ## Aim ahead: the target and the torpedo have to reach the same place together.
 func _firing() -> void:
-	var boat := Vector2(size.x * 0.24, size.y - 46)
-	var target := Vector2(size.x * 0.26, 74)
-	var meet := Vector2(size.x * 0.66, 74)
-	_dash(target, Vector2(size.x - 40, 74))
+	var boat := Vector2(_width() * 0.24, size.y - 46)
+	var target := Vector2(_width() * 0.26, 74)
+	var meet := Vector2(_width() * 0.66, 74)
+	_dash(target, Vector2(_width() - 40, 74))
 	_hull(target, Vector2.RIGHT, 110, 20, Color(_ink, 0.25))
 	_hull(meet, Vector2.RIGHT, 110, 20, Color(_red, 0.16))
 	_hull(boat, Vector2.UP, 82, 13, Color(_ink, 0.5))
@@ -280,7 +285,7 @@ func _firing() -> void:
 
 
 func _layer() -> void:
-	var sea := Rect2(20, 44, size.x - 40, size.y - 60)
+	var sea := Rect2(20, 44, _width() - 40, size.y - 60)
 	var mid := sea.position.y + sea.size.y * 0.45
 	draw_rect(Rect2(sea.position, Vector2(sea.size.x, mid - sea.position.y)), Color(VTheme.colour("caution"), 0.16))
 	draw_rect(Rect2(sea.position.x, mid, sea.size.x, sea.end.y - mid), Color(VTheme.colour("info").darkened(0.4), 0.25))
@@ -288,7 +293,7 @@ func _layer() -> void:
 	_dash(Vector2(sea.position.x, mid), Vector2(sea.end.x, mid), _ink, 2.0)
 	_write(Vector2(sea.position.x + 14, sea.position.y + 22), "Warm water", _soft, 0, _italic)
 	_write(Vector2(sea.position.x + 14, mid + 22), "Cold water", _soft, 0, _italic)
-	var hunter := Vector2(size.x * 0.32, sea.position.y)
+	var hunter := Vector2(_width() * 0.32, sea.position.y)
 	draw_colored_polygon([hunter + Vector2(-52, -14), hunter + Vector2(58, -20), hunter + Vector2(42, 7), hunter + Vector2(-46, 7)], Color(_ink, 0.7))
 	draw_colored_polygon([hunter + Vector2(-16, -14), hunter + Vector2(-12, -34), hunter + Vector2(12, -34), hunter + Vector2(16, -16)], Color(_ink, 0.7))
 	for i in 5:
@@ -298,7 +303,7 @@ func _layer() -> void:
 		var bent := Vector2(cos(angle), -sin(angle) * 0.5)
 		if hit.x + 60 < sea.end.x:
 			_arrow(hit, hit + bent.normalized() * 62, _red, 1.6)
-	var boat := Vector2(size.x * 0.62, mid + (sea.end.y - mid) * 0.55)
+	var boat := Vector2(_width() * 0.62, mid + (sea.end.y - mid) * 0.55)
 	_hull(boat, Vector2.LEFT, 130, 18, Color(_ink, 0.6))
 	draw_rect(Rect2(boat.x - 14, boat.y - 18, 24, 12), Color(_ink, 0.8))
 	_write(boat + Vector2(80, 4), "Harder to hear down here", _ink)
@@ -307,16 +312,16 @@ func _layer() -> void:
 ## An escort's attack from above: it hears ahead, goes deaf at speed, and loses you close in.
 func _hunt() -> void:
 	var y := size.y * 0.5
-	var ship := Vector2(size.x * 0.24, y)
+	var ship := Vector2(_width() * 0.24, y)
 	var cone := PackedVector2Array([ship + Vector2(50, 0)])
 	for i in 13:
-		cone.append(ship + Vector2(50, 0) + Vector2.from_angle(deg_to_rad(-26 + i * 52.0 / 12.0)) * size.x * 0.46)
+		cone.append(ship + Vector2(50, 0) + Vector2.from_angle(deg_to_rad(-26 + i * 52.0 / 12.0)) * _width() * 0.46)
 	draw_colored_polygon(cone, Color(_red, 0.12))
 	cone.append(cone[0])
 	draw_polyline(cone, Color(_red, 0.6), 1.4, true)
-	draw_arc(ship + Vector2(50, 0), size.x * 0.13, deg_to_rad(-26), deg_to_rad(26), 24, _red, 2.0, true)
+	draw_arc(ship + Vector2(50, 0), _width() * 0.13, deg_to_rad(-26), deg_to_rad(26), 24, _red, 2.0, true)
 	_hull(ship, Vector2.RIGHT, 124, 22, Color(_ink, 0.4))
-	var boat := Vector2(size.x * 0.58, y)
+	var boat := Vector2(_width() * 0.58, y)
 	_hull(boat, Vector2.UP, 74, 12, Color(_ink, 0.7))
 	var turn := PackedVector2Array()
 	for i in 21:
@@ -328,14 +333,14 @@ func _hunt() -> void:
 		draw_circle(p, 8, Color(_ink, 0.75), true, -1, true)
 		draw_arc(p, 15, 0, TAU, 24, _soft, 1.2, true)
 	_write(ship + Vector2(-100, 74), "Charges fall astern", _ink, 1)
-	_write(ship + Vector2(50 + size.x * 0.065, -74), "Too close to hear you", _red, 1)
-	_write(Vector2(size.x * 0.80, y + 118), "Asdic beam", _red, 1, _italic)
+	_write(ship + Vector2(50 + _width() * 0.065, -74), "Too close to hear you", _red, 1)
+	_write(Vector2(_width() * 0.80, y + 118), "Asdic beam", _red, 1, _italic)
 	_write(turn[20] + Vector2(34, -4), "Turn hard as she passes over", _ink)
 
 
 ## Red to port and green to starboard, from the bow.
 func _relative() -> void:
-	var c := Vector2(size.x * 0.5, size.y * 0.52)
+	var c := Vector2(_width() * 0.5, size.y * 0.52)
 	var r := size.y * 0.36
 	draw_arc(c, r, -PI * 0.5, PI * 0.5, 60, VTheme.colour("good").darkened(0.45), 5.0, true)
 	draw_arc(c, r, PI * 0.5, PI * 1.5, 60, _red, 5.0, true)
@@ -355,7 +360,7 @@ func _angle() -> void:
 	var y := size.y * 0.42
 	var i := 0
 	for a: Array in [[0.0, "Bow on", "Coming straight at you"], [45.0, "45 on the bow", "Closing, crossing ahead"], [90.0, "90 on the bow", "Broadside, the best shot"], [140.0, "140 on the bow", "Going away"]]:
-		var c := Vector2(size.x * (0.13 + 0.247 * i), y)
+		var c := Vector2(_width() * (0.13 + 0.247 * i), y)
 		var dir := Vector2.DOWN.rotated(deg_to_rad(-a[0]))
 		_hull(c, dir, 112, 24, Color(_ink, 0.3))
 		_arrow(c + dir * 62, c + dir * 92)
@@ -395,7 +400,7 @@ const TRACKS := {
 
 func _track(id: String) -> void:
 	var t: Dictionary = TRACKS[id]
-	var at := func(p: Array) -> Vector2: return Vector2(p[0] * size.x, p[1] * size.y)
+	var at := func(p: Array) -> Vector2: return Vector2(p[0] * _width(), p[1] * size.y)
 	for burst: Array in t.get("bursts", []):
 		draw_circle(at.call(burst), 7, Color(_ink, 0.65), true, -1, true)
 		draw_arc(at.call(burst), 14, 0, TAU, 24, _soft, 1.2, true)
@@ -413,9 +418,9 @@ func _track(id: String) -> void:
 	var named: Array = t.enemy[1] if id == "venturer" else t.enemy[0]
 	_write(at.call(named) + Vector2(-8 if named[0] > 0.5 else 0, -22), t.enemy_name, _red, 2 if named[0] > 0.5 else 0)
 	var label: Vector2 = at.call(t.own[-1])
-	_write(Vector2(clampf(label.x, 150, size.x - 170), label.y + 30), t.own_name, _ink, 1)
+	_write(Vector2(clampf(label.x, 150, _width() - 170), label.y + 30), t.own_name, _ink, 1)
 	if t.get("burst_name", "") != "":
-		_write(Vector2(size.x * 0.05, size.y * 0.94), t.burst_name, _ink)
+		_write(Vector2(_width() * 0.05, size.y * 0.94), t.burst_name, _ink)
 
 
 ## A track with softened corners and an arrow at its end.

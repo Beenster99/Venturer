@@ -11,4 +11,5 @@ func _init() -> void:
 	m.shader = preload("res://ui/shaders/night_harbour.gdshader")
 	rect.material = m
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.resized.connect(func() -> void: m.set_shader_parameter("aspect", rect.size.x / maxf(rect.size.y, 1.0)))
 	add_child(rect)

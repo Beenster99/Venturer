@@ -45,6 +45,8 @@ func build() -> void:
 	version.offset_top = -62
 	version.offset_right = -96
 	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	version.add_theme_color_override("font_outline_color", VTheme.colour("night"))
+	version.add_theme_constant_override("outline_size", 8)
 	add_child(version)
 
 
