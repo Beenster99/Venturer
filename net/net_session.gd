@@ -2,7 +2,7 @@ extends Node
 ## STUB by lead, replaced by the coop thread. Solo play with a clock that ticks and nothing else.
 ## The host's SimWorld lives here. Every other area reads Net.snapshot and Net.scene.
 
-signal state_changed
+signal state_changed(state: String)
 signal roster_changed
 signal snapshot_changed
 signal sim_event(event: Dictionary)
@@ -21,6 +21,7 @@ var _running := false
 func host_game(_solo: bool = false) -> void:
 	roster = {1: {"name": "Sailor", "station": "", "ready": true}}
 	state = "hosting"
+	state_changed.emit(state)
 	roster_changed.emit()
 
 func join_game(_code: String) -> void: join_failed.emit("Not available yet.")
@@ -29,6 +30,7 @@ func leave() -> void:
 	_running = false
 	snapshot = {}
 	state = "offline"
+	state_changed.emit(state)
 
 func is_host() -> bool: return true
 func claim_station(_id: String) -> void: pass

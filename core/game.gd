@@ -13,15 +13,25 @@ func _ready() -> void:
 	UI.start_requested.connect(start_patrol)
 	UI.leave_requested.connect(go_to_menu)
 	Net.patrol_starting.connect(load_patrol)
+	Net.state_changed.connect(_on_net_state)
 
 
 func go_to_menu() -> void:
+	var was := state
+	_set_state(&"MENU")
 	_drop_patrol()
 	Net.leave()
-	if state == &"PATROL":
+	if was == &"LOADING":
+		UI.finish_loading()
+	elif was == &"PATROL":
 		UI.leave_patrol()
 	UI.show_main_menu()
-	_set_state(&"MENU")
+
+
+## The host ended the patrol or the link is gone for good. Short dropouts are "reconnecting".
+func _on_net_state(net_state: String) -> void:
+	if net_state == "offline" and state in [&"LOADING", &"PATROL"]:
+		go_to_menu()
 
 
 ## Host only. options: scenario_id, boat_id, seed, difficulty.

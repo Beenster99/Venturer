@@ -60,13 +60,12 @@ While `UI.is_blocking()`, players do not move or use controls. `Events` carries 
 
 ## Boat interior nodes
 
-If coop has already agreed something different with boat-art, tell the lead and this section will change. Otherwise this holds.
-
 - **Stations:** `Marker3D` named `Stn_<id>` at deck height where a person stands or sits, -Z facing the work, metadata `eye_height` (1.62 standing, 1.15 seated). Ids: `helm`, `planes`, `ballast`, `hydrophone`, `periscope`, `fruit_machine`, `chart`, `torpedo`.
 - **People:** `Marker3D` named `Spawn_1`..`Spawn_3`, and `Crew_1`..`Crew_6` with metadata `pose` ("stand", "sit", "lean").
 - **Controls:** a `Node3D` whose own pivot is its axis, with metadata `control_id`, `title`, `axis` (Vector3, local), and `min_deg` and `max_deg`, or `slide_m`. One child `Area3D` on layer 3 covers what the player points at. The driver sets the rotation from the rest pose, for a value 0..1.
 - **Gauges:** the needle, with metadata `gauge` (a dotted snapshot path such as `boat.depth_m`), `axis`, `min_deg`, `max_deg`, `min_value`, `max_value`.
-- `control_id`: `helm_wheel`, `telegraph_port`, `telegraph_starboard`, `fore_planes`, `after_planes`, `main_vents`, `blow_main`, `q_tank`, `trim_pump`, `silent_running`, `periscope`, `periscope_train`, `hydrophone_train`, `solution_range`, `solution_course`, `solution_speed`, `solve`, `tube_1`..`tube_6`, `tubes_external`, `fire`, `chart_table`, `handbook`, `klaxon`.
+- `control_id`: `helm_wheel`, `telegraph_port`, `telegraph_starboard`, `fore_planes`, `after_planes`, `main_vents`, `blow_main`, `q_tank`, `trim_pump`, `silent_running`, `periscope`, `periscope_train`, `hydrophone_train`, `solution_range`, `solution_course`, `solution_speed`, `solve`, `tube_1`..`tube_6`, `tubes_external`, `fire`, `chart_table`, `handbook`, `klaxon`, `course_order`, `depth_order`, `periscope_attack`, `hydrophone_sweep`, `periscope_mark`, `solution_plot`, `torpedo_depth`, `salvo_size`, `fire_now`, `propulsion`, `compressor`, `damage_board`.
+- A `Marker3D` named `eyepiece` on each periscope.
 - Gauges to include: depth (shallow and deep), heading, rudder, both planes, trim, speed, battery, air, hydrophone bearing, periscope bearing, director angle, clock hour and minute.
 - `Light3D` nodes in group `lamps_white` or `lamps_red`. The scene root offers `set_lighting("white" | "red" | "emergency")`, matching `systems.lighting`.
 
