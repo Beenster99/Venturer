@@ -100,3 +100,30 @@ func test_harbour_opens() -> String:
 	harbour.queue_free()
 	await tree.process_frame
 	return "" if ok else "no boat alongside"
+
+
+func test_u_boat_dives_and_shows_her_periscope() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var ship := {"id": "u", "ship_id": "type_viic", "seen": true, "x_m": 300.0, "y_m": 500.0, "heading_deg": 10.0, "speed_kn": 4.0, "depth_m": 0.0}
+	var scene := {"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 20.0}, "ships": [ship], "environment": {}}
+	sea.apply_scene(scene)
+	await tree.process_frame
+	var view: ShipView = sea._ships["u"]
+	var problem := ""
+	for stage: Array in [[0.0, true, false], [8.5, false, true], [30.0, false, false]]:
+		ship.depth_m = stage[0]
+		view.receive(ship, 0.1)
+		for i in 300:
+			view.step(0.05, 0.0, 0.0, sea.ocean, Vector3.ZERO)
+		var watch: bool = (view.model.parts.watch as Node3D).visible
+		var lens := (view.model.parts.periscope_fwd as Node3D).position.y + 5.7 + view.position.y
+		if watch != stage[1]:
+			problem = "bridge watch wrong at %s m" % stage[0]
+		if stage[2] and (lens < 0.3 or lens > 2.5):
+			problem = "periscope lens %.1f m above the water" % lens
+		if stage[0] > 20.0 and lens > -10.0:
+			problem = "still in sight when deep"
+	sea.queue_free()
+	return problem

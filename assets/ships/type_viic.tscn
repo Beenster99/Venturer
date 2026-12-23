@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/type_viic/type_viic.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/type_viic/type_viic_ao.png" id="3"]
+[node name="TypeVIIC" type="Node3D"]
+script = ExtResource("1")
+ship_id = "type_viic"
+length_m = 67.1
+beam_m = 6.2
+draught_m = 4.74
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"all": {"wear": 0.55, "salt": 0.35},
+"hull": {"paint": Color(0.36, 0.39, 0.40, 1), "under": Color(0.05, 0.053, 0.056, 1), "boot": Color(0.035, 0.037, 0.04, 1), "plates": 0.7, "boot_top": 0.15, "wear": 0.65, "rough": 0.58},
+"casing": {"paint": Color(0.36, 0.39, 0.40, 1), "plates": 0.7, "wear": 0.65, "rough": 0.58},
+"paint": {"paint": Color(0.38, 0.41, 0.42, 1), "wear": 0.6, "rough": 0.58},
+"deck": {"paint": Color(0.075, 0.07, 0.065, 1), "wear": 0.4, "rough": 0.8},
+"leather": {"paint": Color(0.12, 0.125, 0.12, 1), "rough": 0.6, "wear": 0.0},
+"oilskin": {"paint": Color(0.06, 0.06, 0.055, 1), "rough": 0.45, "wear": 0.0}
+}

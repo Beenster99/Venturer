@@ -167,12 +167,13 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 	float trans = 1.0;
 	vec3 sum = vec3(0.0);
 	// Long cheap strides through clear air, short full ones wherever there might be cloud.
-	float t = t0 + dt * jitter;
+	float stride = dt * 0.6;
+	float t = t0 + stride * jitter;
 	float fine = dt * 0.5;
 	bool near_cloud = false;
 	bool inside = false;
 	int clear = 0;
-	for (int i = 0; i < steps * 3; i++) {
+	for (int i = 0; i < steps * 4; i++) {
 		if (t > t1) break;
 		vec3 p = cloud_point(dir, t, drift);
 		float lod = clamp(log2(t / 24000.0), 0.0, 2.0);
@@ -180,9 +181,17 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			if (cloud_density(shape, detail, p, cover, kind, top, lod, true) > 0.0) {
 				near_cloud = true;
 				clear = 0;
-				t = max(t - dt + fine, t0);
+				// Find where it begins, so neighbouring pixels start from the same place.
+				float a = max(t - stride, t0);
+				float b = t;
+				for (int j = 0; j < 4; j++) {
+					float mid = 0.5 * (a + b);
+					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, true) > 0.0) b = mid;
+					else a = mid;
+				}
+				t = b;
 			} else {
-				t += dt;
+				t += stride;
 			}
 			continue;
 		}

@@ -65,15 +65,7 @@ for sgn in (1, -1):
             rows.append(row)
         S.loft(rows, 'brass', cap=False, closed=False); S.loft([[(p[0] - .02, p[1], p[2]) for p in reversed(r)] for r in rows], 'brass', cap=False, closed=False)
     S.part('body')
-def foil(pts_root, pts_tip, t0, t1, mat):   # lens-shaped wing between a root chord and a tip chord
-    a0, a1 = map(np.array, pts_root); b0, b1 = map(np.array, pts_tip); up = np.cross(a1 - a0, b0 - a0); up = up / np.linalg.norm(up); rows = []
-    for v in np.linspace(0, 1, 6):
-        k = v if v < 1 else 1; p, q = a0 + (b0 - a0) * k, a1 + (b1 - a1) * k; th = (t0 + (t1 - t0) * v) * (1 if v < 1 else .15); row = []
-        us = np.linspace(0, 1, 9)
-        for u in us: row.append(p + (q - p) * u + up * th * math.sin(pi * u ** .75) ** .8)
-        for u in us[::-1][1:-1]: row.append(p + (q - p) * u - up * th * math.sin(pi * u ** .75) ** .8)
-        rows.append(row)
-    S.loft(rows, mat)
+foil = S.foil
 S.box(1.4, 6.2, -.10, .10, -2.6, -.05, 'hull', slope_f=-2.8)           # skeg
 S.part('rudder', (3.0, 0, -1.6))
 prof = [(3.3, -.35), (3.4, -1.2), (3.45, -2.6), (3.2, -3.2), (2.4, -3.45), (1.3, -3.3), (.5, -2.7), (.12, -1.7), (.2, -.8), (.6, -.3)]
@@ -142,22 +134,7 @@ for sgn in (1, -1):
     S.part('body')
 
 # ---- bridge ----
-def rounded(x0, x1, w, nose, tail, n=12):       # plan outline, starboard side from aft to forward then back
-    s = [(x0 + tail * (1 - math.sin(a)), w * (1 - math.cos(a)) ** .5 if False else w * math.sin(a) ** .0 * math.cos(pi / 2 - a)) for a in np.linspace(0, pi / 2, n)]
-    s += [(x1 - nose * (1 - math.cos(a)), w * math.cos(pi / 2 - (pi / 2 - a)) ** 1.0) for a in []]
-    f = [(x1 - nose + nose * math.sin(a), w * math.cos(a)) for a in np.linspace(0, pi / 2, n)]
-    st = s + f; return st + [(x, -y) for x, y in reversed(st[1:-1])]
-def wall(o, z0, tops, mat, th=.05, closed=True):       # upstand with an inside face and a rolled edge
-    o = np.array(o, float); n = len(o); c = o.mean(0); z0 = np.broadcast_to(z0, n); tops = np.broadcast_to(tops, n)
-    nx = np.roll(o, -1, 0) - np.roll(o, 1, 0); nm = np.stack([nx[:, 1], -nx[:, 0]], 1); nm /= np.linalg.norm(nm, axis=1)[:, None] + 1e-9
-    sg = np.sign((nm * (o - c)).sum(1)); nm *= np.where(sg == 0, 1, sg)[:, None]; i2 = o - nm * th
-    m = n if closed else n - 1; vo = [(*o[i], z0[i]) for i in range(n)] + [(*o[i], tops[i]) for i in range(n)] + [(*i2[i], tops[i]) for i in range(n)] + [(*i2[i], z0[i]) for i in range(n)]
-    f = []
-    for i in range(m):
-        j = (i + 1) % n; f += [(i, j, n + j, n + i), (n + i, n + j, 2 * n + j, 2 * n + i), (2 * n + i, 2 * n + j, 3 * n + j, 3 * n + i), (3 * n + i, 3 * n + j, j, i)]
-    S.add(vo, f, mat, True, solid=True)
-    for i in range(m):
-        j = (i + 1) % n; S.rod((*((o[i] + i2[i]) / 2), tops[i]), (*((o[j] + i2[j]) / 2), tops[j]), .035, mat, seg=6, caps=False)
+wall = S.wall
 base = rounded(37.0, 49.5, 1.32, 1.5, 3.2); G = 3.55
 S.prism(base, 1.7, G, 'paint', top='deck')
 wall(base, G - .02, [interp(x, [37, 41, 45, 46, 48, 49.5], [3.6, 3.95, 3.95, 4.1, 4.3, 4.3]) for x, y in base], 'paint')
@@ -210,9 +187,7 @@ S.part('body')
 for y in (-.95, .95): S.box(45.55, 46.1, y - .16, y + .16, G, G + .5, 'metal')
 # ---- jumping wires with insulators, ensign staff ----
 top = np.array([42.9, 0, 6.8]); aft = np.array([39.4, 0, 6.8])
-def wire(a, b, sag=.25, n=8):
-    a, b = np.array(a, float), np.array(b, float); p = [a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)] for u in np.linspace(0, 1, n)]; S.pipe(p, .018, 'wire', 3)
-    for u in (.06, .1): q = a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)]; e = (b - a) / np.linalg.norm(b - a); S.lathe(q, [(.03, 0), (.06, .05), (.04, .1), (.06, .15), (.03, .2)], 'metal', 8, e)
+wire = S.wire
 wire(top, (79.0, 0, 2.7)); S.rod((79.0, 0, 2.2), (79.0, 0, 2.75), .05, 'metal')
 for s in (1, -1): wire(aft + [0, s * .25, 0], (10.5, s * .25, 1.35))
 S.part('ensign', (37.6, 0, 4.4)); S.rod((37.6, 0, 3.6), (37.2, 0, 6.2), .03, 'metal', seg=6); S.part('body')

@@ -19,6 +19,31 @@ float hash12(vec2 p) {
 	return fract((q.x + q.y) * q.z);
 }
 
+// Stars as true points: always about a pixel across, whatever the magnification.
+vec3 star_points(vec3 d, float pixel, float time) {
+	vec3 a = abs(d);
+	float face = a.x > a.y && a.x > a.z ? (d.x > 0.0 ? 0.0 : 1.0) : (a.y > a.z ? (d.y > 0.0 ? 2.0 : 3.0) : (d.z > 0.0 ? 4.0 : 5.0));
+	vec2 q = face < 2.0 ? d.yz / a.x : (face < 4.0 ? d.xz / a.y : d.xy / a.z);
+	float scale = 1.0 + dot(q, q);
+	vec3 sum = vec3(0.0);
+	for (int layer = 0; layer < 2; layer++) {
+		float n = layer == 0 ? 16.0 : 64.0;
+		vec2 g = q * n;
+		vec2 cell = floor(g);
+		vec2 key = cell + face * 71.0 + float(layer) * 313.0;
+		float pick = hash12(key + 5.1);
+		if (pick > 0.55) continue;
+		vec2 at = cell + 0.15 + 0.7 * vec2(hash12(key), hash12(key.yx + 17.7));
+		float dist = length(g - at) / n / sqrt(scale);
+		float bright = layer == 0 ? 1.2 + 9.0 * pow(hash12(key + 31.3), 5.0) : 0.25 + 0.9 * pow(hash12(key + 31.3), 3.0);
+		float hue = hash12(key + 57.0);
+		vec3 tint = mix(vec3(1.0, 0.82, 0.65), vec3(0.75, 0.86, 1.0), smoothstep(0.15, 0.6, hue));
+		float twinkle = 0.75 + 0.25 * sin(time * (6.0 + hue * 7.0) + hue * 80.0);
+		sum += tint * bright * twinkle * exp(-dist * dist / (pixel * pixel));
+	}
+	return sum;
+}
+
 void sky() {
 	vec3 dir = normalize(EYEDIR);
 	if (AT_CUBEMAP_PASS) {
@@ -49,9 +74,9 @@ void sky() {
 				vec2 uv = vec2(atan(s.z, s.x) / (2.0 * PI), acos(clamp(s.y, -1.0, 1.0)) / PI);
 				vec2 g1 = dFdx(uv); vec2 g2 = dFdy(uv);
 				g1.x -= round(g1.x); g2.x -= round(g2.x);
-				vec3 st = textureGrad(stars, uv, g1, g2).rgb;
-				float twinkle = 0.8 + 0.2 * sin(star.z * 9.0 + hash12(floor(uv * vec2(4096.0, 2048.0))) * 80.0);
-				base += st * star.x * twinkle * smoothstep(0.0, 0.35, up.y);
+				float pixel = max(length(fwidth(dir)) * 0.38, 0.00025);
+				vec3 st = textureGrad(stars, uv, g1 * 200.0, g2 * 200.0).rgb + star_points(s, pixel, star.z);
+				base += st * star.x * smoothstep(0.0, 0.35, up.y);
 			}
 			vec4 c = HALF_RES_COLOR;
 			// Sun and moon discs.
