@@ -38,6 +38,10 @@ func build() -> void:
 	col.add_child(top)
 	for reason: String in o.get("reasons", []):
 		col.add_child(Kit.label(reason, "Typed", true))
+	# What the crew did, without the simulation's points: the report does not mark anyone
+	for deed: Dictionary in o.get("achievements", []):
+		if deed.text not in o.get("reasons", []):
+			col.add_child(Kit.label(deed.text + ("" if deed.text.ends_with(".") else "."), "Typed", true))
 	col.add_child(Kit.spacer(false, Vector2(0, 6)))
 	var stats: Dictionary = o.get("stats", {})
 	for line: Array in [

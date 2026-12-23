@@ -215,7 +215,7 @@ static func facts(what: String) -> Array:
 		out = [["Kind", {"escort": "Escort, hunts submarines", "merchant": "Supply ship", "warship": "Warship", "submarine": "Submarine"}.get(s.get("type", ""), str(s.get("type", "")).capitalize())], ["Nationality", s.nationality],
 			["Length", Units.length(s.length_m)], ["Displacement", format(s.displacement_t, "tonnes")], ["Top speed", Units.speed(s.max_speed_kn)], ["Draught", Units.depth(s.draught_m)],
 			["Mast height", Units.length(s.mast_height_m)], ["Tonnage", "%s GRT" % Units.thousands(roundi(s.get("grt", 0))) if s.get("grt", 0) > 0 else ""],
-			["Guns", _gun_words(s)], ["Depth charges", "About %d, %d at a time" % [s.weapons.charges.count, s.weapons.charges.pattern] if s.get("weapons", {}).has("charges") else ""],
+			["Main guns", _main_guns(s)], ["Lighter guns" if _main_guns(s) != "" else "Guns", _gun_words(s)], ["Torpedo tubes", _tube_words(s)], ["Depth charges", "About %d, %d at a time" % [s.weapons.charges.count, s.weapons.charges.pattern] if s.get("weapons", {}).has("charges") else ""],
 			["In service from", _year(s.in_service_from)], ["Ships", ", ".join(s.ships) if s.ships.size() > 1 else ""]]
 	elif what.begins_with("weapon:"):
 		var w := Library.data("weapons", id)
@@ -225,6 +225,19 @@ static func facts(what: String) -> Array:
 			["Rounds a minute", str(roundi(w.rate_per_min)) if w.has("rate_per_min") else ""], ["Charge", "%d kg" % w.charge_kg if w.has("charge_kg") else ""],
 			["Depth settings", ", ".join(Array(w.settings_m).map(func(m: float) -> String: return Units.depth(m))) if w.has("settings_m") else ""]]
 	return out.filter(func(f: Array) -> bool: return f[1] != "")
+
+
+## The big guns of a large warship. She keeps them for other ships, so the simulation never fires them at us.
+static func _main_guns(ship: Dictionary) -> String:
+	var guns: Dictionary = ship.get("weapons", {}).get("main_battery", {})
+	return "%d × %s" % [guns.count, guns.name] if not guns.is_empty() else ""
+
+
+static func _tube_words(ship: Dictionary) -> String:
+	var tubes: Dictionary = ship.get("weapons", {}).get("torpedoes", {})
+	if not tubes.has("bow_tubes"):
+		return ""
+	return "%d in the bow, %d in the stern" % [tubes.bow_tubes, tubes.get("stern_tubes", 0)]
 
 
 static func _gun_words(s: Dictionary) -> String:

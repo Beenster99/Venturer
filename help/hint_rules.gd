@@ -18,7 +18,9 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 	if s.get("objective", {}).get("outcome") != null:
 		return out
 
-	if threat.get("charges_in_water", false):
+	if s.get("evidence", {}).get("facts", []).any(func(f: Dictionary) -> bool: return f.id == "torpedo"):
+		out.append(_hint("torpedo", "A torpedo is running near us. It runs shallow and in a straight line, and end-on we are a narrow target."))
+	elif threat.get("charges_in_water", false):
 		out.append(_hint("charges", "Charges are sinking towards us. The deeper we are, the longer they take."))
 	elif threat.get("level", "none") in ["hunted", "under_attack"]:
 		out.append(_hint("noise", "They are searching for us. The noise gauge shows how easily we can be heard."))

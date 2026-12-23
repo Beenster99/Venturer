@@ -71,7 +71,7 @@ func _ready() -> void:
 		await _shot("loading")
 	if _want("report"):
 		UI._close_all()
-		UI.push(ReportScreen.new({"result": "victory", "title": "Target sunk and clear away", "reasons": ["The target was sunk.", "We got away."], "stats": {"fired": 4, "sunk": ["target"], "detected": 1}, "time_s": 5400}))
+		UI.push(ReportScreen.new({"result": "victory", "title": "Target sunk and clear away", "reasons": ["The target was sunk.", "We got away."], "achievements": [{"text": "Brought a damaged boat home", "points": 12}], "stats": {"fired": 4, "sunk": ["target"], "detected": 1}, "time_s": 5400}))
 		await _shot("report")
 	if _want("patrol-hud"):
 		await _patrol()
