@@ -1,18 +1,20 @@
 # Venturer: interfaces for every build thread
 
-Published by the lead. This file and `main.bundle` always match. If something here blocks you, message the lead thread with the change you want.
+The lead merges everything into `main` at https://github.com/Beenster99/Venturer, which is the source control for the whole game. If something here blocks you, message the lead thread with the change you want.
 
 ## Start
 
 ```
-git clone -b main /mnt/project-files/venturer/main.bundle ~/venturer && cd ~/venturer
+git clone https://github.com/Beenster99/Venturer ~/venturer && cd ~/venturer
 git config user.name "<area>"; git config user.email noreply@anthropic.com
-git update-ref refs/remotes/lead/main main
 tools/check.sh                     # import, tests, short headless patrol
 tools/get_main.sh                  # later: rebase on the newest main
-tools/deliver.sh <area>            # commit first; then message the lead thread
+tools/deliver.sh <area>            # commit first; pushes branch area/<area>; then message the lead thread
 ```
 
+- A session started before the repository was added must first attach it: `add_repo` with owner `Beenster99`, repo `Venturer`, access `push`.
+- **The repository is public.** Commit only our own work and assets whose licence allows redistribution. Reference photographs, plans and copied documents stay in the project's shared folder. Never commit names, addresses, keys or room codes.
+- Only the lead pushes to `main`. No single file over 95 MB.
 - **Engine: Godot 4.7.2 stable**, already installed as `godot` with export templates. Do not use 4.8. Typed GDScript, tabs, Jolt, Forward+.
 - See your work: `apt-get update && apt-get install -y mesa-vulkan-drivers`, then `tools/shot.sh out.png 3 --quick`. This is real Forward+ on the CPU, so it is slow. `--smoke` and `--quick` are game arguments after `--`.
 - Blender: `pip install bpy` works here. Commit scripts beside the `.glb` they make.
