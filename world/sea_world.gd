@@ -31,7 +31,9 @@ var _boat: BoatView
 var _boat_tried := ""
 var _lightning_wait := 8.0
 var _rain: GPUParticles3D
-var _bed: Node3D
+var bed := SeaBed.new()
+var deep := DeepWater.new()
+var _bed_for := ""
 
 
 func _ready() -> void:
@@ -44,6 +46,10 @@ func _ready() -> void:
 	ocean.setup(quality, 1)
 	fx.amount = {"low": 0.4, "medium": 0.7, "high": 1.0, "ultra": 1.4}.get(quality, 1.0)
 	add_child(fx)
+	bed.amount = {"low": 0.35, "medium": 0.7, "high": 1.0, "ultra": 1.5}.get(_setting("graphics/detail", "high"), 1.0)
+	add_child(bed)
+	add_child(deep)
+	deep.setup(quality)
 	add_child(camera)
 	camera.near = 0.1
 	camera.far = 60000.0
@@ -80,11 +86,19 @@ func apply_scene(scene: Dictionary) -> void:
 	_since = 0.0
 	var boat: Dictionary = scene.get("boat", {})
 	_boat_from = _boat_now() if _have_scene else boat
+	# A new patrol or a loaded game moves her at a stroke.
+	if Vector2(float(boat.get("x_m", 0.0)) - _origin_x, float(boat.get("y_m", 0.0)) + _origin_z).length() > 400.0:
+		_boat_from = boat
 	_boat_to = boat
 	_blend = 0.0 if _have_scene else 1.0
 	if not _have_scene:
 		_take_boat(1.0)
 	_apply_weather(scene)
+	if scene.has("scenario_id") and scene.has("seed"):
+		var key := "%s/%s" % [scene.scenario_id, scene.seed]
+		if key != _bed_for:
+			_bed_for = key
+			set_terrain(SimTerrain.create(scene.scenario_id, scene.seed))
 	_sync_boat(String(boat.get("class_id", "t_class")))
 	_sync_ships(scene.get("ships", []))
 	_sync_torpedoes(scene.get("torpedoes", []))
@@ -92,6 +106,11 @@ func apply_scene(scene: Dictionary) -> void:
 	if not _have_scene:
 		sky.refresh()
 	_have_scene = true
+
+
+## The sea floor comes from the sim's own terrain.
+func set_terrain(terrain: SimTerrain) -> void:
+	bed.use(terrain)
 
 
 func play_event(event: Dictionary) -> void:
@@ -214,7 +233,7 @@ func _apply_sea(e: Dictionary) -> void:
 	var l := ocean.sim.patch_len
 	rs.global_shader_parameter_set("sea_patch", Vector4(l.x, l.y, l.z, h))
 	rs.global_shader_parameter_set("sea_state", Vector4(smoothstep(5.0, 23.0, wind_kn) + smoothstep(26.0, 45.0, wind_kn) * 0.7, clampf(wind_kn / 45.0, 0.0, 1.0), 0.0007 + wind_kn * 0.00042, 0.0))
-	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.045))
+	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.0175))
 	_wind_dir = dir
 	sky.state.wind_kn = wind_kn
 	sky.state.wind_deg = wind_deg
@@ -326,7 +345,10 @@ func _process(delta: float) -> void:
 	var l := ocean.sim.patch_len
 	RenderingServer.global_shader_parameter_set("sea_origin_b", Vector4(fposmod(_origin_x, l.z * 34.0), fposmod(_origin_z, l.z * 34.0), _wind_dir.x, _wind_dir.y))
 	_lightning(delta)
+	sky.eye_depth = maxf(-camera.position.y, 0.0)
 	sky.step(delta)
+	bed.step(_origin_x, _origin_z, camera.position, _heading, _boat.model.length_m * 0.5 if _boat else 1.0, -_depth)
+	deep.step(Vector2(_origin_x, _origin_z), camera.position.y)
 	ocean.step(delta, _origin_x, _origin_z, camera)
 	var hulls: Array = []
 	if _boat:
@@ -377,6 +399,8 @@ func _move_camera() -> void:
 		var d: float = _outside.distance
 		var centre := Vector3(0, 2.0 - _depth, 0)
 		var pos := centre + Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)) * d
+		# Keep clear of the ground, and never hang half in and half out of the water.
+		pos.y = maxf(pos.y, bed.height_at(Vector2(pos.x, pos.z)) + 3.0)
 		camera.position = pos
 		camera.look_at(centre)
 		camera.fov = 55.0

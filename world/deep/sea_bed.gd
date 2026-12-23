@@ -1,0 +1,368 @@
+class_name SeaBed
+extends Node3D
+## The sea floor round the boat, built from the sim's own terrain so what grounds the boat is what you see.
+## Tiles and the things on them are made on worker threads, nearest first, and dropped when left behind.
+
+const TILE := 128.0
+const CELLS := 40
+const REACH := 2            ## tiles each way
+const SIGHT := 230.0        ## further off than this from the eye, the floor is lost in the gloom
+
+var terrain: SimTerrain
+var amount := 1.0           ## how much weed and stone, from the detail setting
+
+var _tiles: Dictionary = {}       # Vector2i -> Node3D
+var _coming: Dictionary = {}      # Vector2i -> task id
+var _done: Array = []
+var _lock := Mutex.new()
+var _ground := ShaderMaterial.new()
+var _stone := ShaderMaterial.new()
+var _weed := ShaderMaterial.new()
+var _rough := FastNoiseLite.new()
+var _rocks: Array[ArrayMesh] = []
+var _tuft: ArrayMesh
+var _features: Dictionary = {}
+var _feature_cell := Vector2i(1 << 20, 0)
+var _origin := Vector2.ZERO
+
+const GONE := {"dissolve": 2.0}      ## people, lamps and canvas do not last
+const WRECKS := {"ankara": 0.42, "orsa": 0.35}
+
+
+func _init() -> void:
+	for m: ShaderMaterial in [_ground, _stone]:
+		m.shader = load("res://world/deep/bed.gdshader")
+		m.set_shader_parameter("noise_tex", load("res://world/sky/cloud_shape.res"))
+	_stone.set_shader_parameter("stone", true)
+	_weed.shader = load("res://world/deep/weed.gdshader")
+	_rough.seed = 41
+	_rough.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_rough.frequency = 1.0 / 30.0
+	_rough.fractal_octaves = 4
+	_rough.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	for i in 6:
+		_rocks.append(_rock(i))
+	_tuft = _grass()
+
+
+func use(t: SimTerrain) -> void:
+	terrain = t
+	for n: Node3D in _tiles.values():
+		n.queue_free()
+	for n: Node3D in _features.values():
+		n.queue_free()
+	_tiles.clear()
+	_features.clear()
+	_feature_cell = Vector2i(1 << 20, 0)
+	_rough.seed = 41
+
+
+## Height of the drawn floor under a place given relative to the boat.
+func height_at(rel: Vector2) -> float:
+	if terrain == null:
+		return -4000.0
+	return _height(_origin.x + rel.x, _origin.y + rel.y)
+
+
+## x east, z south, in true metres.
+func step(origin_x: float, origin_z: float, eye: Vector3, heading: float, half_length: float, keel_y: float) -> void:
+	_origin = Vector2(origin_x, origin_z)
+	_gather()
+	var near := terrain != null and eye.y < 0.0 and eye.y - height_at(Vector2(eye.x, eye.z)) < SIGHT
+	visible = near
+	if not near:
+		return
+	position = Vector3(-origin_x, 0, -origin_z)
+	for m: ShaderMaterial in [_ground, _stone]:
+		m.set_shader_parameter("origin", _origin)
+		m.set_shader_parameter("hull", Vector4(sin(heading), -cos(heading), half_length, keel_y))
+	var c := Vector2i(floori((origin_x + eye.x) / TILE), floori((origin_z + eye.z) / TILE))
+	for key: Vector2i in _tiles.keys():
+		if maxi(absi(key.x - c.x), absi(key.y - c.y)) > REACH + 1:
+			(_tiles[key] as Node3D).queue_free()
+			_tiles.erase(key)
+	var wanted: Array[Vector2i] = []
+	for dx in range(-REACH, REACH + 1):
+		for dz in range(-REACH, REACH + 1):
+			var k := c + Vector2i(dx, dz)
+			if not _tiles.has(k) and not _coming.has(k):
+				wanted.append(k)
+	wanted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())
+	while _coming.size() < 3 and not wanted.is_empty():
+		var k: Vector2i = wanted.pop_front()
+		_coming[k] = WorkerThreadPool.add_task(_make.bind(k, terrain), false, "sea floor")
+	_place_features(Vector2(origin_x + eye.x, origin_z + eye.z))
+
+
+## Waits until everything in reach is there. For pictures and tests.
+func finish(eye: Vector3) -> void:
+	for i in 3000:
+		step(_origin.x, _origin.y, eye, 0.0, 1.0, 0.0)
+		if _coming.is_empty():
+			return
+		OS.delay_msec(4)
+
+
+func _exit_tree() -> void:
+	for id: int in _coming.values():
+		WorkerThreadPool.wait_for_task_completion(id)
+	_coming.clear()
+
+
+func _height(x: float, z: float) -> float:
+	return -terrain.depth_m(x, -z)
+
+
+# --- Tiles, made on worker threads ---------------------------------------------
+
+func _make(key: Vector2i, land: SimTerrain) -> void:
+	var step_m := TILE / CELLS
+	var n := CELLS + 3              # one row spare all round, for smooth normals
+	var hs := PackedFloat32Array()
+	var ks := PackedColorArray()
+	hs.resize(n * n)
+	ks.resize(n * n)
+	for j in n:
+		for i in n:
+			var x := key.x * TILE + (i - 1) * step_m
+			var z := key.y * TILE + (j - 1) * step_m
+			var kind := land.kind(x, -z)
+			var c := Color(0, 0, 0)
+			if kind == "rock":
+				c.r = 1.0
+			elif kind == "weed":
+				c.g = 1.0
+			elif kind == "mud":
+				c.b = 1.0
+			ks[j * n + i] = c
+			hs[j * n + i] = -land.depth_m(x, -z)
+	# Crags rise where the ground is rock. The kinds are blurred first, so they rise gently.
+	for j in range(1, n - 1):
+		for i in range(1, n - 1):
+			var r := (ks[j * n + i].r * 2.0 + ks[j * n + i - 1].r + ks[j * n + i + 1].r + ks[(j - 1) * n + i].r + ks[(j + 1) * n + i].r) / 6.0
+			if r > 0.0:
+				hs[j * n + i] += r * maxf(_rough.get_noise_2d(key.x * TILE + i * step_m, key.y * TILE + j * step_m), 0.0) * 9.0
+	var v := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var cc := PackedColorArray()
+	var idx := PackedInt32Array()
+	var m := CELLS + 1
+	for j in m:
+		for i in m:
+			var at := (j + 1) * n + i + 1
+			v.append(Vector3(i * step_m, hs[at], j * step_m))
+			nn.append(Vector3(hs[at - 1] - hs[at + 1], 2.0 * step_m, hs[at - n] - hs[at + n]).normalized())
+			cc.append(ks[at] * 0.4 + ks[at - 1] * 0.15 + ks[at + 1] * 0.15 + ks[at - n] * 0.15 + ks[at + n] * 0.15)
+			if i < CELLS and j < CELLS:
+				var a := j * m + i
+				idx.append_array([a, a + 1, a + m, a + 1, a + m + 1, a + m])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = nn
+	arrays[Mesh.ARRAY_COLOR] = cc
+	arrays[Mesh.ARRAY_INDEX] = idx
+	# Loose stones and sea grass.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var stones: Array[Transform3D] = []
+	var grass: Array[Transform3D] = []
+	for t in int(2600 * amount):
+		var fx := rng.randf() * CELLS
+		var fz := rng.randf() * CELLS
+		var i := int(fx)
+		var j := int(fz)
+		var at := (j + 1) * n + i + 1
+		var h := lerpf(lerpf(hs[at], hs[at + 1], fx - i), lerpf(hs[at + n], hs[at + n + 1], fx - i), fz - j)
+		var k := ks[at]
+		var luck := rng.randf()
+		var p := Vector3(fx * step_m, h, fz * step_m)
+		if k.g > 0.5:
+			grass.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.9)), p))
+		elif luck < (0.11 if k.r > 0.5 else 0.004):
+			var s := 0.25 + pow(rng.randf(), 4.0) * (3.6 if k.r > 0.5 else 0.9)
+			stones.append(Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(s, s * rng.randf_range(0.5, 0.9), s)), p - Vector3(0, s * 0.25, 0)))
+	_lock.lock()
+	_done.append({"key": key, "arrays": arrays, "stones": stones, "grass": grass, "shape": rng.randi() % 6, "land": land})
+	_lock.unlock()
+
+
+func _gather() -> void:
+	_lock.lock()
+	var ready := _done.duplicate()
+	_done.clear()
+	_lock.unlock()
+	for d: Dictionary in ready:
+		var key: Vector2i = d.key
+		if _coming.has(key):
+			WorkerThreadPool.wait_for_task_completion(_coming[key])
+			_coming.erase(key)
+		if d.land != terrain or _tiles.has(key):
+			continue
+		var root := Node3D.new()
+		root.position = Vector3(key.x * TILE, 0, key.y * TILE)
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d.arrays)
+		var floor_mesh := MeshInstance3D.new()
+		floor_mesh.mesh = mesh
+		floor_mesh.material_override = _ground
+		floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(floor_mesh)
+		if not d.stones.is_empty():
+			root.add_child(_many(_rocks[d.shape], d.stones, _stone, SIGHT))
+		if not d.grass.is_empty():
+			root.add_child(_many(_tuft, d.grass, _weed, 150.0))
+		add_child(root)
+		_tiles[key] = root
+
+
+func _many(mesh: Mesh, places: Array[Transform3D], mat: Material, reach: float) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = places.size()
+	for i in places.size():
+		mm.set_instance_transform(i, places[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = reach
+	return node
+
+
+# --- Wrecks, ridges and boulder fields ------------------------------------------
+
+func _place_features(eye: Vector2) -> void:
+	var cell := Vector2i((eye / 200.0).floor())
+	if cell == _feature_cell:
+		return
+	_feature_cell = cell
+	var here := {}
+	for f: Dictionary in terrain.features(Rect2(eye.x - 700.0, -eye.y - 700.0, 1400.0, 1400.0)):
+		here[f.id] = true
+		if _features.has(f.id):
+			continue
+		var node := _feature(f)
+		add_child(node)
+		_features[f.id] = node
+	for id: String in _features.keys():
+		if not here.has(id):
+			(_features[id] as Node3D).queue_free()
+			_features.erase(id)
+
+
+func _feature(f: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	var x: float = f.x_m
+	var z: float = -f.y_m
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(f.id)
+	root.position = Vector3(x, _height(x, z), z)
+	root.rotation.y = -deg_to_rad(f.heading_deg)
+	match f.kind:
+		"wreck":
+			var id := "orsa" if f.size_m < 62.0 else "ankara"
+			var ship: ShipModel = (load("res://assets/ships/%s.tscn" % id) as PackedScene).instantiate()
+			ship.paint = {"all": {"paint": Color(0.17, 0.11, 0.075), "camo_on": 0.0, "wear": 1.0, "growth": 1.0, "boot_top": -100.0, "rough": 0.95, "metal": 0.0, "planks": 0.0}, "paint": {"paint": Color(0.17, 0.11, 0.075)}, "uniform": GONE, "skin": GONE, "cap": GONE, "lamp": GONE, "glass": GONE, "canvas": GONE}
+			var s: float = f.size_m / ship.length_m
+			ship.scale = Vector3.ONE * s
+			# Lying over on one side, bow or stern dug in, partly swallowed by the bottom.
+			var list := deg_to_rad(rng.randf_range(24.0, 58.0)) * (1.0 if rng.randf() < 0.5 else -1.0)
+			ship.rotation = Vector3(deg_to_rad(rng.randf_range(-4.0, 4.0)), 0, list)
+			ship.position.y = (ship.beam_m * 0.5 * absf(sin(list)) + ship.draught_m * cos(list)) * s * (1.0 - WRECKS[id])
+			root.add_child(ship)
+			root.add_child(_strew(rng, f.size_m * 0.6, 26, 0.3, 1.5, x, z, root.rotation.y))
+		"ridge":
+			var n := int(f.size_m / 5.0)
+			var places: Array[Transform3D] = []
+			for i in n:
+				var t := (i + rng.randf()) / n * 2.0 - 1.0
+				var bulk := (1.0 - t * t) * rng.randf_range(4.0, 9.0) + 2.0
+				var p := Vector3(rng.randfn(0.0, 4.0) + sin(t * 5.0) * 6.0, 0, t * f.size_m * 0.5)
+				places.append(_seat(p, Vector3(bulk * 0.8, bulk * 0.42, bulk * 1.3), rng, x, z, root))
+			root.add_child(_many(_rocks[rng.randi() % 6], places, _stone, SIGHT * 1.4))
+			root.add_child(_strew(rng, f.size_m * 0.45, 60, 0.4, 2.2, x, z, root.rotation.y))
+		_:
+			root.add_child(_strew(rng, f.size_m, int(12 + f.size_m), 0.6, 4.2, x, z, root.rotation.y))
+	return root
+
+
+func _strew(rng: RandomNumberGenerator, spread: float, count: int, least: float, most: float, x: float, z: float, turn: float) -> Node3D:
+	var holder := Node3D.new()
+	holder.rotation.y = -turn          # undo the feature's own turn, so heights are looked up simply
+	var sets: Array = [[] as Array[Transform3D], [] as Array[Transform3D]]
+	for i in count:
+		var a := rng.randf() * TAU
+		var p := Vector3(cos(a), 0, sin(a)) * spread * sqrt(rng.randf())
+		var s := least + pow(rng.randf(), 2.5) * (most - least)
+		(sets[i % 2] as Array[Transform3D]).append(_seat(p, Vector3(s, s * rng.randf_range(0.5, 0.85), s), rng, x, z, null))
+	for i in 2:
+		if not (sets[i] as Array).is_empty():
+			holder.add_child(_many(_rocks[(rng.randi() + i) % 6], sets[i], _stone, SIGHT))
+	return holder
+
+
+func _seat(p: Vector3, size: Vector3, rng: RandomNumberGenerator, x: float, z: float, root: Node3D) -> Transform3D:
+	var q := p.rotated(Vector3.UP, root.rotation.y) if root else p
+	p.y = _height(x + q.x, z + q.z) - _height(x, z) - size.y * 0.3
+	return Transform3D(Basis.from_euler(Vector3(rng.randf_range(-0.2, 0.2), rng.randf() * TAU if root == null else rng.randf_range(-0.4, 0.4), rng.randf_range(-0.2, 0.2))) * Basis.from_scale(size), p)
+
+
+# --- Shapes ----------------------------------------------------------------------
+
+func _rock(which: int) -> ArrayMesh:
+	var ball := SphereMesh.new()
+	ball.radius = 1.0
+	ball.height = 2.0
+	ball.radial_segments = 22
+	ball.rings = 12
+	var a := ball.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var cell := FastNoiseLite.new()
+	cell.seed = 100 + which
+	cell.noise_type = FastNoiseLite.TYPE_CELLULAR
+	cell.cellular_return_type = FastNoiseLite.RETURN_DISTANCE
+	cell.frequency = 0.75
+	var soft := FastNoiseLite.new()
+	soft.seed = which
+	soft.frequency = 0.9
+	soft.fractal_octaves = 3
+	for i in v.size():
+		var p := v[i]
+		v[i] = p * (0.86 + 0.34 * cell.get_noise_3dv(p) + 0.30 * soft.get_noise_3dv(p))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in a[Mesh.ARRAY_INDEX]:
+		st.set_smooth_group(0)
+		st.add_vertex(v[i])
+	st.index()
+	st.generate_normals()
+	return st.commit()
+
+
+func _grass() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for b in 11:
+		var a := rng.randf() * TAU
+		var foot := Vector3(cos(a), 0, sin(a)) * rng.randf() * 0.42
+		var side := Vector3(-sin(a * 3.1), 0, cos(a * 3.1)) * 0.022
+		var tall := rng.randf_range(0.45, 1.0)
+		var lean := Vector3(rng.randfn(0, 0.16), 0, rng.randfn(0, 0.16))
+		st.set_color(Color(rng.randf(), 0, 0))
+		var last := foot
+		for k in 3:
+			var f0 := k / 3.0
+			var f1 := (k + 1) / 3.0
+			var next := foot + Vector3(0, tall * f1, 0) + lean * f1 * f1
+			var w0 := side * (1.0 - f0 * 0.5)
+			var w1 := side * (1.0 - f1 * 0.7)
+			for q: Array in [[last - w0, f0], [last + w0, f0], [next + w1, f1], [last - w0, f0], [next + w1, f1], [next - w1, f1]]:
+				st.set_uv(Vector2(0, q[1]))
+				st.set_normal(Vector3.UP)
+				st.add_vertex(q[0])
+			last = next
+	return st.commit()

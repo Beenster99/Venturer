@@ -56,3 +56,47 @@ vec3 sky_ambient(vec3 n) {
 	vec3 low = (sea_deep.rgb * 2.0 + 0.07) * (sea_amb.rgb + sea_sun_col.rgb * max(sea_sun_dir.y, 0.0) * 0.5);
 	return mix(low, up, clamp(0.5 + 0.5 * n.y, 0.0, 1.0));
 }
+
+
+// --- Under water --------------------------------------------------------------
+
+const vec3 WATER_K = vec3(0.110, 0.034, 0.027);   // daylight lost per metre of depth
+const vec3 WATER_TINT = vec3(0.0070, 0.0240, 0.0340); // what the water sends back of the light in it
+const vec3 WATER_SIDE = vec3(0.050, 0.005, 0.0);  // colour lost on the way to the eye
+
+vec3 daylight_at(float y) {
+	return (sea_sun_col.rgb * max(sea_sun_dir.y, 0.0) + sea_amb.rgb) * exp(min(y, 0.0) * WATER_K);
+}
+
+// The way sunbeams run once they have bent into the water, pointing back up at the sun.
+vec3 sun_in_water() {
+	vec3 s = sea_sun_dir.xyz;
+	vec2 h = s.xz * 0.75;
+	return vec3(h.x, sqrt(max(1.0 - dot(h, h), 0.05)), h.y);
+}
+
+// The glow of open water in a direction, for an eye at height y.
+vec3 water_glow(vec3 dir, float y) {
+	vec3 l = daylight_at(y) * WATER_TINT;
+	float up = smoothstep(-1.0, 1.0, dir.y);
+	float sun = pow(max(dot(dir, sun_in_water()), 0.0), 9.0);
+	return l * (0.12 + 0.85 * up * up + 1.3 * pow(max(dir.y, 0.0), 3.0)) + l * sun * 2.2 * clamp(sea_sun_col.g / max(sea_amb.g, 0.0001) * 0.4, 0.0, 1.0);
+}
+
+vec3 through_water(vec3 col, vec3 from_eye, float eye_y) {
+	float d = length(from_eye);
+	vec3 dir = from_eye / max(d, 0.001);
+	vec3 glow = water_glow(dir, eye_y + dir.y * 15.0);
+	return mix(glow, col * exp(-d * WATER_SIDE), exp(-d * sea_deep.w));
+}
+
+// Bright threads thrown on things by the waves above.
+float caustics(vec3 wp) {
+	vec3 s = sun_in_water();
+	vec2 p = wp.xz - s.xz / s.y * wp.y;
+	float lod = clamp(1.0 - wp.y * 0.12, 1.0, 5.0);
+	vec2 a = textureLod(sea_slope, vec3((p + sea_origin_a.zw) / sea_patch.y, 1.0), lod).xy;
+	vec2 b = textureLod(sea_slope, vec3((p + sea_origin_b.xy) / sea_patch.z, 2.0), lod).xy;
+	float k = length(a * 1.2 + b);
+	return pow(clamp(1.0 - k * 5.0, 0.0, 1.0), 2.5) * 2.6 * exp(min(wp.y, 0.0) / 22.0);
+}

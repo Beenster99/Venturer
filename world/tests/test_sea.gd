@@ -67,3 +67,24 @@ func test_our_own_boat_is_drawn() -> String:
 				missing += part + " missing "
 	sea.queue_free()
 	return missing
+
+
+func test_sea_floor_matches_the_rules() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var bed := SeaBed.new()
+	tree.root.add_child(bed)
+	var land := SimTerrain.create("first_contact", 5)
+	bed.use(land)
+	# A shoal with a wreck on sand.
+	bed.step(-18862.0, 30537.0, Vector3(0, -20, 0), 0.0, 42.0, -20.0)
+	bed.finish(Vector3(0, -20, 0))
+	var bad := ""
+	if bed._tiles.size() != 25:
+		bad = "floor tiles: %d" % bed._tiles.size()
+	elif bed._features.is_empty():
+		bad = "no wreck, ridge or boulders"
+	elif absf(bed.height_at(Vector2.ZERO) + land.depth_m(-18862.0, -30537.0)) > 0.01:
+		bad = "floor drawn at the wrong depth"
+	bed.queue_free()
+	await tree.process_frame
+	return bad

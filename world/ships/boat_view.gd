@@ -12,7 +12,7 @@ var _vents: Array[GPUParticles3D] = []
 var _pitch := 0.0
 var _roll := 0.0
 var _heave := 0.0
-var _fold := 1.0          # 1 = fore planes folded up against the casing
+var _fold := -1.0          # 1 = fore planes folded up against the casing
 var _planes := Vector2.ZERO
 var _rudder := 0.0
 var _turns := 0.0
@@ -114,6 +114,8 @@ func _work_parts(delta: float, boat: Dictionary, speed: float, under: float, nea
 	var p := model.parts
 	_planes = _planes.move_toward(Vector2(boat.get("fore_planes_deg", 0.0), boat.get("after_planes_deg", 0.0)), delta * 12.0)
 	_rudder = move_toward(_rudder, boat.get("rudder_deg", 0.0), delta * 10.0)
+	if _fold < 0.0:
+		_fold = 1.0 if under < 0.8 else 0.0
 	_fold = move_toward(_fold, 1.0 if under < 0.8 else 0.0, delta / 9.0)
 	for s: String in ["p", "s"]:
 		var plane: Node3D = p.get("fore_plane_" + s)

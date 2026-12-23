@@ -29,6 +29,8 @@ func _ready() -> void:
 			b.y_m += cos(deg_to_rad(b.heading_deg)) * b.speed_kn * 0.5144 * 0.5
 			w.apply_scene(s.scene)
 			w._process(0.5)
+		w._process(0.01)
+		w.bed.finish(w.camera.position)
 		w.ocean.time = s.get("t", 100.0)
 		for i in int(s.get("frames", 12)):
 			await RenderingServer.frame_post_draw

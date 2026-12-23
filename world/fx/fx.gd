@@ -205,7 +205,7 @@ func bow_spray(beam: float) -> GPUParticles3D:
 
 ## Air and water driven out of the tank vents as she dives.
 func vent_spray() -> GPUParticles3D:
-	var e := emitter("water", {"count": 36, "life": 1.5, "speed": [7.0, 12.0], "spread": 9.0, "gravity": Vector3(0, -9.8, 0) + wind * 0.2, "drag": [0.2, 0.6], "size": [0.5, 3.4],
+	var e := emitter("water", {"count": 70, "life": 1.6, "speed": [7.0, 12.0], "spread": 9.0, "gravity": Vector3(0, -9.8, 0) + wind * 0.2, "drag": [0.2, 0.6], "size": [0.7, 5.0],
 		"color": Color(0.93, 0.96, 0.98, 0.5), "color_end": Color(0.93, 0.96, 0.98, 0.0), "radius": 0.25})
 	e.emitting = false
 	return e
