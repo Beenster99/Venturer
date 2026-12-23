@@ -109,7 +109,7 @@ func update(s: Dictionary) -> void:
 func _fill(contacts: Array, boat: String) -> void:
 	Kit.clear(_body)
 	_body.add_child(Kit.label("Contact log", "PaperHeading"))
-	_body.add_child(Kit.label(boat, "PaperNote", true))
+	_body.add_child(Kit.label(boat, "PaperBody", true))
 	if contacts.is_empty():
 		_body.add_child(Kit.label("Nothing heard or seen.", "PaperBody"))
 	for c: Array in contacts:
@@ -124,7 +124,7 @@ func _fill(contacts: Array, boat: String) -> void:
 			words.size_flags_horizontal = SIZE_EXPAND_FILL
 			_body.add_child(Kit.row(8, [name, words]))
 	_body.add_child(_rule())
-	var room := 13 if contacts.size() < 2 else (7 if contacts.size() == 2 else 2)
+	var room := 13 if contacts.size() < 2 else (6 if contacts.size() == 2 else 1)
 	for i in range(entries.size() - 1, maxi(entries.size() - 1 - room, -1), -1):
 		var at := Kit.label(entries[i][0], "Typed")
 		at.custom_minimum_size.x = 90
@@ -173,7 +173,8 @@ func _facts(c: Dictionary) -> Array:
 		out.append(["Speed", "Not known"])
 	var matches := PackedStringArray()
 	for m: Dictionary in c.get("matches", []).slice(0, 2):
-		matches.append(HandbookPages.ship_name(m.ship_id))
+		var name := HandbookPages.ship_name(m.ship_id).split(", ")
+		matches.append(name[0] if name.size() < 2 else "%s (%s)" % [name[0], name[1]])
 	if not matches.is_empty():
 		out.append(["Could be", " or ".join(matches)])
 	return out
@@ -187,11 +188,13 @@ func _between(middle: float, error: float) -> String:
 
 func _boat_words(s: Dictionary) -> String:
 	var boat: Dictionary = s.get("boat", {})
-	var systems: Dictionary = s.get("systems", {})
-	var tubes: Array = s.get("weapons", {}).get("tubes", [])
-	var loaded := tubes.filter(func(t: Dictionary) -> bool: return t.state in ["ready", "loaded"]).size()
-	return "Our boat: %s, battery %d%%, air %d%%, %d tubes loaded, %s to anyone listening." % ["surfaced" if boat.get("surfaced", false) else Units.depth(boat.get("depth_m", 0.0)),
-		roundi(systems.get("battery", 0.0) * 100), roundi(systems.get("air_quality", 1.0) * 100), loaded, s.get("noise", {}).get("label", "quiet")]
+	var words := PackedStringArray(["Surfaced." if boat.get("surfaced", false) else "At %s." % Units.depth(boat.get("depth_m", 0.0))])
+	for fact: Dictionary in s.get("evidence", {}).get("facts", []):
+		if fact.id in ["asdic", "charges"] and fact.value > s.clock.time_s:
+			continue  # Before the patrol began
+		if fact.id in ["battery", "air", "noise", "tubes", "light", "asdic", "charges"]:
+			words.append(fact.text)
+	return " ".join(words)
 
 
 func _input(event: InputEvent) -> void:

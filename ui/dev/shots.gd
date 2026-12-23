@@ -88,7 +88,7 @@ func _patrol() -> void:
 	if _only.is_empty() or "patrol-hud" in _only: await _shot("patrol-hud")
 	# The room is slow to draw without a graphics card, and nobody is looking at it yet
 	get_tree().root.disable_3d = true
-	Net.send_command("time_vote", {"multiplier": 15})
+	Net.send_command("time_vote", {"multiplier": 60})
 	for i in 60:
 		await get_tree().create_timer(0.5).timeout
 		if Net.snapshot.get("contacts", []).size() > 0:
@@ -121,8 +121,9 @@ func _patrol() -> void:
 		UI.pop()
 	if _want("patrol-report"):
 		# A real ending, reached the quick way
-		Net.get_world().stats.fired = 3
-		Net.get_world()._finish("draw", "Contact broken off", ["We got away without being found."])
+		Net.send_command("end_patrol", {})
+		await get_tree().create_timer(0.5).timeout
+		print("outcome ", Net.snapshot.objective.get("outcome"))
 		await get_tree().create_timer(3.5).timeout
 		await _shot("patrol-report")
 	Game.go_to_menu()
