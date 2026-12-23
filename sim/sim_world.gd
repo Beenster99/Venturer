@@ -20,6 +20,7 @@ var stats := {}
 var outcome := {}
 var arrivals: Array = []
 var stakes := {}
+var seabed := {}
 var tick_second := 0
 var last_ping_s := -999.0
 var last_blast_s := -999.0
@@ -47,7 +48,7 @@ static func scenario_ids() -> PackedStringArray:
 
 
 static func create(scenario: String, options: Dictionary = {}) -> SimWorld:
-	var data: Dictionary = options.get("scenario_data", SimData.scenario(scenario))
+	var data: Dictionary = options.scenario_data if options.has("scenario_data") else SimData.scenario(scenario)
 	if data.is_empty():
 		return null
 	var world := SimWorld.new()
@@ -66,7 +67,8 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	stakes = data.stakes.duplicate(true)
 	stakes.title = data.title
 	stakes.brief = data.brief
-	terrain = SimTerrain.new(data.get("seabed", {}), seed_value)
+	seabed = data.get("seabed", {}).duplicate(true)
+	terrain = SimTerrain.new(seabed, seed_value)
 	clock.start_unix = Time.get_unix_time_from_datetime_string(data.date + "T" + data.time + ":00")
 	var e: Dictionary = data.environment
 	environment = {"visibility_m": _pick(e.visibility_m), "sea_state": _pick(e.sea_state), "wind_deg": _pick(e.get("wind_deg", [0, 360])),
@@ -500,14 +502,14 @@ func scene_state() -> Dictionary:
 ## A plain Dictionary. Store it with FileAccess.store_var so whole numbers stay whole.
 func save_state() -> Dictionary:
 	var own := {}
-	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stance", "stats", "outcome", "arrivals", "stakes",
+	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stance", "stats", "outcome", "arrivals", "stakes", "seabed",
 			"tick_second", "last_ping_s", "last_blast_s", "quiet_since", "spotted_told", "next_event", "lighting"]:
 		var value: Variant = get(key)
 		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	var parts := {}
 	for part in _PARTS:
 		parts[part] = get(part).to_state()
-	return {"version": 1, "world": own, "parts": parts, "ships": ships.map(func(s: SimShip) -> Dictionary: return s.to_state()), "rng": rng.state, "rng_seed": rng.seed, "seabed": SimData.scenario(scenario_id).get("seabed", {})}
+	return {"version": 1, "world": own, "parts": parts, "ships": ships.map(func(s: SimShip) -> Dictionary: return s.to_state()), "rng": rng.state, "rng_seed": rng.seed}
 
 
 static func from_save(save: Dictionary) -> SimWorld:
@@ -521,5 +523,5 @@ static func from_save(save: Dictionary) -> SimWorld:
 		world.ships.append(s)
 	world.rng.seed = save.rng_seed
 	world.rng.state = save.rng
-	world.terrain = SimTerrain.new(save.seabed, world.seed_value)
+	world.terrain = SimTerrain.new(world.seabed, world.seed_value)
 	return world

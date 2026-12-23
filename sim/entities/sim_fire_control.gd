@@ -77,9 +77,19 @@ func _director_angle(torpedo_course: float) -> float:
 	return rad_to_deg(atan(speed * sin(phi) / (speed * cos(phi) - 45.5)))
 
 
+## Somebody has her in the periscope now, so her bearing is seen rather than reckoned.
+func watched(w: SimWorld) -> bool:
+	var c := w.sensors.contact(target)
+	return not c.is_empty() and w.clock.time_s() - c.last_sight_s < 3.0
+
+
 func target_now(w: SimWorld) -> Vector2:
 	var t := (w.clock.time_s() - input_at) * speed * SimUnits.KN_TO_MPS
-	return Vector2(fix_x - w.boat.x + sin(deg_to_rad(course)) * t, fix_y - w.boat.y + cos(deg_to_rad(course)) * t)
+	var p := Vector2(fix_x - w.boat.x + sin(deg_to_rad(course)) * t, fix_y - w.boat.y + cos(deg_to_rad(course)) * t)
+	if watched(w):
+		var seen := deg_to_rad(w.sensors.contact(target).bearing)
+		return Vector2(sin(seen), cos(seen)) * p.length()
+	return p
 
 
 func target_rel(w: SimWorld) -> float:
@@ -142,7 +152,10 @@ func hit_chance(w: SimWorld) -> float:
 	var time: float = run / (kind.speed_kn * SimUnits.KN_TO_MPS)
 	var speed_part: float = speed_err * SimUnits.KN_TO_MPS * absf(sin(track)) * time
 	var course_part: float = speed * SimUnits.KN_TO_MPS * absf(cos(track)) * deg_to_rad(course_err) * time
-	var aim_part := run * deg_to_rad(1.1 + drift * 0.01)
+	var aim_part := run * deg_to_rad(1.1)
+	if not watched(w):
+		speed_part += speed_err * SimUnits.KN_TO_MPS * absf(sin(track)) * drift
+		course_part += speed * SimUnits.KN_TO_MPS * absf(cos(track)) * deg_to_rad(course_err) * drift
 	var miss := sqrt(speed_part * speed_part + course_part * course_part + aim_part * aim_part)
 	var width := size * absf(sin(track)) + 12.0
 	return clampf(SimUnits.erf(width * 0.5 / (1.41421 * miss)) * (1.0 - kind.failure_chance), 0.0, 0.95)

@@ -48,7 +48,8 @@
       "weapon": "btg_100",
       "count": 86,
       "pattern": 10,
-      "throwers": 10
+      "throwers": 8,
+      "stern_racks": 2
     }
   },
   "hunt": {

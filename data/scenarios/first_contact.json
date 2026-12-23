@@ -67,8 +67,8 @@
         14
       ],
       "speed_kn": [
-        10,
-        11.5
+        11,
+        13
       ]
     },
     {
@@ -116,7 +116,7 @@
   ],
   "stakes": {
     "target": "target",
-    "target_points": 38,
+    "target_points": 45,
     "escort_points": 12,
     "delay_cost_per_h": 5,
     "torpedo_cost": 0.7,

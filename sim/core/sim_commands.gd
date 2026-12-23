@@ -104,9 +104,11 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 					return no("The main engines are out of action.")
 			b.propulsion = args.mode
 		"helm":
+			var course := SimUnits.wrap360(args.heading_deg)
+			if not b.auto_helm or absf(SimUnits.wrap180(course - b.heading_order)) > 0.5:
+				b.heading_reported = false
 			b.auto_helm = true
-			b.heading_order = SimUnits.wrap360(args.heading_deg)
-			b.heading_reported = false
+			b.heading_order = course
 		"rudder":
 			b.auto_helm = false
 			b.rudder_order = args.angle_deg
@@ -160,8 +162,9 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			else:
 				return _depth(w, b.spec().periscope_depth_m)
 		"silent_running":
+			var already: bool = b.silent
 			b.silent = args.on
-			if args.on:
+			if args.on and not already:
 				b.compressor = false
 				if b.telegraph in ["half", "full", "slow"]:
 					b.telegraph = "silent"
@@ -302,10 +305,11 @@ static func _depth(w: SimWorld, metres: float) -> Dictionary:
 		return no("Open the main vents to dive first.")
 	if metres > b.spec().collapse_depth_m:
 		return no("She would never survive that depth.")
+	if not b.auto_depth or absf(metres - b.depth_order) > 0.5:
+		b.depth_reported = false
 	b.auto_depth = true
 	w.assist.depth = true
 	b.depth_order = metres
-	b.depth_reported = false
 	if metres > b.spec().periscope_depth_m + 6.0:
 		w.sensors.scope_wanted = ""
 	return OK

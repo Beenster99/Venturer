@@ -1,0 +1,84 @@
+{
+ "id": "good_shot",
+ "title": "A lone tanker track with a distant escort",
+ "brief": "",
+ "date": "1942-09-14",
+ "time": "11:00",
+ "seabed": {
+  "depth_m": 220,
+  "relief_m": 40
+ },
+ "environment": {
+  "latitude": 35.4,
+  "visibility_m": [
+   12000,
+   16000
+  ],
+  "sea_state": [
+   2.8,
+   3.8
+  ],
+  "moon": 0.2,
+  "cloud": [
+   0.3,
+   0.6
+  ],
+  "weather": "fair",
+  "layer_depth_m": [
+   45,
+   55
+  ]
+ },
+ "boat_id": "t_class",
+ "boat": {
+  "heading_deg": 0,
+  "battery": 0.85,
+  "telegraph": "slow"
+ },
+ "ships": [
+  {
+   "id": "target",
+   "ship": "ankara",
+   "bearing_deg": [
+    -40,
+    40
+   ],
+   "range_m": [
+    7500,
+    9000
+   ],
+   "aim_off_deg": [
+    -9,
+    9
+   ],
+   "speed_kn": [
+    11,
+    13
+   ]
+  },
+  {
+   "id": "escort",
+   "ship": "orsa",
+   "near": "target",
+   "bearing_deg": [
+    100,
+    260
+   ],
+   "range_m": [
+    1500,
+    2500
+   ],
+   "ward": "target"
+  }
+ ],
+ "arrivals": [],
+ "stakes": {
+  "target": "target",
+  "target_points": 38,
+  "escort_points": 14,
+  "delay_cost_per_h": 5,
+  "torpedo_cost": 0.7,
+  "items": [],
+  "time_limit_s": 6600
+ }
+}

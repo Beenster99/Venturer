@@ -22,7 +22,7 @@ func _judge_threat(w: SimWorld) -> void:
 	for c in w.sensors.contacts:
 		if c.status == "tracked" and is_warship(w, c):
 			warship = true
-			if w.sensors.behaviour(w, c) == "attacking":
+			if w.sensors.behaviour(w, c) == "attacking" and w.sensors.range_to(w, c) < 1500.0:
 				close_hunter = true
 	if not w.ordnance.charges.is_empty() or t - w.last_blast_s < 45.0 or (w.boat.surfaced() and _being_shot_at(w)):
 		level = "under_attack"
@@ -30,7 +30,7 @@ func _judge_threat(w: SimWorld) -> void:
 		last_hunt_s = t
 	elif t - w.last_ping_s < 60.0 or close_hunter:
 		level = "hunted"
-		summary = "They are searching with asdic." if t - w.last_ping_s < 60.0 else "A warship is coming straight at us."
+		summary = "They are searching with asdic." if t - w.last_ping_s < 60.0 else "A warship is coming straight at us, fast."
 		last_hunt_s = t
 	elif t - last_hunt_s < 300.0:
 		level = "hunted"
@@ -42,7 +42,7 @@ func _judge_threat(w: SimWorld) -> void:
 		level = "none"
 		summary = "All quiet." if w.sensors.contacts.is_empty() else "No sign of danger."
 	if level in ["hunted", "under_attack"] and not before in ["hunted", "under_attack"]:
-		w.raise("spotted", "alarm", "They know we are here.", {})
+		w.raise("spotted", "alarm", "They know we are here." if level == "under_attack" or t - w.last_ping_s < 60.0 else "I think she is on to us, sir.", {})
 
 
 func _being_shot_at(w: SimWorld) -> bool:
@@ -100,7 +100,7 @@ func decision_view(w: SimWorld) -> Dictionary:
 	var view := {"active": active, "contact": null, "stance": w.stance if w.stance != "" else null, "options": {}}
 	if not active:
 		return view
-	view.contact = hunter.id if target.is_empty() or level in ["hunted", "under_attack"] else target.id
+	view.contact = hunter.id if target.is_empty() or (level in ["hunted", "under_attack"] and not hunter.is_empty()) else target.id
 	view.options = {"attack": _attack(w, target, hunter), "defend": _defend(w, hunter), "run": _run(w, hunter), "hide": _hide(w, hunter)}
 	for key in view.options:
 		var o: Dictionary = view.options[key]

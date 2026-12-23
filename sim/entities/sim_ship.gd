@@ -49,6 +49,9 @@ var heard_now := false
 var pinging := false
 var creeping := false
 var patience_factor := 1.0
+var rest_until := -1.0       ## has given up; a faint sound will not bring her back before then
+var hunt_since := -1.0       ## when this hunt began
+var wary_until := -1.0       ## shot at: keeps her distance until then
 
 var _spec := {}
 
@@ -139,6 +142,11 @@ func step_second(w: SimWorld) -> void:
 			sunk = true
 			w.ship_sunk(self)
 		return
+	if health < 0.25:
+		# Holed too badly to save: she settles over the next quarter of an hour or so.
+		health -= 0.25 / 900.0
+		if health <= 0.0:
+			hurt(w, 0.01, "flooding")
 	_look(w)
 	if is_escort():
 		_listen_for_boat(w)
@@ -187,22 +195,23 @@ func _listen_for_boat(w: SimWorld) -> void:
 	if w.clock.time_s() < w.ordnance.reverb_until:
 		own_db += 14.0
 	if not boat.surfaced() and w.below_layer(boat.depth):
-		own_db += 6.0
-	if speed < 15.0 and distance < 11000.0:
+		own_db += 8.0
+	# Straight overhead she hears mostly herself, and has no bearing to follow.
+	if speed < 15.0 and distance < 11000.0 and (distance > boat.depth * 1.1 or boat.surfaced()):
 		var excess: float = boat.noise_db - 15.0 * log(distance) / log(10.0) - own_db
-		if excess > -6.0 and w.rng.randf() < 0.16 * skill / (1.0 + exp(-excess / 1.6)):
-			_fix(w, distance * 0.2 + 45.0, 0.45)
+		if excess > -6.0 and w.rng.randf() < 0.09 * skill / (1.0 + exp(-excess / 1.6)):
+			_fix(w, (distance * 0.2 + 60.0) * (1.5 if w.below_layer(boat.depth) else 1.0), clampf(0.4 + excess * 0.035, 0.4, 0.92))  # a loud boat gives away her course too
 	if w.active_sonar_fitted(self) and hunting() and speed < sensors.active_max_kn:
 		pinging = w.tick_second % 4 == 0
 		if pinging and distance < sensors.active_range_m * 2.5 and not boat.surfaced():
 			w.raise("asdic_ping", "warning", "", {"bearing_deg": w.bearing_to(self), "strength": clampf(500.0 / distance, 0.05, 1.0)})
 		var dead_zone := boat.depth * 2.2
 		if pinging and distance < sensors.active_range_m and distance > dead_zone and boat.depth > 6.0:
-			var aspect := lerpf(0.45, 1.0, absf(sin(deg_to_rad(w.bearing_to(self) - boat.heading))))
-			var chance: float = 0.55 * skill * aspect * (1.0 - distance / sensors.active_range_m) * (0.4 if w.below_layer(boat.depth) else 1.0)
+			var aspect := lerpf(0.3, 1.0, absf(sin(deg_to_rad(w.bearing_to(self) - boat.heading))))
+			var chance: float = 0.34 * skill * aspect * (1.0 - distance / sensors.active_range_m) * (0.06 if w.below_layer(boat.depth) else 1.0)
 			if w.rng.randf() < chance:
 				_fix(w, 30.0 + distance * 0.04, 0.8)
-				depth_guess = clampf(boat.depth + w.rng.randfn(0.0, 22.0), 15.0, 110.0)
+				depth_guess = clampf(boat.depth * 0.8 + w.rng.randfn(0.0, 24.0), 15.0, 110.0)
 
 
 ## A sound bearing or echo, folded into what they already believe.
@@ -220,11 +229,11 @@ func _fix(w: SimWorld, error_m: float, course_sense: float) -> void:
 		var gain := sigma * sigma / (sigma * sigma + error_m * error_m)
 		datum_x += (mx - datum_x) * gain
 		datum_y += (my - datum_y) * gain
-		sigma = maxf(35.0, sigma * sqrt(1.0 - gain * 0.7))
+		sigma = maxf(error_m * 0.6, sigma * sqrt(1.0 - gain * 0.7))
 	var way := w.boat.speed * SimUnits.KN_TO_MPS * course_sense
 	datum_vx = sin(deg_to_rad(w.boat.heading)) * way + w.rng.randfn(0.0, 0.25)
 	datum_vy = cos(deg_to_rad(w.boat.heading)) * way + w.rng.randfn(0.0, 0.25)
-	if not hunting():
+	if not hunting() and state != "dodge" and w.clock.time_s() > rest_until:
 		_enter(w, "investigate")
 	w.enemy_has_us(self, "sound")
 
@@ -254,7 +263,11 @@ func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
 	heading_order = comb
 	speed_order = _spec.max_speed_kn
 	alarm(w, t.from_x, t.from_y, 350.0)
-	_enter(w, "dodge", 45.0)
+	_enter(w, "dodge", 60.0 if is_escort() else 45.0)
+	if is_escort():
+		# Turning away at full speed loses the submarine, and nobody hurries back into torpedoes.
+		sigma = maxf(sigma, 320.0)
+		wary_until = w.clock.time_s() + 480.0
 	w.alarm_everyone(t.from_x, t.from_y, 500.0, 8000.0)
 
 
@@ -297,8 +310,17 @@ func _command_escort(w: SimWorld) -> void:
 	var t := w.clock.time_s()
 	var hunt: Dictionary = _spec.hunt
 	var charge_of := w.ship(ward) if ward != "" else null
-	var patience: float = hunt.patience_s * patience_factor * (0.55 if charge_of != null and not charge_of.sunk else 1.0)
-	if hunting() and t - last_contact > patience and state != "attack":
+	var patience: float = hunt.patience_s * patience_factor * (0.55 if charge_of != null and not charge_of.sunk else 1.0) * (1.0 if charges > 0 else 0.4)
+	if not hunting() and state != "dodge":
+		hunt_since = -1.0
+	elif hunt_since < 0.0:
+		hunt_since = t
+	var guarding := charge_of != null and not charge_of.sunk
+	var longest: float = hunt.patience_s * patience_factor * (1.1 if guarding else 2.3)
+	if charges <= 0:
+		longest = minf(longest, 420.0 if guarding else 1500.0)
+	if hunting() and state != "attack" and (t - last_contact > patience or t - hunt_since > longest):
+		rest_until = t + 1200.0
 		sigma = -1.0
 		alert = 0.35
 		alarmed_at = -1.0
@@ -320,7 +342,7 @@ func _command_escort(w: SimWorld) -> void:
 			speed_order = hunt.search_kn
 			if _steer_to(goal_x, goal_y) < 220.0 or _elapsed(w) > 260.0:
 				_start_listening(w)
-			elif heard_now and sigma < 150.0:
+			elif heard_now and sigma < 150.0 and charges > 0 and w.clock.time_s() > wary_until:
 				_begin_attack(w)
 		"attack":
 			_press_attack(w)
@@ -357,14 +379,15 @@ func _listen(w: SimWorld) -> void:
 	speed_order = _spec.hunt.creep_kn if creeping else _spec.hunt.listen_kn
 	_steer_to(datum_x, datum_y)
 	var sure_enough := 110.0 if attacks == 0 else 150.0
-	if heard_now and sigma < sure_enough and charges > 0 and _elapsed(w) > 15.0:
+	var bold := w.clock.time_s() > wary_until
+	if heard_now and sigma < sure_enough and charges > 0 and _elapsed(w) > 15.0 and bold:
 		_begin_attack(w)
 	elif _elapsed(w) > state_for:
-		if w.clock.time_s() - last_contact < 60.0 and sigma < 260.0 and charges > 0:
+		if w.clock.time_s() - last_contact < 60.0 and sigma < 260.0 and charges > 0 and bold:
 			_begin_attack(w)
 			return
 		search_leg += 1
-		var spread := clampf(sigma * 1.1, 250.0, 2600.0)
+		var spread := clampf(sigma * 1.1, 250.0 if bold else 1400.0, 2600.0)
 		var angle := deg_to_rad(search_leg * 137.0 + w.rng.randf_range(-20.0, 20.0))
 		goal_x = datum_x + sin(angle) * spread
 		goal_y = datum_y + cos(angle) * spread
@@ -402,7 +425,7 @@ func _drop_pattern(w: SimWorld) -> void:
 	var count: int = mini(int(kit.pattern), charges)
 	charges -= count
 	if not w.active_sonar_fitted(self):
-		depth_guess = clampf(w.rng.randfn(38.0 + attacks * 11.0, 20.0), 15.0, 110.0)
+		depth_guess = clampf(w.rng.randfn(minf(36.0 + attacks * 7.0, 78.0), 20.0), 15.0, 110.0)
 	var rad := deg_to_rad(heading)
 	var settings: Array = weapon.settings_m
 	var best := 0

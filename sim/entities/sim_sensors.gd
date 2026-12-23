@@ -23,6 +23,8 @@ var contacts: Array = []
 var named := 0
 var own_noise := 0.0
 
+var _matches := {}
+
 
 func contact(id: String) -> Dictionary:
 	for c in contacts:
@@ -225,7 +227,12 @@ func _mark(w: SimWorld, s: SimShip, care: float) -> Dictionary:
 	var speed_err := 3.0
 	if c.first_mark_s >= 0.0 and now - c.first_mark_s > 40.0:
 		speed_err = maxf(0.6, 90.0 / (now - c.first_mark_s) + 0.3)
-	_measure(w, c, s, 0.4, 0.11 * practice * care, 14.0 * practice * care, speed_err * care, 1.0)
+	var course_err := 14.0 * practice * care
+	if s.spec().type != "merchant":
+		# A warship turns and changes speed too often to be pinned down like a cargo ship.
+		speed_err = maxf(speed_err, 2.6)
+		course_err = maxf(course_err, 13.0)
+	_measure(w, c, s, 0.4, 0.11 * practice * care, course_err, speed_err * care, 1.0)
 	c.last_mark_s = now
 	if c.first_mark_s < 0.0:
 		c.first_mark_s = now
@@ -330,6 +337,11 @@ func describe(w: SimWorld, c: Dictionary) -> String:
 
 ## The ships it might be. The truth is always listed but only stands out as evidence builds.
 func matches(w: SimWorld, c: Dictionary) -> Array:
+	var key: String = "%s %.3f" % [c.ship, c.identity]
+	if _matches.has(key):
+		return _matches[key].duplicate(true)
+	if _matches.size() > 200:
+		_matches.clear()
 	var truth := w.ship(c.ship).spec()
 	var weights := {}
 	var total := 0.0
@@ -349,7 +361,8 @@ func matches(w: SimWorld, c: Dictionary) -> Array:
 		if weights[id] / total > 0.03:
 			list.append({"ship_id": id, "likelihood": weights[id] / total})
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.likelihood > b.likelihood)
-	return list
+	_matches[key] = list
+	return list.duplicate(true)
 
 
 func _review(w: SimWorld, c: Dictionary) -> void:
