@@ -8,6 +8,10 @@ var player: LocalPlayer
 var refusals: Array = []
 
 
+func _room() -> Node3D:
+	return load("res://stations/tests/test_room.gd").new()
+
+
 func _open() -> void:
 	Net.host_game(true)
 	var game := tree.root.get_node("Game")
@@ -18,7 +22,8 @@ func _open() -> void:
 	await tree.process_frame
 	await tree.process_frame
 	patrol = Node3D.new()
-	var room: Node3D = load("res://stations/tests/test_room.gd").new()
+	var room := _room()
+	room.name = "Interior"
 	patrol.add_child(room)
 	stations = load("res://stations/stations.tscn").instantiate()
 	patrol.add_child(stations)

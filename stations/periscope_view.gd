@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 	glass.set_shader_parameter("dark", 1.0 - smoothstep(0.02, 0.2, float(state.get("height", 0.0))))
 	glass.set_shader_parameter("wet", _wet)
 	glass.set_shader_parameter("shake", _shake + smoothstep(6.0, 9.0, speed) * 1.2)  # a scope shivers above six knots
-	glass.set_shader_parameter("ticks", 8.0 if _field > 20.0 else 10.0)
+	glass.set_shader_parameter("ticks", 4.0 if _field > 20.0 else 5.0)  # a degree each, or a fifth of one
 	glass.set_shader_parameter("night", 1.0 - smoothstep(0.05, 0.3, float(Net.snapshot.get("environment", {}).get("daylight", 1.0))))
 	_scale.queue_redraw()
 

@@ -692,6 +692,9 @@ func _run_command(peer_id: int, command: String, args: Dictionary) -> void:
 	if _world == null:
 		return
 	if command == "time_vote":
+		var rate: Variant = args.get("multiplier")
+		if rate is float or rate is int:
+			args["multiplier"] = minf(rate, _shared("gameplay/max_time_rate", 60.0))
 		_vote_memory["by_id"] = peer_id if get_speed_vote().is_empty() else _vote_memory.get("by_id", peer_id)
 	var result: Dictionary = _world.call("command", command, args, peer_id)
 	if JOB_ORDERS.has(command):

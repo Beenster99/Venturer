@@ -37,7 +37,8 @@ void fragment() {
 		+ texture(sea, uv + vec2(-soft.x, soft.y)).rgb) * 0.25, edge * 0.8);
 	c *= vec3(0.93, 1.0, 0.95) * mix(1.0, 0.5, smoothstep(0.55, 1.0, r));
 
-	// Graticule: a cross with a division every few minutes of arc, longer every fifth.
+	// Graticule: a cross, longer every fifth division. Marks hang below and to the right, and the middle is left clear,
+	// so nothing hides a ship on the horizon.
 	vec2 px = fwidth(p);
 	float line = smoothstep(px.x * 1.4, px.x * 0.4, abs(p.x)) * step(r, 0.96);
 	line = max(line, smoothstep(px.y * 1.4, px.y * 0.4, abs(p.y)) * step(r, 0.96));
@@ -46,9 +47,9 @@ void fragment() {
 	vec2 whole = abs(mod(round(n) + 2.5, 5.0) - 2.5);
 	float long_x = whole.x < 0.5 ? 0.034 : 0.016;
 	float long_y = whole.y < 0.5 ? 0.034 : 0.016;
-	line = max(line, smoothstep(px.x * 1.3, px.x * 0.4, near_tick.x) * step(abs(p.y), long_x) * step(abs(p.x), 0.9));
-	line = max(line, smoothstep(px.y * 1.3, px.y * 0.4, near_tick.y) * step(abs(p.x), long_y) * step(abs(p.y), 0.9));
-	c = mix(c, mix(lines, vec3(0.75, 0.16, 0.08), night), line * mix(0.7, 0.55, night) * smoothstep(0.004, 0.012, r));
+	line = max(line, smoothstep(px.x * 1.3, px.x * 0.4, near_tick.x) * step(0.0, p.y) * step(p.y, long_x) * step(abs(p.x), 0.9));
+	line = max(line, smoothstep(px.y * 1.3, px.y * 0.4, near_tick.y) * step(0.0, p.x) * step(p.x, long_y) * step(abs(p.y), 0.9));
+	c = mix(c, mix(lines, vec3(0.75, 0.16, 0.08), night), line * mix(0.7, 0.55, night) * smoothstep(0.03, 0.05, r));
 
 	c *= 1.0 - dark;
 	float field = 1.0 - smoothstep(1.0 - 3.0 * px.x, 1.0, r);
