@@ -25,7 +25,6 @@ const GROUPS := [
 	]},
 	{"title": "Working the boat", "actions": [
 		["interact", "Use a control or station", ["key:E", "mouse:1", "pad:0"]],
-		["use_secondary", "Second use of a control", ["key:F", "mouse:2", "pad:2"]],
 		["control_increase", "Turn up or clockwise", ["mouse:4", "key:Up", "pad:11"]],
 		["control_decrease", "Turn down or back", ["mouse:5", "key:Down", "pad:12"]],
 		["station_exit", "Leave the station", ["key:X", "", "pad:1"]],
@@ -37,6 +36,7 @@ const GROUPS := [
 		["time_faster", "Ask for faster time", ["key:Period", "", "axis:5+"]],
 		["time_slower", "Slow time down", ["key:Comma", "", "axis:4+"]],
 		["accept", "Agree to a request", ["key:Y", "", "pad:14"]],
+		["decline", "Refuse a request to join", ["key:F", "", "pad:2"]],
 	]},
 	{"title": "Help and menus", "actions": [
 		["handbook", "Open the handbook", ["key:H", "key:F1", "pad:4"]],

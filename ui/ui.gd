@@ -59,6 +59,8 @@ func _ready() -> void:
 	Settings.changed.connect(_on_setting)
 	Events.handbook_requested.connect(open_handbook)
 	crew.connection_changed.connect(_on_connection)
+	crew.join_requested.connect(func(id: int, player_name: String) -> void: add_over(JoinCard.new(id, player_name)))
+	crew.join_request_ended.connect(_on_join_request_ended)
 	crew.page_shared.connect(_on_page_shared)
 	_on_setting("graphics/brightness", null)
 	_on_setting("accessibility/colour_mode", null)
@@ -403,6 +405,12 @@ func _on_connection(state: String) -> void:
 	elif state != "reconnecting" and overlay:
 		overlay.queue_free()
 		_set_mouse_for_play.call_deferred()
+
+
+func _on_join_request_ended(id: int) -> void:
+	for card: JoinCard in get_tree().get_nodes_in_group("join_cards"):
+		if card.id == id:
+			card.close()
 
 
 func _on_page_shared(from_name: String, page_id: String) -> void:

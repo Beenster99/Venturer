@@ -10,6 +10,8 @@ signal connection_text(text: String)
 signal join_failed(reason: String)
 signal vote_changed
 signal host_link_changed
+signal join_requested(id: int, player_name: String)  ## The host is asked to let somebody in
+signal join_request_ended(id: int)
 signal page_shared(from_name: String, page_id: String)
 
 
@@ -20,6 +22,8 @@ func _ready() -> void:
 	_link("host_link_changed", func(_status: String, _text: String) -> void: host_link_changed.emit())
 	_link("join_failed", func(reason: String) -> void: join_failed.emit(reason))
 	_link("page_shared", func(who: String, page: String) -> void: page_shared.emit(who, page))
+	_link("join_requested", func(id: int, player_name: String) -> void: join_requested.emit(id, player_name))
+	_link("join_request_ended", func(id: int) -> void: join_request_ended.emit(id))
 	_link("connection_progress", func(text: String) -> void: connection_text.emit(text))
 	_link("notice", func(text: String) -> void: UI.notice(text))
 	for info in Net.get_signal_list():
