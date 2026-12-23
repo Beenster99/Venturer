@@ -101,9 +101,12 @@ const float CLOUD_BASE = 900.0;
 
 // cover 0..1, kind 0 = flat grey layer, 1 = heaped fair-weather cloud
 float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, float kind, float top, float lod, bool rough) {
-	float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
 	float wide = textureLod(shape, vec3(p.xz / 34000.0, 0.31), 0.0).r;
-	float local = clamp(cover + (wide - 0.5) * 0.75 * (1.0 - abs(cover * 2.0 - 1.0) * 0.6), 0.0, 1.0);
+	float middle = textureLod(shape, vec3(p.zx / 12700.0, 0.77), 0.0).r;
+	// Gatherings and gaps at two sizes, and bases that are not all at one height.
+	float base = CLOUD_BASE + (middle - 0.5) * 420.0 * kind;
+	float h = clamp((p.y - base) / (top * (0.80 + 0.4 * middle) - base), 0.0, 1.0);
+	float local = clamp(cover + ((wide - 0.5) * 0.75 + (middle - 0.5) * 0.65 * kind) * (1.0 - abs(cover * 2.0 - 1.0) * 0.6), 0.0, 1.0);
 	float s = textureLod(shape, vec3(p.xz / mix(7800.0, 5200.0, kind), p.y / 2600.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
 	float profile_heap = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.25, 1.0, h));
 	float profile_flat = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
@@ -117,7 +120,7 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	e = mix(1.0 - e, e, clamp(h * 5.0, 0.0, 1.0));
 	// Eat into the edges and leave the thick middle alone.
 	d = remap01(d, (1.0 - e) * 0.62 * (1.0 - local * 0.35), 1.0);
-	return clamp(d * 1.7, 0.0, 1.0);
+	return clamp(d * 1.7, 0.0, 1.0) * smoothstep(0.0, 0.35, d);
 }
 
 float hg(float c, float g) { return (1.0 - g * g) / (4.0 * SKY_PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
@@ -127,27 +130,47 @@ vec3 cloud_point(vec3 dir, float t, vec2 drift) {
 	return vec3(q.x + drift.x, length(q + vec3(0.0, R_GROUND, 0.0)) - R_GROUND, q.z + drift.y);
 }
 
+// Thin ice cloud far above the rest, combed out by the wind up there. rgb = light, a = how much sky shows through.
+vec4 high_cloud(sampler3D shape, vec3 dir, vec3 light_dir, vec3 light_col, vec3 amb, vec2 drift, float cover) {
+	if (dir.y < 0.01) return vec4(0.0, 0.0, 0.0, 1.0);
+	float t = ray_sphere_far(R_GROUND, dir.y, R_GROUND + 8200.0);
+	vec2 p = dir.xz * t + drift * 0.4;
+	vec2 q = vec2(p.x * 0.92 + p.y * 0.39, p.y * 0.92 - p.x * 0.39);
+	float bend = textureLod(shape, vec3(q / 150000.0, 0.13), 0.0).r;
+	q.y += (bend - 0.5) * 14000.0;
+	float lod = clamp(log2(t / 30000.0), 0.0, 3.0);
+	float veil = textureLod(shape, vec3(q / vec2(90000.0, 47000.0), 0.55), 0.0).r;
+	float comb = textureLod(shape, vec3(q / vec2(37000.0, 5200.0), 0.25), lod).r * 0.6
+		+ textureLod(shape, vec3(q / vec2(15000.0, 1700.0), 0.85), lod + 0.5).r * 0.4;
+	float d = smoothstep(0.42, 0.95, comb * 0.75 + veil * 0.55 - 0.12) * smoothstep(0.30, 0.62, veil + cover * 0.15);
+	d *= 0.55 * smoothstep(0.01, 0.12, dir.y);
+	float c = dot(dir, light_dir);
+	vec3 lit = light_col * (hg(c, 0.6) * 0.9 + 0.10) + amb * 0.9;
+	return vec4(lit * d, 1.0 - d);
+}
+
 // rgb = light from the cloud, a = how much sky shows through
 vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, vec3 light_col, vec3 amb_top, vec3 amb_low,
 		vec2 drift, float cover, float kind, float top, int steps, float jitter) {
-	if (cover < 0.01 || dir.y < 0.012) return vec4(0.0, 0.0, 0.0, 1.0);
+	vec4 high = high_cloud(shape, dir, light_dir, light_col, amb_top, drift, cover);
+	if (cover < 0.01 || dir.y < 0.012) return high;
 	float r0 = R_GROUND;
 	float t0 = ray_sphere_far(r0, dir.y, R_GROUND + CLOUD_BASE);
 	float t1 = ray_sphere_far(r0, dir.y, R_GROUND + top);
-	if (t0 > 60000.0) return vec4(0.0, 0.0, 0.0, 1.0);
+	if (t0 > 60000.0) return high;
 	t1 = min(t1, t0 + 14000.0);
-	float dt = (t1 - t0) / float(steps);
+	float dt = (t1 - t0) / float(steps) * 0.7;
 	float c = dot(dir, light_dir);
-	float phase = min(mix(hg(c, 0.68), hg(c, -0.18), 0.45), 0.42) + 0.02;
+	float phase = min(mix(hg(c, 0.68), hg(c, -0.18), 0.45), 0.24) + 0.02;
 	float trans = 1.0;
 	vec3 sum = vec3(0.0);
 	// Long cheap strides through clear air, short full ones wherever there might be cloud.
 	float t = t0 + dt * jitter;
-	float fine = dt * 0.4;
+	float fine = dt * 0.5;
 	bool near_cloud = false;
 	bool inside = false;
 	int clear = 0;
-	for (int i = 0; i < steps * 2; i++) {
+	for (int i = 0; i < steps * 3; i++) {
 		if (t > t1) break;
 		vec3 p = cloud_point(dir, t, drift);
 		float lod = clamp(log2(t / 24000.0), 0.0, 2.0);
@@ -162,7 +185,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			continue;
 		}
 		float d = cloud_density(shape, detail, p, cover, kind, top, lod, false);
-		if (d > 0.001) {
+		if (d > 0.004) {
 			if (!inside) {
 				// Close in on the cloud's face, so its outline is crisp instead of dithered.
 				inside = true;
@@ -170,7 +193,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 				float far = t;
 				for (int j = 0; j < 4; j++) {
 					float mid = 0.5 * (near + far);
-					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, false) > 0.001) far = mid;
+					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, false) > 0.004) far = mid;
 					else near = mid;
 				}
 				t = far + fine * 0.35;
@@ -188,7 +211,8 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 				ls *= 1.9;
 			}
 			// Three softer copies of the same light stand in for light bouncing inside the cloud.
-			vec3 lit = light_col * (exp(-to_sun) * phase + 0.42 * exp(-to_sun * 0.28) * 0.11 + 0.22 * exp(-to_sun * 0.07) * 0.075) * 4.2;
+			float powder = 1.0 - 0.75 * exp(-(d * 2.0 + to_sun * 1.6));
+			vec3 lit = light_col * (exp(-to_sun) * phase * powder + 0.42 * exp(-to_sun * 0.28) * 0.11 + 0.34 * exp(-to_sun * 0.06) * 0.08) * 4.2;
 			float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
 			vec3 amb = mix(amb_low, amb_top, 0.25 + 0.75 * h) * (0.55 + 0.45 * h);
 			float step_t = exp(-sigma * fine);
@@ -202,5 +226,5 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 		}
 		t += fine;
 	}
-	return vec4(sum, trans);
+	return vec4(sum + high.rgb * trans, trans * high.a);
 }

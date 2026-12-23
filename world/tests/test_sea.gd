@@ -47,3 +47,23 @@ func test_every_scenario_ship_has_a_model() -> String:
 			if not ResourceLoader.exists("res://assets/ships/%s.tscn" % s.ship):
 				return "no model for " + String(s.ship)
 	return ""
+
+
+func test_our_own_boat_is_drawn() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	sea.set_view("outside")
+	for depth: float in [4.5, 8.8, 12.2, 60.0]:
+		sea.apply_scene({"boat": {"class_id": "t_class", "x_m": 0.0, "y_m": 0.0, "heading_deg": 40.0, "depth_m": depth, "speed_kn": 5.0, "periscope": "attack", "periscope_height": 1.0, "main_vents_open": true}, "ships": []})
+		await tree.process_frame
+		await tree.process_frame
+	var missing := ""
+	if sea._boat == null:
+		missing = "no boat"
+	else:
+		for part: String in ["fore_plane_p", "fore_plane_s", "after_planes", "rudder", "screw_p", "screw_s", "periscope_fwd", "periscope_aft", "gun", "watch"]:
+			if not sea._boat.model.parts.has(part):
+				missing += part + " missing "
+	sea.queue_free()
+	return missing

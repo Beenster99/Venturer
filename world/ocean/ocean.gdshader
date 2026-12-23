@@ -35,6 +35,10 @@ vec2 ship_wave(vec2 xz) {
 		if (uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) continue;
 		vec4 k = textureLod(kelvin, uv, 0.0);
 		sum += vec2((k.r - 0.5) * 2.0, k.g) * ship_dim[i].w;
+		// Broken water sliding along the hull.
+		float along_hull = local.y / (len * 0.5);
+		float gap = abs(local.x) - ship_dim[i].y * 0.5 * (1.0 - pow(abs(along_hull), 3.0));
+		sum.y += exp(-max(gap, 0.0) / 1.1) * (1.0 - smoothstep(0.92, 1.05, abs(along_hull))) * clamp(ship_dim[i].z / 6.0, 0.0, 1.0) * 0.85;
 	}
 	return sum;
 }

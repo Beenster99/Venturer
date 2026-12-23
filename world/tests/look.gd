@@ -18,6 +18,17 @@ func _ready() -> void:
 			w.sky.refresh()
 		for ev: Dictionary in s.get("events", []):
 			w.call("play_event", ev)
+		w.set_view("eye")
+		if s.has("outside"):
+			w.set_view("outside")
+			w.set_outside(s.outside.yaw, s.outside.pitch, s.outside.distance)
+		# Runs the boat along for a while first, so she has a wake behind her.
+		for i in int(s.get("run", 0)):
+			var b: Dictionary = s.scene.boat
+			b.x_m += sin(deg_to_rad(b.heading_deg)) * b.speed_kn * 0.5144 * 0.5
+			b.y_m += cos(deg_to_rad(b.heading_deg)) * b.speed_kn * 0.5144 * 0.5
+			w.apply_scene(s.scene)
+			w._process(0.5)
 		w.ocean.time = s.get("t", 100.0)
 		for i in int(s.get("frames", 12)):
 			await RenderingServer.frame_post_draw

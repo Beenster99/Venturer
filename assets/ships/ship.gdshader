@@ -10,6 +10,7 @@ uniform vec3 boot : source_color = vec3(0.06, 0.06, 0.06);
 uniform vec3 under : source_color = vec3(0.30, 0.07, 0.05);
 uniform float boot_top = -100.0;      // height where the boot-topping ends
 uniform float wear = 0.5;
+uniform float salt = 1.0;             // dried spray above the waterline
 uniform float rough = 0.62;
 uniform float metal = 0.0;
 uniform float plates = 0.0;           // strength of plate seams
@@ -68,7 +69,8 @@ void fragment() {
 		col *= 1.0 - (1.0 - smoothstep(0.0, w, 0.085 - e)) * min(0.012 / w, 1.0) * 0.6 * planks;
 	}
 	// Rust runs down from edges and fittings, and gathers where water sits.
-	float run = n3(vec3(op.x / 1.7, op.y / 23.0, op.z / 1.7), clamp(log2(px * 40.0), 0.0, 5.0));
+	float thread = n3(vec3(op.x / 0.61, op.y / 13.0, op.z / 0.61), clamp(log2(px * 110.0), 0.0, 5.0));
+	float run = clamp(mix(0.5, thread, 0.8) * 0.62 + n3(vec3(op.x / 4.3, op.y / 31.0, op.z / 4.3), 0.0) * 0.40 + (small - 0.5) * 0.1, 0.0, 1.0);
 	float patch_n = n3(op / 11.0 + 0.7, 0.0);
 	float rust = smoothstep(0.70, 1.0, run * 0.65 + patch_n * 0.45) * side;
 	rust = max(rust, smoothstep(0.78, 0.98, small * 0.4 + mid * 0.65) * 0.7);
@@ -84,9 +86,9 @@ void fragment() {
 		col = mix(col, boot * (0.8 + 0.4 * mid), 1.0 - smoothstep(edge - 0.02, edge + 0.02, op.y));
 		// Salt and weed along the waterline.
 		float weed = (1.0 - smoothstep(-0.5, 0.35, op.y)) * smoothstep(0.35, 0.7, run);
-		col = mix(col, vec3(0.05, 0.065, 0.03), weed * 0.7);
+		col = mix(col, vec3(0.030, 0.042, 0.020), weed * 0.6);
 		col = mix(col, under * (0.7 + 0.6 * mid), 1.0 - smoothstep(-0.75, -0.65, op.y));
-		col = mix(col, vec3(0.42), smoothstep(0.55, 0.8, run) * smoothstep(0.0, 0.3, op.y - boot_top) * (1.0 - smoothstep(0.3, 1.1, op.y - boot_top)) * 0.25 * wear);
+		col = mix(col, vec3(0.42), smoothstep(0.55, 0.8, run) * smoothstep(0.0, 0.3, op.y - boot_top) * (1.0 - smoothstep(0.3, 1.1, op.y - boot_top)) * 0.25 * wear * salt);
 	}
 	// Rain and spray darken and shine.
 	float rain = sea_air.z;
@@ -105,6 +107,7 @@ void fragment() {
 	vec3 rr = reflect(wv, wn);
 	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-wv, wn), 0.0, 1.0), 5.0) * (1.0 - ROUGHNESS * 0.85);
 	vec3 mirror = (rr.y > 0.0 ? sky_light(rr, 1.0 + ROUGHNESS * 5.0) : sea_deep.rgb * sea_amb.rgb * 3.0 + sky_light(vec3(rr.x, 0.15, rr.z), 5.0) * 0.12);
+	mirror *= smoothstep(-0.25, 0.05, wp.y); // no shine under water
 	vec3 f0 = mix(vec3(fr), ALBEDO, metal);
 	EMISSION = paint * glow + (ALBEDO * (1.0 - metal) * amb + mirror * f0) * ao;
 	if (dissolve > 0.0 && dissolve > small) discard;

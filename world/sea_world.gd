@@ -27,7 +27,8 @@ var _ships: Dictionary = {}
 var _torpedoes: Dictionary = {}
 var _charges: Dictionary = {}
 var _have_scene := false
-var _boat_model: Node3D
+var _boat: BoatView
+var _boat_tried := ""
 var _lightning_wait := 8.0
 var _rain: GPUParticles3D
 var _bed: Node3D
@@ -84,6 +85,7 @@ func apply_scene(scene: Dictionary) -> void:
 	if not _have_scene:
 		_take_boat(1.0)
 	_apply_weather(scene)
+	_sync_boat(String(boat.get("class_id", "t_class")))
 	_sync_ships(scene.get("ships", []))
 	_sync_torpedoes(scene.get("torpedoes", []))
 	_sync_charges(scene.get("charges", []))
@@ -211,7 +213,7 @@ func _apply_sea(e: Dictionary) -> void:
 	var rs := RenderingServer
 	var l := ocean.sim.patch_len
 	rs.global_shader_parameter_set("sea_patch", Vector4(l.x, l.y, l.z, h))
-	rs.global_shader_parameter_set("sea_state", Vector4(smoothstep(8.0, 26.0, wind_kn) + smoothstep(26.0, 45.0, wind_kn) * 0.7, clampf(wind_kn / 45.0, 0.0, 1.0), 0.0007 + wind_kn * 0.00042, 0.0))
+	rs.global_shader_parameter_set("sea_state", Vector4(smoothstep(5.0, 23.0, wind_kn) + smoothstep(26.0, 45.0, wind_kn) * 0.7, clampf(wind_kn / 45.0, 0.0, 1.0), 0.0007 + wind_kn * 0.00042, 0.0))
 	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.045))
 	_wind_dir = dir
 	sky.state.wind_kn = wind_kn
@@ -219,6 +221,25 @@ func _apply_sea(e: Dictionary) -> void:
 	fx.wind = Vector3(dir.x, 0, dir.y) * wind_kn * 0.5144
 
 var _wind_dir := Vector2(0, 1)
+
+
+func _sync_boat(class_id: String) -> void:
+	if class_id == _boat_tried:
+		return
+	_boat_tried = class_id
+	if _boat:
+		_boat.trail.queue_free()
+		_boat.feather.queue_free()
+		_boat.queue_free()
+		_boat = null
+	var b := BoatView.new()
+	add_child(b)
+	if b.setup(class_id, fx):
+		add_child(b.trail)
+		add_child(b.feather)
+		_boat = b
+	else:
+		b.queue_free()
 
 
 func _sync_ships(list: Array) -> void:
@@ -308,6 +329,11 @@ func _process(delta: float) -> void:
 	sky.step(delta)
 	ocean.step(delta, _origin_x, _origin_z, camera)
 	var hulls: Array = []
+	if _boat:
+		_boat.step(delta, _boat_to, _origin_x, _origin_z, _heading, _depth, ocean, _view == &"eye")
+		var under := _depth - _boat.model.draught_m
+		if under < 3.0:
+			hulls.append({"pos": Vector2.ZERO, "yaw": _heading, "length": _boat.model.length_m, "beam": _boat.model.beam_m * 0.7, "speed_mps": absf(_boat_to.get("speed_kn", 0.0)) * 0.5144 * (1.0 - clampf(under / 3.0, 0.0, 1.0))})
 	for s: ShipView in _ships.values():
 		s.step(delta, _origin_x, _origin_z, ocean, camera.position)
 		s.trail.step(delta, _origin_x, _origin_z)

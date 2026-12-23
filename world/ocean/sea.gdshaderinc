@@ -23,8 +23,11 @@ vec2 pano_uv_of(vec3 dir) {
 
 vec3 sky_light(vec3 dir, float lod) {
 	dir.y = max(dir.y, 0.0004);
-	vec2 uv = pano_uv_of(normalize(dir));
+	dir = normalize(dir);
+	vec2 uv = pano_uv_of(dir);
 	uv.y = max(uv.y, 0.503);
+	// Overhead the picture is stretched sideways, so a soft look needs a coarser copy there.
+	if (lod > 0.5) lod = min(lod - log2(max(sqrt(max(1.0 - dir.y * dir.y, 0.0)), 0.06)), 7.0);
 	return textureLod(sea_pano, uv, lod).rgb;
 }
 
