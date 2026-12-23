@@ -29,6 +29,12 @@ func _ready() -> void:
 				(UI.top() as SettingsScreen)._scroll.scroll_vertical = 900
 				await _shot("settings-controls")
 			UI.pop()
+	if _want("measure"):
+		UI.push(GraphicsCheck.new())
+		await get_tree().create_timer(25.0).timeout
+		await _shot("measure")
+		print("measure preset ", Settings.get_value("graphics/preset"), " scale ", Settings.get_value("graphics/render_scale"))
+		UI.pop()
 	if _want("submarines"):
 		UI.push(SubmarinesScreen.new())
 		await _shot("submarines")

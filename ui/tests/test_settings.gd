@@ -65,3 +65,46 @@ func test_actions_used_by_the_game_exist() -> String:
 					if action != "" and not InputMap.has_action(action):
 						return "%s/%s uses unknown action %s" % [area, file, action]
 	return ""
+
+
+## Changing a picture option must change something the renderer sees.
+func test_picture_options_act() -> String:
+	var settings := _node("Settings")
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var env := Environment.new()
+	for effect: String in ["ssao_enabled", "ssil_enabled", "ssr_enabled", "volumetric_fog_enabled", "glow_enabled"]:
+		env.set(effect, true)
+	settings.apply_environment(env)
+	var look := func() -> String:
+		var out: Array = []
+		for p: String in ["scaling_3d_mode", "scaling_3d_scale", "use_taa", "screen_space_aa", "msaa_3d", "positional_shadow_atlas_size", "anisotropic_filtering_level", "texture_mipmap_bias", "mesh_lod_threshold"]:
+			out.append(root.get(p))
+		for p: String in ["ssao_enabled", "ssil_enabled", "ssr_enabled", "glow_enabled"]:
+			out.append(env.get(p))
+		return str(out)
+	var changes := {"graphics/upscaling": ["fsr2", "off"], "graphics/render_scale": [0.6, 1.0], "graphics/antialiasing": ["off", "msaa4"], "graphics/shadows": ["low", "ultra"],
+		"graphics/textures": ["low", "ultra"], "graphics/detail": ["low", "ultra"], "graphics/lighting": ["low", "high"], "graphics/reflections": ["off", "high"], "graphics/bloom": [false, true]}
+	var problem := ""
+	for key: String in changes:
+		var before: Variant = settings.get_value(key)
+		settings.set_value(key, changes[key][0])
+		var first: String = look.call()
+		settings.set_value(key, changes[key][1])
+		if look.call() == first: problem = key + " changes nothing"
+		settings.set_value(key, before)
+	return problem
+
+
+func test_volumes_act() -> String:
+	var settings := _node("Settings")
+	for key: String in settings.BUS_KEYS:
+		var bus := AudioServer.get_bus_index(settings.BUS_KEYS[key])
+		if bus < 0: return "%s has no bus %s" % [key, settings.BUS_KEYS[key]]
+		var before: Variant = settings.get_value(key)
+		settings.set_value(key, 0.5)
+		var half := AudioServer.get_bus_volume_db(bus)
+		settings.set_value(key, 0.0)
+		var silent := AudioServer.is_bus_mute(bus)
+		settings.set_value(key, before)
+		if absf(half + 12.04) > 0.1 or not silent: return key + " does not set its volume"
+	return ""

@@ -437,14 +437,15 @@ func apply_viewport(viewport: Viewport) -> void:
 	var scale := render_scale()
 	var upscaler: String = _values["graphics/upscaling"]
 	var fsr2 := upscaler == "fsr2"
+	var aa: String = _values["graphics/antialiasing"]
+	# Before the scaler, because FSR 2 brings its own and complains if it meets this one
+	viewport.use_taa = aa == "taa" and not fsr2
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	if fsr2:
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
 	elif upscaler == "fsr1" and scale < 1.0:
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 	viewport.scaling_3d_scale = scale
-	var aa: String = _values["graphics/antialiasing"]
-	viewport.use_taa = aa == "taa" and not fsr2
 	viewport.screen_space_aa = {"fxaa": Viewport.SCREEN_SPACE_AA_FXAA, "smaa": Viewport.SCREEN_SPACE_AA_SMAA}.get(aa, Viewport.SCREEN_SPACE_AA_DISABLED) if not fsr2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	viewport.msaa_3d = {"msaa2": Viewport.MSAA_2X, "msaa4": Viewport.MSAA_4X}.get(aa, Viewport.MSAA_DISABLED) if not fsr2 else Viewport.MSAA_DISABLED
 	viewport.positional_shadow_atlas_size = [0, 2048, 4096, 4096, 8192][_level("graphics/shadows")]

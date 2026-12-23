@@ -115,7 +115,10 @@ func _solution_words(s: Dictionary) -> String:
 	if aids == "full":
 		var one: float = solution.get("hit_chance", 0.0)
 		var three := 1.0 - pow(1.0 - one, 3.0)
-		words += " One torpedo has about %d chances in 10 of hitting, and three have about %d." % [roundi(one * 10.0), roundi(three * 10.0)]
+		if three < 0.15:
+			words += " Even three torpedoes would probably miss."
+		else:
+			words += " Chance of a hit: about %d%% with one torpedo, %d%% with three." % [roundi(one * 20.0) * 5, roundi(three * 20.0) * 5]
 		if solution.get("stale", false):
 			words += " These figures are out of date."
 	return words
