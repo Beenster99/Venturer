@@ -1,0 +1,443 @@
+class_name LocalPlayer
+extends CharacterBody3D
+## The person at this computer: walking, looking, and working whatever is in reach.
+
+signal mode_changed(mode: Mode)
+
+enum Mode { WALK, HOLD, PERISCOPE, OUTSIDE, PANEL }
+
+const WALK_SPEED := 1.55
+const CROUCH_SPEED := 0.8
+const STAND_EYE := 1.62
+const CROUCH_EYE := 1.08
+const STAND_HEIGHT := 1.74
+const CROUCH_HEIGHT := 1.18
+const REACH := 1.9
+const STEP_UP := 0.28
+const PIXELS_PER_STEP := 11.0
+const PIXELS_PER_CLICK := 55.0
+const POSE_EVERY := 1.0 / 15.0
+
+var mode := Mode.WALK
+var stations: Node
+var held: BoatControl
+var focused: BoatControl
+var yaw := 0.0
+var pitch := 0.0
+
+var _eye := STAND_EYE
+var _tilt := Basis.IDENTITY
+var _shock := Vector3.ZERO
+var _shock_speed := Vector3.ZERO
+var _bob := 0.0
+var _bob_size := 0.0
+var _fov := 75.0
+var _hold_time := 0.0
+var _hold_moved := false
+var _hold_tap_only := false
+var _pose_wait := 0.0
+var _step_wait := 0.0
+var _label := {}
+var _repeat := 0.0
+var _step_ease := 0.0
+var _scope := "search"
+var _phones: BoatControl = null    # the hydrophone, while its headphones are on
+@onready var camera: Camera3D = $Camera
+@onready var _shape: CollisionShape3D = $Shape
+
+
+func _ready() -> void:
+	add_to_group("local_player")
+	collision_layer = 2
+	collision_mask = 1
+	floor_max_angle = deg_to_rad(50.0)
+	floor_snap_length = 0.3
+	camera.top_level = true
+	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	camera.make_current()
+	_fov = _setting("graphics/fov", 75.0)
+	Net.sim_event.connect(_on_event)
+
+
+func place(at: Transform3D) -> void:
+	global_position = at.origin
+	yaw = at.basis.get_euler().y
+	pitch = 0.0
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
+
+
+func _setting(key: String, fallback: Variant) -> Variant:
+	var v: Variant = Settings.get_value(key)
+	return v if v != null else fallback
+
+
+## True while a menu, the handbook or another window has the player's attention.
+func _busy() -> bool:
+	return UI.is_blocking() or Net.get_state() != "in_patrol"
+
+
+# ---------------------------------------------------------------- Input
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _busy():
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var sensitivity: float = _setting("controls/mouse_sensitivity", 1.0)
+		_steer(event.screen_relative, sensitivity)
+		return
+	if event.is_action_pressed("interact"):
+		_use()
+	elif event.is_action_released("interact"):
+		_unuse()
+	elif event.is_action_pressed("leave"):
+		leave_station()
+	elif event.is_action_pressed("zoom") and mode == Mode.PERISCOPE:
+		stations.periscope.swap_power()
+	elif event.is_action_pressed("adjust_up"):
+		_nudge(1.0)
+	elif event.is_action_pressed("adjust_down"):
+		_nudge(-1.0)
+	elif InputMap.has_action("outside_view") and event.is_action_pressed("outside_view"):
+		if mode == Mode.OUTSIDE:
+			leave_station()
+		elif mode in [Mode.WALK, Mode.PERISCOPE]:
+			leave_station()
+			_go(Mode.OUTSIDE)
+			stations.outside.look()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+## pixels: mouse travel, or the stick turned into the same measure.
+func _steer(pixels: Vector2, sensitivity: float) -> void:
+	var up := -pixels.y * (-1.0 if _setting("controls/invert_y", false) else 1.0)
+	match mode:
+		Mode.WALK:
+			yaw = wrapf(yaw - deg_to_rad(pixels.x * 0.09 * sensitivity), -PI, PI)
+			pitch = clampf(pitch + deg_to_rad(up * 0.09 * sensitivity), -1.45, 1.45)
+		Mode.HOLD:
+			var along := pixels.x - pixels.y
+			if absf(along) > 0.0:
+				var per := PIXELS_PER_CLICK if held.entry.kind == "detent" else PIXELS_PER_STEP
+				held.turn(along / per)
+				_hold_moved = _hold_moved or _hold_time > 0.15 or absf(along) > 6.0
+		Mode.PERISCOPE:
+			stations.periscope.turn(pixels.x * 0.05 * sensitivity, up * 0.05 * sensitivity)
+		Mode.OUTSIDE:
+			stations.outside.turn(pixels.x * 0.12 * sensitivity, -up * 0.12 * sensitivity)
+
+
+func _use() -> void:
+	match mode:
+		Mode.HOLD:
+			_release()  # second press, when controls are set to toggle
+		Mode.PERISCOPE:
+			stations.periscope.mark()
+		Mode.WALK:
+			if focused == null:
+				return
+			_claim(focused)
+			match focused.entry.kind:
+				"press", "toggle":
+					focused.tap()
+				"dial", "detent":
+					held = focused
+					_hold_time = 0.0
+					_hold_moved = false
+					_go(Mode.HOLD)
+				"surface":
+					_open_surface(focused)
+
+
+func _unuse() -> void:
+	if mode != Mode.HOLD:
+		return
+	if _setting("controls/interact_mode", "hold") == "hold":
+		if _hold_time < 0.25 and not _hold_moved:
+			held.tap()
+		_release()
+
+
+func _release() -> void:
+	held.let_go()
+	held = null
+	_go(Mode.WALK)
+
+
+func _nudge(way: float) -> void:
+	_repeat = 0.35
+	match mode:
+		Mode.HOLD:
+			held.turn(way)
+			_hold_moved = true
+		Mode.WALK:
+			if focused != null and focused.entry.kind in ["dial", "detent"]:
+				_claim(focused)
+				focused.turn(way)
+		Mode.PERISCOPE:
+			stations.periscope.raise(_scope if way > 0.0 else "none")
+		Mode.OUTSIDE:
+			stations.outside.pull(way)
+
+
+func _open_surface(control: BoatControl) -> void:
+	if control.entry.has("view"):
+		_scope = "attack" if "attack" in str(control.part.get_path()).to_lower() else "search"
+		_go(Mode.PERISCOPE)
+		stations.periscope.look()
+	elif control.entry.has("handbook"):
+		Events.handbook_requested.emit("")
+	elif UI.has_method("open_panel"):
+		_go(Mode.PANEL)
+		UI.call("open_panel", control.entry.panel)
+
+
+func leave_station() -> void:
+	if mode == Mode.WALK:
+		_take_off_phones()
+	match mode:
+		Mode.HOLD:
+			_release()
+		Mode.PERISCOPE:
+			stations.periscope.close()
+			_go(Mode.WALK)
+		Mode.OUTSIDE:
+			stations.outside.close()
+			_go(Mode.WALK)
+		Mode.PANEL:
+			if UI.has_method("close_panel"):
+				UI.call("close_panel")
+			_go(Mode.WALK)
+
+
+func _go(next: Mode) -> void:
+	mode = next
+	mode_changed.emit(mode)
+
+
+func _take_off_phones() -> void:
+	if _phones != null:
+		_phones = null
+		Events.station_left.emit(&"hydrophone")
+
+
+## Working a control at an empty station makes it yours, and the stand-in moves to the one you left.
+func _claim(control: BoatControl) -> void:
+	if control.id.begins_with("hydrophone") and _phones == null:
+		_phones = control
+		Events.station_entered.emit(&"hydrophone")
+	var station: String = control.entry.station
+	if station.is_empty() or Net.local_station() == station or not Net.station_holder(station).is_empty():
+		return
+	var before := Net.local_station()
+	if not before.is_empty():
+		Events.station_left.emit(StringName(before))
+	Net.set_station(station)
+	Events.station_entered.emit(StringName(station))
+
+
+# ---------------------------------------------------------------- Moving
+
+func _physics_process(delta: float) -> void:
+	var wish := Vector2.ZERO
+	var crouching := false
+	if mode == Mode.WALK and not _busy():
+		wish = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		crouching = Input.is_action_pressed("crouch")
+	if not crouching and _eye < STAND_EYE - 0.02:
+		crouching = _head_blocked()
+	var capsule := _shape.shape as CapsuleShape3D
+	capsule.height = move_toward(capsule.height, CROUCH_HEIGHT if crouching else STAND_HEIGHT, delta * 3.0)
+	_shape.position.y = capsule.height * 0.5
+	_eye = move_toward(_eye, CROUCH_EYE if crouching else STAND_EYE, delta * 2.6)
+
+	var direction := Basis(Vector3.UP, yaw) * Vector3(wish.x, 0.0, wish.y)
+	var goal := direction * (CROUCH_SPEED if crouching else WALK_SPEED)
+	var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(goal, delta * (9.0 if wish != Vector2.ZERO else 12.0))
+	velocity = Vector3(flat.x, velocity.y - 9.8 * delta if not is_on_floor() else 0.0, flat.z)
+	if is_on_floor() and flat.length() > 0.1:
+		_step_up(flat * delta)
+	move_and_slide()
+	if global_position.y < -6.0:
+		get_parent().call("rescue", self)
+
+	var speed := Vector3(velocity.x, 0.0, velocity.z).length()
+	_step_wait -= delta * speed
+	if is_on_floor() and speed > 0.4 and _step_wait <= 0.0:
+		_step_wait = 0.72
+		_sound("step", global_position)
+
+
+func _sound(what: String, at: Vector3) -> void:
+	var audio := get_node_or_null("/root/Audio")
+	if audio != null and audio.has_method("play"):
+		audio.call("play", what, at)
+
+
+func _head_blocked() -> bool:
+	return test_move(global_transform, Vector3.UP * (STAND_HEIGHT - (_shape.shape as CapsuleShape3D).height))
+
+
+## Door sills and low steps.
+func _step_up(motion: Vector3) -> void:
+	if not test_move(global_transform, motion):
+		return
+	# Look a little further than one tick's walk, so the round foot is properly over the edge.
+	var ahead := motion.normalized() * 0.16
+	var raised := global_transform.translated(Vector3.UP * STEP_UP)
+	if test_move(global_transform, Vector3.UP * STEP_UP) or test_move(raised, ahead):
+		return
+	var down := KinematicCollision3D.new()
+	raised.origin += ahead
+	if test_move(raised, Vector3.DOWN * STEP_UP, down) and down.get_normal().y > 0.7:
+		var up := STEP_UP + down.get_travel().y
+		if up > 0.01:
+			global_position.y += up
+			_step_ease -= up  # the eye follows more gently than the foot
+
+
+# ---------------------------------------------------------------- Seeing
+
+func _process(delta: float) -> void:
+	_mouse()
+	if not _busy():
+		_stick(delta)
+	elif mode == Mode.HOLD:
+		_release()
+	if mode == Mode.PANEL and UI.has_method("is_panel_open") and not UI.call("is_panel_open"):
+		_go(Mode.WALK)  # closed from the panel itself
+	if _phones != null and _phones.part.global_position.distance_to(camera.global_position) > 2.2:
+		_take_off_phones()
+	_hold_time += delta
+	_move_camera(delta)
+	_look_for_controls()
+	_send_pose(delta)
+
+
+func _mouse() -> void:
+	var wanted := Input.MOUSE_MODE_VISIBLE if _busy() or mode == Mode.PANEL else Input.MOUSE_MODE_CAPTURED
+	if DisplayServer.get_name() != "headless" and get_window().has_focus() and Input.mouse_mode != wanted:
+		Input.mouse_mode = wanted
+
+
+func _stick(delta: float) -> void:
+	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if stick != Vector2.ZERO:
+		# A squared curve: fine near the centre, quick at the edge.
+		_steer(stick * stick.length() * 1500.0 * delta, _setting("controls/stick_sensitivity", 1.0))
+	var way := Input.get_axis("adjust_down", "adjust_up")
+	if absf(way) > 0.5:
+		_repeat -= delta
+		if _repeat <= 0.0 and mode in [Mode.HOLD, Mode.WALK]:
+			_repeat = 0.05
+			var target := held if mode == Mode.HOLD else focused
+			if target != null and target.entry.kind == "dial":
+				target.turn(signf(way))
+
+
+func _move_camera(delta: float) -> void:
+	var motion: float = _setting("accessibility/camera_motion", 1.0)
+	var boat: Dictionary = Net.snapshot.get("boat", {})
+	# The room never moves, so the boat's list and trim are shown by tilting the person instead.
+	var lean := Basis(Vector3.RIGHT, deg_to_rad(boat.get("pitch_deg", 0.0))) \
+		* Basis(Vector3.BACK, -deg_to_rad(boat.get("roll_deg", 0.0)))
+	_tilt = _tilt.slerp(lean.inverse(), 1.0 - exp(-delta * 3.0)).orthonormalized()
+	var tilt := Basis.IDENTITY.slerp(_tilt, motion)
+
+	_shock_speed += (-_shock * 140.0 - _shock_speed * 11.0) * minf(delta, 0.03)
+	_shock += _shock_speed * minf(delta, 0.03)
+
+	var speed := Vector3(velocity.x, 0.0, velocity.z).length()
+	_bob += delta * speed * 4.4
+	_bob_size = lerpf(_bob_size, clampf(speed / WALK_SPEED, 0.0, 1.0), minf(1.0, delta * 8.0))
+	var bob := Vector3(cos(_bob) * 0.008, sin(_bob * 2.0) * 0.012, 0.0) * _bob_size * motion
+
+	var fov: float = _setting("graphics/fov", 75.0)
+	if mode == Mode.HOLD:
+		fov -= 10.0
+		var to := camera.global_transform.basis.inverse() * (held.part.global_position - camera.global_position).normalized()
+		var ease := minf(1.0, delta * 2.5)
+		yaw += -to.x * ease * float(to.z < 0.0)
+		pitch = clampf(pitch + to.y * ease * float(to.z < 0.0), -1.45, 1.45)
+	elif mode == Mode.WALK and not _busy() and Input.is_action_pressed("zoom"):
+		fov = 32.0
+	_fov = lerpf(_fov, fov, 1.0 - exp(-delta * 10.0))
+	camera.fov = _fov
+
+	_step_ease *= exp(-delta * 9.0)
+	var feet := get_global_transform_interpolated().origin + Vector3.UP * _step_ease
+	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	camera.global_transform = Transform3D(
+		tilt * look * Basis.from_euler(Vector3(_shock.y, _shock.x * 0.6, _shock.z) * motion),
+		feet + tilt * (Vector3.UP * _eye + look * bob) + _shock * 0.25 * motion)
+
+
+func _on_event(event: Dictionary) -> void:
+	if event.get("type") != "charge_explosion":
+		return
+	var shock: float = event.get("shock", 0.0)
+	var from := deg_to_rad(float(event.get("bearing_deg", 0.0)) - float(Net.snapshot.get("boat", {}).get("heading_deg", 0.0)))
+	_shock_speed += Vector3(-sin(from), -0.8, cos(from)) * shock * 3.2
+	var strength: float = shock * float(_setting("accessibility/camera_motion", 1.0))
+	if _setting("controls/vibration", true):
+		Input.start_joy_vibration(0, strength * 0.6, strength, 0.25 + shock * 0.6)
+
+
+func _look_for_controls() -> void:
+	var found: BoatControl = held
+	if mode == Mode.WALK and not _busy():
+		var space := get_world_3d().direct_space_state
+		var from := camera.global_position
+		var ahead := -camera.global_transform.basis.z
+		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 4)
+		ray.collide_with_areas = true
+		ray.collide_with_bodies = false
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			var wall := PhysicsRayQueryParameters3D.create(from, hit.position, 1)
+			var stop := space.intersect_ray(wall)
+			# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
+			if stop.is_empty() or stop.position.distance_to(hit.position) < 0.4:
+				found = stations.control_at(hit.collider)
+				if found != null and not found.usable():
+					found = null
+	elif mode != Mode.HOLD:
+		found = null
+	if found != focused:
+		focused = found
+		Events.control_focused.emit(focused.id if focused != null else "", focused.title if focused != null else "")
+	_show_label()
+
+
+func _show_label() -> void:
+	var next := {}
+	if focused != null:
+		next = {"name": focused.title, "verb": focused.entry.verb, "action": "interact",
+			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
+	if next == _label:
+		return
+	_label = next
+	if next.is_empty():
+		if UI.has_method("clear_control_label"):
+			UI.call("clear_control_label")
+	elif UI.has_method("show_control_label"):
+		UI.call("show_control_label", next)
+
+
+# ---------------------------------------------------------------- Telling the others
+
+func _send_pose(delta: float) -> void:
+	_pose_wait -= delta
+	if _pose_wait > 0.0:
+		return
+	_pose_wait = POSE_EVERY
+	Net.send_pose(CrewPose.pack(global_position, yaw, pitch, _eye < (STAND_EYE + CROUCH_EYE) * 0.5, mode,
+		stations.controls.keys().find(held.id) if held != null else -1))
+
+
+func _exit_tree() -> void:
+	_take_off_phones()
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

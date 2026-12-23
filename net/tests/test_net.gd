@@ -94,3 +94,37 @@ func test_stun() -> String:
 	for n in answer.size():
 		AddressFinder.read_stun(answer.slice(0, n))
 	return ""
+
+
+func test_voice_path() -> String:
+	var sent := []
+	var chat := VoiceChat.new()
+	var listen := func(sound: PackedVector2Array, channel: int) -> int:
+		var before: int = chat._sequence
+		chat.hear(sound, 48000.0, channel)
+		return chat._sequence - before
+	var quiet := PackedVector2Array()
+	quiet.resize(4800)
+	var frames: int = 0
+	for i in 10:
+		frames += listen.call(quiet, 1)
+	if absi(frames - 50) > 1:
+		return "a second of sound made %d frames, not 50" % frames
+	if listen.call(quiet, 0) != 0:
+		return "kept listening with the channel shut"
+	# Late, lost and shuffled packets still make an unbroken voice.
+	var speaker := VoiceChat.Speaker.new()
+	var order := [2, 0, 1, 4, 3, 6, 7, 9, 8, 10]  # 5 is lost
+	var heard := 0
+	for n: int in order:
+		var frame := PackedFloat32Array()
+		frame.resize(VoiceCodec.FRAME)
+		frame.fill(0.5)
+		speaker.frames[n] = frame
+		if n > 2 or n == 1:
+			var got := VoiceChat.next_frame(speaker)
+			if got.size() != VoiceCodec.FRAME:
+				return "a gap after packet %d" % n
+			heard += 1
+	chat.free()
+	return "" if speaker.next == heard and sent.is_empty() else "lost its place"

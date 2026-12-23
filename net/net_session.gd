@@ -58,6 +58,7 @@ var finder: AddressFinder
 ## Tests put their own simulation here: func(options: Dictionary) -> Object
 var world_factory := Callable()
 var player_id := ""
+var voice: VoiceChat
 
 var _state := "offline"
 var _epoch := 0
@@ -111,6 +112,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	introducer = Introducer.new()
 	finder = AddressFinder.new()
+	voice = VoiceChat.new()
+	add_child(voice)
 	add_child(introducer)
 	add_child(finder)
 	introducer.message_received.connect(_on_introduction)
@@ -421,6 +424,10 @@ func share_page(page_id: String) -> void:
 	if _peer == null:
 		return
 	_to_host(_ask_page, [page_id.left(120)])
+
+
+func set_player_muted(peer_id: int, muted: bool) -> void:
+	voice.set_muted(peer_id, muted)
 
 
 func send_pose(pose: PackedByteArray) -> void:
