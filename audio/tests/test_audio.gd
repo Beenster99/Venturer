@@ -45,7 +45,7 @@ func test_buses_reach_their_settings_slider() -> String:
 
 
 func test_nearest_recording_keeps_pitch_natural() -> String:
-	for kind: String in ["turbine", "diesel", "motor_ship", "steam_recip", "electric"]:
+	for kind: String in ["turbine", "diesel", "motor_ship", "steam_recip", "steam_escort", "uboat", "cruiser", "electric"]:
 		var speeds: Array = Hydrophone.VOICES[kind]
 		for rpm in range(int(speeds[0] * 0.8), int(speeds[-1] * 1.2), 5):
 			var shift: float = rpm / Hydrophone.file_for(kind, rpm).anchor
@@ -87,6 +87,19 @@ func test_a_cargo_diesel_is_not_a_corvette() -> String:
 	return "" if cargo != corvette else "both are " + cargo
 
 
+func test_every_ship_has_a_voice_at_her_own_speeds() -> String:
+	for id: String in SimData.ids("ships"):
+		var noise: Dictionary = SimData.ship(id).noise
+		var voice := Hydrophone.voice_for(noise)
+		if voice == "":
+			return id + " is silent"
+		var rpm: float = noise.rpm_per_kn * SimData.ship(id).max_speed_kn
+		var shift: float = rpm / Hydrophone.file_for(voice, rpm).anchor
+		if shift > 1.4:
+			return "%s flat out shifts %s by %.2f" % [id, voice, shift]
+	return ""
+
+
 func test_a_bearing_change_keeps_the_same_voice() -> String:
 	var h := _phones()
 	for i in 80:
@@ -95,3 +108,34 @@ func test_a_bearing_change_keeps_the_same_voice() -> String:
 	var count := h.voices().size()
 	h.free()
 	return "" if count == 1 else "%d voices for one ship" % count
+
+
+func test_incoming_torpedo_grows_louder_and_goes() -> String:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var kept: Array = [Net.scene_state, Net.snapshot]
+	Net.snapshot = {"boat": {"heading_deg": 0.0}}
+	var sound := (load("res://audio/boat_sound.tscn") as PackedScene).instantiate()
+	root.add_child(sound)
+	var levels: Array[float] = []
+	for metres: float in [1200.0, 600.0, 100.0]:
+		Net.scene_state = {"boat": {"x_m": 0.0, "y_m": 0.0}, "torpedoes": [{"id": "e1", "x_m": metres, "y_m": 0.0}]}
+		if levels.is_empty():
+			sound._on_event({"type": "torpedo_incoming", "bearing_deg": 90.0})
+		sound._torpedoes()
+		for i in 60:
+			sound._process(0.05)
+		if not sound._incoming.has("e1"):
+			break
+		levels.append(sound._incoming["e1"].player.volume_db)
+	var starboard: bool = sound._incoming.has("e1") and sound._incoming["e1"].player.position.x > 3.0
+	Net.scene_state = {"boat": {}, "torpedoes": []}
+	sound._torpedoes()
+	for i in 60:
+		sound._process(0.05)
+	var gone: bool = sound._incoming.is_empty()
+	sound.free()
+	Net.scene_state = kept[0]
+	Net.snapshot = kept[1]
+	if levels.size() < 3 or not (levels[0] < levels[1] and levels[1] < levels[2]):
+		return "levels were %s" % [levels]
+	return "" if starboard and gone else "starboard %s, gone %s" % [starboard, gone]
