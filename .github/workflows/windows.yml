@@ -23,9 +23,9 @@ jobs:
           curl -sSLo godot.zip $base/Godot_v$GODOT-stable_win64.exe.zip &
           curl -sSLo templates.zip $base/Godot_v$GODOT-stable_export_templates.tpz &
           wait
-          mkdir -p ../tools && unzip -q godot.zip -d ../tools
+          7z x -y -o../tools godot.zip > /dev/null
           t="$APPDATA/Godot/export_templates/$GODOT.stable"; mkdir -p "$t"
-          unzip -qj templates.zip 'templates/windows_release_x86_64*' templates/version.txt -d "$t"
+          7z e -y "-o$(cygpath -w "$t")" templates.zip 'templates/windows_release_x86_64*' templates/version.txt > /dev/null; ls "$t"
           rm godot.zip templates.zip
       - name: Export
         run: |
