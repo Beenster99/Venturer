@@ -100,6 +100,8 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	sensors.scope_bearing = boat.heading
 	sensors.scope_wanted_bearing = boat.heading
 	for s in data.ships:
+		if s.has("chance") and rng.randf() >= s.chance:
+			continue  # not every patrol meets the same traffic
 		_add_ship(s)
 	boat._noise(self)
 
@@ -109,8 +111,12 @@ func _pick(value: Variant) -> float:
 	return rng.randf_range(value[0], value[1]) if value is Array else float(value)
 
 
+static func _new_ship(kind: String) -> SimShip:
+	return SimUboat.new() if SimData.ship(kind).type == "submarine" else SimShip.new()
+
+
 func _add_ship(s: Dictionary) -> void:
-	var ship_object := SimShip.new()
+	var ship_object := _new_ship(s.ship)
 	ship_object.setup(s.get("id", "S%d" % (ships.size() + 1)), s.ship)
 	var from := ship(s.near) if s.has("near") else null
 	var rad := deg_to_rad(_pick(s.bearing_deg) + (from.heading if from != null else (boat.heading if s.get("relative", false) else 0.0)))
@@ -244,7 +250,7 @@ func _limit_time() -> void:
 	var most := 60
 	var reason := ""
 	var t := clock.time_s()
-	if not ordnance.charges.is_empty() or t - last_blast_s < 60.0 or not ordnance.torpedoes.is_empty():
+	if not ordnance.charges.is_empty() or t - last_blast_s < 60.0 or not ordnance.known_torpedoes().is_empty():
 		most = 1
 		reason = "Weapons are in the water"
 	elif t - last_ping_s < 60.0 or advice.level in ["hunted", "under_attack"]:
@@ -271,7 +277,7 @@ func _judge() -> void:
 func head_home() -> Dictionary:
 	if advice.level in ["hunted", "under_attack"]:
 		return SimCommands.no("Not while they are hunting us.")
-	if not ordnance.torpedoes.is_empty() or not ordnance.charges.is_empty():
+	if not ordnance.known_torpedoes().is_empty() or not ordnance.charges.is_empty():
 		return SimCommands.no("Not while there are weapons in the water.")
 	for c in sensors.contacts:
 		if c.status == "tracked" and sensors.range_to(self, c) < 6000.0 and advice.is_warship(self, c):
@@ -385,10 +391,10 @@ func raise(type: String, severity: String, text: String, extra: Dictionary) -> v
 		last_ping_s = clock.time_s()
 	elif type == "charge_explosion":
 		last_blast_s = clock.time_s()
-	elif type == "contact_new" or type == "contact_regained":
+	elif type in ["contact_new", "contact_regained", "torpedo_incoming"]:
 		if clock.multiplier > 1:
 			clock.drop()
-			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "New contact. Real time.", "multiplier": 1, "reason": "New contact"})
+			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": "Torpedo" if type == "torpedo_incoming" else "New contact"})
 			next_event += 1
 	event_raised.emit(e)
 
@@ -526,7 +532,7 @@ static func from_save(save: Dictionary) -> SimWorld:
 	for part in _PARTS:
 		world.get(part).from_state(save.parts[part])
 	for state in save.ships:
-		var s := SimShip.new()
+		var s := _new_ship(state.spec_id)
 		s.from_state(state)
 		world.ships.append(s)
 	world.rng.seed = save.rng_seed

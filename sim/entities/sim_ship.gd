@@ -8,7 +8,7 @@ var spec_id := ""
 var side := "enemy"
 var x := 0.0
 var y := 0.0
-var depth := 0.0            ## keel depth when submerged; 0 for a ship on the surface
+var depth := 0.0            ## how far below her normal waterline; 0 for a ship on the surface
 var heading := 0.0
 var turn_rate := 0.0
 var speed := 0.0
@@ -88,6 +88,15 @@ func submerged() -> bool:
 	return depth > 0.0
 
 
+func hears_torpedoes() -> bool:
+	return is_escort() and speed < 15.0
+
+
+## What our hydrophones make of her.
+func sound_kind() -> String:
+	return "electric" if creeping else _spec.noise.kind
+
+
 func top_speed() -> float:
 	return _spec.max_speed_kn * clampf(health * 1.5 - 0.15, 0.0, 1.0)
 
@@ -134,9 +143,8 @@ func step(dt: float) -> void:
 	y += cos(deg_to_rad(heading)) * ahead
 
 
-func step_second(w: SimWorld) -> void:
-	if sunk:
-		return
+## Sinking, or flooding slowly. True once she is past doing anything else.
+func _sink_or_settle(w: SimWorld) -> bool:
 	if sinking > 0.0:
 		sinking += 1.0 / (90.0 + _spec.displacement_t * 0.045)
 		list_deg += 0.05
@@ -144,12 +152,18 @@ func step_second(w: SimWorld) -> void:
 		if sinking >= 1.0:
 			sunk = true
 			w.ship_sunk(self)
-		return
+		return true
 	if health < 0.25:
 		# Holed too badly to save: she settles over the next quarter of an hour or so.
 		health -= 0.25 / 900.0
 		if health <= 0.0:
 			hurt(w, 0.01, "flooding")
+	return false
+
+
+func step_second(w: SimWorld) -> void:
+	if sunk or _sink_or_settle(w):
+		return
 	_follow_route()
 	_look(w)
 	if is_escort():
@@ -185,7 +199,13 @@ func _look(w: SimWorld) -> void:
 	if chance > 0.0 and w.rng.randf() < chance:
 		last_visual = w.clock.time_s()
 		alarm(w, boat.x, boat.y, accuracy)
+		_sighted(w)
 		w.enemy_has_us(self, "sight")
+
+
+## Seeing her shows which way she is going. Only a submarine makes use of that.
+func _sighted(_w: SimWorld) -> void:
+	pass
 
 
 func _listen_for_boat(w: SimWorld) -> void:
@@ -195,7 +215,7 @@ func _listen_for_boat(w: SimWorld) -> void:
 	var distance := maxf(w.distance_to(self), 20.0)
 	pinging = false
 	var skill: float = _spec.hunt.skill * w.enemy_skill
-	var own_db: float = 60.0 + maxf(0.0, speed - sensors.self_noise_from_kn) * sensors.self_noise_db_per_kn + (w.environment.sea_state - 2.0) * 1.5
+	var own_db: float = sensors.hydrophone_db + maxf(0.0, speed - sensors.self_noise_from_kn) * sensors.self_noise_db_per_kn + (w.environment.sea_state - 2.0) * 1.5
 	if w.clock.time_s() < w.ordnance.reverb_until:
 		own_db += 14.0
 	if not boat.surfaced() and w.below_layer(boat.depth):
@@ -237,10 +257,17 @@ func _fix(w: SimWorld, error_m: float, course_sense: float) -> void:
 	var way := w.boat.speed * SimUnits.KN_TO_MPS * course_sense
 	datum_vx = sin(deg_to_rad(w.boat.heading)) * way + w.rng.randfn(0.0, 0.25)
 	datum_vy = cos(deg_to_rad(w.boat.heading)) * way + w.rng.randfn(0.0, 0.25)
-	if not hunting() and state != "dodge" and w.clock.time_s() > rest_until:
-		_enter(w, "investigate")
+	_react(w, true)
 	_report(w)
 	w.enemy_has_us(self, "sound")
+
+
+## What she does about a new idea of where we are.
+func _react(w: SimWorld, heard: bool) -> void:
+	if not is_escort() or hunting():
+		return
+	if not heard or (state != "dodge" and w.clock.time_s() > rest_until):
+		_enter(w, "investigate")
 
 
 ## Somebody has told them, or shown them, roughly where to look.
@@ -257,8 +284,7 @@ func alarm(w: SimWorld, at_x: float, at_y: float, error_m: float) -> void:
 		datum_vx = 0.0
 		datum_vy = 0.0
 		sigma = error_m
-	if is_escort() and not hunting():
-		_enter(w, "investigate")
+	_react(w, false)
 	if error_m <= 600.0:
 		_report(w)
 

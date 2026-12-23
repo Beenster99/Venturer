@@ -1,0 +1,87 @@
+{
+  "id": "hermes",
+  "name": "Destroyer Hermes (ZG 3)",
+  "type": "escort",
+  "nationality": "German",
+  "ships": [
+    "Hermes"
+  ],
+  "in_service_from": "1942-08",
+  "commonness": 0.3,
+  "displacement_t": 1879,
+  "grt": 0,
+  "length_m": 98.4,
+  "beam_m": 9.7,
+  "draught_m": 2.7,
+  "mast_height_m": 25,
+  "max_speed_kn": 36,
+  "cruise_speed_kn": 14,
+  "turning_radius_m": 330,
+  "acceleration_time_s": 32,
+  "noise": {
+    "base_db": 104.5,
+    "per_knot_db": 1.1,
+    "kind": "turbine",
+    "blades": 3,
+    "rpm_per_kn": 11
+  },
+  "sensors": {
+    "lookout": 1.1,
+    "hydrophone_db": 59,
+    "self_noise_from_kn": 6,
+    "self_noise_db_per_kn": 1.5,
+    "active_range_m": 2100,
+    "active_max_kn": 16,
+    "active_from": "1942-03"
+  },
+  "weapons": {
+    "gun": {
+      "name": "127 mm",
+      "count": 4,
+      "range_m": 12000,
+      "rate_per_min": 6,
+      "damage": 0.15
+    },
+    "charges": {
+      "weapon": "wbd",
+      "count": 17,
+      "pattern": 4,
+      "throwers": 2,
+      "stern_racks": 1
+    }
+  },
+  "hunt": {
+    "listen_kn": 6,
+    "search_kn": 14,
+    "attack_kn": 21,
+    "patience_s": 2700,
+    "skill": 1.2,
+    "creep": false
+  },
+  "toughness": 1.0,
+  "looks": "A lean two-funnelled destroyer of British build, with two guns forward and two aft.",
+  "sounds": "A high turbine whine and very fast propellers.",
+  "tactics": "The only German fleet destroyer in the Mediterranean. She finds you with sonar and makes every charge count.",
+  "weak_points": [
+    "Carries only 17 depth charges",
+    "Deaf at speed",
+    "Her sonar does not reach well below a layer of colder water"
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Greek_destroyer_Vasilefs_Georgios",
+    "Navypedia (figures collected by the reference thread)"
+  ],
+  "estimated": [
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun.range_m",
+    "weapons.gun.rate_per_min",
+    "weapons.charges.weapon",
+    "weapons.charges.pattern",
+    "hunt",
+    "commonness"
+  ]
+}

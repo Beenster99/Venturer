@@ -1,0 +1,67 @@
+{
+  "brief": "",
+  "seabed": {
+    "depth_m": 220,
+    "relief_m": 40
+  },
+  "environment": {
+    "latitude": 35.4,
+    "visibility_m": [
+      12000,
+      16000
+    ],
+    "sea_state": [
+      2,
+      3.2
+    ],
+    "moon": 0.2,
+    "cloud": [
+      0.3,
+      0.6
+    ],
+    "weather": "fair",
+    "layer_depth_m": [
+      45,
+      55
+    ]
+  },
+  "boat_id": "t_class",
+  "boat": {
+    "heading_deg": 0,
+    "battery": 0.85,
+    "depth_m": 40,
+    "telegraph": "slow"
+  },
+  "id": "minesweeper",
+  "title": "A minesweeper with a fair idea of where we are",
+  "date": "1942-09-14",
+  "time": "11:00",
+  "ships": [
+    {
+      "id": "escort",
+      "ship": "m35",
+      "bearing_deg": [
+        -60,
+        60
+      ],
+      "range_m": [
+        2500,
+        3500
+      ],
+      "aim_off_deg": [
+        -15,
+        15
+      ],
+      "knows_within_m": 500
+    }
+  ],
+  "stakes": {
+    "target": "none",
+    "target_points": 38,
+    "escort_points": 14,
+    "delay_cost_per_h": 5,
+    "torpedo_cost": 0.7,
+    "items": [],
+    "time_limit_s": 5400
+  }
+}

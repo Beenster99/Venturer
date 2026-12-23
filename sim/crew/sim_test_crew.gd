@@ -18,6 +18,7 @@ var _look_at := 0.0
 var _looking_since := -1.0
 var _dodge_until := -1.0
 var _dodge_course := 0.0
+var _dodging_torpedo := false
 var _side := 0.0
 var _firing := -1.0
 var _firing_since := 0.0
@@ -179,7 +180,7 @@ func _work_periscope(choice: String) -> void:
 func _look_down(target: Dictionary) -> void:
 	world.command("periscope", {"raise": "none"}, player)
 	_looking_since = -1.0
-	_look_at = _now + (8.0 if _fighting_odds(target) > 0.5 else clampf(target.range_m / 45.0, 28.0, 120.0))
+	_look_at = _now + (8.0 if _escort_odds(target) > 0.5 else clampf(target.range_m / 45.0, 28.0, 120.0))
 
 
 func _make_tubes_ready(target: Dictionary) -> void:
@@ -195,7 +196,7 @@ func _make_tubes_ready(target: Dictionary) -> void:
 # --- helm and depth ---------------------------------------------------------
 
 func _helm(choice: String) -> void:
-	if _catching:
+	if _catching or _comb_torpedo():
 		return
 	var hunter := _hunter()
 	var fighting: bool = choice == "defend" and not hunter.is_empty() and hunter.range_m > 380.0 and _s.weapons.tubes.any(func(t: Dictionary) -> bool: return t.state == "ready")
@@ -221,6 +222,26 @@ func _helm(choice: String) -> void:
 			_order("telegraph", {"order": "slow"})
 
 
+## A torpedo has been heard: go under it, bow or stern on, whichever is nearer.
+func _comb_torpedo() -> bool:
+	var coming: Array = _s.evidence.facts.filter(func(f: Dictionary) -> bool: return f.id == "torpedo")
+	if coming.is_empty():
+		return _now < _dodge_until and _dodging_torpedo
+	_dodging_torpedo = true
+	var bearing: float = coming[0].value
+	var towards := absf(SimUnits.wrap180(bearing - _s.boat.heading_deg)) < 90.0
+	world.command("silent_running", {"on": false}, player)
+	world.command("helm", {"heading_deg": SimUnits.wrap360(bearing if towards else bearing + 180.0)}, player)
+	world.command("telegraph", {"order": "full"}, player)
+	if _s.boat.surfaced:
+		world.command("crash_dive", {}, player)
+	else:
+		_depth(minf(40.0, _deepest()))
+	_said.clear()
+	_dodge_until = _now + 20.0
+	return true
+
+
 ## Charges are coming: use speed while she is too close and too fast to hear it.
 func _dodge(hunter: Dictionary) -> bool:
 	if _now < _dodge_until:
@@ -233,6 +254,7 @@ func _dodge(hunter: Dictionary) -> bool:
 		return false
 	var way: float = hunter.course_deg + (75.0 if SimUnits.wrap180(_s.boat.heading_deg - hunter.course_deg) > 0.0 else -75.0)
 	_dodge_course = SimUnits.wrap360(way)
+	_dodging_torpedo = false
 	world.command("silent_running", {"on": false}, player)
 	world.command("telegraph", {"order": "full" if _s.systems.battery > 0.25 else "half"}, player)
 	world.command("helm", {"heading_deg": _dodge_course}, player)

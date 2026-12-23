@@ -1,0 +1,85 @@
+{
+  "id": "m35",
+  "name": "M35 minesweeper",
+  "type": "escort",
+  "nationality": "German",
+  "ships": [
+    "M-class minesweeper"
+  ],
+  "in_service_from": "1938",
+  "commonness": 0.5,
+  "displacement_t": 874,
+  "grt": 0,
+  "length_m": 68.1,
+  "beam_m": 8.7,
+  "draught_m": 2.6,
+  "mast_height_m": 19,
+  "max_speed_kn": 18,
+  "cruise_speed_kn": 11,
+  "turning_radius_m": 210,
+  "acceleration_time_s": 45,
+  "noise": {
+    "base_db": 104,
+    "per_knot_db": 1.2,
+    "kind": "steam_recip",
+    "blades": 3,
+    "rpm_per_kn": 17
+  },
+  "sensors": {
+    "lookout": 1.1,
+    "hydrophone_db": 59,
+    "self_noise_from_kn": 6,
+    "self_noise_db_per_kn": 1.5,
+    "active_range_m": 0,
+    "active_max_kn": 0
+  },
+  "weapons": {
+    "gun": {
+      "name": "105 mm",
+      "count": 2,
+      "range_m": 9500,
+      "rate_per_min": 7,
+      "damage": 0.12
+    },
+    "charges": {
+      "weapon": "wbd",
+      "count": 30,
+      "pattern": 5,
+      "throwers": 2,
+      "stern_racks": 1
+    }
+  },
+  "hunt": {
+    "listen_kn": 4,
+    "search_kn": 11,
+    "attack_kn": 16,
+    "patience_s": 3000,
+    "skill": 1.05,
+    "creep": false
+  },
+  "toughness": 0.65,
+  "looks": "A small, seaworthy warship with one tall funnel, a gun at each end and sweeping gear crowding the stern.",
+  "sounds": "Steam pistons: a steady, even thump that quickens as she comes on.",
+  "tactics": "Hunts by listening alone. She stops to hear you, moves a little, and stops again, for as long as it takes.",
+  "weak_points": [
+    "No sonar, so silence really hides you",
+    "Slower than she looks: 18 knots at best",
+    "Shallow draught, so set torpedoes shallow"
+  ],
+  "sources": [
+    "Navypedia (figures collected by the reference thread)"
+  ],
+  "estimated": [
+    "draught_m",
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun.range_m",
+    "weapons.gun.rate_per_min",
+    "weapons.charges",
+    "hunt",
+    "commonness"
+  ]
+}

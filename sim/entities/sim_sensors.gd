@@ -328,11 +328,13 @@ func describe(w: SimWorld, c: Dictionary) -> String:
 	var fighting: bool = spec.type != "merchant"
 	if c.identity >= 0.62:
 		return spec.name
+	if spec.type == "submarine":
+		return "Submarine, class uncertain" if c.last_sight_s > 0.0 else ("Faint propellers" if c.identity < 0.2 else "Light propellers, perhaps a submarine")
 	if c.last_sight_s > 0.0:
 		return "Warship, class uncertain" if fighting else "Merchant ship, type uncertain"
 	if c.identity < 0.2:
 		return "Faint propellers"
-	return "Fast, light propellers, probably a warship" if spec.type == "escort" else "Slow, heavy propellers, probably a large ship"
+	return "Fast, light propellers, probably a warship" if fighting else "Slow, heavy propellers, probably a large ship"
 
 
 ## The ships it might be. The truth is always listed but only stands out as evidence builds.
@@ -347,9 +349,9 @@ func matches(w: SimWorld, c: Dictionary) -> Array:
 	var total := 0.0
 	for id in SimData.ids("ships"):
 		var other := SimData.ship(id)
-		var weight := 1.0
+		var weight: float = other.commonness
 		if id != truth.id:
-			weight = pow(1.0 - minf(c.identity, 1.0), 1.2)
+			weight *= pow(1.0 - minf(c.identity, 1.0), 1.2)
 			if other.type != truth.type:
 				weight *= pow(maxf(0.0, 1.0 - c.identity * 1.7), 1.5)
 			if other.noise.kind != truth.noise.kind:
@@ -401,13 +403,13 @@ func hydrophone_view(w: SimWorld) -> Dictionary:
 		for s: SimShip in w.ships:
 			if s.sunk:
 				continue
-			var kind: String = "electric" if s.creeping else ("breaking_up" if s.sinking > 0.0 else s.spec().noise.kind)
+			var kind: String = "breaking_up" if s.sinking > 0.0 else s.sound_kind()
 			var source := 122.0 if s.sinking > 0.0 else s.noise_db()
 			_add_sound(w, sounds, w.bearing_to(s), w.distance_to(s), source, kind, s.speed * s.spec().noise.rpm_per_kn, s.spec().noise.blades)
 			if s.pinging:
 				_add_sound(w, sounds, w.bearing_to(s), w.distance_to(s), 128.0, "asdic_ping", 0.0, 0)
 		for t in w.ordnance.torpedoes:
-			_add_sound(w, sounds, w.bearing_to_point(t.x, t.y), w.distance_to_point(t.x, t.y), 121.0, "torpedo", 1200.0, 4)
+			_add_sound(w, sounds, w.bearing_to_point(t.x, t.y), w.distance_to_point(t.x, t.y), SimOrdnance.TORPEDO_DB, "torpedo", 1200.0, 4)
 	return {"works": w.boat.works("hydrophone"), "bearing_deg": hydrophone_bearing, "auto_sweep": sweep, "own_noise": clampf(own_noise / 18.0, 0.0, 1.0), "sounds": sounds}
 
 

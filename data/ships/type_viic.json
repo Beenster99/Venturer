@@ -1,0 +1,103 @@
+{
+  "id": "type_viic",
+  "name": "Type VIIC U-boat",
+  "type": "submarine",
+  "nationality": "German",
+  "ships": [
+    "U-boat"
+  ],
+  "in_service_from": "1940",
+  "commonness": 0.5,
+  "displacement_t": 769,
+  "grt": 0,
+  "length_m": 67.1,
+  "beam_m": 6.2,
+  "draught_m": 4.74,
+  "mast_height_m": 5.5,
+  "max_speed_kn": 17.7,
+  "cruise_speed_kn": 11,
+  "turning_radius_m": 190,
+  "acceleration_time_s": 40,
+  "noise": {
+    "base_db": 103,
+    "per_knot_db": 1.25,
+    "kind": "diesel",
+    "blades": 3,
+    "rpm_per_kn": 27
+  },
+  "sensors": {
+    "lookout": 1.7,
+    "track_lookout": 0.3,
+    "hydrophone_db": 57,
+    "self_noise_from_kn": 3,
+    "self_noise_db_per_kn": 2.0,
+    "active_range_m": 0,
+    "active_max_kn": 0
+  },
+  "submerged": {
+    "max_speed_kn": 7.6,
+    "stalk_kn": 4,
+    "quiet_kn": 2,
+    "dive_mps": 0.32,
+    "awash_m": 4.5,
+    "periscope_m": 8.5,
+    "deep_m": 70,
+    "base_db": 97,
+    "per_knot_db": 2.3
+  },
+  "weapons": {
+    "gun": {
+      "name": "88 mm deck gun",
+      "count": 1,
+      "range_m": 7000,
+      "rate_per_min": 8,
+      "damage": 0.1
+    },
+    "torpedoes": {
+      "weapon": "g7e_t2",
+      "bow_tubes": 4,
+      "stern_tubes": 1,
+      "spares": 9,
+      "reload_s": 1200
+    }
+  },
+  "hunt": {
+    "skill": 1.0,
+    "boldness": 0.65,
+    "patience_s": 1500
+  },
+  "toughness": 0.7,
+  "looks": "A low grey hull, barely above the water, with a small rounded tower and a gun ahead of it.",
+  "sounds": "On the surface, a light, busy diesel beat. Under water, almost nothing: a faint electric hum.",
+  "tactics": "Usually on the surface, making a passage. If she sees your periscope or a torpedo track she is under in half a minute. Then she may slip away, or turn and hunt you by ear.",
+  "weak_points": [
+    "Deaf while her diesels are running",
+    "Cannot aim at a boat that stays deep",
+    "One hit is enough"
+  ],
+  "sources": [
+    "Navypedia (figures collected by the reference thread)",
+    "https://en.wikipedia.org/wiki/German_Type_VII_submarine"
+  ],
+  "estimated": [
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "submerged.dive_mps",
+    "submerged.deep_m",
+    "submerged.stalk_kn",
+    "submerged.quiet_kn",
+    "submerged.awash_m",
+    "submerged.periscope_m",
+    "submerged.base_db",
+    "submerged.per_knot_db",
+    "weapons.gun.range_m",
+    "weapons.gun.rate_per_min",
+    "weapons.torpedoes.spares",
+    "weapons.torpedoes.reload_s",
+    "hunt",
+    "commonness"
+  ]
+}

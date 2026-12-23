@@ -1,0 +1,24 @@
+{
+  "id": "wbd",
+  "name": "W.B.D. depth charge",
+  "charge_kg": 125,
+  "settings_m": [
+    20,
+    40,
+    60,
+    80,
+    100,
+    120
+  ],
+  "sink_mps": 3.5,
+  "lethal_m": 8,
+  "thrower_range_m": 60,
+  "summary": "The heavy German charge. It sinks faster than the Italian one and can be set to 120 metres.",
+  "sources": [
+    "https://navweaps.com/Weapons/WAMGER_ASW.php"
+  ],
+  "estimated": [
+    "settings_m",
+    "thrower_range_m"
+  ]
+}

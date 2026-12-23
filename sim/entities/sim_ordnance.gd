@@ -3,8 +3,9 @@ extends SimObject
 ## Torpedoes and depth charges in the water.
 
 const REVERBERATION_S := 25.0
+const TORPEDO_DB := 121.0
 
-var torpedoes: Array = []
+var torpedoes: Array = []    ## ours and theirs; `side` tells which, `heard` whether we know of theirs
 var charges: Array = []
 var watched: Array = []      ## what the crew is timing with a stopwatch
 var next_id := 1
@@ -23,10 +24,50 @@ func launch(w: SimWorld, tube_id: int) -> void:
 	next_id += 1
 	torpedoes.append({"id": id, "x": w.boat.x + sin(rad) * ahead, "y": w.boat.y + cos(rad) * ahead, "heading": course,
 		"depth": w.boat.depth, "set_depth": maxf(0.5, w.tubes.run_depth + w.rng.randfn(0.0, kind.depth_error_m)), "kind": kind.id,
-		"run": 0.0, "fails": fails, "seen_by": [], "from_x": w.boat.x, "from_y": w.boat.y})
+		"run": 0.0, "fails": fails, "seen_by": [], "from_x": w.boat.x, "from_y": w.boat.y, "side": "ours", "heard": true})
 	var expected: float = w.fire_control.run_seconds()
 	watched.append({"id": id, "fired_s": w.clock.time_s(), "run_s": expected, "result": "running"})
 	w.raise("torpedo_fired", "notice", "%s fired." % w.tubes.tube_spec(tube_id).name, {"tube": tube_id, "torpedo": id})
+
+
+func launch_enemy(w: SimWorld, from: SimShip, course: float, set_depth: float) -> void:
+	var kind := SimData.weapon(from.spec().weapons.torpedoes.weapon)
+	var rad := deg_to_rad(from.heading)
+	torpedoes.append({"id": "T%d" % next_id, "x": from.x + sin(rad) * from.length() * 0.5, "y": from.y + cos(rad) * from.length() * 0.5,
+		"heading": SimUnits.wrap360(course + w.rng.randfn(0.0, kind.gyro_error_deg)), "depth": from.depth + 2.0,
+		"set_depth": maxf(0.5, set_depth + w.rng.randfn(0.0, kind.depth_error_m)), "kind": kind.id, "run": 0.0,
+		"fails": w.rng.randf() < kind.failure_chance, "seen_by": [], "from_x": from.x, "from_y": from.y, "side": "enemy", "heard": false})
+	next_id += 1
+
+
+## Weapons the crew has reason to know about.
+func known_torpedoes() -> Array:
+	return torpedoes.filter(func(t: Dictionary) -> bool: return t.heard)
+
+
+## Enemy torpedoes the crew has heard and that have not yet run past, nearest first.
+func incoming(w: SimWorld) -> Array:
+	var list := torpedoes.filter(func(t: Dictionary) -> bool:
+		return t.side == "enemy" and t.heard and Vector2(w.boat.x - t.x, w.boat.y - t.y).dot(Vector2(sin(deg_to_rad(t.heading)), cos(deg_to_rad(t.heading)))) > -60.0)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return w.distance_to_point(a.x, a.y) < w.distance_to_point(b.x, b.y))
+	return list
+
+
+## Somebody hears the propellers or sees the track, more surely the closer it comes.
+func _notice(w: SimWorld, t: Dictionary) -> void:
+	var gap := w.distance_to_point(t.x, t.y)
+	var chance := 0.0
+	if w.boat.surfaced():
+		chance = 0.14 * SimData.weapon(t.kind).wake * w.environment.daylight * clampf(1.4 - gap / 900.0, 0.0, 1.0)
+	elif w.boat.works("hydrophone"):
+		var excess := w.sensors.excess_db(w, TORPEDO_DB, gap, w.bearing_to_point(t.x, t.y))
+		chance = 0.5 / (1.0 + exp(-(excess - 2.0) / 1.5))
+	if w.rng.randf() < chance:
+		var told := not incoming(w).is_empty()
+		t.heard = true
+		if not told:
+			var bearing := w.bearing_to_point(t.x, t.y)
+			w.raise("torpedo_incoming", "alarm", "%s, bearing %03d!" % ["Torpedo track" if w.boat.surfaced() else "Torpedo running", roundi(bearing) % 360], {"bearing_deg": bearing})
 
 
 ## Drops one charge near (x, y), set for the depth the enemy guesses.
@@ -44,13 +85,17 @@ func step(w: SimWorld, dt: float) -> void:
 
 func step_second(w: SimWorld) -> void:
 	for t in torpedoes:
+		if t.side == "enemy":
+			if not t.heard:
+				_notice(w, t)
+			continue
 		for s: SimShip in w.ships:
 			if not s.sunk and not s.id in t.seen_by:
 				var gap := Vector2(s.x - t.x, s.y - t.y).length()
 				var chance: float = 0.0
-				if gap < 800.0:
-					chance = (0.14 if s.is_escort() else 0.05) * s.spec().sensors.lookout * w.environment.daylight * (1.0 - w.environment.sea_state * 0.12)
-				if s.is_escort() and gap < 1500.0 and s.speed < 15.0:
+				if gap < 800.0 and not s.submerged():
+					chance = (0.14 if s.is_escort() else 0.05) * s.spec().sensors.get("track_lookout", s.spec().sensors.lookout) * w.environment.daylight * (1.0 - w.environment.sea_state * 0.12)
+				if gap < 1500.0 and s.hears_torpedoes():
 					chance += 0.06  # torpedoes are loud, for a ship that is listening
 				if chance > 0.0 and w.rng.randf() < chance:
 					t.seen_by.append(s.id)
@@ -70,11 +115,15 @@ func _run_torpedoes(w: SimWorld, dt: float) -> void:
 		t.depth = move_toward(t.depth, t.set_depth, 1.2 * dt)
 		t.run += step_m
 		var hit: SimShip = null
-		if t.run > kind.arming_run_m:
+		if t.run > kind.arming_run_m and t.side == "ours":
 			for s: SimShip in w.ships:
-				if not s.sunk and s.crossed_by(t.x, t.y, dir * step_m) and t.depth < s.spec().draught_m * (1.0 - s.sinking) + 0.4:
+				if not s.sunk and s.crossed_by(t.x, t.y, dir * step_m) and t.depth > s.depth - 1.5 and t.depth < s.depth + s.spec().draught_m * (1.0 - s.sinking) + 0.4:
 					hit = s
 					break
+		if t.side == "enemy" and t.run > kind.arming_run_m and not t.fails and _strikes_boat(w, t, dir * step_m):
+			torpedoes.remove_at(i)
+			_hit_boat(w, t, kind)
+			continue
 		t.x += dir.x * step_m
 		t.y += dir.y * step_m
 		if hit != null and not t.fails:
@@ -82,6 +131,30 @@ func _run_torpedoes(w: SimWorld, dt: float) -> void:
 			_hit(w, t, hit, kind)
 		elif t.run > kind.range_m or (t.fails and t.run > 600.0) or w.chart_depth(t.x, t.y) < 3.0:
 			torpedoes.remove_at(i)
+
+
+func _strikes_boat(w: SimWorld, t: Dictionary, move: Vector2) -> bool:
+	var boat := w.boat
+	var spec := boat.spec()
+	if t.depth > boat.depth + 0.4 or t.depth < boat.depth - spec.draught_m - 2.5:
+		return false
+	var rad := deg_to_rad(boat.heading)
+	var axis := Vector2(sin(rad), cos(rad))
+	for f in [0.0, 0.5, 1.0]:
+		var p: Vector2 = Vector2(t.x - boat.x, t.y - boat.y) + move * f
+		if absf(p.dot(axis)) < spec.length_m * 0.5 and absf(p.dot(Vector2(axis.y, -axis.x))) < spec.beam_m * 0.5 + 0.8:
+			return true
+	return false
+
+
+func _hit_boat(w: SimWorld, t: Dictionary, kind: Dictionary) -> void:
+	var bearing := w.bearing_to_point(t.x, t.y)
+	reverb_until = maxf(reverb_until, w.clock.time_s() + REVERBERATION_S)
+	w.raise("charge_explosion", "alarm", "", {"bearing_deg": bearing, "distance_m": 0.5, "above_m": 0.0, "shock": 1.0})
+	# Few submarines lived through a torpedo. A glancing or half-spent one is the only chance.
+	w.boat._strike(w, w.rng.randf_range(0.75, 1.6) * kind.warhead_kg / 280.0, w.rng.randf_range(-1.0, 1.0), 1.0)
+	if not w.boat.alive:
+		w.boat.lost_reason = "A torpedo broke her back."
 
 
 func _hit(w: SimWorld, t: Dictionary, s: SimShip, kind: Dictionary) -> void:

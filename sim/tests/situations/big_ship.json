@@ -1,0 +1,83 @@
+{
+  "brief": "",
+  "seabed": {
+    "depth_m": 220,
+    "relief_m": 40
+  },
+  "environment": {
+    "latitude": 35.4,
+    "visibility_m": [
+      12000,
+      16000
+    ],
+    "sea_state": [
+      2,
+      3.2
+    ],
+    "moon": 0.2,
+    "cloud": [
+      0.3,
+      0.6
+    ],
+    "weather": "fair",
+    "layer_depth_m": [
+      45,
+      55
+    ]
+  },
+  "boat_id": "t_class",
+  "boat": {
+    "heading_deg": 0,
+    "battery": 0.85,
+    "telegraph": "slow"
+  },
+  "id": "big_ship",
+  "title": "A heavy cruiser and a destroyer",
+  "date": "1942-09-14",
+  "time": "11:00",
+  "ships": [
+    {
+      "id": "target",
+      "ship": "prinz_eugen",
+      "bearing_deg": [
+        -40,
+        40
+      ],
+      "range_m": [
+        12000,
+        14000
+      ],
+      "pass_m": [
+        -2000,
+        2000
+      ],
+      "speed_kn": [
+        18,
+        22
+      ]
+    },
+    {
+      "id": "escort",
+      "ship": "hermes",
+      "near": "target",
+      "bearing_deg": [
+        -40,
+        40
+      ],
+      "range_m": [
+        1200,
+        2000
+      ],
+      "ward": "target"
+    }
+  ],
+  "stakes": {
+    "target": "target",
+    "target_points": 38,
+    "escort_points": 14,
+    "delay_cost_per_h": 5,
+    "torpedo_cost": 0.7,
+    "items": [],
+    "time_limit_s": 5400
+  }
+}
