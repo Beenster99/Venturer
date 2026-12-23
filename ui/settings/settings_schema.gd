@@ -135,7 +135,7 @@ const ROWS := [
 		"options": [["calm", "Calm"], ["normal", "Standard"], ["hard", "Demanding"]],
 		"help": "How sharp the enemy's ears are, how long they keep searching and how much punishment the boat takes. Standard is meant to be fair to a crew who are learning."},
 	{"key": "gameplay/navigation_aids", "type": "choice", "label": "Navigation aids", "default": "full", "shared": true,
-		"options": [["full", "Full"], ["position", "Position only"], ["off", "Off"]],
+		"options": [["full", "Full"], ["position", "Position only"]],
 		"help": "Full shows your position, arrival times and the battery and fuel each leg will use. Position only leaves the sums to you."},
 	{"key": "gameplay/firing_aids", "type": "choice", "label": "Firing aids", "default": "full", "shared": true,
 		"options": [["full", "Full"], ["reduced", "Reduced"], ["off", "Off"]],

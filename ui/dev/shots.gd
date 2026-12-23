@@ -108,7 +108,11 @@ func _patrol() -> void:
 		if _want("patrol-" + id):
 			UI.open_panel(id)
 			if id == "chart":
-				(UI.panel as ChartPanel)._cursor = (UI.panel as ChartPanel).centre() + Vector2(2500, 3000)
+				var chart := UI.panel as ChartPanel
+				for step: Vector2 in [Vector2(-1800, 2600), Vector2(1200, 5200), Vector2(5200, 4300)]:
+					chart._add_point(chart.centre() + step)
+				Net.send_command("route_follow", {"on": true})
+				await get_tree().create_timer(1.0).timeout
 			await _shot("patrol-" + id)
 			UI.close_panel()
 	if _want("patrol-log"):

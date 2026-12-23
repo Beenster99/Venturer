@@ -1,0 +1,65 @@
+extends RefCounted
+
+
+func test_costs_add_up() -> String:
+	var plan := RoutePlan.new("t_class")
+	var mile := RoutePlan.MILE
+	var legs := plan.legs(Vector2.ZERO, [Vector2(0, 3.2 * mile), Vector2(3.2 * mile, 3.2 * mile)], "slow", true, 0.9, 1.0)
+	if legs.size() != 2: return "expected two legs"
+	if absf(legs[0].course_deg) > 0.01 or absf(legs[1].course_deg - 90.0) > 0.01: return "wrong courses %s" % [legs]
+	if absf(legs[1].hours - 2.0) > 0.01: return "two legs of 3.2 miles at 3.2 knots should take two hours"
+	if absf(0.9 - legs[0].battery - legs[1].battery - legs[1].battery_left) > 0.001: return "battery does not add up"
+	if legs[1].battery <= 0.0 or legs[1].fuel != 0.0: return "a dived leg takes battery and no fuel"
+	return ""
+
+
+func test_surfaced_leg_charges_and_burns_fuel() -> String:
+	var legs := RoutePlan.new("t_class").legs(Vector2.ZERO, [Vector2(0, 20000)], "half", false, 0.4, 0.5)
+	if legs[0].battery_left <= 0.4 or legs[0].fuel <= 0.0: return "a surfaced leg should charge the battery and burn fuel"
+	return ""
+
+
+## The sums must agree with what the simulation then does to the boat.
+func test_matches_the_simulation() -> String:
+	var plan := RoutePlan.new("t_class")
+	var boat := SimBoat.new()
+	boat.setup("t_class")
+	var leg: Dictionary = plan.legs(Vector2.ZERO, [Vector2(0, 5.5 * RoutePlan.MILE)], "half", true, 1.0, 1.0)[0]
+	if absf(leg.battery - boat.battery_drain(5.5)) > 0.001: return "an hour at half ahead should take an hour's drain"
+	return ""
+
+
+func test_mouse_lays_moves_and_removes_points() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var chart := ChartPanel.new()
+	tree.root.add_child(chart)
+	chart._sheet.size = Vector2(800, 600)
+	var wrong := ""
+	_click(chart, Vector2(300, 200), MOUSE_BUTTON_LEFT)
+	_click(chart, Vector2(500, 200), MOUSE_BUTTON_LEFT)
+	if chart.points().size() != 2: wrong = "two clicks should lay two points"
+	# Pick the first one up and put it down elsewhere
+	_press(chart, Vector2(300, 200), MOUSE_BUTTON_LEFT, true)
+	var move := InputEventMouseMotion.new()
+	move.position = Vector2(350, 400)
+	chart._on_chart_input(move)
+	_press(chart, Vector2(350, 400), MOUSE_BUTTON_LEFT, false)
+	if wrong == "" and (chart.points().size() != 2 or chart.points()[0].distance_to(chart._sheet.to_sea(Vector2(350, 400))) > 1.0):
+		wrong = "dragging should move the point, not add one"
+	_click(chart, Vector2(350, 400), MOUSE_BUTTON_RIGHT)
+	if wrong == "" and chart.points().size() != 1: wrong = "a right click should remove the point"
+	chart.queue_free()
+	return wrong
+
+
+func _click(chart: ChartPanel, at: Vector2, button: MouseButton) -> void:
+	_press(chart, at, button, true)
+	_press(chart, at, button, false)
+
+
+func _press(chart: ChartPanel, at: Vector2, button: MouseButton, down: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.position = at
+	event.button_index = button
+	event.pressed = down
+	chart._on_chart_input(event)
