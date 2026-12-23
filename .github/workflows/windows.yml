@@ -10,6 +10,16 @@ jobs:
   start:
     runs-on: windows-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: room, args: "--quick --after=6"}
+          - {name: menu, args: "--after=8"}
+          - {name: outside, args: "--quick --press=outside_view --after=20"}
+          - {name: contact_log, args: "--quick --press=contact_log --after=4"}
+          - {name: handbook, args: "--quick --press=handbook --after=4"}
+          - {name: pause, args: "--quick --press=menu --after=4"}
     defaults:
       run:
         shell: bash
@@ -37,6 +47,7 @@ jobs:
           test -s build/Venturer.exe
           echo "::notice title=Export::$(stat -c %s build/Venturer.exe) bytes"
       - name: Start the exe without a window
+        if: matrix.name == 'room'
         run: |
           code=0; timeout 180 build/Venturer.exe --headless -- --smoke > headless.log 2>&1 || code=$?
           tail -30 headless.log || true
@@ -45,13 +56,13 @@ jobs:
       - name: Start the exe in a window on the software renderer
         continue-on-error: true
         run: |
-          code=0; timeout 600 build/Venturer.exe --windowed --resolution 640x360 --rendering-driver d3d12 --audio-driver Dummy -- --quick --shot="$(pwd -W)/window.png" --after=5 > window.log 2>&1 || code=$?
+          code=0; timeout 600 build/Venturer.exe --windowed --resolution 1280x720 --rendering-driver d3d12 --audio-driver Dummy -- ${{ matrix.args }} --shot="$(pwd -W)/window.png" > window.log 2>&1 || code=$?
           tail -40 window.log || true
-          echo "::notice title=Window::exit $code, picture $(stat -c %s window.png 2>/dev/null || echo none), $(grep -m1 -E 'D3D12|Vulkan|OpenGL' window.log)"
+          echo "::notice title=Window ${{ matrix.name }}::exit $code, picture $(stat -c %s window.png 2>/dev/null || echo none), $(grep -m1 -E 'D3D12|Vulkan|OpenGL' window.log)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: start-test
+          name: start-test-${{ matrix.name }}
           path: |
             *.log
             window.png

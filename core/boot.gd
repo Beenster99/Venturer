@@ -2,7 +2,7 @@ extends Node
 ## Entry point. Game arguments go after "--":
 ##   --quick            skip the menus and start first_contact alone
 ##   --shot=<file.png>  save a screenshot after --after=<seconds>, then quit
-##   --press=<action>   press an input action once the patrol starts, such as outside_view
+##   --press=<a,b>      press input actions in turn once the patrol starts, such as outside_view
 ##   --smoke            menu, patrol, menu, then quit with an exit code
 
 func _ready() -> void:
@@ -18,10 +18,12 @@ func _ready() -> void:
 		while Game.state != &"PATROL":
 			await get_tree().process_frame
 		if args.has("press"):
-			var press := InputEventAction.new()
-			press.action = args.press
-			press.pressed = true
-			Input.parse_input_event(press)
+			for action: String in args.press.split(","):
+				var press := InputEventAction.new()
+				press.action = action
+				press.pressed = true
+				Input.parse_input_event(press)
+				await get_tree().create_timer(0.5).timeout
 	if args.has("smoke"):
 		await get_tree().create_timer(5.0).timeout
 		var ok: bool = Net.snapshot.get("clock", {}).get("time_s", 0.0) > 1.0
