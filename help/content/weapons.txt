@@ -9,6 +9,12 @@ You carry a torpedo in each of {boat.tubes|count} tubes, and {boat.reloads} spar
 
 !facts weapon:mk8_star_e
 
+# An older kind: Mark IV
+
+!facts weapon:mk4
+
+In a campaign the depot may run short of the Mark VIII, and the older Mark IV fills the places. It is slower and carries a smaller warhead, but runs a long way. The firing angle is different, and the calculator allows for it.
+
 # Using them well
 
 - **Set the depth to suit the target.** They should strike below the waterline and not run underneath. For an escort, set less than its draught.

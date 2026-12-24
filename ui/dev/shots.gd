@@ -114,14 +114,15 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-## The campaign's pages, filled from a stand-in with fixed facts.
+## The campaign's pages, after a real campaign has gone through some weeks and one short patrol.
 func _campaign() -> void:
-	CampaignKeeper.engine_script = preload("res://ui/dev/campaign_stand_in.gd")
+	UI.crew.leave()
 	UI.show_main_menu()
 	await _shot("campaign-menu")
 	UI.push(NewCampaignScreen.new())
 	await _shot("campaign-new")
-	(UI.top() as NewCampaignScreen)._begin()
+	UI.pop()
+	UI.campaign.begin({"seed": 7, "date": "1942-02-01", "theatre": "norway"})
 	UI.campaign.order("wait", {"days": 7})
 	await _shot("campaign-port")
 	UI.push(ChartRoomScreen.new())
@@ -136,8 +137,11 @@ func _campaign() -> void:
 		UI.push(PortOfficeScreen.new(page[0]))
 		await _shot("campaign-" + page[0])
 		UI.pop()
-	UI.campaign.sail()
-	UI.campaign.come_home()
+	UI.crew.set_options({"scenario_id": "off_norway"})
+	var world := SimWorld.create("off_norway", UI.campaign.sail().campaign_options)
+	world.command("end_patrol", {}, 1)
+	while world.outcome.is_empty(): world.tick()
+	UI.campaign.come_home(world)
 	UI.push(DebriefScreen.new(UI.campaign.debrief()))
 	await _shot("campaign-debrief")
 	PatrolStore.remove(UI.campaign.id)

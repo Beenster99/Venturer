@@ -5,33 +5,18 @@ extends Node
 
 signal changed
 
-const ENGINE := "SimCampaign"
-
-static var engine_script: Script       ## Set by tests and pictures to use something else
-
 var id := ""                    ## The save this campaign writes to. Empty when no campaign is running here
 var debrief_waiting := false    ## The crew has just come home and has not read the debrief
 
-var _engine: Object             ## The host's campaign
+var _engine: SimCampaign        ## The host's campaign
 var _difficulty := "normal"
 var _news: Array = []           ## [{date, text}], what the last days in port brought
+var _reported: Array = []       ## Areas that reports have come in about in those days
 var _seen: Dictionary = {}
 
 
 func _ready() -> void:
 	UI.crew.options_changed.connect(_on_options)
-
-
-static func script_of_engine() -> Script:
-	if engine_script == null:
-		for entry in ProjectSettings.get_global_class_list():
-			if entry["class"] == ENGINE:
-				engine_script = load(entry.path)
-	return engine_script
-
-
-static func available() -> bool:
-	return script_of_engine() != null
 
 
 ## Whether the crew is on a campaign, on any machine.
@@ -42,6 +27,20 @@ func running() -> bool:
 ## What the crew knows. The same on every machine.
 func view() -> Dictionary:
 	return _seen
+
+
+func has_boat() -> bool:
+	return _seen.get("boat") != null
+
+
+## The class of the boat we have. Between a lost boat and the next there is none, and the last one stands in.
+func boat_class() -> String:
+	if has_boat(): return _seen.boat.class_id
+	return _seen.log[-1].class_id if not _seen.log.is_empty() else "t_class"
+
+
+func her_name() -> String:
+	return boat_name(_seen.boat.name) if has_boat() else "No boat"
 
 
 func news() -> Array:
@@ -55,8 +54,7 @@ func debrief() -> Dictionary:
 # --- The host's part ----------------------------------------------------------------------------
 
 func begin(options: Dictionary) -> void:
-	var engine: Object = script_of_engine().call("create", options)
-	_take_up(engine, Crypto.new().generate_random_bytes(6).hex_encode(), options.get("difficulty", "normal"))
+	_take_up(SimCampaign.create(options), Crypto.new().generate_random_bytes(6).hex_encode(), options.get("difficulty", "normal"))
 	_gather({})
 	save()
 
@@ -64,7 +62,7 @@ func begin(options: Dictionary) -> void:
 ## Opens a saved campaign and gathers the crew. False when this version cannot read it.
 func open(about: Dictionary) -> bool:
 	var state: Variant = PatrolStore.read(about.id).get("campaign")
-	var engine: Object = script_of_engine().call("from_save", state) if state is Dictionary and available() else null
+	var engine: SimCampaign = SimCampaign.from_save(state) if state is Dictionary else null
 	if engine == null:
 		return false
 	_take_up(engine, about.id, about.get("options", {}).get("difficulty", "normal"))
@@ -84,17 +82,18 @@ func let_go() -> void:
 	_seen = {}
 
 
-func _take_up(engine: Object, save_id: String, difficulty: String) -> void:
+func _take_up(engine: SimCampaign, save_id: String, difficulty: String) -> void:
 	_engine = engine
 	id = save_id
 	_difficulty = difficulty
 	_news = []
-	_engine.connect("event_raised", _on_event)
+	_reported = []
+	_engine.event_raised.connect(_on_event)
 
 
 func _gather(more: Dictionary) -> void:
-	_seen = _engine.call("snapshot")
-	var options := {"solo": false, "boat_id": _seen.boat.class_id, "scenario_id": _first_area(), "difficulty": _difficulty, "date": _seen.date, "campaign": _seen, "campaign_news": []}
+	_seen = _engine.snapshot()
+	var options := {"solo": false, "boat_id": boat_class(), "scenario_id": _first_area(), "difficulty": _difficulty, "date": _seen.date, "campaign": _seen, "campaign_news": []}
 	options.merge(more, true)
 	UI.crew.host(options)
 	UI.push(LobbyScreen.new())
@@ -114,7 +113,8 @@ func order(command: String, args := {}) -> bool:
 	if _engine == null:
 		return false
 	_news = []
-	var answer: Dictionary = _engine.call("command", command, args)
+	_reported = []
+	var answer: Dictionary = _engine.command(command, args)
 	if not answer.ok:
 		UI.notice(answer.reason, "caution")
 		return false
@@ -125,8 +125,12 @@ func order(command: String, args := {}) -> bool:
 
 func share(more := {}) -> void:
 	var before: String = _seen.get("theatre", "")
-	_seen = _engine.call("snapshot")
-	var changes := {"campaign": _seen, "campaign_news": _news, "boat_id": _seen.boat.class_id, "date": _seen.date}
+	_seen = _engine.snapshot()
+	var lines := _news.duplicate()
+	if not _reported.is_empty():
+		var names := PackedStringArray(_reported.map(func(area: String) -> String: return in_words(area_name(_seen, area))))
+		lines.append({"date": "", "text": "Reports have come in about %s." % SavesScreen.names_in_words(names)})
+	var changes := {"campaign": _seen, "campaign_news": lines, "boat_id": boat_class(), "date": _seen.date}
 	if before != "" and before != _seen.theatre:
 		changes.scenario_id = _first_area()
 	changes.merge(more, true)
@@ -140,15 +144,15 @@ func sail() -> Dictionary:
 	# Already at sea when a patrol could not be loaded and the crew is trying again
 	if _seen.get("state") != "at_sea" and not _order_quietly("sail", {"area": area}):
 		return {}
-	var set_out: Dictionary = _engine.call("patrol_options")
-	var out := {"scenario_id": _seen.patrol.area, "boat_id": _seen.boat.class_id, "date": set_out.get("date", _seen.patrol.arrives), "difficulty": _difficulty, "campaign_options": set_out}
+	var set_out: Dictionary = _engine.patrol_options()
+	var out := {"scenario_id": _seen.patrol.area, "boat_id": boat_class(), "date": set_out.get("date", _seen.patrol.arrives), "difficulty": _difficulty, "campaign_options": set_out}
 	if set_out.has("seed"): out.seed = set_out.seed
 	return out
 
 
 ## Sailing is not saved until the patrol itself is, so that the save never says "at sea" without a patrol to go back to.
 func _order_quietly(command: String, args: Dictionary) -> bool:
-	var answer: Dictionary = _engine.call("command", command, args)
+	var answer: Dictionary = _engine.command(command, args)
 	if not answer.ok:
 		UI.notice(answer.reason, "caution")
 		return false
@@ -157,14 +161,15 @@ func _order_quietly(command: String, args: Dictionary) -> bool:
 
 
 ## The patrol has ended, whichever way. Writes it into the log.
-func come_home() -> void:
+func come_home(world: Object = Net.get_world()) -> void:
 	if not running():
 		return
 	debrief_waiting = true
 	if _engine == null:
 		return
 	_news = []
-	var told: Dictionary = _engine.call("come_home", Net.call("get_world"))
+	_reported = []
+	var told: Dictionary = _engine.come_home(world)
 	share({"campaign_debrief": told})
 	save()
 
@@ -174,19 +179,28 @@ func save(patrol := {}, about := {}) -> bool:
 	if _engine == null:
 		return false
 	var kept := patrol.duplicate()
-	kept.campaign = _engine.call("save_state")
+	kept.campaign = _engine.save_state()
 	var words := {"id": id, "campaign": true, "at_sea": not patrol.is_empty(), "title": "Campaign", "date_text": Units.date(_seen.date), "hour": 0.0, "elapsed_s": 0.0,
-		"saved_at": Time.get_unix_time_from_system(), "boat": boat_name(_seen.boat.name), "port": _seen.port.name, "patrols": _seen.log.size(),
+		"saved_at": Time.get_unix_time_from_system(), "boat": her_name(), "port": _seen.port.name, "patrols": _seen.log.size(),
 		"crew": PackedStringArray(UI.crew.roster().map(func(p: Dictionary) -> String: return p.name)), "options": {"difficulty": _difficulty}}
 	words.merge(about, true)
-	words.merge({"id": id, "title": "Campaign"}, true)
+	words.merge({"id": id, "title": "Campaign", "boat": her_name()}, true)
 	return PatrolStore.write(kept, words) != ""
 
 
 func _on_event(event: Dictionary) -> void:
-	var text := news_text(event, _engine.call("snapshot"))
+	if event.type == "day_passed":
+		return
+	if event.type == "report_received":
+		if event.area not in _reported:
+			_reported.append(event.area)
+		return
+	var seen := _engine.snapshot()
+	var text := news_text(event, seen)
 	if text != "":
-		_news.append({"date": day_date(_engine.call("snapshot"), int(event.get("t", 0))), "text": text})
+		var item := {"date": day_date(seen, int(event.get("t", 0))), "text": text}
+		if item not in _news:
+			_news.append(item)
 
 
 func _on_options() -> void:
@@ -200,8 +214,6 @@ func _on_options() -> void:
 
 static func news_text(event: Dictionary, seen: Dictionary) -> String:
 	match event.type:
-		"report_received":
-			return "A report has come in about %s." % area_name(seen, event.get("report", {}).get("area", ""))
 		"boat_ready": return "She is out of dock."
 		"boat_available":
 			var found: Array = seen.get("boats", []).filter(func(b: Dictionary) -> bool: return b.id == event.get("boat"))
@@ -217,6 +229,11 @@ static func area_name(seen: Dictionary, area_id: String) -> String:
 	for area: Dictionary in seen.get("areas", []):
 		if area.id == area_id: return area.name
 	return Library.scenario(area_id).title
+
+
+## A name in the middle of a sentence: "the Bay of Naples".
+static func in_words(name: String) -> String:
+	return "the " + name.trim_prefix("The ") if name.begins_with("The ") else name
 
 
 static func boat_name(name: String) -> String:

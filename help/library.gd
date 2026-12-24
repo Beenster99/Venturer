@@ -39,10 +39,13 @@ static func boat(id: String) -> Dictionary:
 ## Words for a patrol area. Its place, dates and rules come from the simulation's data.
 static func scenario(id: String, date := "") -> Dictionary:
 	var source := data("scenarios", id)
-	var out: Dictionary = {"title": source.get("title", "Patrol"), "summary": source.get("brief", ""), "orders": source.get("brief", ""), "chart": "sicily_channel", "intelligence": []}
+	var on: String = date if date != "" else source.get("date", "1942-09-14")
+	var then := SimTraffic.period(source, on)
+	var brief: String = then.get("brief", source.get("brief", ""))
+	var out: Dictionary = {"title": source.get("title", "Patrol"), "summary": brief, "orders": brief + "\n\nHow you go about it is left to you.", "chart": "sicily_channel", "known": then.get("known", {})}
 	out.merge((_json(CONTENT + "scenarios.json") as Dictionary).get(id, {}), true)
 	out.id = id
-	out.date = date if date != "" else source.get("date", "1942-09-14")
+	out.date = on
 	out.date_text = Units.date(out.date)
 	return out
 

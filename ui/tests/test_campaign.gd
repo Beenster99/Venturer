@@ -1,22 +1,17 @@
 extends RefCounted
 ## The campaign's save and the words its pages use. The rules themselves are tested by the simulation.
 
-const StandIn := preload("res://ui/dev/campaign_stand_in.gd")
 
-
-func _with_stand_in(check: Callable) -> String:
-	var before := CampaignKeeper.engine_script
-	CampaignKeeper.engine_script = StandIn
+func _and_tidy(check: Callable) -> String:
 	var wrong: String = check.call()
-	CampaignKeeper.engine_script = before
 	for id in ["test-campaign", "test-campaign-sea"]:
 		PatrolStore.remove(id)
 	return wrong
 
 
 func test_campaign_is_kept_with_its_patrol() -> String:
-	return _with_stand_in(func() -> String:
-		var campaign: Dictionary = StandIn.create().save_state()
+	return _and_tidy(func() -> String:
+		var campaign: Dictionary = SimCampaign.create({"seed": 3}).save_state()
 		var about := {"id": "test-campaign", "campaign": true, "saved_at": 1.0}
 		PatrolStore.write({"campaign": campaign}, about)
 		if not PatrolStore.readable("test-campaign"): return "a campaign in port should open"
@@ -29,7 +24,7 @@ func test_campaign_is_kept_with_its_patrol() -> String:
 
 
 func test_campaign_is_never_cleared_away() -> String:
-	return _with_stand_in(func() -> String:
+	return _and_tidy(func() -> String:
 		PatrolStore.write({"campaign": {}}, {"id": "test-campaign", "campaign": true, "saved_at": 1.0})
 		var ids := range(PatrolStore.KEEP + 2).map(func(i: int) -> String: return "test-many-%d" % i)
 		for i in ids.size():

@@ -21,7 +21,7 @@ func build() -> void:
 	_list.position = Vector2(100, 170)
 	_list.custom_minimum_size.x = 520
 	add_child(_list)
-	_list.add_child(Kit.margin(Kit.label(Library.boat(Game.session.get("boat_id", "t_class")).display_name, "Heading"), 35, 0, 0, 24))
+	_list.add_child(Kit.margin(Kit.label(UI.campaign.her_name() if UI.campaign.running() else Library.boat(Game.session.get("boat_id", "t_class")).display_name, "Heading"), 35, 0, 0, 24))
 	_add("Back to the boat", UI.pop)
 	_add("Handbook", func() -> void: UI.open_handbook())
 	_add("Settings", func() -> void: UI.push(SettingsScreen.new()))

@@ -95,11 +95,22 @@ func _process(delta: float) -> void:
 
 
 func _lay_pins() -> void:
+	var away: Array[Button] = []       # Names of places out of view, held at the edge
 	for area: Dictionary in areas:
 		if _pins.has(area.id):
 			var button: Button = _pins[area.id]
 			var at := to_px(place(area.lon, area.lat)) + Vector2(30, -button.size.y * 0.5)
 			button.position = at.clamp(Vector2(34, 8), (size - button.size - Vector2(covered + 12, 90)).max(Vector2(34, 8)))
+			if button.position.distance_to(at) > 1.0:
+				away.append(button)
+	# Those that would lie over one another stack, up from the bottom edge or down from the top
+	away.sort_custom(func(a: Button, b: Button) -> bool: return a.position.x < b.position.x)
+	for i in away.size():
+		var step := (away[i].size.y + 6.0) * (1.0 if away[i].position.y < size.y * 0.5 else -1.0)
+		for tries in i:
+			for j in i:
+				if away[i].get_rect().grow_individual(28, 0, 0, 0).intersects(away[j].get_rect()):
+					away[i].position.y += step
 
 
 func _make_meshes() -> void:

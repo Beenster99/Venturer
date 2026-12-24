@@ -89,7 +89,7 @@ func _fill() -> void:
 	for fact: Array in facts:
 		_page.add_child(_fact(fact[0], fact[1]))
 	_page.add_child(Kit.margin(Kit.label("What the staff believes", "PaperSubheading"), 0, 12, 0, 0))
-	for part: Array in [["traffic", "Traffic"], ["escorts", "Escorts"], ["aircraft", "Aircraft"], ["water", "Water"]]:
+	for part: Array in AreaScreen.KNOWN:
 		if area.known.get(part[0], "") != "":
 			_page.add_child(_fact(part[1], area.known[part[0]]))
 	_page.add_child(Kit.margin(Kit.label("Reports", "PaperSubheading"), 0, 12, 0, 0))
@@ -104,9 +104,11 @@ func _fill() -> void:
 		_page.add_child(Kit.label(area.closed_reason, "PaperBody", true))
 	elif not UI.crew.is_host():
 		_page.add_child(Kit.label("The host lays the course.", "PaperNote", true))
+	elif near and seen.boat == null:
+		_page.add_child(Kit.label("We have no boat yet.", "PaperNote", true))
 	elif near:
 		_page.add_child(_action("Lay a course here", _take))
-	else:
+	elif seen.boat != null:
 		_page.add_child(_action("Take the boat to %s, %s" % [_theatre(area.theatre).get("port", ""), CampaignKeeper.days(int(_theatre(area.theatre).get("move_days", 0)))], _move.bind(area.theatre)))
 
 
@@ -115,9 +117,8 @@ func _add_reports(reports: Array, with_area: bool) -> void:
 		var head := "%s, %s, %s" % [report.source, Units.date(report.dated), _age(int(report.age_days))]
 		if with_area: head = "%s. %s" % [CampaignKeeper.area_name(UI.campaign.view(), report.area), head]
 		var lines := Kit.column(2, [Kit.label(head, "PaperNote", true), Kit.label(report.text, "Typed", true)])
-		var window: Variant = report.get("window")
-		if window is Array and window.size() == 2:
-			lines.add_child(Kit.label("It speaks of %s to %s." % [Units.date(window[0]), Units.date(window[1])], "PaperNote", true))
+		if report.get("passed", false):
+			lines.add_child(Kit.label("Those dates have passed.", "PaperNote", true))
 		lines.add_child(Kit.label(CampaignKeeper.grade_words(report.grade), "PaperNote", true))
 		var checked: Variant = report.get("checked")
 		if checked != null:

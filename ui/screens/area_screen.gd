@@ -5,6 +5,8 @@ extends Screen
 
 const SEAS := ["Calm", "Calm", "Smooth", "Slight", "Moderate", "Rough", "Very rough", "High", "Very high"]   ## The Douglas sea scale, 0 to 8
 
+const KNOWN := [["traffic", "Traffic"], ["escorts", "Escorts"], ["aircraft", "Aircraft"], ["water", "Water"]]   ## What the staff says of an area
+
 var _areas: Array = []
 var _id := ""
 var _month := 0
@@ -119,11 +121,11 @@ func _fill() -> void:
 		value.size_flags_horizontal = SIZE_EXPAND_FILL
 		_page.add_child(Kit.row(8, [name, value]))
 
-	_page.add_child(Kit.margin(Kit.label("What has been reported", "PaperSubheading"), 0, 14, 0, 0))
-	for report: Dictionary in words.intelligence:
-		var told := Kit.label("%s, %s. %s" % [report.source, Units.date(_days_before(date, report.days)).get_slice(" 19", 0), report.sure], "PaperNote", true)
-		_page.add_child(told)
-		_page.add_child(Kit.margin(Kit.label(report.text, "Typed", true), 0, 0, 0, 6))
+	_page.add_child(Kit.margin(Kit.label("What the staff believes", "PaperSubheading"), 0, 14, 0, 0))
+	for part: Array in KNOWN:
+		if words.known.get(part[0], "") != "":
+			_page.add_child(Kit.label(part[1], "PaperNote"))
+			_page.add_child(Kit.margin(Kit.label(words.known[part[0]], "Typed", true), 0, 0, 0, 6))
 	if UI.crew.is_host():
 		_go = Kit.button("Patrol here", "PaperButton", _take)
 		_go.name = "Take"
@@ -169,10 +171,6 @@ static func _either(words: Array) -> String:
 
 static func _miles(metres: float) -> String:
 	return "%d miles" % maxi(roundi(metres / 1852.0), 1) if metres > 2700.0 else "1 mile"
-
-
-static func _days_before(date: String, days: int) -> String:
-	return Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(date) - days * 86400)
 
 
 ## Hours between sunrise and sunset, from the latitude and the day of the year.

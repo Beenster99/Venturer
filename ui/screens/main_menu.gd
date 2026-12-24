@@ -31,9 +31,8 @@ func build() -> void:
 	add_child(_items)
 	if PatrolStore.has_any() and Net.has_method("save_patrol"):
 		_add("Continue", func() -> void: UI.push(SavesScreen.new()))
-	if CampaignKeeper.available():
-		_add("Start a campaign", func() -> void: UI.push(NewCampaignScreen.new()))
-	_add("Single patrol" if CampaignKeeper.available() else "Start a patrol", _host)
+	_add("Start a campaign", func() -> void: UI.push(NewCampaignScreen.new()))
+	_add("Single patrol", _host)
 	if Library.data_ids("scenarios").has("training"):
 		_add("Training trip", _train)
 	_add("Join a crew", func() -> void: UI.push(JoinScreen.new()))

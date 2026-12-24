@@ -5,6 +5,8 @@ extends Screen
 
 const PAGES := [["boat", "The boat"], ["refits", "Refits"], ["boats", "Flotilla"], ["log", "Crew and log"]]
 
+const OUTSIDE := "mk8_star_e"     ## The only torpedo that goes in the tubes outside the hull
+
 var _open := "boat"
 var _tabs: HBoxContainer
 var _page: VBoxContainer
@@ -81,6 +83,10 @@ func _fill() -> void:
 # --- The boat -----------------------------------------------------------------------------------
 
 func _fill_boat(seen: Dictionary) -> void:
+	if seen.boat == null:
+		_page.add_child(Kit.label("No boat", "PaperHeading"))
+		_page.add_child(Kit.label("The last one was lost. Take over another from the flotilla.", "Typed", true))
+		return
 	var boat: Dictionary = seen.boat
 	_page.add_child(Kit.label(CampaignKeeper.boat_name(boat.name), "PaperHeading", true))
 	_page.add_child(Kit.label("%s, lying at %s. %s" % [Library.boat(boat.class_id).get("class_name", ""), seen.port.name, seen.port.get("note", "")], "PaperNote", true))
@@ -88,12 +94,12 @@ func _fill_boat(seen: Dictionary) -> void:
 		_name = LineEdit.new()
 		_name.name = "Name"
 		_name.theme_type_variation = "PaperEdit"
-		_name.max_length = 40
-		_name.text = CampaignKeeper.boat_name(boat.name)
-		_name.custom_minimum_size.x = 460
+		_name.max_length = 24
+		_name.text = _bare(boat.name)
+		_name.custom_minimum_size.x = 340
 		_name.text_submitted.connect(func(_t: String) -> void: _rename())
 		var give := _action("Change her name", _rename, "Rename")
-		_page.add_child(Kit.row(12, [_name, give]))
+		_page.add_child(Kit.row(12, [Kit.label("HM Submarine", "PaperBody"), _name, give]))
 	_page.add_child(_heading("Condition"))
 	_page.add_child(_fact("Hull", CampaignKeeper.condition_words(boat.hull)))
 	var leaks := PackedStringArray()
@@ -109,31 +115,47 @@ func _fill_boat(seen: Dictionary) -> void:
 	elif int(boat.repair_days) > 0:
 		_page.add_child(_fact("To mend it all", "%s in port. She can sail before then as she is." % CampaignKeeper.days(int(boat.repair_days))))
 	_page.add_child(_heading("Torpedoes and shells"))
-	var aboard := 0
-	for id: String in boat.torpedoes: aboard += int(boat.torpedoes[id])
-	var room := maxi(int(boat.torpedo_room) - aboard, 0)
-	_page.add_child(_fact("Aboard", "%d, with room for %d" % [aboard, int(boat.torpedo_room)]))
-	var kinds: Array = boat.torpedoes.keys()
-	for id: String in seen.depot:
-		if id not in kinds: kinds.append(id)
-	for id: String in kinds:
-		var store := int(seen.depot.get(id, 0))
-		var line := _fact(Library.data("weapons", id).get("name", id), "%d aboard, %d in store" % [int(boat.torpedoes.get(id, 0)), store]) as HBoxContainer
-		if UI.crew.is_host():
-			for step: Array in [["Take one", 1], ["Fill up", mini(room, store)]]:
-				var take := _action(step[0], func() -> void: UI.campaign.order("load", {"torpedoes": {id: step[1]}}), "Load%s%d" % [id, 1 if step[0] == "Take one" else 2])
-				take.disabled = mini(room, store) < 1
-				line.add_child(take)
-		_page.add_child(line)
+	_page.add_child(Kit.label("Unless you change them, she is filled before each patrol with the best there is in store.", "PaperNote", true))
+	for outside: bool in [false, true]:
+		var places := int(boat.torpedo_room.outside if outside else boat.torpedo_room.inside)
+		if places < 1:
+			continue
+		var kinds: Array = [OUTSIDE] if outside else boat.torpedoes.keys() + seen.depot.keys().filter(func(id: String) -> bool: return not boat.torpedoes.has(id))
+		kinds = kinds.filter(func(id: String) -> bool: return (id == OUTSIDE) == outside)
+		var aboard := 0
+		for id: String in kinds: aboard += int(boat.torpedoes.get(id, 0))
+		_page.add_child(_fact("In the outside tubes" if outside else "Inside the hull", "%d of %d places filled" % [aboard, places]))
+		for id: String in kinds:
+			_page.add_child(_torpedo_line(boat, id, int(seen.depot.get(id, 0)), places - aboard))
 	var next: Variant = seen.get("next_delivery")
 	if next != null and str(next) != "":
 		_page.add_child(_fact("Next delivery", Units.date(next)))
 	_page.add_child(_fact("Gun", "%d rounds" % int(boat.gun_rounds)))
 
 
+## How many of one kind she carries, with a way to take one more or one fewer.
+func _torpedo_line(boat: Dictionary, id: String, store: int, room: int) -> Control:
+	var have := int(boat.torpedoes.get(id, 0))
+	var line := _fact(Library.data("weapons", id).get("name", id), "%d aboard, %d in store" % [have, store]) as HBoxContainer
+	if UI.crew.is_host():
+		for step: Array in [["One fewer", -1, have > 0], ["One more", 1, room > 0 and store > 0]]:
+			var change := _action(step[0], func() -> void:
+				var load: Dictionary = boat.torpedoes.duplicate()
+				load[id] = have + step[1]
+				UI.campaign.order("load", {"torpedoes": load}), "Load_%s%d" % [id, step[1]])
+			change.disabled = not step[2]
+			line.add_child(change)
+	return line
+
+
+## Her own name, without the words every boat has in front.
+static func _bare(name: String) -> String:
+	return name.trim_prefix("H.M. Submarine ").trim_prefix("H.M.")
+
+
 func _rename() -> void:
 	var given := _name.text.strip_edges()
-	if given == "" or given == CampaignKeeper.boat_name(UI.campaign.view().boat.name):
+	if given == "" or given == _bare(UI.campaign.view().boat.name):
 		return
 	UI.campaign.order("name_boat", {"name": given})
 
@@ -142,6 +164,9 @@ func _rename() -> void:
 
 func _fill_refits(seen: Dictionary) -> void:
 	_page.add_child(Kit.label("Refits", "PaperHeading"))
+	if seen.boat == null:
+		_page.add_child(Kit.label("There is no boat to work on.", "Typed", true))
+		return
 	_page.add_child(Kit.label("Dockyard work on %s. She cannot sail while it is being done." % CampaignKeeper.boat_name(seen.boat.name), "PaperNote", true))
 	for refit: Dictionary in seen.refits:
 		var words := Kit.column(3)
@@ -174,7 +199,7 @@ func _refit_button(refit: Dictionary, command: String, text: String, seen: Dicti
 
 func _fill_boats(seen: Dictionary) -> void:
 	_page.add_child(Kit.label("Boats of the flotilla", "PaperHeading"))
-	_page.add_child(Kit.label(seen.standing.text, "Typed", true))
+	_page.add_child(_fact("What they think of us", seen.standing.text))
 	for boat: Dictionary in seen.boats:
 		var words := Kit.column(3)
 		words.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -188,7 +213,7 @@ func _fill_boats(seen: Dictionary) -> void:
 		var line := Kit.row(16, [words])
 		if boat.state == "ready" and UI.crew.is_host():
 			var take := _action("Take her over", func() -> void:
-				UI.confirm("Take over %s?" % name, "%s goes back to the flotilla, and another crew may take her." % CampaignKeeper.boat_name(seen.boat.name), "Take her over", "Keep ours", func() -> void:
+				UI.confirm("Take over %s?" % name, "%s goes back to the flotilla." % UI.campaign.her_name() if seen.boat != null else "The crew moves aboard.", "Take her over", "Not yet", func() -> void:
 					UI.campaign.order("take_boat", {"boat": boat.id})), "Take_" + boat.id)
 			line.add_child(take)
 		_page.add_child(_ruled(line))
@@ -257,6 +282,6 @@ static func _sentence(text: String) -> String:
 	return text.left(1).to_upper() + text.substr(1)
 
 
-## Gains and costs come as one sentence or as several.
+## Gains and costs come as a list of short sentences without their stops.
 static func _lines(text: Variant) -> String:
-	return " ".join(PackedStringArray(text)) if text is Array else str(text)
+	return ". ".join(PackedStringArray(text)) + "." if text is Array else str(text)

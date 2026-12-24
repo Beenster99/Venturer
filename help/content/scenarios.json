@@ -1,98 +1,29 @@
 {
- "first_contact": {
-  "title": "Off Tripoli",
-  "chart": "sicily_channel",
-  "summary": "The short road from Italy to the army in Africa. Much of the water near the coast is shallow, and the far side of the channel is deep.",
-  "orders": "Enemy supply ships are running tanks and fuel to Tripoli through this water, with Italian escorts.\n\nPatrol the area and do what damage you can. The boat matters more than any one ship.\n\nHow you go about it is left to you.",
-  "intelligence": [
-   {
-    "days": 2,
-    "source": "Air reconnaissance, Malta",
-    "sure": "Seen",
-    "text": "One motor vessel of about 5,000 tons at sea with a single torpedo boat, steering for Tripoli."
-   },
-   {
-    "days": 6,
-    "source": "Naval intelligence",
-    "sure": "Probable",
-    "text": "Convoys on this route are small. They usually have one or two escorts and pass every few hours."
-   },
-   {
-    "days": 9,
-    "source": "Another submarine",
-    "sure": "Seen",
-    "text": "Warships cross the area by themselves at no fixed time. They were moving at about 15 knots."
-   },
-   {
-    "days": 12,
-    "source": "Signals",
-    "sure": "Unconfirmed",
-    "text": "A U-boat may be using the channel on passage."
-   }
-  ]
- },
- "north_of_crete": {
-  "title": "North of Crete",
-  "chart": "aegean",
-  "summary": "The supply route along the north shore of Crete. Deep water close to a steep coast, and clear skies for most of the year.",
-  "orders": "Supplies for Crete and for the desert army come by sea from Piraeus to Suda Bay and Heraklion.\n\nPatrol north of the island and do what damage you can. Keep clear of the coast, where the water shoals quickly.\n\nHow you go about it is left to you.",
-  "intelligence": [
-   {
-    "days": 3,
-    "source": "Agents ashore, Piraeus",
-    "sure": "Probable",
-    "text": "A large motor vessel was loading vehicles, with Italian torpedo boats lying alongside."
-   },
-   {
-    "days": 5,
-    "source": "Air reconnaissance",
-    "sure": "Seen",
-    "text": "Supply ships were seen in both directions, some hours apart, a few miles off the shore."
-   },
-   {
-    "days": 11,
-    "source": "Another submarine",
-    "sure": "Unconfirmed",
-    "text": "A larger destroyer with two funnels was seen with one convoy. She may be the German Hermes."
-   },
-   {
-    "days": 14,
-    "source": "Signals",
-    "sure": "Unconfirmed",
-    "text": "U-boats bound for Salamis may pass north of the island on the surface."
-   }
-  ]
- },
- "off_norway": {
-  "title": "Off Trondheim",
-  "chart": "norwegian_sea",
-  "summary": "Ore steamers run along this coast, and heavy warships use the same water to reach Trondheim. Rough and dark at the end of winter. By May the nights are hardly dark at all.",
-  "orders": "Ore ships pass along this coast on their way south, close in and well guarded. German heavy ships are based at Trondheim.\n\nYou have taken on fuel and fresh food at Lerwick. Patrol off the coast, and do what damage you can.\n\nHow you go about it is left to you.",
-  "intelligence": [
-   {
-    "days": 2,
-    "source": "Coast watchers",
-    "sure": "Seen",
-    "text": "Steamers pass north and south along the coast, usually with a minesweeper ahead of them."
-   },
-   {
-    "days": 7,
-    "source": "Naval intelligence",
-    "sure": "Probable",
-    "text": "U-boats leave and enter Trondheim on the surface and dive once they are clear of the coast."
-   },
-   {
-    "days": 10,
-    "source": "Air reconnaissance",
-    "sure": "Unconfirmed",
-    "text": "A heavy cruiser may move along this coast. She would be making high speed, with one or two destroyers."
-   }
-  ]
- },
- "training": {
-  "title": "Firth of Clyde",
-  "chart": "clyde",
-  "summary": "Sheltered water where new crews learn the boat.",
-  "orders": "A quiet day in home waters to learn the boat. No enemy will trouble you.\n\nGo to any station you like, in any order. A target ship steams up and down for you to find, follow and practise on. Practice torpedoes do her no harm.\n\nLeave whenever you have seen enough."
- }
+	"first_contact": {
+		"chart": "sicily_channel"
+	},
+	"north_of_crete": {
+		"chart": "aegean"
+	},
+	"off_norway": {
+		"chart": "norwegian_sea"
+	},
+	"off_naples": {
+		"chart": "tyrrhenian_sea"
+	},
+	"gulf_of_genoa": {
+		"chart": "ligurian_sea"
+	},
+	"off_lister": {
+		"chart": "skagerrak"
+	},
+	"vestfjord": {
+		"chart": "vestfjord"
+	},
+	"training": {
+		"title": "Firth of Clyde",
+		"chart": "clyde",
+		"summary": "Sheltered water where new crews learn the boat.",
+		"orders": "A quiet day in home waters to learn the boat. No enemy will trouble you.\n\nGo to any station you like, in any order. A target ship steams up and down for you to find, follow and practise on. Practice torpedoes do her no harm.\n\nLeave whenever you have seen enough."
+	}
 }

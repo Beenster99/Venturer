@@ -242,7 +242,7 @@ func _toggle_bookmark() -> void:
 
 func _fill_contents() -> void:
 	_right.add_child(Kit.label("Submarine handbook", "PaperHeading"))
-	_right.add_child(_text("For the crew of %s. Every figure here is taken from your own boat and from the ships at sea, so you can plan by it." % Library.boat(HandbookPages.boat_id()).display_name))
+	_right.add_child(_text("For the crew of %s. Every figure here is taken from your own boat and from the ships at sea, so you can plan by it." % (UI.campaign.her_name() if UI.campaign.running() and UI.campaign.has_boat() else Library.boat(HandbookPages.boat_id()).display_name)))
 	_right.add_child(_text("Press {key:handbook} at any time to open the page that fits what you are doing."))
 	_right.add_child(HandbookFigure.new("profile"))
 	var grid := GridContainer.new()

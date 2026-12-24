@@ -36,8 +36,8 @@ func build() -> void:
 	frame.add_child(Kit.scroll(Kit.fill(Kit.margin(page, 0, 0, 16, 0))))
 	page.add_child(PortOfficeScreen.entry_page(_told))
 	if _told.lost:
-		page.add_child(Kit.label("The crew was picked up, and goes on in %s." % CampaignKeeper.boat_name(seen.boat.name), "Typed", true))
-	elif int(seen.boat.repair_days) > 0:
+		page.add_child(Kit.label("The crew was picked up. Most of what the sailors had learned went with the boat. The flotilla has others to take over.", "Typed", true))
+	elif seen.boat != null and int(seen.boat.repair_days) > 0:
 		page.add_child(PortOfficeScreen._fact("To mend it all", CampaignKeeper.days(int(seen.boat.repair_days))))
 	var checked: Array = _told.get("reports_checked", [])
 	if not checked.is_empty():
@@ -48,7 +48,7 @@ func build() -> void:
 				page.add_child(Kit.margin(Kit.column(2, [Kit.label("%s, %s" % [report.source, Units.date(report.dated)], "PaperNote", true), Kit.label(report.text, "Typed", true),
 					Kit.label("It was so." if check.checked == "borne_out" else "We did not see it.", "TypedStrong", true)]), 0, 0, 0, 8))
 	page.add_child(PortOfficeScreen._heading("The flotilla"))
-	page.add_child(Kit.label(seen.standing.text, "Typed", true))
+	page.add_child(PortOfficeScreen._fact("What they think of us", seen.standing.text))
 	_go = Kit.button("File it", "PaperButton", UI.pop)
 	_go.size_flags_horizontal = SIZE_SHRINK_END
 	frame.add_child(_go)

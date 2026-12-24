@@ -22,6 +22,9 @@ func _ready() -> void:
 
 func _plate(id: String, kind := "ships") -> void:
 	var spec := Library.data(kind, id)
+	for other in Library.data_ids(kind):       # A model that only stands in for a sister ship
+		if spec.is_empty() and Library.data(kind, other).get("model", "") == id:
+			spec = Library.data(kind, other)
 	if spec.is_empty():
 		return
 	var length: float = spec.length_m

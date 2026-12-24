@@ -25,7 +25,7 @@ func build() -> void:
 	add_child(sheet)
 	var page := Kit.column(6)
 	sheet.add_child(page)
-	page.add_child(Kit.label("Saved campaigns and patrols" if CampaignKeeper.available() else "Patrols at sea", "PaperHeading"))
+	page.add_child(Kit.label("Saved campaigns and patrols", "PaperHeading"))
 	page.add_child(Kit.label("The host's computer keeps the patrol. Friends join with the crew code and get their old places back.", "PaperNote", true))
 	page.add_child(Kit.spacer(false, Vector2(0, 8)))
 	_list = Kit.column(0)
@@ -58,7 +58,7 @@ func _slip(about: Dictionary, index: int) -> Control:
 	if about.get("campaign", false):
 		where = "%s, %s" % [about.date_text, "on patrol from %s." % about.port if about.at_sea else "in port at %s." % about.port]
 	words.add_child(Kit.label(where, "Typed", true))
-	words.add_child(Kit.label("%s, with %s. Saved %s." % [about.boat, _names(about.crew), _when(about.saved_at)], "PaperNote", true))
+	words.add_child(Kit.label("%s, with %s. Saved %s." % [about.boat, names_in_words(about.crew), _when(about.saved_at)], "PaperNote", true))
 	var go := Kit.button("Carry on", "PaperButton", _carry_on.bind(about))
 	go.name = "CarryOn%d" % index
 	var drop := Kit.button("Delete", "PaperButton", func() -> void:
@@ -81,7 +81,7 @@ func _carry_on(about: Dictionary) -> void:
 		UI.keeper.open_lobby(about)
 
 
-static func _names(crew: PackedStringArray) -> String:
+static func names_in_words(crew: PackedStringArray) -> String:
 	if crew.size() < 2:
 		return "".join(crew)
 	return ", ".join(crew.slice(0, -1)) + " and " + crew[-1]

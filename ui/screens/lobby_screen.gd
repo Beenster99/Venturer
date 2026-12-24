@@ -111,8 +111,7 @@ func _fill_orders() -> void:
 ## Between the patrols of a campaign: where she lies, what the last days brought, and the ways to look further.
 func _fill_port(options: Dictionary) -> void:
 	var seen := UI.campaign.view()
-	var boat: Dictionary = seen.boat
-	var name := CampaignKeeper.boat_name(boat.name)
+	var name := UI.campaign.her_name()
 	var resuming: String = options.get("resume_title", "")
 	if resuming != "":
 		_orders.add_child(Kit.label("At sea, %s" % Units.date(seen.date), "PaperSubheading", true))
@@ -120,19 +119,26 @@ func _fill_port(options: Dictionary) -> void:
 		return
 	if seen.state == "over":
 		_orders.add_child(Kit.label("%s, %s" % [seen.port.name, Units.date(seen.date)], "PaperSubheading", true))
-		_orders.add_child(Kit.label("The war in Europe is over. %s lies in port, and her log is complete." % name, "Typed", true))
-		_orders.add_child(_door("Her log", func() -> void: UI.push(PortOfficeScreen.new("log"))))
+		_orders.add_child(Kit.label("The war in Europe is over, and the log is complete.", "Typed", true))
+		_orders.add_child(_door("The log", func() -> void: UI.push(PortOfficeScreen.new("log"))))
+		return
+	if seen.state == "at_sea":
+		_orders.add_child(Kit.label("%s, %s" % [CampaignKeeper.area_name(seen, seen.patrol.area), Units.date(seen.date)], "PaperSubheading", true))
+		_orders.add_child(Kit.label("%s has reached her patrol area." % name, "Typed", true))
 		return
 	_orders.add_child(Kit.label("%s, %s" % [seen.port.name, Units.date(seen.date)], "PaperSubheading", true))
+	var boat: Dictionary = seen.boat if seen.boat != null else {"ready_on": null, "repair_days": 0}
 	var state := "%s is ready for sea." % name
-	if boat.ready_on != null:
+	if seen.boat == null:
+		state = "We have no boat. The flotilla has others."
+	elif boat.ready_on != null:
 		state = "%s is in dock until %s." % [name, Units.date(boat.ready_on)]
 	elif int(boat.repair_days) > 0:
 		state = "%s can sail as she is. Putting everything right would take %s." % [name, CampaignKeeper.days(int(boat.repair_days))]
 	_orders.add_child(Kit.label(state, "Typed", true))
-	_orders.add_child(Kit.label("The chart is open at %s." % CampaignKeeper.area_name(seen, options.get("scenario_id", "")), "Typed", true))
+	_orders.add_child(Kit.label("On the chart table: %s." % CampaignKeeper.area_name(seen, options.get("scenario_id", "")), "Typed", true))
 	for item: Dictionary in UI.campaign.news():
-		_orders.add_child(Kit.label("%s. %s" % [Units.date(item.date), item.text], "PaperNote", true))
+		_orders.add_child(Kit.label(item.text if item.date == "" else "%s. %s" % [Units.date(item.date), item.text], "PaperNote", true))
 	var doors := HFlowContainer.new()
 	doors.add_theme_constant_override("h_separation", 10)
 	doors.add_theme_constant_override("v_separation", 10)
@@ -142,14 +148,18 @@ func _fill_port(options: Dictionary) -> void:
 	_orders.add_child(doors)
 	if not UI.crew.is_host():
 		return
-	var stay := Kit.row(10, [Kit.label("Stay in port", "PaperBody")])
+	var stay := HFlowContainer.new()
+	stay.add_theme_constant_override("h_separation", 10)
+	stay.add_theme_constant_override("v_separation", 10)
+	stay.add_child(Kit.label("Stay in port", "PaperBody"))
 	var spans: Array = [[1, "1 day"], [7, "1 week"]]
 	if boat.ready_on != null:
 		spans.append([clampi(_days_between(seen.date, boat.ready_on), 1, 60), "Until she is out of dock"])
 	elif int(boat.repair_days) > 0:
 		spans.append([clampi(int(boat.repair_days), 1, 60), "Until she is mended"])
+	spans.append([30, "Until a report comes in"])
 	for span: Array in spans:
-		var wait := _door(span[1], func() -> void: UI.campaign.order("wait", {"days": span[0]}))
+		var wait := _door(span[1], func() -> void: UI.campaign.order("wait", {"days": span[0], "until_news": span == spans[-1]}))
 		wait.name = "Wait%d" % spans.find(span)
 		stay.add_child(wait)
 	_orders.add_child(stay)
@@ -261,7 +271,7 @@ func _refresh() -> void:
 			waiting.append(player.name)
 	if UI.crew.is_host():
 		_go.text = "Put to sea"
-		_go.disabled = not waiting.is_empty() or UI.campaign.view().get("state", "") == "over"
+		_go.disabled = not waiting.is_empty() or UI.campaign.running() and (not UI.campaign.has_boat() or UI.campaign.view().state == "over")
 		if not waiting.is_empty():
 			_note.text = "Waiting for %s to be ready." % " and ".join(waiting)
 		elif roster.size() == 1:

@@ -103,8 +103,9 @@ func _on_event(event: Dictionary) -> void:
 		UI.keeper.patrol_over()
 		await get_tree().create_timer(4.0).timeout
 		var outcome: Dictionary = event.get("outcome", {})
-		if _active and PortScreen.wanted() and outcome.get("result", "") != "lost":
-			var film := PortScreen.new(Library.data("scenarios", Game.session.get("scenario_id", "")).get("area", {}).get("theatre", ""), true)
+		var theatre: String = Library.data("scenarios", Game.session.get("scenario_id", "")).get("area", {}).get("theatre", "")
+		if _active and PortScreen.wanted(theatre) and outcome.get("result", "") != "lost":
+			var film := PortScreen.new(theatre, true)
 			# Only one sea can be drawn at a time
 			var stations := get_tree().get_first_node_in_group("stations")
 			if stations:

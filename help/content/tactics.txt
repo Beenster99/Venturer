@@ -93,6 +93,25 @@ You cannot hear one under water. The lookouts on the bridge usually see it first
 ~ boat-depth station-periscope daylight
 
 
+@ radar | tactics | Radar | set wireless echo dark night detect surface refit warning
+Some boats can be fitted with radar in a refit. It works only on the surface.
+
+# What it tells you
+
+- **Ships**, even in the dark, at about three miles. The range is good. The bearing is only rough, to about 7 degrees either way.
+- **Aircraft**, at about eight miles. You learn that one is there and how far off, but not from which way.
+
+# What it gives away
+
+Whoever listens on the right wavelength can hear it from much further than it can see. From late in 1942 the Germans can. You can switch it on for a moment and off again.
+
+# Theirs
+
+Some German escorts and warships carry radar too, more of them each year. It finds a boat on the surface in the dark. It finds nothing under water.
+
+~ aircraft daylight hide
+
+
 @ hide | tactics | Staying unheard | evade silent deep quiet layer bottom creep shallow escape
 An escort can only attack what it can find. This is how to give it nothing.
 

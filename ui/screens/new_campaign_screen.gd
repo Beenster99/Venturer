@@ -6,6 +6,8 @@ const STARTS := [["1940-07-01", "The enemy has just taken Norway, and Italy has 
 	["1942-02-01", "Heavy German ships have moved to Norway."], ["1943-03-01", "The war in Africa is nearly over, and new boats are arriving."]]
 
 var _start := 0
+var _theatre := "mediterranean"
+var _where: Button
 var _when: Button
 var _told: Label
 var _go: Button
@@ -37,6 +39,14 @@ func build() -> void:
 	_when.name = "When"
 	_when.custom_minimum_size.x = 260
 	page.add_child(Kit.row(10, [heading, _when]))
+	var port := Kit.label("From", "PaperSubheading")
+	port.size_flags_horizontal = SIZE_EXPAND_FILL
+	_where = Kit.button("", "PaperButton", func() -> void:
+		_theatre = "norway" if _theatre == "mediterranean" else "mediterranean"
+		_show())
+	_where.name = "Where"
+	_where.custom_minimum_size.x = 260
+	page.add_child(Kit.row(10, [port, _where]))
 	_told = Kit.label("", "Typed", true)
 	page.add_child(_told)
 	var difficulty := PanelContainer.new()
@@ -61,11 +71,20 @@ func _next() -> void:
 func _show() -> void:
 	_when.text = Units.month(STARTS[_start][0])
 	_told.text = STARTS[_start][1]
+	_where.text = _port()
+
+
+## Where that flotilla lay on the first day. The boat can move to the other sea later.
+func _port() -> String:
+	var name := ""
+	for port: Dictionary in Library.data("campaign", "theatres").get(_theatre, {}).get("ports", []):
+		if port.from <= STARTS[_start][0]: name = port.name
+	return name
 
 
 func _begin() -> void:
 	UI.sound("stamp")
 	UI.keeper.resuming = ""
-	var options := {"seed": randi() & 0x7fffffff, "difficulty": Settings.get_value("gameplay/difficulty"), "date": STARTS[_start][0]}
+	var options := {"seed": randi() & 0x7fffffff, "difficulty": Settings.get_value("gameplay/difficulty"), "date": STARTS[_start][0], "theatre": _theatre}
 	UI.pop()
 	UI.campaign.begin(options)

@@ -112,6 +112,8 @@ func _solution_words(s: Dictionary) -> String:
 		return ""
 	var angle: float = solution.get("director_angle_deg", 0.0)
 	var words := "Contact %s: the firing angle is %s." % [solution.get("contact", ""), Units.relative(angle)]
+	if solution.get("torpedo", "mk8_2star") == "mk4":
+		words += " It is worked out for the slower Mark IV."
 	if solution.get("facing", "bow") == "stern":
 		words += " This is for the stern tube."
 	if solution.get("time_to_fire_s") != null:

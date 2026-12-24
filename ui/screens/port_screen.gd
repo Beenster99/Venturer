@@ -15,7 +15,10 @@ var _view: SubViewportContainer
 var _ending := false
 
 
-static func wanted() -> bool:
+## Only two harbours have been filmed. From any other port the campaign goes straight to sea.
+static func wanted(theatre := "") -> bool:
+	if UI.campaign.running() and not UI.campaign.view().port.name.to_lower() == Port.for_theatre(theatre):
+		return false
 	return Settings.get_value("gameplay/harbour_films") and DisplayServer.get_name() != "headless"
 
 

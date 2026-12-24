@@ -69,7 +69,7 @@ static func read(id: String) -> Dictionary:
 static func readable(id: String) -> bool:
 	var kept := read(id)
 	if kept.has("campaign"):
-		if not CampaignKeeper.available() or CampaignKeeper.script_of_engine().call("from_save", kept.campaign) == null:
+		if SimCampaign.from_save(kept.campaign) == null:
 			return false
 		if not kept.has("state"):
 			return true

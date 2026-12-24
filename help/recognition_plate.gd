@@ -17,7 +17,9 @@ func _init(id: String) -> void:
 
 
 static func plate_path(id: String) -> String:
-	return "res://help/plates/%s.png" % id
+	var own := "res://help/plates/%s.png" % id
+	# Some ships are drawn out there with the model of a near sister
+	return own if ResourceLoader.exists(own) else "res://help/plates/%s.png" % Library.data("ships", id).get("model", id)
 
 
 static func has_picture(id: String) -> bool:

@@ -42,7 +42,8 @@ func test_months_stay_within_the_dates() -> String:
 func test_every_area_has_words_and_a_chart() -> String:
 	for area: Dictionary in Library.areas():
 		var words := Library.scenario(area.id)
-		if words.intelligence.is_empty(): return "%s has no intelligence" % area.id
+		for month: String in area.months:
+			if Library.scenario(area.id, month).known.is_empty(): return "nothing is known of %s in %s" % [area.id, month]
 		if Library.chart(words.chart).is_empty(): return "%s has no chart" % area.id
 	return ""
 
