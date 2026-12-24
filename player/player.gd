@@ -696,34 +696,48 @@ func _on_event(event: Dictionary) -> void:
 	Settings.vibrate(strength * 0.6, strength, 0.25 + shock * 0.6)
 
 
+static func _is_meant(this: BoatControl, other: BoatControl, from: Vector3, ahead: Vector3) -> bool:
+	if this.target_size < other.target_size * 0.6 or other.target_size < this.target_size * 0.6:
+		return this.target_size < other.target_size
+	return (this.middle() - from).cross(ahead).length() < (other.middle() - from).cross(ahead).length()
+
+
+## The control on the line from his eye, or null.
+func control_ahead(from: Vector3, ahead: Vector3) -> BoatControl:
+	var found: BoatControl = null
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 4)
+	ray.collide_with_areas = true
+	ray.collide_with_bodies = false
+	# Everything along the line of sight counts, and a much smaller thing wins: a lever can be reached through the
+	# spokes of a wheel, and a book lying on the chart table can be picked up. In a row of like things, seen from
+	# the side, it is the one whose middle he looks at.
+	var passed: Array[RID] = []
+	var reach_end := INF
+	for i in 6:
+		ray.exclude = passed
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty():
+			break
+		passed.append(hit.rid)
+		if reach_end == INF:
+			var stop := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1))
+			# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
+			reach_end = REACH if stop.is_empty() else from.distance_to(stop.position) + 0.4
+		if from.distance_to(hit.position) > reach_end:
+			break
+		var control: BoatControl = stations.control_at(hit.collider)
+		if control != null and control.usable() and (found == null or _is_meant(control, found, from, ahead)):
+			found = control
+	return found
+
+
 func _look_for_controls() -> void:
 	var found: BoatControl = held
 	if mode == Mode.WALK and not _busy():
-		var space := get_world_3d().direct_space_state
 		var from := camera.global_position
 		var ahead := -camera.global_transform.basis.z
-		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 4)
-		ray.collide_with_areas = true
-		ray.collide_with_bodies = false
-		# Everything along the line of sight counts, and the smallest wins: a lever can be reached through the spokes
-		# of a wheel, and a book lying on the chart table can be picked up.
-		var passed: Array[RID] = []
-		var reach_end := INF
-		for i in 6:
-			ray.exclude = passed
-			var hit := space.intersect_ray(ray)
-			if hit.is_empty():
-				break
-			passed.append(hit.rid)
-			if reach_end == INF:
-				var stop := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1))
-				# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
-				reach_end = REACH if stop.is_empty() else from.distance_to(stop.position) + 0.4
-			if from.distance_to(hit.position) > reach_end:
-				break
-			var control: BoatControl = stations.control_at(hit.collider)
-			if control != null and control.usable() and (found == null or control.target_size < found.target_size):
-				found = control
+		found = control_ahead(from, ahead)
 		if found == null and stations.bridge.showing:
 			found = stations.gun_in_sight(from, ahead)
 	elif mode == Mode.GLASS:

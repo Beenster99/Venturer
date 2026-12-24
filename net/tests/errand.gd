@@ -446,7 +446,7 @@ func _below() -> bool:
 func _trouble_with(what: String) -> void:
 	super(what)
 	if _trouble[what] < 3:
-		_say("trouble: " + what)
+		_say("trouble: %s; standing at %s in %s, looking %.0f/%.0f, mode %d, crouched %s" % [what, _player.position.snapped(Vector3.ONE * 0.01), _player.get("room"), rad_to_deg(_player.yaw), rad_to_deg(_player.pitch), _player.mode, _player.get("crouching")])
 
 
 func _learn_again() -> void:
