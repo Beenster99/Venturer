@@ -6,6 +6,7 @@ extends Node3D
 const DELAY_S := 0.13
 const WALK_SPEED := 1.25
 const TO_DOOR := 1.7
+const EYE_M := 1.62
 
 enum { STAYING, GOING, AWAY, COMING }
 

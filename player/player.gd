@@ -4,7 +4,7 @@ extends CharacterBody3D
 
 signal mode_changed(mode: Mode)
 
-enum Mode { WALK, HOLD, PERISCOPE, OUTSIDE, PANEL }
+enum Mode { WALK, HOLD, PERISCOPE, OUTSIDE, PANEL, GLASS }
 
 const WALK_SPEED := 1.55
 const CROUCH_SPEED := 0.8
@@ -13,6 +13,10 @@ const CROUCH_EYE := 1.08
 const STAND_HEIGHT := 1.74
 const CROUCH_HEIGHT := 1.18
 const REACH := 1.9
+const CLIMB_SPEED := 0.85
+const LOWER_HATCH := 2.47       # heights of the two hatches, and of the bridge deck above them
+const UPPER_HATCH := 5.75
+const BRIDGE_DECK := 5.85
 const STEP_UP := 0.28
 const LEAN_REACH := 0.32
 const PIXELS_PER_STEP := 11.0
@@ -47,6 +51,9 @@ var _repeat := 0.0
 var _turning_s := 0.0     ## how long a dial has been turned without letting go
 var _step_ease := 0.0
 var _scope := "search"
+var _climbing := false      ## holding the ladder; everything in reach can still be used
+var _to_ladder := 0.0       ## seconds of turning to face the rungs
+var _glass: BoatControl = null
 var _phones: BoatControl = null    # the hydrophone, while its headphones are on
 @onready var camera: Camera3D = $Camera
 @onready var _shape: CollisionShape3D = $Shape
@@ -70,6 +77,7 @@ func place(at: Transform3D) -> void:
 	yaw = at.basis.get_euler().y
 	pitch = 0.0
 	velocity = Vector3.ZERO
+	_climbing = false
 	reset_physics_interpolation()
 
 
@@ -108,6 +116,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			leave_station()
 		elif mode in [Mode.WALK, Mode.PERISCOPE]:
 			leave_station()
+			stations.bridge.close()
 			_go(Mode.OUTSIDE)
 			stations.outside.look()
 	else:
@@ -131,6 +140,9 @@ func _steer(pixels: Vector2, sensitivity: float, inverted := false) -> void:
 				_hold_moved = _hold_moved or _hold_time > 0.15 or absf(along) > 6.0
 		Mode.PERISCOPE:
 			stations.periscope.turn(pixels.x * 0.083 * optics, up * 0.083 * optics)
+		Mode.GLASS:
+			yaw = wrapf(yaw - deg_to_rad(pixels.x * 0.03 * optics), -PI, PI)
+			pitch = clampf(pitch + deg_to_rad(up * 0.03 * optics), -0.5, 1.2)
 		Mode.OUTSIDE:
 			stations.outside.turn(pixels.x * 0.2 * optics, -up * 0.2 * optics)
 
@@ -141,6 +153,8 @@ func _use() -> void:
 			_release()  # second press, when controls are set to toggle
 		Mode.PERISCOPE:
 			stations.periscope.mark()
+		Mode.GLASS:
+			leave_station()
 		Mode.WALK:
 			if focused == null:
 				return
@@ -160,6 +174,11 @@ func _use() -> void:
 					_go(Mode.HOLD)
 				"surface":
 					_open_surface(focused)
+				"ladder":
+					_take_ladder()
+				"glass":
+					_glass = focused
+					_go(Mode.GLASS)
 
 
 func _unuse() -> void:
@@ -208,6 +227,8 @@ func _open_surface(control: BoatControl) -> void:
 func leave_station() -> void:
 	if mode == Mode.WALK:
 		_take_off_phones()
+		if _climbing and global_position.y < 0.6:
+			_climbing = false
 	match mode:
 		Mode.HOLD:
 			_release()
@@ -216,6 +237,9 @@ func leave_station() -> void:
 			_go(Mode.WALK)
 		Mode.OUTSIDE:
 			stations.outside.close()
+			_go(Mode.WALK)
+		Mode.GLASS:
+			_glass = null
 			_go(Mode.WALK)
 		Mode.PANEL:
 			if UI.has_method("close_panel"):
@@ -253,7 +277,76 @@ func _claim(control: BoatControl) -> void:
 
 # ---------------------------------------------------------------- Moving
 
+## Hold of the rungs from wherever the player stands. From the deck of the bridge that is only possible through an open hatch.
+func _take_ladder() -> void:
+	if _climbing:
+		return
+	if global_position.y > UPPER_HATCH - 0.5 and not _hatch_open("conning_tower_bridge"):
+		Net.command_refused.emit("ladder", "The hatch is shut.")
+		return
+	_climbing = true
+	_crouched = false
+	_to_ladder = 0.5
+	velocity = Vector3.ZERO
+
+
+func _hatch_open(id: String) -> bool:
+	return stations.controls.has("door_" + id) and stations.controls["door_" + id].current() == true
+
+
+## Forward climbs and back goes down, wherever the head is turned. A shut hatch stops the climb.
+func _climb(delta: float) -> void:
+	var rung: Vector3 = stations.markers.ladder.global_position
+	var way := 0.0
+	if mode == Mode.WALK and not _busy():
+		way = Input.get_axis("move_back", "move_forward")
+	var feet := global_position
+	var before := feet.y
+	feet.y += way * CLIMB_SPEED * delta
+	var head := STAND_HEIGHT + 0.04
+	if before + head <= LOWER_HATCH + 0.01 and not _hatch_open("control_room_conning_tower"):
+		feet.y = minf(feet.y, LOWER_HATCH - head)
+	elif before >= LOWER_HATCH and not _hatch_open("control_room_conning_tower"):
+		feet.y = maxf(feet.y, LOWER_HATCH + 0.12)
+	if before + head <= UPPER_HATCH + 0.01 and not _hatch_open("conning_tower_bridge"):
+		feet.y = minf(feet.y, UPPER_HATCH - head)
+	var ease := 1.0 - exp(-delta * 7.0)
+	feet.x = lerpf(feet.x, rung.x, ease)
+	feet.z = lerpf(feet.z, rung.z, ease)
+	velocity = Vector3(0.0, (feet.y - before) / delta, 0.0)
+	_step_wait -= absf(feet.y - before)
+	if _step_wait <= 0.0:
+		_step_wait = 0.56
+		_sound("step", feet)
+	if feet.y >= BRIDGE_DECK:
+		var out := stations._interior.find_child("Climb_bridge", true, false) as Node3D
+		feet = out.global_position + Vector3.UP * 0.02
+		_climbing = false
+	elif feet.y <= 0.02 and way < 0.0:
+		feet.y = 0.02
+		_climbing = false
+	global_position = Vector3(feet.x, maxf(feet.y, 0.02), feet.z)
+
+
+## The sea closes over the bridge: whoever is still up there comes down the ladder with the watch.
+func _clear_the_bridge() -> void:
+	var boat: Dictionary = Net.snapshot.get("boat", {})
+	if boat.get("surfaced", true) or boat.get("depth_m", 0.0) < 6.5:
+		return
+	if mode != Mode.WALK:
+		leave_station()
+	global_position = stations.markers.ladder.global_position + Vector3.UP * 3.0
+	_climbing = true
+	reset_physics_interpolation()
+	Net.notice.emit("The boat is diving. You came down with the lookouts.")
+
+
 func _physics_process(delta: float) -> void:
+	if global_position.y > UPPER_HATCH - STAND_HEIGHT:
+		_clear_the_bridge()
+	if _climbing:
+		_climb(delta)
+		return
 	var wish := Vector2.ZERO
 	var crouching := false
 	if mode == Mode.WALK and not _busy():
@@ -336,6 +429,9 @@ func _process(delta: float) -> void:
 	_move_camera(delta)
 	_look_for_controls()
 	_send_pose(delta)
+	if _to_ladder > 0.0:
+		_to_ladder -= delta
+		yaw = lerp_angle(yaw, PI, 1.0 - exp(-delta * 9.0))
 
 
 func _mouse() -> void:
@@ -389,6 +485,8 @@ func _move_camera(delta: float) -> void:
 		pitch = clampf(pitch + to.y * ease * float(to.z < 0.0), -1.45, 1.45)
 	elif mode == Mode.WALK and not _busy() and Input.is_action_pressed("zoom"):
 		fov = 32.0
+	elif mode == Mode.GLASS:
+		fov = _glass.entry.fov
 	_fov = lerpf(_fov, fov, 1.0 - exp(-delta * 10.0))
 	camera.fov = _fov
 
@@ -396,9 +494,15 @@ func _move_camera(delta: float) -> void:
 	var feet := get_global_transform_interpolated().origin + Vector3.UP * _step_ease
 	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, -_lean * 0.5)
 	var aside := Basis(Vector3.UP, yaw) * Vector3(_lean, -absf(_lean) * 0.18, 0.0)
-	camera.global_transform = Transform3D(
-		tilt * look * Basis.from_euler(Vector3(_shock.y, _shock.x * 0.6, _shock.z) * motion),
-		feet + tilt * (Vector3.UP * _eye + aside + look * bob) + _shock * 0.25 * motion)
+	var jolt := Basis.from_euler(Vector3(_shock.y, _shock.x * 0.6, _shock.z) * motion)
+	camera.global_transform = Transform3D(tilt * look * jolt, feet + tilt * (Vector3.UP * _eye + aside + look * bob) + _shock * 0.25 * motion)
+	if mode in [Mode.PERISCOPE, Mode.OUTSIDE]:
+		return
+	if feet.y + _eye > BridgeView.HEAD_OUT_M:
+		# The sea world rolls the bridge itself, so the head keeps upright with the deck.
+		stations.bridge.look(Transform3D(look * jolt, feet + Vector3.UP * _eye + aside + look * bob), _fov)
+	else:
+		stations.bridge.close()
 
 
 ## Leaning to see past a shipmate, as far as the pipes allow.
@@ -461,6 +565,8 @@ func _look_for_controls() -> void:
 			var control: BoatControl = stations.control_at(hit.collider)
 			if control != null and control.usable() and (found == null or control.target_size < found.target_size):
 				found = control
+	elif mode == Mode.GLASS:
+		found = _glass
 	elif mode != Mode.HOLD:
 		found = null
 	if found != focused:
@@ -474,6 +580,9 @@ func _show_label() -> void:
 	if focused != null:
 		next = {"id": focused.id, "name": focused.title, "verb": focused.entry.verb, "action": "interact",
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
+		if mode == Mode.GLASS:
+			next.verb = "Lower"
+			next.detail = "Bearing %03d°" % (roundi(fposmod(float(Net.snapshot.boat.heading_deg) - rad_to_deg(yaw), 360.0)) % 360)
 	if next == _label:
 		return
 	_label = next

@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://stations/stations.gd" id="1"]
 [ext_resource type="Script" path="res://stations/periscope_view.gd" id="2"]
 [ext_resource type="Script" path="res://stations/outside_view.gd" id="3"]
+[ext_resource type="Script" path="res://stations/bridge_view.gd" id="5"]
 [ext_resource type="Shader" path="res://stations/periscope.gdshader" id="4"]
 
 [sub_resource type="ShaderMaterial" id="glass"]
@@ -35,6 +36,17 @@ mouse_filter = 2
 script = ExtResource("3")
 
 [node name="Picture" type="TextureRect" parent="OutsideView"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="BridgeView" type="CanvasLayer" parent="."]
+script = ExtResource("5")
+
+[node name="Picture" type="TextureRect" parent="BridgeView"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

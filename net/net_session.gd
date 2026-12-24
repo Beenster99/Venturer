@@ -682,6 +682,12 @@ func _give_to_sailor(job: String) -> void:
 		_world.call("command", "helm", {"heading_deg": course}, 1)
 
 
+## Host: something a sailor does without being asked. Unlike a player's order, a refusal is nobody's business.
+func sailor_order(command: String, args: Dictionary = {}) -> void:
+	if _hosting and _world != null and _shared("gameplay/crew_help", "balanced") != "minimal":
+		_world.call("command", command, args, 1)
+
+
 func _make_stand_in() -> void:
 	var script := _global_script("SimStandIn")
 	# Sailors can only work a real patrol, not the small world the network tests use.

@@ -7,6 +7,7 @@ var gauges: Array[Gauge] = []
 var markers := {}              ## "helm" -> Marker3D, from Stn_helm
 var periscope: Node            ## PeriscopeView
 var outside: Node              ## OutsideView
+var bridge: BridgeView
 var _interior: Node3D
 
 
@@ -15,10 +16,40 @@ func _ready() -> void:
 	periscope = $PeriscopeView
 	outside = $OutsideView
 	_interior = get_parent().get_node_or_null("Interior")
+	bridge = $BridgeView
 	if _interior != null:
 		_adopt(_interior)
+		_rig_ladder()
+		var deck := bridge.lay_out() if markers.has("ladder") else null
+		if deck != null:
+			add_child(deck)
+			_adopt(deck)
 	Net.sim_event.connect(_on_event)
 	Net.snapshot_changed.connect(_on_snapshot)
+
+
+## The ladder through the conning tower. boat-art marks where a climber stands at each level; the rungs are just aft.
+func _rig_ladder() -> void:
+	var foot := _interior.find_child("Climb_control_room", true, false) as Marker3D
+	if foot == null:
+		return
+	markers["ladder"] = foot
+	for part: Array in [["ladder_control_room", 1.7, 1.6], ["ladder_conning_tower", 4.4, 1.6], ["ladder_bridge", 5.95, 0.3]]:
+		var rungs := Node3D.new()
+		rungs.name = part[0]
+		rungs.set_meta("control_id", part[0])
+		var area := Area3D.new()
+		area.collision_layer = 4
+		area.collision_mask = 0
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(0.44, part[2], 0.16)
+		shape.shape = box
+		area.add_child(shape)
+		rungs.add_child(area)
+		foot.get_parent().add_child(rungs)
+		rungs.global_position = Vector3(foot.global_position.x, part[1], foot.global_position.z + 0.3)
+		_adopt(rungs)
 
 
 func _adopt(node: Node) -> void:
@@ -66,6 +97,7 @@ func marker_for(station: String) -> Marker3D:
 
 
 func _on_snapshot() -> void:
+	bridge.fit(controls)
 	if _interior != null and _interior.has_method("set_lighting"):
 		var wanted: String = Net.snapshot.get("systems", {}).get("lighting", "white")
 		if _interior.get_meta("lighting_shown", "") != wanted:
