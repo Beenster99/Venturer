@@ -8,7 +8,7 @@ extends Node
 ## for good once the player touches a quality setting. Nothing here runs when drawing is done in software.
 
 const REPORT := "user://graphics-report.txt"
-const WANTED_FPS := 50.0
+const WANTED_FPS := 58.0           ## 60, with room for a screen that is a little slower
 const SAMPLE_S := 5.0
 const SETTLE_START_S := 8.0       ## After the patrol opens, while shaders and sailors arrive
 const SETTLE_S := 3.0
