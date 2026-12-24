@@ -429,15 +429,17 @@ func _command_escort(w: SimWorld) -> void:
 	var t := w.clock.time_s()
 	var hunt: Dictionary = _spec.hunt
 	var charge_of := w.ship(ward) if ward != "" else null
-	var patience: float = hunt.patience_s * patience_factor * (0.55 if charge_of != null and not charge_of.sunk else 1.0) * (1.0 if charges > 0 else 0.4)
+	var guarding := charge_of != null and not charge_of.sunk
+	# Whoever is left behind by a great ship to keep a submarine down takes their time over it.
+	var hurried: bool = guarding and charge_of.spec().type != "warship"
+	var patience: float = hunt.patience_s * patience_factor * (0.55 if hurried else 1.0) * (1.0 if charges > 0 else 0.4)
 	if not hunting() and state != "dodge":
 		hunt_since = -1.0
 	elif hunt_since < 0.0:
 		hunt_since = t
-	var guarding := charge_of != null and not charge_of.sunk
-	var longest: float = hunt.patience_s * patience_factor * (1.1 if guarding else 2.3)
+	var longest: float = hunt.patience_s * patience_factor * (1.1 if hurried else 2.3)
 	if charges <= 0:
-		longest = minf(longest, 420.0 if guarding else 1500.0)
+		longest = minf(longest, 420.0 if hurried else 1500.0)
 	if hunting() and state != "attack" and ((t - last_contact > patience and state != "investigate") or t - hunt_since > longest):
 		rest_until = t + 1200.0
 		sigma = -1.0

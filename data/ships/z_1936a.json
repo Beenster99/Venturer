@@ -59,7 +59,7 @@
     "listen_kn": 6,
     "search_kn": 14,
     "attack_kn": 21,
-    "patience_s": 1500,
+    "patience_s": 2400,
     "skill": 1.1,
     "creep": false
   },

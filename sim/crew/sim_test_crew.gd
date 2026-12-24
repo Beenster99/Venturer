@@ -78,7 +78,8 @@ func _think_again() -> void:
 		elif aim != "attack" or _s.threat.level == "under_attack" or prey.is_empty() or prey.range_m > 2600.0:
 			_change("hide")
 		return
-	if not prey.is_empty() and tubes >= 3 and not outmatched:
+	# A badly hurt boat has done her share. She looks for a way home, not for another ship.
+	if not prey.is_empty() and tubes >= 3 and not outmatched and _s.damage.hull > 0.55:
 		var gone: bool = absf(SimUnits.wrap180(prey.course_deg - prey.bearing_deg)) < 60.0 and prey.range_m > 2500.0 and prey.course_err_deg < 30.0
 		if not gone:
 			_change("attack")
@@ -97,7 +98,7 @@ func _consider_home() -> void:
 	var met: bool = world.stats.first_contact_s < INF
 	if _live_contacts().any(func(c: Dictionary) -> bool: return c.range_m < 8000.0 or c.behaviour != "opening") or _threatened() or (not met and _now < 7200.0):
 		quiet_from = _now
-	if _now - quiet_from > stay_s:
+	if _now - quiet_from > (stay_s if _s.damage.hull > 0.55 and world.tubes.loaded_tubes().size() > 0 else minf(stay_s, 900.0)):
 		world.command("end_patrol", {}, player)
 
 
