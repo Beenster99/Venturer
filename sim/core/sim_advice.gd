@@ -59,7 +59,7 @@ func _being_shot_at(w: SimWorld) -> bool:
 ## Only what the evidence supports: an unidentified contact is not called a warship.
 func is_warship(w: SimWorld, c: Dictionary) -> bool:
 	var spec := w.sensors.apparent(w, c)
-	if c.identity < 0.62 and c.last_sight_s < 0.0 and spec.noise.kind in ["steam_recip", "motor_ship"]:
+	if c.identity < 0.62 and c.last_sight_s < 0.0 and spec.noise.kind in ["steam_recip"]:
 		return false  # by ear alone a trawler is just another steamer
 	return c.identity >= 0.2 and spec.type != "merchant"
 

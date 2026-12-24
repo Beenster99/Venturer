@@ -19,7 +19,7 @@
   "noise": {
     "base_db": 94,
     "per_knot_db": 1.2,
-    "kind": "motor_ship",
+    "kind": "diesel",
     "blades": 2,
     "rpm_per_kn": 40
   },

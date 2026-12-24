@@ -414,8 +414,12 @@ func describe(w: SimWorld, c: Dictionary) -> String:
 	# By ear: what kind of engine, and how big. Not what flag she flies.
 	match String(w.ship(c.ship).spec().noise.kind):
 		"turbine": return "Fast, light propellers, probably a warship"
-		"diesel": return "Light propellers, perhaps a submarine" if spec.type == "submarine" else "Quick diesel propellers, a small warship perhaps"
-		"motor_ship": return "A small motor, starting and stopping" if spec.length_m < 30.0 else "Slow, heavy propellers, probably a large ship"
+		"diesel":
+			if spec.length_m < 30.0:
+				return "A small motor, starting and stopping"
+			if w.ship(c.ship).spec().noise.blades >= 4:
+				return "Slow, heavy propellers, probably a large ship"
+			return "Light propellers, perhaps a submarine" if spec.type == "submarine" else "Quick diesel propellers, a small warship perhaps"
 	return "One slow, light propeller, a small vessel" if spec.length_m < 80.0 else "Slow, heavy propellers, probably a large ship"
 
 
