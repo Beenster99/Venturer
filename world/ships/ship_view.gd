@@ -38,7 +38,8 @@ var _rest := {}
 const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2), "hermes": Vector3(0, 15.4, -7.4),
 	"m35": Vector3(0, 11.4, -6.2), "prinz_eugen": Vector3(0, 24.4, -7.5), "ore_steamer": Vector3(0, 20.3, 2.0),
 	"z_1936a": Vector3(0, 15.5, -12.7), "gabbiano": Vector3(0, 9.7, 2.3), "karlsruhe": Vector3(0, 20.3, -28.8), "trawler": Vector3(0, 9.4, 4.4),
-	"admiral_hipper": Vector3(0, 24.4, -7.5), "koeln": Vector3(0, 20.3, -28.8), "uj_corvette": Vector3(0, 9.7, 2.3), "cargo_steamer": Vector3(0, 20.3, 2.0)}
+	"admiral_hipper": Vector3(0, 24.4, -7.5), "koeln": Vector3(0, 20.3, -28.8), "uj_corvette": Vector3(0, 9.7, 2.3), "cargo_steamer": Vector3(0, 20.3, 2.0),
+	"scharnhorst": Vector3(0, 23.6, 6.9), "tirpitz": Vector3(0, 25.2, 0.0)}
 
 
 func setup(ship: Dictionary, fx: SeaFx) -> void:

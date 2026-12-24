@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/scharnhorst/scharnhorst.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/scharnhorst/scharnhorst_ao.png" id="3"]
+[node name="Scharnhorst" type="Node3D"]
+script = ExtResource("1")
+ship_id = "scharnhorst"
+length_m = 235.0
+beam_m = 30.0
+draught_m = 9.7
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.53, 0.55, 0.555, 1), "camo": Color(0.26, 0.29, 0.32, 1), "camo_on": 1.0, "camo_shape": Vector4(0.0042, 0.011, 2.7, 0.57), "plates": 1.0, "boot_top": 0.4, "wear": 0.75, "rough": 0.56},
+"paint": {"paint": Color(0.53, 0.55, 0.555, 1), "camo": Color(0.26, 0.29, 0.32, 1), "camo_on": 1.0, "camo_shape": Vector4(0.0042, 0.011, 2.7, 0.57), "wear": 0.55, "rough": 0.58},
+"funnel": {"paint": Color(0.53, 0.55, 0.555, 1), "camo": Color(0.26, 0.29, 0.32, 1), "camo_on": 1.0, "camo_shape": Vector4(0.0042, 0.011, 2.7, 0.57), "wear": 0.8},
+"trim": {"paint": Color(0.4, 0.424, 0.432, 1)},
+"boat": {"paint": Color(0.46, 0.48, 0.48, 1), "wear": 0.4}
+}
