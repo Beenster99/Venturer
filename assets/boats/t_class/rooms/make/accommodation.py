@@ -117,4 +117,5 @@ def lamps():
     [RM.lamp(f"night{i}", T(.42 if i != 1 else -.5, 2.16, z) @ R("x", 90), False, .85, 3.0, i < 2, "red", .8) for i, z in enumerate((-13.8, -11.0, -7.6))]
 
 
-structure(); mess(); mess_starboard(); hanging(); wardroom(); starboard_cabins(); lamps(); RM.save(os.path.join(faces.HERE, "../accommodation_mesh.glb"))
+if __name__ == "__main__":
+    structure(); mess(); mess_starboard(); hanging(); wardroom(); starboard_cabins(); lamps(); RM.save(os.path.join(faces.HERE, "../accommodation_mesh.glb"))

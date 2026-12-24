@@ -103,4 +103,5 @@ def safety():
     RM.phone("control_room", T(-P-.05, 1.42, D+.02) @ T(-.10, 0, 0)); RM.extinguisher("control_room", T(-P-.14, .02, A-.12) @ R("y", 180))
 
 
-structure(); safety(); wireless(); galley(); artificers(); overhead(); RM.save(os.path.join(faces.HERE, "../offices_mesh.glb"))
+if __name__ == "__main__":
+    structure(); safety(); wireless(); galley(); artificers(); overhead(); RM.save(os.path.join(faces.HERE, "../offices_mesh.glb"))

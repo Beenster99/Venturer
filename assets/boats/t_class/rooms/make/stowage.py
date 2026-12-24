@@ -111,4 +111,5 @@ def lamps():
     for i, z in enumerate((B+1.3, A-1.9)): RM.lamp(f"night{i}", RM.over(-17 if i else 17, z, .28), False, .95, 3.2, True, "red", .8)
 
 
-structure(); bolted_bulkhead(); tube_space(); torpedoes(); overhead(); living(); lamps(); RM.save(os.path.join(faces.HERE, "../stowage_mesh.glb"))
+if __name__ == "__main__":
+    structure(); bolted_bulkhead(); tube_space(); torpedoes(); overhead(); living(); lamps(); RM.save(os.path.join(faces.HERE, "../stowage_mesh.glb"))

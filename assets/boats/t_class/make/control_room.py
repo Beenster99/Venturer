@@ -1,4 +1,5 @@
-"""Builds the T-class control room after HMS Tribune's 1942 photographs. Run: python3 control_room.py [--fast]"""
+"""Builds the T-class control room after HMS Tribune's 1942 photographs. Run: python3 control_room.py [--fast]
+Other classes import this file, set the measurements below, move the stations with at(), and build from the same pieces."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, "../../../parts/make"))
 from parts import *
@@ -8,26 +9,36 @@ FAST = "--fast" in sys.argv
 HR = 2.44                      # pressure hull radius, centre on the deck line
 Z0, Z1 = -1.6, 4.6             # open control room, bow end to after end
 ZF, ZA = -4.8, 4.6             # the wardroom bulkhead, and where the offices take over
+AFTER_SCOPE = 2.3             # the attack periscope, aft of the search periscope
+TUBES, EXTERNAL = 6, True      # torpedo tubes on the firing panel
+MOVE = np.eye(4)               # where at() has moved the pieces being placed
+PALETTE = {}                   # paint another class uses in place of this one, by material
 rnd = np.random.default_rng(76)
 nodes, chunks = [], {}
 SOLID = []                     # (centre, size, yaw) collision boxes
 
 
+def at(x=0.0, y=0.0, z=0.0, turn=0.0):
+    """Moves everything placed from now on, turned about the upright first. Fittings that hang from the hull stay on it."""
+    MOVE[:] = T(x, y, z) @ R("y", turn)
+
+
 def put(part, m=I4, swap=None):
     """Add fixed geometry to the chunk of room it stands in."""
+    m = MOVE @ m; swap = {**PALETTE, **(swap or {})}
     pt = m[:3, 3]
-    if np.allclose(pt, 0) and part.items:
+    if np.allclose(m, MOVE) and part.items:
         v = np.concatenate([g.v for _, g in part.items]); pt = (m @ np.append((v.min(0)+v.max(0))/2, 1))[:3]
     k = (int((pt[2]+6)//1.7), "p" if pt[0] < 0 else "s")
     if k not in chunks: chunks[k] = Node(f"Fixed_{k[1]}{k[0]}"); nodes.append(chunks[k])
     chunks[k].part.put(part, m, swap)
 
 
-def solid(c, s, yaw=0.0): SOLID.append((c, s, yaw))
+def solid(c, s, yaw=0.0): SOLID.append(((MOVE @ np.append(c, 1.0))[:3], s, yaw))
 
 
 def node(name, m, parent=None, part=None, **meta):
-    n = Node(name, m, parent, part, **meta); nodes.append(n); return n
+    n = Node(name, m if parent is not None else MOVE @ m, parent, part, **meta); nodes.append(n); return n
 
 
 def control(cid, title, m, part, area, lo=0.0, hi=90.0, axis=(0, 0, 1), slide=None, parent=None, kind="lever", **meta):
@@ -42,16 +53,16 @@ def pointer(path, m, L, lo, hi, vlo, vhi, mat="needle", parent=None, z=.004, w=N
 
 def hull(side, y, z, out=0.0):
     """Frame on the hull side, +Z pointing into the room, +Y up along the plating."""
-    a = math.asin(np.clip(y/HR, -1, 1)); n = np.array([-side*math.cos(a), -math.sin(a), 0]); o = np.array([side*HR*math.cos(a), y, z])+n*out
-    return frame(o, n, (0, 1, 0))
+    y, z = y+MOVE[1, 3], z+MOVE[2, 3]; a = math.asin(np.clip(y/HR, -1, 1)); n = np.array([-side*math.cos(a), -math.sin(a), 0]); o = np.array([side*HR*math.cos(a), y, z])+n*out
+    return np.linalg.inv(MOVE) @ frame(o, n, (0, 1, 0))
 
 
 def over(phi, z, out=0.0):
     """Frame overhead, phi degrees from the crown (starboard positive), +Z down into the room, +Y towards the bow."""
-    a = math.radians(phi); n = np.array([-math.sin(a), -math.cos(a), 0]); return frame(-n*(HR-out)+np.array([0, 0, z]), n, (0, 0, -1))
+    a = math.radians(phi); n = np.array([-math.sin(a), -math.cos(a), 0]); return np.linalg.inv(MOVE) @ frame(-n*(HR-out)+np.array([0, 0, z+MOVE[2, 3]]), n, (0, 0, -1))
 
 
-def pc(phi, rr, z): a = math.radians(phi); return (rr*math.sin(a), rr*math.cos(a), z)
+def pc(phi, rr, z): a = math.radians(phi); return (rr*math.sin(a)-MOVE[0, 3], rr*math.cos(a)-MOVE[1, 3], z)
 
 
 # ---------- printed faces ----------
@@ -134,7 +145,7 @@ def shell():
 
 def deck():
     from kit import _grid_faces
-    holes = [circle(.33, 40, 0, 0, True), circle(.27, 40, 0, -2.3, True)]
+    holes = [circle(.33, 40, 0, 0, True), circle(.27, 40, 0, -AFTER_SCOPE, True)]
     outline = [(-2.4, -ZA), (2.4, -ZA), (2.4, -ZF), (-2.4, -ZF)]
     put(Part().add("lino", extrude(outline, .012, .001, holes=holes).moved(T(0, -.012, 0) @ R("x", -90))))
     p = Part()
@@ -148,14 +159,14 @@ def deck():
         for a in range(0, 360, 60): h.add("brass", dome(.009, .003, 10, 2).moved(T((r-.05)*math.cos(math.radians(a)), .005, (r-.05)*math.sin(math.radians(a))) @ R("x", -90)))
         put(h, T(x, .0015, z))
     # periscope wells
-    for z, r, coam in ((0, .33, True), (2.3, .27, False)):
+    for z, r, coam in ((0, .33, True), (AFTER_SCOPE, .27, False)):
         w = Part(); w.add("dark", lathe([(r, -1.25), (r, 0)], 40, 0).moved(R("x", -90))); w.items[-1][1].n[:] *= -1; w.add("dark", disc(r, -1.25, 40).moved(R("x", -90)))
         if coam:
             w.add("black", lathe([(r, 0), (r+.10, 0), (r+.10, .09), (r+.085, .10)], 56, .003).moved(R("x", -90))); w.add("white_worn", lathe([(r+.085, .10), (r+.105, .105), (r+.105, .165), (r+.085, .185), (r+.02, .185), (r, .17), (r, 0)], 56, .004).moved(R("x", -90)))
             solid((0, .09, 0), (.86, .18, .86))
         else: w.add("brass", ring(r-.005, r+.045, .010, 48).moved(R("x", -90))); w.add("bright", bolts(12, r+.02, .006, .003, .009), R("x", -90))
         put(w, T(0, 0, z))
-    solid((0, -.05, .8), (5, .1, 11.4))
+    solid((0, -.05, (ZF+ZA)/2), (5, .1, ZA-ZF+.2))
 
 
 def trunk():
@@ -492,8 +503,8 @@ def fruit_machine():
 def torpedo_panel():
     zc = 3.98; m = frame((-1.38, 0, zc), (1, 0, 0)); W = 1.08; c = Part(); c.add("black", box(W, .60, .40, .006).moved(T(0, .30, -.22))); c.add("cream", box(W, .95, .10, .006, .015).moved(T(0, 1.13, -.07))); c.add("bright", screw_corners(W-.07, .88, -.020, .007), T(0, 1.13, 0)); put(c, m); solid((-1.62, 1, zc), (.52, 2, W)); y = 1.32
     put(Part().add("steel", box(.96, .26, .016, .004).moved(T(0, y+.03, -.012))), m); put(plate(uv["p_tubes"], .34, .046), m @ T(-.12, 1.52, -.018))
-    for i in range(7):
-        x = -.42+i*.14; s = Part(); s.add("dark", box(.016, .15, .003).moved(T(0, 0, .003))); s.add("brass", torus(.012, .0025, 16, 6).moved(T(0, .115, .002))); s.add("lens_red", dome(.0095, .007, 14, 4).moved(T(0, .115, .001))); q = m @ T(x, y, -.004); put(s, q)
+    for i in list(range(TUBES))+[6]*EXTERNAL:
+        x = -.42+i*.84/(TUBES+EXTERNAL-1); s = Part(); s.add("dark", box(.016, .15, .003).moved(T(0, 0, .003))); s.add("brass", torus(.012, .0025, 16, 6).moved(T(0, .115, .002))); s.add("lens_red", dome(.0095, .007, 14, 4).moved(T(0, .115, .001))); q = m @ T(x, y, -.004); put(s, q)
         cid, t = (f"tube_{i+1}", f"Tube {i+1} bow cap") if i < 6 else ("tubes_external", "External tubes"); control(cid, t, q @ T(0, 0, -.004) @ R("y", 90) @ R("z", 90), lever(.13, "black" if i < 6 else "green_paint", .011), ((0, .06, 0), (.20, .18, .125)), -36, 36)
         put(plate(uv[f"p_t{i+1}"] if i < 6 else uv["p_ext"], .034 if i < 6 else .11, .034), q @ T(0, -.115, -.008))
     for x, u, cid, t, lo in ((-.40, "tdepth", "torpedo_depth", "Torpedo running depth", 109.3), (-.20, "salvo", "salvo_size", "Torpedoes in the salvo", 135)): put(Part().add("dials", disc(.062, .004, 40, uv[u])).add("brass", ring(.060, .070, .012, 36)), m @ T(x, .98, -.020)); control(cid, t, m @ T(x, .98, -.014), knob(.020), ((0, 0, .02), (.13, .13, .07)), lo, -135, kind="knob")
@@ -525,7 +536,7 @@ def after_end():
 
 
 def scopes():
-    for z, name, cid, title, tube, sr in ((0, "search", "periscope", "Search periscope hoist", .098, True), (2.3, "attack", "periscope_attack", "Attack periscope hoist", .080, False)):
+    for z, name, cid, title, tube, sr in ((0, "search", "periscope", "Search periscope hoist", .098, True), (AFTER_SCOPE, "attack", "periscope_attack", "Attack periscope hoist", .080, False)):
         ho, tu, gl, gr = periscope(tube, sr); H = node(f"Scope_{name}", T(0, 1.55, z), None, ho, scope=name, hoist_travel_m=2.0); suf = "" if sr else "_attack"
         t = node(f"Scope_{name}_turn", I4, H, tu, scope_part="turn")
         control("periscope_train"+suf, title.replace(" hoist", ""), I4, None, ((0, 0, .06), (.50, .40, .40)), 0, 0, axis=(0, 1, 0), parent=t, kind="scope")
@@ -570,18 +581,24 @@ def fill():
 
 
 def outer():
-    solid((2.1, 1.0, 0), (.35, 2.2, 9.4)); solid((-2.1, 1.0, 0), (.35, 2.2, 9.4))
+    [solid((side*(HR-.34), 1.0, (ZF+ZA)/2), (.35, 2.2, ZA-ZF)) for side in (-1, 1)]
     for name, x, z, look, eye in (("helm", -.42, -.62, (0, -1), 1.15), ("planes", -.70, 1.20, (-1, 0), 1.35), ("ballast", 1.02, 1.05, (1, 0), 1.62), ("hydrophone", .86, 3.40, (1, 0), 1.15), ("periscope", 0, .62, (0, -1), 1.62), ("fruit_machine", -.82, 2.98, (-1, 0), 1.62), ("chart", .72, -.82, (1, 0), 1.62), ("torpedo", -.80, 3.98, (-1, 0), 1.62)):
         node("Stn_"+name, frame((x, 0, z), (-look[0], 0, -look[1])), None, None, marker="station", eye_height=eye)
     for i, (x, z, yaw) in enumerate(((.45, 3.0, 0), (.12, 3.75, 0), (.85, 2.45, 20))): node(f"Spawn_{i+1}", T(x, 0, z) @ R("y", yaw), None, None, marker="spawn")
     for i, (x, z, look, pose) in enumerate(((-.42, -.66, (0, -1), "sit"), (-.62, .55, (-1, 0), "sit"), (-.62, 1.85, (-1, 0), "sit"), (1.08, .45, (1, 0), "stand"), (.86, 3.40, (1, 0), "sit"), (-.88, 4.05, (-1, 0), "stand"))): node(f"Crew_{i+1}", frame((x, 0, z), (-look[0], 0, -look[1])), None, None, marker="crew", pose=pose)
 
 
-shell(); deck(); trunk(); bulkhead(Z0, 1, (-1.95, -1.05, 1.0, 1.55), (.05, .75, 1.88), "f69"); bulkhead(Z1, -1, (-1.6, -.55, .55, 1.6), (-.34, .34, 1.88), "f98"); passage(Z0, ZF+.012, .05, .75)
-longs(); crown(); lamps(); helm(); planes(); blowing_panel(); chart_table(); tank_dials(); hydrophone(); fruit_machine(); torpedo_panel(); after_end(); scopes(); dressing(); fill(); outer()
-for i, (c, s, y) in enumerate(SOLID): node(f"Solid_{i}", T(*c) @ R("y", y), None, None, solid=list(s))
-tris = {}
-for n in nodes:
-    for m, g in n.part.items: tris[m] = tris.get(m, 0)+len(g.f)
-print("triangles", sum(tris.values()), dict(sorted(tris.items(), key=lambda q: -q[1])[:8]), "nodes", len(nodes))
-ao = bake_ao(nodes, 24 if FAST else 64); write_glb(os.path.join(HERE, "../control_room_mesh.glb"), nodes+shadow_nodes(nodes), ao); print("written", os.path.getsize(os.path.join(HERE, "../control_room_mesh.glb"))//1048576, "MB")
+def save(path):
+    """Collision, occlusion and shadow pieces, then the mesh file."""
+    for i, (c, s, y) in enumerate(SOLID): nodes.append(Node(f"Solid_{i}", T(*c) @ R("y", y), None, None, solid=list(s)))
+    tris = {}
+    for n in nodes:
+        for m, g in n.part.items: tris[m] = tris.get(m, 0)+len(g.f)
+    print("triangles", sum(tris.values()), dict(sorted(tris.items(), key=lambda q: -q[1])[:8]), "nodes", len(nodes))
+    ao = bake_ao(nodes, 24 if FAST else 64); write_glb(path, nodes+shadow_nodes(nodes), ao); print("written", os.path.getsize(path)//1048576, "MB")
+
+
+if __name__ == "__main__":
+    shell(); deck(); trunk(); bulkhead(Z0, 1, (-1.95, -1.05, 1.0, 1.55), (.05, .75, 1.88), "f69"); bulkhead(Z1, -1, (-1.6, -.55, .55, 1.6), (-.34, .34, 1.88), "f98"); passage(Z0, ZF+.012, .05, .75)
+    longs(); crown(); lamps(); helm(); planes(); blowing_panel(); chart_table(); tank_dials(); hydrophone(); fruit_machine(); torpedo_panel(); after_end(); scopes(); dressing(); fill(); outer()
+    save(os.path.join(HERE, "../control_room_mesh.glb"))

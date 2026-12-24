@@ -57,7 +57,11 @@ def stands():
         w = m @ T(-.13*s*-1, .50, -.008); q = Part(); q.add("black", extrude([(-.05, -.10), (.05, -.10), (.05, .13), (-.05, .13)], .03, .004)); q.add("dark", box(.016, .20, .003), T(0, .015, .031)); put(q, w); lv = Part(); lv.add("steel", lathe([(0, -.016), (.03, -.016), (.03, .016), (0, .016)], 20, .001)); lv.add("bright", extrude([(-.013, 0), (.013, 0), (.008, .20), (-.008, .20)], .012, .002, True, -.006)); lv.add("red", ball(.022, 16, 8), T(0, .215, 0)); control("diesel_"+side, name+" diesel, start and stop", w @ T(0, 0, .03) @ R("y", 90) @ R("z", 90), lv, ((0, .10, 0), (.24, .30, .16)), 38, -38)
         for x, y, d, wl in ((-.24, .20, .20, "steel"), (.24, .20, .20, "steel"), (0, .10, .15, "black"), (0, .30, .12, "brass")): put(valve(d, wheel=wl, stem=.07, s=.030, body="engine"), m @ T(x, y, .02)); 
         for i in range(4): put(pipe([(-.30+.2*i, .06, .03), (-.30+.2*i, -.25, .03), (-.30+.2*i, -.55, -.10)], .014, "copper" if i % 2 else "cream"), m)
-        # after end of the engine: clutch
+
+
+def clutches():
+    """The levers at the after end of the engines that join them to the shafts."""
+    for s, side, name in SIDES:
         c = T(s*.80, 0, M-.42); q = Part(); q.add("engine", box(.20, .30, .30, .008, .02), T(0, .15, 0)); q.add("steel", bolts(4, .06, .010, .008, .102), T(0, .15, 0) @ R("y", -90*s)); [q.add("steel", box(.012, .10, .34, .002), T(x, .33, 0)) for x in (-.03, .03)]; put(q, c)
         lv = Part(); lv.add("steel", lathe([(0, -.03), (.035, -.03), (.035, .03), (0, .03)], 22, .002)); lv.add("bright", extrude([(-.022, 0), (.022, 0), (.013, .62), (-.013, .62)], .018, .003, True, -.009)); lv.add("black", lathe([(0, .60), (.017, .60), (.020, .66), (.018, .76), (0, .775)], 18, .001), R("x", -90)); lv.add("bright", sweep([(.022, .56, 0), (.034, .62, 0), (.034, .74, 0)], .005, 7))
         control("engine_clutch_"+side, name+" engine clutch", c @ T(0, .33, 0) @ R("y", 90), lv, ((0, .45, 0), (.46, .75, .16)), -24, 24); RM.face("p_clutch", .16, .046, c @ T(-s*.101, .22, 0) @ R("y", -90*s)); solid((s*.80, .4, M-.42), (.25, .8, .4))
@@ -127,4 +131,5 @@ def lamps():
     for i, (x, z) in enumerate(((.38, 11.6), (-.36, 15.5), (.3, 18.6), (-.2, 21.7))): RM.lamp(f"night{i}", T(x, 2.08, z) @ R("x", 90), False, .9, 3.2, i in (0, 3), "red", .8)
 
 
-structure(); engines(); stands(); overhead(); forward_bulkhead(); motor_room(); lamps(); RM.save(os.path.join(faces.HERE, "../engine_room_mesh.glb"))
+if __name__ == "__main__":
+    structure(); engines(); stands(); clutches(); overhead(); forward_bulkhead(); motor_room(); lamps(); RM.save(os.path.join(faces.HERE, "../engine_room_mesh.glb"))

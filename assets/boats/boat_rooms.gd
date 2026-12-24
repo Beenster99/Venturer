@@ -23,6 +23,8 @@ var _rooms: Dictionary = {}
 var _doors: Dictionary = {}
 var _seen: Dictionary = {}
 var _sky := 0.0
+var _shaded: Dictionary = {}          # room: its lamps that cast shadows
+var _waiting: Array[Node3D] = []      # lamps of a room just come into view, lit one a frame
 
 
 func _ready() -> void:
@@ -34,6 +36,8 @@ func _ready() -> void:
 		for light: Light3D in room.find_children("Light", "Light3D", true, false):
 			if not light.shadow_enabled:
 				light.light_cull_mask = bit | 1
+			elif light.get_parent() is GeometryInstance3D:
+				_shaded.get_or_add(str(room.name), []).append(light.get_parent())
 	for way in openings:
 		_find_door(way.door)
 	for tower in towers:
@@ -51,6 +55,8 @@ func _find_door(id: String) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _waiting.is_empty():
+		_waiting.pop_front().visible = true
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		look_from(to_local(camera.global_position))
@@ -66,9 +72,18 @@ func look_from(eye: Vector3) -> void:
 	var seen := rooms_seen(eye)
 	if seen.hash() == _seen.hash():
 		return
-	_seen = seen
+	# Every lamp that comes into view draws its shadows afresh. All at once that is a stumble, so they follow one another.
 	for id: String in _rooms:
+		var comes: bool = seen.has(id) and not _seen.is_empty() and not _seen.has(id)
+		for lamp: Node3D in _shaded.get(id, []):
+			if comes:
+				lamp.visible = false
+				_waiting.append(lamp)
+			elif not seen.has(id):
+				lamp.visible = true
+				_waiting.erase(lamp)
 		_rooms[id].visible = seen.has(id)
+	_seen = seen
 
 
 ## The compartment, by its name in the simulation, that holds this point.
