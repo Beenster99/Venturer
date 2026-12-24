@@ -5,11 +5,12 @@ extends RefCounted
 
 const TITLES := {"landing": "People to put ashore", "fetch": "People to bring off", "look": "A place to look at", "uboat": "A U-boat expected",
 	"rescue": "Men adrift", "ship": "A certain ship", "shell": "Something ashore for the gun", "beacon": "A light for others", "survey": "A beach to survey",
-	"raid": "Men to blow something up", "report": "News of a great ship", "harbour": "A great ship at anchor"}
+	"raid": "Men to blow something up", "report": "News of a great ship", "harbour": "A great ship at anchor",
+	"line": "Lie in wait with other boats"}
 const PLACES := {"landing": "Beach", "fetch": "Beach", "look": "To look at", "uboat": "U-boat expected",
-	"rescue": "Men adrift", "ship": "Expected", "shell": "Target ashore", "beacon": "Show a light", "survey": "Beach to survey", "raid": "Landing place", "report": "Great ship", "harbour": "Anchorage"}
+	"rescue": "Men adrift", "ship": "Expected", "shell": "Target ashore", "beacon": "Show a light", "survey": "Beach to survey", "raid": "Landing place", "report": "Great ship", "harbour": "Anchorage", "line": "Her way past"}
 const PAGES := {"landing": "landings", "fetch": "landings", "look": "reconnaissance", "uboat": "uboat-hunt",
-	"rescue": "rafts", "ship": "judging", "shell": "shore-targets", "beacon": "marker-light", "survey": "reconnaissance", "raid": "landings", "report": "great-ships", "harbour": "great-ships"}
+	"rescue": "rafts", "ship": "judging", "shell": "shore-targets", "beacon": "marker-light", "survey": "reconnaissance", "raid": "landings", "report": "great-ships", "harbour": "great-ships", "line": "patrol-line"}
 const BY_CANOE := ["landing", "fetch", "survey", "raid"]
 
 
@@ -77,6 +78,14 @@ static func target_words(target: Dictionary) -> String:
 	return "The %s is %s." % [target.name, {"hit": "damaged"}.get(target.state, target.state)]
 
 
+## Our other boats that a request speaks of: [{name, x_m, y_m}]. These are the places they were told to keep, not where they are.
+static func friends(s: Dictionary) -> Array:
+	var out: Array = []
+	for request: Dictionary in at_sea(s):
+		out.append_array(request.get("friends", []))
+	return out
+
+
 # --- In port ------------------------------------------------------------------------------------
 
 ## The requests about one area, or about all of them, for the chart room. Only landings have anybody to take aboard.
@@ -84,11 +93,19 @@ static func in_port(seen: Dictionary, area := "") -> Array:
 	return seen.get("requests", []).filter(func(r: Dictionary) -> bool: return area == "" or r.area == area)
 
 
+static func follows_words(earlier: Dictionary) -> String:
+	if earlier.is_empty(): return "Follows from an earlier request."      # It has gone from the list since
+	return "Follows from “%s”, %s." % [TITLES.get(earlier.kind, "an earlier request"), Units.date(earlier.dated)]
+
+
 static func port_entry(request: Dictionary, with_area: bool, host: bool) -> Control:
 	var head := "%s, %s" % [request.source, Units.date(request.dated)]
 	if with_area:
 		head = "%s. %s" % [CampaignKeeper.area_name(UI.campaign.view(), request.area), head]
 	var lines := Kit.column(2, [Kit.label(TITLES.get(request.kind, "Request"), "PaperBody", true), Kit.label(head, "PaperNote", true), Kit.label(request.text, "Typed", true)])
+	if request.get("after") != null:
+		var earlier: Array = UI.campaign.view().get("requests", []).filter(func(r: Dictionary) -> bool: return r.id == request.after)
+		lines.add_child(Kit.label(follows_words({} if earlier.is_empty() else earlier[0]), "PaperNote", true))
 	if request.get("passed", false):
 		lines.add_child(Kit.label("Those dates have passed.", "PaperNote", true))
 	if request.get("result") != null and str(request.result) != "":

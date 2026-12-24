@@ -64,3 +64,12 @@ func test_every_kind_can_be_shown() -> String:
 			break
 	var missing := Requests.kinds().filter(func(kind: String) -> bool: return kind not in shown)
 	return "" if missing.is_empty() else "never asked for in three areas: " + ", ".join(PackedStringArray(missing))
+
+
+## A request that follows from another names it, and the other boats are marked from the request alone.
+func test_what_hangs_together() -> String:
+	var words := Requests.follows_words({"kind": "survey", "dated": "1942-03-05"})
+	if words != "Follows from “A beach to survey”, %s." % Units.date("1942-03-05"): return words
+	if Requests.follows_words({}).contains("null"): return "an earlier request may have gone from the list"
+	var at_sea := {"requests": {"list": [{"kind": "look"}, {"kind": "line", "friends": [{"name": "Umber", "x_m": 1.0, "y_m": 2.0}]}]}}
+	return "" if Requests.friends(at_sea).size() == 1 and Requests.friends({}).is_empty() else "one other boat should be marked"

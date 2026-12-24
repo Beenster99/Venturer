@@ -579,6 +579,29 @@ class Sheet extends Control:
 			draw_arc(middle, radius, TAU * i / steps, TAU * (i + 0.55) / steps, 6, Color(ink, 0.6), 1.6, true)
 		draw_string(book, middle + Vector2(-60, -radius + fs * 1.5), "Patrol area", HORIZONTAL_ALIGNMENT_CENTER, 120, fs, Color(ink, 0.9))
 
+	## Where another of our boats was told to be: a hollow boat with her name. Off the sheet, she is written at its edge with the distance.
+	func _draw_friend(friend: Dictionary, here: Vector2, ink: Color, book: Font, fs: int) -> void:
+		var sea := Vector2(friend.x_m, friend.y_m)
+		var true_at := to_px(sea)
+		var inside := Rect2(Vector2.ZERO, size).grow(-46.0)
+		var name := str(friend.name)
+		var at := true_at
+		if inside.has_point(true_at):
+			draw_polyline([at + Vector2(-16, 0), at + Vector2(-6, -5), at + Vector2(8, -5), at + Vector2(16, 0), at + Vector2(8, 5), at + Vector2(-6, 5), at + Vector2(-16, 0)], ink, 1.6, true)
+		else:
+			var out := true_at - size * 0.5
+			var reach := inside.size * 0.5
+			at = size * 0.5 + out * minf(reach.x / maxf(absf(out.x), 0.001), reach.y / maxf(absf(out.y), 0.001))
+			var dir := out.normalized()
+			var side := dir.orthogonal() * 7.0
+			draw_polyline([at - side, at + dir * 14.0, at + side], ink, 2.0, true)
+			name += ", %s" % Units.distance(here.distance_to(sea))
+		var wide := book.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var words := Vector2(clampf(at.x - wide * 0.5, 12.0, maxf(12.0, size.x - wide - 12.0)), at.y + (26.0 if at.y < size.y * 0.5 else -16.0))
+		draw_string_outline(book, words, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(VTheme.colour("paper"), 0.85))
+		draw_string(book, words, name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+
+
 	## What others have told us, and what drifts about: pencilled in with a broken line, because any of it may be wrong or old.
 	func _draw_reports(s: Dictionary, here: Vector2, red: Color, ink: Color, book: Font, font: Font, fs: int) -> void:
 		var sea: Dictionary = s.get("sea", {})
@@ -624,6 +647,8 @@ class Sheet extends Control:
 			draw_rect(Rect2(at - Vector2(7, 7), Vector2(14, 14)), tint, false, 2.0, true)
 			draw_string_outline(book, at + Vector2(14, -8), Requests.name_on_chart(request), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(VTheme.colour("paper"), 0.85))
 			draw_string(book, at + Vector2(14, -8), Requests.name_on_chart(request), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
+		for friend: Dictionary in Requests.friends(s):
+			_draw_friend(friend, here, ink, book, fs)
 		for thing: Dictionary in sea.get("objects", []):
 			var bearing := deg_to_rad(thing.bearing_deg)
 			var at := to_px(here + Vector2(sin(bearing), cos(bearing)) * float(thing.range_m))

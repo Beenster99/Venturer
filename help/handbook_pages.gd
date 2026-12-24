@@ -211,6 +211,10 @@ static func facts(what: String) -> Array:
 			["Torpedo tubes", _our_tubes(tubes)], ["Spare torpedoes", str(roundi(b.reloads))],
 			["Deck gun", b.get("gun", {}).get("name", "None")], ["Crew", str(roundi(b.crew))],
 		]
+	elif what == "levels":
+		var lines: Array = level_lines()
+		for i in lines.size():
+			out.append(["Level %d" % (i + 1), str(lines[i])])
 	elif what.begins_with("ship:"):
 		var s := Library.data("ships", id)
 		var stranger: String = {"hospital": "Hospital ship", "neutral": "Neutral, not at war with us", "fishing": "Fishing boat, not a warship"}.get(s.get("protected", ""), "")
@@ -227,6 +231,12 @@ static func facts(what: String) -> Array:
 			["Rounds a minute", str(roundi(w.rate_per_min)) if w.has("rate_per_min") else ""], ["Charge", "%d kg" % w.charge_kg if w.has("charge_kg") else ""],
 			["Depth settings", ", ".join(Array(w.settings_m).map(func(m: float) -> String: return Units.depth(m))) if w.has("settings_m") else ""]]
 	return out.filter(func(f: Array) -> bool: return f[1] != "")
+
+
+## What is new at each level of the flotilla's opinion, as the rules have it.
+static func level_lines() -> Array:
+	var levels: Variant = Library.data("sea", "requests").get("levels", [])
+	return levels.values() if levels is Dictionary else levels if levels is Array else []
 
 
 ## The big guns of a large warship. She keeps them for other ships, so the simulation never fires them at us.
