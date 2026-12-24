@@ -10,6 +10,7 @@ const BATTERY_M := 7000.0
 const BEACON_M := 600.0
 const BEACON_S := 3600.0
 const PHOTOGRAPH_S := 120.0
+const FAR_M := 19000.0
 const CLEAR_M := 12000.0          ## no guard starts nearer to the boat than this, if there is water for it
 
 
@@ -98,6 +99,7 @@ static func begin(w: SimWorld, r: Dictionary, asked: Dictionary, data: Dictionar
 			else:
 				r.text = "%s may pass through your area %s, with destroyers. The fleet has to know that she is out. A signal from you, with her course and speed, is worth more to us than anything else you could do." % [capital(r.ship_name), when]
 		"rescue":
+			put_back(w)
 			return _ditch(w, r, rng)
 		"shell":
 			var choice: Array = SimData.record("sea", "requests").shore_targets[w.theatre]
@@ -191,6 +193,31 @@ static func start_clear(w: SimWorld) -> void:
 			break
 		s.x += along.x * 250.0
 		s.y += along.y * 250.0
+
+
+## A search is made on the surface, so whoever is passing at the start of one is still some way off. They come on as they would have.
+static func put_back(w: SimWorld) -> void:
+	for s: SimShip in w.ships:
+		var ward: SimShip = w.ship(s.ward) if s.ward != "" else null
+		var lead: SimShip = ward if ward != null else s
+		var rad := deg_to_rad(lead.base_course)
+		var back := -Vector2(sin(rad), cos(rad))
+		var from := Vector2(lead.x - w.boat.x, lead.y - w.boat.y)
+		if s.anchored or s.spec().has("protected") or s.spec().type == "submarine" or s.route_loops or s.has_meta("back") or from.length() >= FAR_M:
+			continue
+		if from.dot(back) < 0.0:
+			back = -back  # she has gone by already, and is further on her way
+		var gap := 0.0
+		while (from + back * gap).length() < FAR_M:
+			gap += 500.0
+		s.set_meta("back", back * gap)
+	for s: SimShip in w.ships:
+		if s.has_meta("back"):
+			var move: Vector2 = s.get_meta("back")
+			s.remove_meta("back")
+			if w.terrain.depth_m(s.x + move.x, s.y + move.y) > 15.0:
+				s.x += move.x
+				s.y += move.y
 
 
 ## Escorts going up and down off a place.
