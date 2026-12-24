@@ -50,7 +50,7 @@ void vertex() {
 void fragment() {
 	vec3 to = w - CAMERA_POSITION_WORLD;
 	float dist = length(to);
-	float px = dist * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float px = dist * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	// Break up the borders between one ground and the next.
 	float fray = n3(tp / 7.0, 0.0) - 0.5;
 	vec4 k = clamp((kind + fray * vec4(0.7, 0.5, -0.4, 0.0) * step(0.02, kind) - 0.25) * 2.0, 0.0, 1.0);

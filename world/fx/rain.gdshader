@@ -20,7 +20,7 @@ void vertex() {
 	float d = length(p);
 	vec3 dir = normalize(vec3(lean.x, -1.0, lean.y));
 	vec3 side = normalize(cross(dir, -p));
-	float px = d * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float px = d * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float thin = mix(0.0028, 0.009 + 0.008 * INSTANCE_CUSTOM.x, snow);
 	float wide = max(thin, px * mix(0.75, 0.9, snow));
 	// Blown flakes smear a little along their path.

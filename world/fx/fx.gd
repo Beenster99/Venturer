@@ -193,6 +193,22 @@ func shell_splash(at: Vector3, calibre_mm: float) -> void:
 	water_column(at, calibre_mm * 0.17, calibre_mm * 0.024 + 0.6)
 
 
+## The splash of our own four-inch, thrown up fast and hanging a moment, so that it can be found through a sight miles off.
+func shell_fall(at: Vector3) -> void:
+	water_column(at, 28.0, 6.0, Color(0.97, 0.98, 1.0), 2.2)
+	burst("steam", at + Vector3(0, 9, 0), {"count": 24, "life": 5.0, "speed": [1.0, 7.0], "spread": 24.0, "drag": [2.0, 4.0], "gravity": Vector3(wind.x * 0.3, -1.6, wind.z * 0.3), "size": [3.0, 9.0],
+		"color": Color(0.97, 0.98, 1.0, 0.45), "radius": 3.0, "burst": 0.8}, 0.5)
+
+
+## An aircraft going into the sea: water flung forward, a bloom of burning petrol, and black smoke that marks the place.
+func plane_strikes(at: Vector3) -> void:
+	water_column(at, 24.0, 9.0)
+	flash(at + Vector3(0, 6, 0), Color(1.0, 0.6, 0.3), 40.0, 140.0, 0.7)
+	burst("blast", at + Vector3(0, 3, 0), {"count": 26, "life": 2.4, "speed": [5.0, 17.0], "spread": 55.0, "drag": [5.0, 9.0], "gravity": wind * 0.2 + Vector3(0, 2.5, 0), "size": [4.0, 14.0], "color": Color(0.06, 0.05, 0.045, 0.95), "radius": 3.0})
+	burst("smoke", at + Vector3(0, 3, 0), {"count": 90, "life": 24.0, "speed": [4.0, 11.0], "spread": 14.0, "drag": [0.2, 0.7], "gravity": wind * 0.12 + Vector3(0, 0.3, 0), "size": [5.0, 34.0],
+		"color": Color(0.03, 0.028, 0.027, 0.85), "color_end": Color(0.17, 0.17, 0.17, 0.15), "radius": 4.0, "burst": 0.25})
+
+
 func small_splash(at: Vector3) -> void:
 	water_column(at, 5.0, 1.6)
 

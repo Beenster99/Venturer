@@ -513,3 +513,24 @@ func test_every_boat_has_guns_that_can_be_worked() -> String:
 				return id + ": the light gun does not rest facing aft"
 		boat.free()
 	return ""
+
+
+## The light gun's rounds fly out, and once she holds her fire the last of them is soon gone.
+func test_tracer_flies_and_ends() -> String:
+	var world := (load("res://world/sea_world.tscn") as PackedScene).instantiate() as SeaWorld
+	(Engine.get_main_loop() as SceneTree).root.add_child(world)
+	var muzzle := Node3D.new()
+	world.add_child(muzzle)
+	muzzle.position = Vector3(0, 6, 0)
+	world.play_event({"type": "light_gun", "firing": true})
+	for i in 60:
+		world.tracer.step(0.05, muzzle, {}, Vector2.ZERO, world.ocean, 0.22)
+	var flew := not world.tracer.resting()
+	world.play_event({"type": "light_gun", "firing": false})
+	for i in 400:
+		world.tracer.step(0.05, muzzle, {}, Vector2.ZERO, world.ocean, 0.22)
+	var ended := world.tracer.resting()
+	world.free()
+	if not flew:
+		return "nothing flew from the light gun"
+	return "" if ended else "rounds still in the air twenty seconds after the last was fired"
