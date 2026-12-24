@@ -258,16 +258,23 @@ func test_leaving_the_game_ends_a_film() -> String:
 
 
 func test_the_closing_piece_waits_for_the_homecoming_film() -> String:
+	var success := SoundTable.stream("cue_success")
 	var heard: Array[bool] = []
-	for film_first: bool in [true, false]:
-		if film_first:
+	for order: String in ["film first", "piece first", "piece already over"]:
+		Audio._on_state(&"BOOT", &"PATROL")
+		if order == "film first":
 			Audio.film("malta", true, 27.0)
-			Audio.cue("success")
-		else:
-			Audio.cue("success")
+		Audio.cue("success")
+		if order == "piece already over":
+			Audio._cue.stop()
+		if order != "film first":
 			Audio.film("malta", true, 27.0)
 		var early := Audio._cue.playing
 		Audio.film_over()
-		heard.append(not early and Audio._cue.playing and Audio._cue_id == "success")
+		heard.append(not early and Audio._cue.playing and Audio._cue.stream == success)
 		Audio._cue.stop()
-	return "" if heard == [true, true] else "film first %s, piece first %s" % heard
+	Audio._on_state(&"BOOT", &"PATROL")
+	Audio.film("malta", true, 27.0)
+	Audio.film_over()
+	var stale := Audio._cue.playing
+	return "" if heard == [true, true, true] and not stale else "%s, from an earlier patrol %s" % [heard, stale]

@@ -36,7 +36,7 @@ var _hold := 0.0
 var _calm_wait := 60.0
 var _next_calm := 0
 var _cue_important := false
-var _cue_id := ""
+var _succeeded := false  ## This patrol has ended well.
 var _in_patrol := false
 var _film: HarbourFilm
 var _held_cue := ""     ## The end-of-patrol piece, kept until the film of coming home is over.
@@ -189,6 +189,7 @@ func _on_state(state: StringName, _previous: StringName) -> void:
 	_in_patrol = state == &"PATROL"
 	if state != &"PATROL":
 		_held_cue = ""
+		_succeeded = false
 		_film.finish()
 	match state:
 		&"MENU":
@@ -216,10 +217,10 @@ func set_danger(level: int) -> void:
 func film(place: String, coming_home: bool, seconds: float) -> void:
 	if _film.running:
 		return
-	if _cue.playing:
-		if coming_home and _cue_id == "success":
-			_held_cue = _cue_id
-		_cue.stop()
+	# Held even if it has already played out: the harbour can take a while to appear.
+	if coming_home and _succeeded:
+		_held_cue = "success"
+	_cue.stop()
 	_film.begin(place, coming_home, seconds)
 
 
@@ -234,11 +235,11 @@ func film_over() -> void:
 
 ## A short piece for one moment: "contact", "hit", "evaded", "success", "loss".
 func cue(id: String) -> void:
+	_succeeded = _succeeded or id == "success"
 	if _film.running:
 		if id == "success":  # The end of the patrol may be heard just after the film has begun.
 			_held_cue = id
 		return
-	_cue_id = id
 	_cue_important = true
 	_cue.stream = SoundTable.stream("cue_" + id)
 	_cue.volume_db = 3.0
@@ -301,7 +302,6 @@ func _process_calm(delta: float) -> void:
 	if _calm_wait <= 0.0:
 		_calm_wait = randf_range(CALM_GAP.x, CALM_GAP.y)
 		_next_calm = 1 - _next_calm
-		_cue_id = "underway"
 		_cue.stream = SoundTable.stream("underway_%d" % (_next_calm + 1))
 		_cue.volume_db = 1.0
 		_cue.play()
