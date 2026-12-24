@@ -23,6 +23,11 @@ func test_sailors_are_alive() -> String:
 	var men: Array = crew._watch.hands + crew._sailors.map(func(post: Array) -> CrewFigure: return post[0])
 	men = men.filter(func(m: CrewFigure) -> bool: return m._path.is_empty() and m.is_here())
 	var problems := []
+	var names := {}
+	for man: CrewFigure in crew._watch.hands + crew._sailors.map(func(post: Array) -> CrewFigure: return post[0]):
+		if names.has(man.body.who):
+			problems.append("there are two of " + man.body.who)
+		names[man.body.who] = true
 	player.set_physics_process(false)
 	player.global_position = Vector3(0.0, 40.0, 0.0)
 	var poses := {}

@@ -4,8 +4,8 @@ extends Node3D
 ## the boat needs them. Where they are follows from the boat's state, so every player sees them at the same work.
 
 ## Where each man belongs when nothing calls him, by the control in front of him, and how he is dressed.
-const WATCHES := [["diesel_port", "stoker"], ["diesel_starboard", "stoker"], ["main_breaker", "stoker"], ["tube_drain_3", "torpedoman"],
-	["reload_tackle", "torpedoman"], ["leak_messes_1", "seaman"], ["steering_change", "seaman"]]
+const WATCHES := [["diesel_port", "stoker"], ["diesel_starboard", "leading_stoker"], ["main_breaker", "electrician"], ["tube_drain_3", "torpedoman"],
+	["reload_tackle", "leading_torpedoman"], ["leak_messes_1", "cook"], ["steering_change", "messenger"]]
 ## The fitting to work at when equipment in a compartment is being mended.
 const MENDING := {"tubes": "tube_door_4", "fore_planes": "leak_stowage_1", "battery": "leak_messes_2", "hydrophone": "battery_vent",
 	"diesels": "diesel_port", "motors": "motor_starboard", "steering": "steering_change", "after_planes": "after_planes_hand"}
