@@ -82,6 +82,24 @@ func _flanges_stand_where_they_leak(id: String) -> String:
 	return ", ".join(problems)
 
 
+func test_telegraph_faces_can_move() -> String:
+	return await _each(_telegraph_faces_can_move)
+
+
+## Two repeaters in the engine room and one over the switchboards; the V-class has two big ones under the deckhead besides.
+func _telegraph_faces_can_move(id: String) -> String:
+	var boat: Node3D = _boat(id)
+	var needles := boat.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.has_meta("telegraph"))
+	var problems := PackedStringArray()
+	if needles.size() != (5 if id == "v_class" else 3):
+		problems.append("%d telegraph needles" % needles.size())
+	for needle: Node3D in needles:
+		if not needle.get_meta("axis") is Vector3 or needle.get_meta("min_deg") != 120.0 or needle.get_meta("max_deg") != -120.0:
+			problems.append("%s does not turn from full astern to full ahead" % needle.name)
+	boat.free()
+	return ", ".join(problems)
+
+
 func test_every_surface_is_painted() -> String:
 	return await _each(_every_surface_is_painted)
 
