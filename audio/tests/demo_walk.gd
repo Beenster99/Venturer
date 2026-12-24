@@ -1,16 +1,24 @@
 extends Node
-## Walks the listener through a bare boat and records it, to check each compartment and the doors.
-##   godot --headless res://audio/tests/demo_walk.tscn -- <out.wav>
+## Walks the listener through a boat, bare or real, and records it, to check each compartment and the doors.
+##   godot --headless res://audio/tests/demo_walk.tscn -- <out.wav> [s_class|t_class|u_class|v_class]
 
 const Stub := preload("res://audio/tests/test_audio.gd")
-const STOPS := [["bridge", 7.0], ["conning_tower", 3.5], ["control_room", 1.6], ["wardroom", 1.6], ["messes", 1.6], ["stowage", 1.6], ["tube_space", 1.6], ["control_room", 1.6], ["engine_room", 1.6], ["motor_room", 1.6], ["after_ends", 1.6]]
-const STAY_S := 5.0
+const STOPS := ["bridge", "conning_tower", "control_room", "wardroom", "messes", "stowage", "tube_space", "control_room", "engine_room", "motor_room", "after_ends"]
+const STAY_S := 4.0
 
 
 func _ready() -> void:
 	var camera := Camera3D.new()
 	add_child(camera)
-	var boat := Stub.stub_boat()
+	var args := OS.get_cmdline_user_args()
+	var boat: Node3D
+	if args.size() > 1:
+		boat = (load("res://assets/boats/%s/interior.tscn" % args[1]) as PackedScene).instantiate()
+		for door: Node in boat.find_children("Door_*", "Node3D", true, false):
+			door.set_script(load("res://stations/door_leaf.gd"))
+			door.set("openness", 1.0)
+	else:
+		boat = Stub.stub_boat()
 	boat.name = "Interior"
 	add_child(boat)
 	Net.snapshot = {
@@ -27,12 +35,12 @@ func _ready() -> void:
 	var marks: Array = []
 	for i in STOPS.size() + 2:
 		if i < STOPS.size():
-			var at := where.middle(STOPS[i][0])
-			camera.position = Vector3(0, STOPS[i][1], at.z)
-			marks.append(STOPS[i][0])
+			var at := where.middle(STOPS[i])
+			camera.position = Vector3(0, at.y + 0.8, at.z)
+			marks.append(STOPS[i])
 		else:  # Back in the control room: engine room door shut, then a fire behind it.
-			camera.position = Vector3(0, 1.6, 6.0)
-			boat.get_node("Door_control_room_engine_room").openness = 0.0
+			camera.position = where.along("control_room", 0.8, 0.0, 1.6)
+			boat.find_child("Door_control_room_engine_room", true, false).openness = 0.0
 			if i > STOPS.size():
 				Net.snapshot.damage = {"compartments": [{"id": "control_room", "fire": 0.8, "water": 0.0, "leak_tps": 0.0}]}
 			marks.append(["door shut", "fire"][i - STOPS.size()])
@@ -40,6 +48,6 @@ func _ready() -> void:
 			Net.snapshot_changed.emit()
 			await get_tree().create_timer(0.1).timeout
 	record.set_recording_active(false)
-	record.get_recording().save_to_wav(OS.get_cmdline_user_args()[0])
+	record.get_recording().save_to_wav(args[0])
 	print("RECORDED ", marks)
 	get_tree().quit()

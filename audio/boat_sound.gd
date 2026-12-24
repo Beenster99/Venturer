@@ -6,23 +6,24 @@ extends Node3D
 ## Stations may also call Audio.play("wheel", position) and the like for the player's own hands.
 ## set_outside(true, under_water) switches from inside the boat to the outside view.
 
-## name: [file, bus, level dB, where in the boat, metres heard at full level]
+## name: [file, bus, level dB, where in the boat, metres heard at full level]. Machinery outside the control room
+## is placed as [compartment, share of the way aft through it, x, y], since each class has her own lengths.
 const LOOPS := {
 	"room": ["amb_control_room", &"HullEffects", -19.0, Vector3.ZERO, 0.0],
 	"quarters": ["quarters", &"HullEffects", -20.0, Vector3.ZERO, 0.0],
 	"hollow": ["hollow", &"HullEffects", -17.0, Vector3.ZERO, 0.0],
 	"fan": ["vent_fan", &"HullEngines", -20.0, Vector3(-0.9, 2.0, -1.5), 3.0],
-	"motors": ["motors", &"HullEngines", -4.0, Vector3(0, 0.2, 19.0), 11.0],
-	"diesel": ["diesel", &"HullEngines", 5.0, Vector3(-1.1, 0.7, 13.6), 9.0],
-	"diesel_2": ["diesel", &"HullEngines", 5.0, Vector3(1.1, 0.7, 13.8), 9.0],
-	"exhaust": ["diesel", &"HullEngines", -9.0, Vector3(0, 5.6, 9.0), 6.0],
-	"intake": ["intake", &"HullEngines", -8.0, Vector3(0, 2.1, 10.9), 3.0],
-	"switchboard": ["switchboard", &"HullEngines", -12.0, Vector3(1.2, 1.2, 21.0), 2.5],
-	"shafts": ["shafts", &"HullEngines", -6.0, Vector3(0, -0.4, 27.0), 4.0],
-	"steering": ["steering", &"HullEngines", -13.0, Vector3(0, 0.8, 30.0), 3.0],
-	"chain": ["chain_hoist", &"HullEffects", -13.0, Vector3(0.6, 1.4, -19.5), 4.0],
+	"motors": ["motors", &"HullEngines", -4.0, ["motor_room", 0.5, 0.0, 0.2], 11.0],
+	"diesel": ["diesel", &"HullEngines", 5.0, ["engine_room", 0.55, -1.1, 0.7], 9.0],
+	"diesel_2": ["diesel", &"HullEngines", 5.0, ["engine_room", 0.57, 1.1, 0.7], 9.0],
+	"exhaust": ["diesel", &"HullEngines", -9.0, Vector3.ZERO, 6.0],
+	"intake": ["intake", &"HullEngines", -8.0, ["engine_room", 0.3, 0.0, 1.9], 3.0],
+	"switchboard": ["switchboard", &"HullEngines", -12.0, ["motor_room", 0.35, 1.2, 1.2], 2.5],
+	"shafts": ["shafts", &"HullEngines", -6.0, ["after_ends", 0.35, 0.0, -0.4], 4.0],
+	"steering": ["steering", &"HullEngines", -13.0, ["after_ends", 0.9, 0.0, 0.8], 3.0],
+	"chain": ["chain_hoist", &"HullEffects", -13.0, ["stowage", 0.45, 0.6, 1.4], 4.0],
 	"fire": ["fire", &"HullEffects", -5.0, Vector3.ZERO, 3.5],
-	"compressor": ["compressor", &"HullEngines", -7.0, Vector3(1.0, 0.2, 17.0), 9.0],
+	"compressor": ["compressor", &"HullEngines", -7.0, ["engine_room", 0.8, 1.0, 0.2], 9.0],
 	"pump": ["ballast_pump", &"HullEngines", -13.0, Vector3(-0.8, -0.8, 2.5), 3.5],
 	"blow": ["air_blow", &"HullEffects", -7.0, Vector3(0.9, 0.9, 1.5), 4.0],
 	"flood": ["tank_flood", &"HullEffects", -5.0, Vector3(0, -1.5, -2.0), 6.0],
@@ -48,7 +49,7 @@ const ECHO := {
 	"wardroom": [0.2, 0.9, 0.06], "after_ends": [0.38, 0.4, 0.18], "conning_tower": [0.24, 0.15, 0.27], "bridge": [0.1, 1.0, 0.0],
 }
 const SEA_INSIDE_HZ := 1300.0
-const TUBES := Vector3(0, 0.8, -20.0)
+const FIRING_LOSS_DB := 14.0   ## A torpedo leaving jolts the whole boat, so doors never hush it more than this.
 const CLOSE_SHIP_M := 900.0    ## Within this, screws are heard through the hull with no headphones.
 const MACHINERY: Array[String] = ["turbine", "diesel", "motor_ship", "steam_recip", "steam_escort", "uboat", "cruiser", "electric"]
 const TORPEDO_HEARD_M := 1400.0
@@ -82,16 +83,20 @@ var _work_wait := 40.0
 
 
 func _ready() -> void:
+	var interior := get_parent().get_node_or_null("Interior") if get_parent() else null
+	if interior:
+		_acoustics.find_doors(interior)
 	for id: String in LOOPS:
 		var spec: Array = LOOPS[id]
 		var p: Node
 		if spec[4] > 0.0:
+			var at: Vector3 = _acoustics.along.callv(spec[3]) if spec[3] is Array else spec[3]
 			var placed := AudioStreamPlayer3D.new()
 			placed.unit_size = spec[4]
 			placed.attenuation_filter_db = 0.0
 			placed.panning_strength = 0.7
-			placed.position = spec[3]
-			_place_of[id] = spec[3]
+			placed.position = at
+			_place_of[id] = at
 			p = placed
 		else:
 			p = AudioStreamPlayer.new()
@@ -114,11 +119,9 @@ func _ready() -> void:
 	Net.sim_event.connect(_on_event)
 	Events.station_entered.connect(func(id: StringName) -> void: if id == &"hydrophone": set_headphones(true))
 	Events.station_left.connect(func(id: StringName) -> void: if id == &"hydrophone": set_headphones(false))
+	_place_of.exhaust = _acoustics.bridge_at + Vector3(0, 0.4, 8.0)
 	_tone(false, true)
 	Audio.acoustics = _acoustics
-	var interior := get_parent().get_node_or_null("Interior") if get_parent() else null
-	if interior:
-		_acoustics.find_doors(interior)
 
 
 func _exit_tree() -> void:
@@ -302,9 +305,9 @@ func _controls(snap: Dictionary, boat: Dictionary, systems: Dictionary) -> void:
 		loading = loading or (tube.state == "loading" and tube.get("stage", "haul") == "haul")
 		if _changed(key, tube.state):
 			if tube.state == "loading":
-				Audio.play("tube_load", TUBES)
+				Audio.play("tube_load", _acoustics.middle("tube_space"))
 			elif tube.state == "ready" or (tube.state == "loaded" and was == "ready"):
-				Audio.play("tube_door", TUBES)
+				Audio.play("tube_door", _acoustics.middle("tube_space"))
 	_want.chain = 1.0 if loading else 0.0
 
 
@@ -469,10 +472,11 @@ func _on_event(event: Dictionary) -> void:
 		"equipment_repaired", "leak_stopped":
 			Audio.play("spanner", _place(e))
 		"torpedo_fired":
-			Audio.play("torpedo_fire", TUBES)
+			var tubes := _acoustics.middle("tube_space")
+			Audio.play("torpedo_fire", tubes, maxf(0.0, -Audio.carry(tubes).db - FIRING_LOSS_DB))
 			_run_torpedo()
 		"tube_loaded":
-			Audio.play("tube_door", TUBES)
+			Audio.play("tube_door", _acoustics.middle("tube_space"))
 		"torpedo_hit":
 			Audio.play("torpedo_hit", _direction(bearing) * 6.0)
 			if _phones.active:
@@ -485,7 +489,7 @@ func _on_event(event: Dictionary) -> void:
 				Audio.cue("contact")
 		"gun_fired":
 			if e.get("by", "us") == "us":
-				Audio.play("gun_fire", Vector3(0, 4.0, -6.0))
+				Audio.play("gun_fire", _acoustics.bridge_at + Vector3(0, 0.5, -7.0))
 			else:
 				Audio.play("gun_far", _direction(bearing) * 8.0 + Vector3.UP * 2.0)
 		"shell_splash", "gun_hit":
@@ -541,7 +545,7 @@ func _near_ear(height: float) -> Vector3:
 
 func _creak(strength: float) -> void:
 	var side := -1.0 if randf() < 0.5 else 1.0
-	var at := Vector3(side * 2.2, randf_range(0.5, 2.4), _acoustics.ear.z + randf_range(-5.0, 5.0))
+	var at := Vector3(side * 2.2, randf_range(0.5, 2.1), _acoustics.ear.z + randf_range(-5.0, 5.0))
 	Audio.play("creak_big" if strength > 0.55 else "creak_small", at, lerpf(-9.0, 2.0, strength), lerpf(1.08, 0.9, strength))
 
 
@@ -616,14 +620,14 @@ func _listen(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	_acoustics.listen_from(camera.global_position if camera and not outside else Vector3(0, 1.6, 0))
 	for link in _acoustics.links:
-		if not is_instance_valid(link.node):
-			continue
-		var known: float = _doors.get(link.node, link.open)
-		if known < 0.05 and link.open >= 0.05:
-			Audio.play("door_open", link.at)
-		elif known >= 0.3 and link.open < 0.3:
-			Audio.play("door_shut", link.at)
-		_doors[link.node] = link.open
+		for door: Node3D in link.doors:
+			var open := BoatAcoustics.openness(door)
+			var known: float = _doors.get(door, open)
+			if known < 0.05 and open >= 0.05:
+				Audio.play("door_open", BoatAcoustics.centre(door))
+			elif known >= 0.3 and open < 0.3:
+				Audio.play("door_shut", BoatAcoustics.centre(door))
+			_doors[door] = open
 	_echo(_acoustics.room, 1.0 - exp(-delta * 5.0))
 	var air := 0.0 if outside else _acoustics.open_air()
 	var cutoff := SEA_INSIDE_HZ * pow(20000.0 / SEA_INSIDE_HZ, air)
