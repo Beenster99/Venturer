@@ -493,6 +493,8 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 			mark(state)
 		else:
 			Net.send_command(order)
+	elif entry.has("order") and entry.order[0] == "depth" and v < SimData.boat(state.get("boat", {}).get("class_id", "t_class")).awash_depth_m:
+		Net.send_command("surface")  # the dial turned right up means the same
 	else:
 		var args: Dictionary = entry.get("with", {}).duplicate()
 		args[entry.order[1]] = entry.send[1 if v else 0] if entry.has("send") else (entry.options[v] if entry.kind == "detent" else v)

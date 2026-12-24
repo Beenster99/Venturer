@@ -295,6 +295,14 @@ func palm(side: int) -> Vector3:
 	return _frame.global_transform * _joint("hand_l" if side == 0 else "hand_r") if _frame else global_position + Vector3.UP
 
 
+## A place on his chest, a little in front of the breastbone, in the world.
+func chest() -> Vector3:
+	if _frame == null:
+		return global_position + Vector3.UP * 1.2
+	var bone := _now[_bones["spine_03"]].origin
+	return _frame.global_transform * (bone + _turned("spine_03") * Vector3(0.07, -0.06, 0.155))
+
+
 ## The way the fingers lie on a flat thing: on from the arm, and upwards on a wall.
 func _along(side: int, way: Vector3) -> Vector3:
 	if _palm[side].length() < 0.01:

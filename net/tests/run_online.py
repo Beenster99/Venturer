@@ -481,6 +481,41 @@ def test_host_stops(s):
     sail(h, (h, b))
 
 
+def test_damaged_home(s):
+    """A badly damaged T-class: fire in the motor room, two leaks, dark rooms, broken gear. Ann brings her up by hand while Bob
+    walks the boat and puts out the fire and stops the leaks. Then they go home, and both read what became of her."""
+    h, b = whole_game(s, "Ann", "Bob")
+    h.ui("campaign.begin", {"seed": 9, "difficulty": "normal", "date": "1942-07-01"})
+    code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1); b.call("join_session", code); b.state("lobby")
+    sail(h, (h, b))
+    h.call("set_station", "helm"); b.call("set_station", "engineering")
+    h.call("send_command", "assist", {"job": "repair", "on": False})
+    h.order(do="hurt", hull=0.55, gear={"attack_periscope": 0.1, "lighting": 0.2, "after_planes": 0.3, "diesels": 0.45},
+            rooms={"motor_room": {"fire": 0.35, "smoke": 0.4, "power": False}, "stowage": {"leak": 0.03, "water": 0.13, "power": False}, "messes": {"leak": 0.02, "water": 0.05}})
+    hurt = b.until(lambda r: any(c["fire"] > 0 for c in r["snapshot"]["damage"]["compartments"]))
+    assert hurt["snapshot"]["damage"]["hull"] < 0.6
+    for p in (h, b): p.order(do="speed", rate=3)
+    marks = {p: p.mark() for p in (h, b)}
+    h.order(do="hands", job="home"); b.order(do="hands", job="repair")
+    for p in (h, b):
+        done = p.wait(lambda m: "finished" in m, 330, marks[p])
+        assert done["problem"] == "", (p.name, done["problem"], [m["step"] for m in p.said() if "step" in m][-12:])
+    rooms = {c["id"]: c for c in b.report()["snapshot"]["damage"]["compartments"]}
+    assert not any(c["fire"] or c["leak_tps"] for c in rooms.values()), rooms
+    r = h.until(lambda r: r["snapshot"]["boat"]["surfaced"]); assert r["snapshot"]["boat"]["alive"]
+    for attempt in range(60):  # nobody goes home with a warship close
+        m = h.mark(); h.call("send_command", "end_patrol", {})
+        answer = h.wait(lambda x: x.get("result") == "end_patrol", 10, m)
+        if answer["ok"]: break
+        time.sleep(3)
+    for p in (h, b):
+        r = p.until(lambda r: r["options"].get("campaign_debrief") and r["options"]["campaign"]["state"] == "in_port", 60)
+        assert r["options"]["campaign"]["boat"]["hull"] < 0.7, r["options"]["campaign"]["boat"]["hull"]
+    h.call("return_to_lobby")
+    for p in (h, b): p.until(lambda r: r["screen"] == "DebriefScreen")
+
+
 def test_campaign_log(s):
     """What a patrol cost is in the log: a torpedo fired in a campaign is counted, and goes from the stores in port."""
     h, = whole_game(s, "Ann")

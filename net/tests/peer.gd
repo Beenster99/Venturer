@@ -109,7 +109,7 @@ func obey(order: Dictionary) -> void:
 			net.world_factory = func(o: Dictionary) -> Object:
 				return load("res://sim/sim_world.gd").create("first_contact", {"boat": o.boat_id, "seed": int(order.seed), "difficulty": o.difficulty, "scenario_data": data})
 		"hands":  # work a station through its real controls
-			hands = load("res://player/rehearsal.gd").new()
+			hands = load("res://net/tests/mender.gd" if order.job in ["repair", "home"] else "res://player/rehearsal.gd").new()
 			hands.job = order.job
 			hands.haste = false
 			root.add_child(hands)
@@ -122,6 +122,16 @@ func obey(order: Dictionary) -> void:
 			for part in way.slice(0, -1):
 				on = ui if part == "ui" else ui.call("top") if part == "top" else on.get(part)
 			say({"ui": order.call, "answer": on.callv(way[-1], order.get("args", []))})
+		"hurt":  # as a close depth charge leaves her
+			var boat: Object = net.get_world().boat
+			for id: String in order.rooms:
+				var room: Dictionary = order.rooms[id]
+				if room.has("water"):
+					room.water *= boat.room(id).volume_t
+				boat.compartments[id].merge(room, true)
+			for id: String in order.get("gear", {}):
+				boat.equipment[id].condition = order.gear[id]
+			boat.hull = order.get("hull", boat.hull)
 		"sink":
 			net.get_world().call("_finish", "lost", "The boat was lost", ["The hull gave way."])
 		"saves":

@@ -467,7 +467,7 @@ func _carry_lamp(lit: bool, yaw: float, pitch: float) -> void:
 		body.hands[0] = _in_front(-0.17, 1.12, 0.36)
 		body.flat = body.flat.duplicate()
 		body.flat[0] = Vector3.ZERO
-	var at := _in_front(-0.05, 1.22, 0.19) if hung else body.palm(0) + Vector3.UP * 0.02
+	var at := body.chest() if hung else body.palm(0) + Vector3.UP * 0.02
 	_lamp.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch - 0.05), at)
 
 

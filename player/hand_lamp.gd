@@ -66,7 +66,7 @@ static func _pieces() -> Array:
 	glass.albedo_color = Color(0.9, 0.85, 0.75)
 	glass.emission_enabled = true
 	glass.emission = WARM
-	glass.emission_energy_multiplier = 5.0
+	glass.emission_energy_multiplier = 2.2
 	var along := Basis(Vector3.RIGHT, -PI / 2.0)
 	for tube: Array in [[0.019, 0.019, 0.150, 0.045, black], [0.022, 0.022, 0.006, 0.105, brass], [0.030, 0.020, 0.040, -0.048, black],
 			[0.033, 0.033, 0.010, -0.072, brass], [0.028, 0.028, 0.004, -0.077, glass]]:

@@ -397,10 +397,15 @@ func _distances() -> Dictionary:
 		at += 1
 		for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			var next := cell + way
-			if _cells.has(next) and not out.has(next):
+			if _cells.has(next) and not out.has(next) and _may_step(cell, next):
 				out[next] = out[cell] + 1
 				todo.append(next)
 	return out
+
+
+## Whether nothing but the deck lies between two squares side by side.
+func _may_step(_from: Vector2i, _to: Vector2i) -> bool:
+	return true
 
 
 func _walk_to(goal: Vector2i, steps: Dictionary) -> bool:
