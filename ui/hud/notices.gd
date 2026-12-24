@@ -33,7 +33,8 @@ func add(text: String, kind := "info", seconds := 5.5) -> void:
 	add_child(panel)
 	Kit.appear(panel)
 	UI.sound("warning" if kind in ["caution", "danger"] else "hint")
-	await get_tree().create_timer(seconds, true, false, true).timeout
+	# Long ones stay for as long as it takes to read them
+	await get_tree().create_timer(maxf(seconds, text.length() * 0.07), true, false, true).timeout
 	if is_instance_valid(panel):
 		var tween := panel.create_tween()
 		tween.tween_property(panel, "modulate:a", 0.0, 0.4)

@@ -8,6 +8,11 @@ const PLACES := {"landing": "Beach", "fetch": "Beach", "look": "To look at", "ub
 const PAGES := {"landing": "landings", "fetch": "landings", "look": "reconnaissance", "uboat": "uboat-hunt"}
 
 
+## Every kind the rules know, so that a new one turns up by itself.
+static func kinds() -> Array:
+	return SimRequests.KINDS
+
+
 static func at_sea(s: Dictionary) -> Array:
 	return s.get("requests", {}).get("list", [])
 

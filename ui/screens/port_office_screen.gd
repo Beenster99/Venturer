@@ -205,7 +205,7 @@ func _refit_button(refit: Dictionary, command: String, text: String, seen: Dicti
 
 func _fill_boats(seen: Dictionary) -> void:
 	_page.add_child(Kit.label("Boats of the flotilla", "PaperHeading"))
-	_page.add_child(_fact("What they think of us", seen.standing.text))
+	_page.add_child(standing_line(seen.standing))
 	for boat: Dictionary in seen.boats:
 		var words := Kit.column(3)
 		words.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -234,6 +234,8 @@ func _fill_log(seen: Dictionary) -> void:
 		_page.add_child(_fact(skill[1], CampaignKeeper.skill_words(crew.get(skill[0], 0.0))))
 	var tired: float = crew.get("tired", 0.0)
 	_page.add_child(_fact("Rest", "Rested" if tired < 0.15 else "A little tired" if tired < 0.4 else "Tired" if tired < 0.7 else "Worn out"))
+	if seen.get("debugged", false):
+		_page.add_child(Kit.label("The debug menu has been used on this campaign.", "PaperNote", true))
 	_page.add_child(_heading("Patrols"))
 	var log: Array = seen.log.duplicate()
 	log.reverse()
@@ -260,6 +262,13 @@ static func entry_page(entry: Dictionary) -> Control:
 
 
 # --- Pieces -------------------------------------------------------------------------------------
+
+## What the flotilla thinks of the crew, and how far up that is.
+static func standing_line(standing: Dictionary) -> Control:
+	var text: String = standing.text
+	if standing.has("level"): text += ", level %d of %d" % [int(standing.level), int(standing.levels)]
+	return _fact("What they think of us", text)
+
 
 static func _heading(text: String) -> Control:
 	return Kit.margin(Kit.label(text, "PaperSubheading"), 0, 14, 0, 0)

@@ -72,6 +72,7 @@ func build() -> void:
 		UI.crew.host_link_changed.connect(_refresh)
 		UI.crew.connection_changed.connect(func(_s: String) -> void: _refresh())
 	_refresh()
+	UI.campaign.offer_highest_level.call_deferred()
 
 
 func first_focus() -> Control:

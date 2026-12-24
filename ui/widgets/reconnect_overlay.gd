@@ -14,13 +14,13 @@ func _ready() -> void:
 	var centre := CenterContainer.new()
 	add_child(Kit.full_rect(centre))
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 620
+	panel.custom_minimum_size.x = 720
 	centre.add_child(panel)
 	var col := Kit.column(14)
 	panel.add_child(col)
 	col.add_child(Kit.label("Lost touch with the boat", "Heading"))
 	col.add_child(Kit.label("Trying again by itself. Your place is kept, and a sailor has your station.", "", true))
-	_text = Kit.label("", "Quiet")
+	_text = Kit.label("", "Quiet", true)
 	col.add_child(_text)
 	var leave := Kit.button("Leave the patrol", "", func() -> void: UI.leave_requested.emit())
 	leave.size_flags_horizontal = SIZE_SHRINK_END

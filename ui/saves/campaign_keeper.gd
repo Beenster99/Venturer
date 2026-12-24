@@ -10,6 +10,7 @@ var debrief_waiting := false    ## The crew has just come home and has not read 
 
 var _engine: SimCampaign        ## The host's campaign
 var _difficulty := "normal"
+var _level_asked := ""          ## The save whose host has already been asked about the debug menu's level
 var _news: Array = []           ## [{date, text}], what the last days in port brought
 var _reported: Array = []       ## Areas that reports have come in about in those days
 var _seen: Dictionary = {}
@@ -123,6 +124,22 @@ func order(command: String, args := {}) -> bool:
 	share()
 	save()
 	return true
+
+
+## The debug menu's highest level. A campaign that has been played is changed only after the host has agreed.
+func offer_highest_level() -> void:
+	if _engine == null or not Settings.get_value("debug/highest_level") or _level_asked == id or _seen.get("debugged", false) or _seen.state != "in_port":
+		return
+	_level_asked = id
+	if _seen.log.is_empty() and _seen.day == 0:
+		_raise_level()
+		return
+	UI.confirm("Raise this campaign to the highest level?", "The debug menu is set to do this. It stays that way in this save.", "Raise it", "Leave it as it is", _raise_level)
+
+
+func _raise_level() -> void:
+	if order("debug_level", {"level": 1.0, "any_date": Settings.get_value("debug/any_date")}):
+		UI.notice("This campaign is now at the highest level, set by the debug menu.")
 
 
 func share(more := {}) -> void:

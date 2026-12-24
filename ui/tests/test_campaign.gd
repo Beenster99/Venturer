@@ -46,3 +46,20 @@ func test_every_grade_has_words() -> String:
 func test_news_has_its_own_day() -> String:
 	var seen := {"date": "1941-03-09", "day": 7}
 	return "" if CampaignKeeper.day_date(seen, 3) == "1941-03-05" else "wrong date %s" % CampaignKeeper.day_date(seen, 3)
+
+
+## The debug menu's level opens everything standing can open, and the campaign remembers that it was used.
+func test_debug_level_opens_what_standing_opens() -> String:
+	if not SimCampaign.COMMANDS.has("debug_level"): return ""      # The rules do not have it yet
+	var campaign := SimCampaign.create({"seed": 4, "date": "1943-03-01", "theatre": "norway"})
+	var answer: Dictionary = campaign.command("debug_level", {"level": 1.0})
+	if not answer.ok: return "it was refused: " + str(answer.reason)
+	var seen: Dictionary = SimCampaign.from_save(campaign.save_state()).snapshot()
+	if not seen.get("debugged", false): return "the save should remember it"
+	for refit: Dictionary in seen.refits:
+		if str(refit.reason).contains("more to show"): return "%s is still kept back" % refit.name
+	for boat: Dictionary in seen.boats:
+		if boat.state == "not_yet" and str(boat.reason).contains("standing"): return "%s is still kept back: %s" % [boat.name, boat.reason]
+	for job: String in SimCampaign.JOBS:
+		if seen.crew[job] < 0.99: return "%s is only %.2f" % [job, seen.crew[job]]
+	return ""

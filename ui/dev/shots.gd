@@ -94,7 +94,7 @@ func _ready() -> void:
 		await _shot("saves")
 		for id in ["shot4000", "shot200000"]:
 			PatrolStore.remove(id)
-	if Array(_only).any(func(id: String) -> bool: return id.begins_with("campaign")):
+	if Array(_only).any(func(id: String) -> bool: return id.begins_with("campaign") or id.begins_with("debug")):
 		await _campaign()
 	for film: Array in [["film-malta-out", "mediterranean", false], ["film-lerwick-home", "norway", true]]:
 		if film[0] in _only:
@@ -128,6 +128,8 @@ func _campaign() -> void:
 	await get_tree().create_timer(2.0).timeout
 	await _shot("campaign-new-north")
 	UI.pop()
+	if Array(_only).any(func(id: String) -> bool: return id.begins_with("debug")):
+		await _debug_menu()
 	UI.campaign.begin({"seed": 7, "date": "1942-02-01", "theatre": "norway"})
 	UI.campaign.order("wait", {"days": 7})
 	await _shot("campaign-port")
@@ -172,6 +174,50 @@ func _campaign() -> void:
 	await _shot("campaign-debrief")
 	PatrolStore.remove(UI.campaign.id)
 	UI.crew.leave()
+
+
+## The debug menu at work: a new campaign that begins at the top, and a request asked for on the chart.
+func _debug_menu() -> void:
+	# One already begun is only raised after the host has agreed
+	UI.campaign.begin({"seed": 7, "date": "1941-03-01", "theatre": "norway"})
+	UI.campaign.order("wait", {"days": 3})
+	Settings.set_value("debug/highest_level", true)
+	var kept: String = UI.campaign.id
+	UI.crew.leave()
+	UI.show_main_menu()
+	UI.campaign.open(PatrolStore.list().filter(func(about: Dictionary) -> bool: return about.id == kept)[0])
+	await get_tree().create_timer(0.6).timeout
+	print("asked first ", UI.has_dialog(), ", still level ", UI.campaign.view().standing.level)
+	await _shot("debug-ask")
+	for d: ConfirmDialog in get_tree().get_nodes_in_group("ui_dialogs"):
+		(d.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Raise it")[0] as Button).pressed.emit()
+	await get_tree().create_timer(0.6).timeout
+	print("after yes level ", UI.campaign.view().standing.level)
+	PatrolStore.remove(kept)
+	UI.crew.leave()
+	UI.show_main_menu()
+	Settings.set_value("debug/highest_level", true)
+	Settings.set_value("debug/ask_for", true)
+	UI.campaign.begin({"seed": 7, "date": "1940-07-01", "theatre": "norway"})
+	await get_tree().create_timer(1.0).timeout
+	print("level ", UI.campaign.view().standing, " crew ", UI.campaign.view().crew)
+	for page: String in ["refits", "boats", "log"]:
+		UI.push(PortOfficeScreen.new(page))
+		await _shot("debug-" + page)
+		UI.pop()
+	UI.push(ChartRoomScreen.new())
+	var ask := UI.top().find_child("Ask_look", true, false) as Button
+	print("ask ", ask)
+	if ask: ask.pressed.emit()
+	await get_tree().create_timer(1.0).timeout
+	(UI.top() as ChartRoomScreen)._scroll.scroll_vertical = 2000
+	await _shot("debug-chart")
+	UI.pop()
+	PatrolStore.remove(UI.campaign.id)
+	UI.crew.leave()
+	UI.show_main_menu()
+	Settings.set_value("debug/highest_level", false)
+	Settings.set_value("debug/ask_for", false)
 
 
 func _training() -> void:

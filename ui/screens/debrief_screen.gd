@@ -53,7 +53,7 @@ func build() -> void:
 	for request: Dictionary in asked:
 		page.add_child(Kit.label(str(request.result), "Typed", true))
 	page.add_child(PortOfficeScreen._heading("The flotilla"))
-	page.add_child(PortOfficeScreen._fact("What they think of us", seen.standing.text))
+	page.add_child(PortOfficeScreen.standing_line(seen.standing))
 	# The sheet is as long as what is written on it, up to the height of the window
 	var fit := func() -> void:
 		var room := size.y - 64.0 - 110.0

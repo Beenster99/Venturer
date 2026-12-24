@@ -101,6 +101,8 @@ func _fill() -> void:
 	if not reports.is_empty():
 		_page.add_child(_switch("Every report"))
 	_add_requests(Requests.in_port(seen, _id), false)
+	if UI.crew.is_host() and Settings.get_value("debug/ask_for") and SimCampaign.COMMANDS.has("debug_request") and near:
+		_add_askings()
 	_page.add_child(Kit.spacer(false, Vector2(0, 8)))
 	if not area.open:
 		_page.add_child(Kit.label(area.closed_reason, "PaperBody", true))
@@ -120,6 +122,19 @@ func _add_requests(requests: Array, with_area: bool) -> void:
 	_page.add_child(Kit.margin(Kit.label("Requests", "PaperSubheading"), 0, 12, 0, 0))
 	for request: Dictionary in requests:
 		_page.add_child(Requests.port_entry(request, with_area, UI.crew.is_host()))
+
+
+## The debug menu's way to try a kind of request without waiting for it.
+func _add_askings() -> void:
+	var line := HFlowContainer.new()
+	line.add_theme_constant_override("h_separation", 8)
+	line.add_theme_constant_override("v_separation", 8)
+	line.add_child(Kit.label("Debug, ask for:", "PaperNote"))
+	for kind: String in Requests.kinds():
+		var ask := _action(Requests.TITLES.get(kind, kind.capitalize()), func() -> void: UI.campaign.order("debug_request", {"kind": kind, "area": _id}))
+		ask.name = "Ask_" + kind
+		line.add_child(ask)
+	_page.add_child(Kit.margin(line, 0, 6, 0, 0))
 
 
 func _add_reports(reports: Array, with_area: bool) -> void:

@@ -21,6 +21,7 @@ const PAGES := [
 	{"id": "controls", "title": "Controls", "summary": "Keyboard, mouse and controller"},
 	{"id": "accessibility", "title": "Accessibility", "summary": "Reading, colour, sound cues and motion"},
 	{"id": "multiplayer", "title": "Multiplayer", "summary": "Your name, voice and who can join"},
+	{"id": "debug", "title": "Debug", "summary": "Shortcuts for testing"},
 ]
 
 const QUALITY := [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]]
@@ -255,6 +256,14 @@ const ROWS := [
 		"help": "Your router sends friends to the game through this port. The game asks the router to open it. If the lobby says that failed, open this port (UDP) in your router’s settings."},
 	{"key": "multiplayer/show_ping", "type": "toggle", "label": "Show connection quality", "default": true,
 		"help": "Shows each player's delay in the crew list."},
+
+	# --- Debug ----------------------------------------------------------------------------------
+	{"section": "Campaign", "key": "debug/highest_level", "type": "toggle", "label": "Highest level", "default": false,
+		"help": "For testing. A campaign you host goes straight to the highest standing with the flotilla and a fully trained crew, with every refit and boat that they open. A new campaign starts that way. For one you have already begun, the game asks first when you open it in port, because it cannot be taken back in that save."},
+	{"key": "debug/any_date", "type": "toggle", "label": "Every boat and refit from the start", "default": true, "needs": ["debug/highest_level", true],
+		"help": "Boats and refits can be had before the date they really arrived. With this off, a campaign that starts in 1940 still has to wait for most of them."},
+	{"key": "debug/ask_for", "type": "toggle", "label": "Choose the staff’s requests", "default": false,
+		"help": "On the campaign’s chart, the host can have the staff ask for a landing, a reconnaissance and so on for the area shown, at once. That save is then marked as one the debug menu has touched."},
 ]
 
 
