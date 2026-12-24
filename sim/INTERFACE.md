@@ -486,7 +486,7 @@ godot --headless --script res://sim/crew/run_day.gd -- crew=2 seed=1 scenario=no
 
 ## The guns in a player's hands
 
-Every boat has a deck gun and a light gun on the bridge: a Lewis gun, or the Oerlikon once that refit is fitted. `gun` and `gun_target` still have the sailors
+Every boat has a deck gun and a light gun on the bridge: a Vickers gas-operated gun ("vickers_k"), or the Oerlikon once that refit is fitted. `gun` and `gun_target` still have the sailors
 work the deck gun by themselves. When a player takes it (`gun_take`) they stop aiming and firing, and go on loading for him if they are up (`gun` {`man`: true}).
 Alone he may load for himself with `gun_load`, at a bit under half their speed; any player may help. The light gun changes its own drum when it is empty, faster with `gun_load`.
 
