@@ -39,7 +39,7 @@ func board(stations: Node, starts: Array[Vector3]) -> void:
 		if not stations.controls.has(watch[0]):
 			continue
 		var part: Vector3 = stations.controls[watch[0]].part.global_position
-		var at := _place_in(RoomState.name_at(Vector3(part.x, 0.0, part.z)), part, taken, 0.5, 1.9)
+		var at := _place_in(RoomState.name_at(Vector3(part.x, 0.0, part.z)), part, taken, 0.5, 1.9, true)
 		if at == Vector3.INF:
 			continue
 		taken.append(at)
@@ -61,7 +61,7 @@ func find_berths(men: Array) -> void:
 	var left: Array[Vector3] = []
 	for id: String in OFF_WATCH:
 		if _stations.controls.has(id):
-			var at := plan.place_by(_stations.controls[id].part.global_position, taken)
+			var at := plan.place_by(_stations.controls[id].part.global_position, taken, 0.5, 1.25, true)
 			if at != Vector3.INF:
 				taken.append(at)
 				left.append(at)
@@ -222,7 +222,7 @@ func _send(man: int, id: String, kind: String) -> void:
 		if at == Vector3.INF:
 			at = _place_in(room, part, taken, 0.5, 1.05) if not "#" in id else _place_in(room, part, taken, 0.9, 2.2)
 		if at == Vector3.INF:
-			at = _place_in(room, part, taken, 0.5, 1.9)
+			at = _place_in(room, part, taken, 0.5, 1.9, true)
 		_spots[id] = at
 	if at == Vector3.INF:
 		return
@@ -234,10 +234,10 @@ func _send(man: int, id: String, kind: String) -> void:
 
 
 ## A place to stand on this side of the bulkheads.
-func _place_in(room: String, by: Vector3, taken: Array[Vector3], from_it: float, most: float) -> Vector3:
+func _place_in(room: String, by: Vector3, taken: Array[Vector3], from_it: float, most: float, stays := false) -> Vector3:
 	var refused := taken.duplicate()
 	for attempt in 8:
-		var at := plan.place_by(by, refused, from_it, most)
+		var at := plan.place_by(by, refused, from_it, most, stays)
 		if at == Vector3.INF or RoomState.name_at(at) == room:
 			return at
 		refused.append(at)

@@ -152,9 +152,20 @@ func _process(delta: float) -> void:
 		_watch_wait = 1.0
 		_keep_the_target_in_sight()
 	_draw_only_who_can_be_seen()
+	_tell_who_comes()
 	var at_the_gun := _gun_crew()
 	if at_the_gun != null:
 		at_the_gun.step(delta, Net.snapshot)
+
+
+## Sailors step aside for whoever comes through: you, or a friend.
+func _tell_who_comes() -> void:
+	CrewFigure.passers = [[player.global_position, Vector3(player.velocity.x, 0.0, player.velocity.z)]]
+	for friend: CrewFigure in _friends.values():
+		CrewFigure.passers.append([friend.position, friend.going])
+	CrewFigure.standing.clear()
+	for one: CrewFigure in _watch.hands + _sailors.map(func(post: Array) -> CrewFigure: return post[0]):
+		CrewFigure.standing[one] = true
 
 
 func _draw_only_who_can_be_seen() -> void:

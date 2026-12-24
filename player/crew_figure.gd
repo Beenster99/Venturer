@@ -49,6 +49,19 @@ var _next_cough := 3.0
 var _look_round := randf()
 var _settled := false             # he knows what is around the place he stands at
 var manner := Manner.new()
+var _aside := Vector3.ZERO       ## how far he has stepped out of a player's way
+var _aside_to := Vector3.ZERO
+var going := Vector3.ZERO        ## a friend's pace
+var _makes_way := 0.0            ## seconds until he steps back
+var _passer: Array = []          ## who he makes way for: [where, going]
+
+## Every player aboard, as [where he stands, how fast he goes], and where the sailors stand. Kept up by the crew.
+static var passers: Array = []
+static var standing := {}
+
+const PASSING_S := 1.6           ## he sees somebody coming this long before they reach him
+const ROOM_TO_PASS := 0.52
+const SIDE_STEP := 0.85          ## metres a second
 
 
 func _init() -> void:
@@ -67,6 +80,8 @@ func become_player(called: String, id: int, who: String) -> void:
 
 func place(at: Transform3D) -> void:
 	position = at.origin
+	_aside = Vector3.ZERO
+	_aside_to = Vector3.ZERO
 	rotation = Vector3(0.0, at.basis.get_euler().y, 0.0)
 
 
@@ -104,6 +119,7 @@ func _draw_friend(delta: float) -> void:
 	if moved.length() > 6.0:
 		moved = Vector3.ZERO  # put somewhere else, not walked there
 	_drawn_at = pose.at
+	going = Vector3(moved.x, 0.0, moved.z)
 	position = pose.at
 	# The head turns first; the feet follow when it has gone far enough, or when they walk.
 	var walking := Vector2(moved.x, moved.z).length() > 0.25
@@ -185,6 +201,7 @@ func relieve(relieved: bool, at_once := false) -> void:
 	else:
 		if _doing == AWAY:
 			position = _door
+			_aside = Vector3.ZERO
 		_path = [turn_out, turn_in, _place.origin]
 		if _doing == GOING:
 			_path = [turn_in, _place.origin]
@@ -276,13 +293,87 @@ func _is_held_up(delta: float) -> bool:
 		door.let_by()
 		if not door.is_open_enough():
 			return true
-	var player := get_tree().get_first_node_in_group("local_player") as Node3D
-	var ahead := position + (_path[0] - position).normalized() * 0.5
-	if player != null and player.global_position.distance_to(ahead) < 0.45:
+	if _makes_way > 0.0 or _is_met():
 		_held_up += delta
 		return _held_up < 2.5  # then he squeezes past
 	_held_up = maxf(0.0, _held_up - delta * 0.5)
 	return false
+
+
+## Whether a player stands in front of him, or comes towards him.
+func _is_met() -> bool:
+	var ahead := position + (_path[0] - position).normalized() * 0.5
+	return passers.any(func(p: Array) -> bool: return p[0].distance_to(ahead) < 0.45)
+
+
+## Steps out of the way of a player coming through, with his back to the side of the boat, and steps back after them.
+func _make_way(delta: float) -> void:
+	_makes_way = maxf(0.0, _makes_way - delta)
+	var coming := _who_comes(position)
+	if coming.is_empty() and _aside != Vector3.ZERO:
+		coming = _who_comes(position + _aside)
+	if not coming.is_empty():
+		_passer = coming
+		if _makes_way <= 0.0 or (_aside - _aside_to).length() < 0.02:
+			_aside_to = _room_beside()
+		if _aside_to != Vector3.ZERO:
+			_makes_way = 0.9
+	elif _makes_way <= 0.0:
+		_aside_to = Vector3.ZERO
+	if _aside == _aside_to:
+		return
+	var before := _aside
+	_aside = _aside.move_toward(_aside_to, delta * SIDE_STEP)
+	if _path.is_empty() or _makes_way > 0.0:
+		var step := Basis(Vector3.UP, rotation.y).inverse() * (_aside - before) / maxf(delta, 0.001)
+		body.speed = -step.z
+		body.sideways = step.x
+
+
+## The player who will brush against him within the next second or so, or who stands on his toes.
+func _who_comes(home: Vector3) -> Array:
+	for p: Array in passers:
+		var to: Vector3 = home - p[0]
+		if absf(to.y) > 1.0:
+			continue
+		to.y = 0.0
+		if to.length() < ROOM_TO_PASS * 0.75:
+			return p
+		var pace: float = p[1].length()
+		if pace > 0.4 and to.dot(p[1]) > 0.0 and to.length() < pace * PASSING_S and _off_line(home, p) < ROOM_TO_PASS:
+			return p
+	return []
+
+
+## How far a place is from the way a player is about to go.
+static func _off_line(at: Vector3, p: Array) -> float:
+	var from := Vector2(p[0].x, p[0].z)
+	return Geometry2D.get_closest_point_to_segment(Vector2(at.x, at.z), from, from + Vector2(p[1].x, p[1].z) * 2.6).distance_to(Vector2(at.x, at.z))
+
+
+## Whether he would have to cross in front of them to get there.
+func _crosses(to: Vector3) -> bool:
+	var going: Vector3 = _passer[1]
+	var here := going.cross(position + _aside - _passer[0]).y / maxf(going.length(), 0.1)
+	return absf(here) > 0.12 and here * going.cross(to - _passer[0]).y < 0.0
+
+
+## The nearest floor that leaves them room, as a step from where he belongs. Working men only shift as far as they can reach.
+func _room_beside() -> Vector3:
+	var too_late := 0.06 if position.distance_to(_passer[0]) > 1.6 else 0.4       # to step across in front of them
+	var busy := _path.is_empty() and (_grip != null or task != "")
+	var others: Array[Vector3] = []
+	for one: CrewFigure in standing:
+		if one != self and one.position.distance_to(position) < 2.0:
+			others.append(one.position)
+	var step := plan.step_aside(position, 0.36 if busy else 1.1, others, func(at: Vector3) -> float: return maxf(0.0, ROOM_TO_PASS - _off_line(at, _passer)) + (too_late if _crosses(at) else 0.0))
+	# He makes himself thin against the side.
+	var to := position + step
+	var line := Geometry2D.get_closest_point_to_segment(Vector2(to.x, to.z), Vector2(_passer[0].x, _passer[0].z), Vector2(_passer[0].x + _passer[1].x * 2.6, _passer[0].z + _passer[1].z * 2.6))
+	var off := Vector3(to.x - line.x, 0.0, to.z - line.y)
+	if off.length() > 0.02 and off.length() < ROOM_TO_PASS and not busy:
+		step += off.normalized() * minf(0.09, ROOM_TO_PASS - off.length())
+	return step
 
 
 func _walk(delta: float) -> void:
@@ -322,7 +413,12 @@ func _walk(delta: float) -> void:
 
 func _attend(delta: float) -> void:
 	position = position.lerp(_place.origin, 1.0 - exp(-delta * 5.0))
-	rotation.y = lerp_angle(rotation.y, _place.basis.get_euler().y, 1.0 - exp(-delta * 4.0))
+	var facing := _place.basis.get_euler().y
+	var stepped := clampf(_aside.length() / 0.25, 0.0, 1.0) if _grip == null and task == "" else 0.0
+	if stepped > 0.0:
+		facing = lerp_angle(facing, atan2(_aside.x, _aside.z), stepped * 0.8)      # his back to the side, his front to the gangway
+	rotation.y = lerp_angle(rotation.y, facing, 1.0 - exp(-delta * 4.0))
+	body.stance = "stand" if stepped > 0.2 and _stance == "lean" else _stance
 	body.speed = 0.0
 	body.sideways = 0.0
 	if not _settled:
@@ -336,6 +432,8 @@ func _attend(delta: float) -> void:
 	var focus := manner.focus
 	if focus == Vector3.INF:
 		focus = _work[0].part.global_position + Vector3.UP * 0.25 if not _work.is_empty() else _in_front(0.0, 1.45, 2.0)
+	if stepped > 0.5 and _makes_way > 0.0 and not _passer.is_empty():
+		focus = _passer[0] + Vector3.UP * EYE_M
 	var way := to_local(focus) - to_local(body.eyes())
 	body.look_yaw = atan2(-way.x, -way.z)
 	if absf(body.look_yaw) > 1.9:
@@ -354,7 +452,7 @@ func _attend(delta: float) -> void:
 		for side in 2:
 			var out := -1.0 if side == 0 else 1.0
 			body.hands[side] = hub + (across * cos(angle) * out + Vector3.UP * sin(angle) * out) * _grip_size + Vector3.UP * 0.03
-	elif _stance == "lean":
+	elif _stance == "lean" or stepped > 0.2:
 		body.hands = [null, null]
 	else:
 		body.hands = manner.hands.duplicate()
@@ -539,10 +637,15 @@ func _process(delta: float) -> void:
 		return
 	if peer_id != 0:
 		_draw_friend(delta)
-	elif _path.is_empty():
-		_attend(delta)
 	else:
-		_walk(delta)
+		position -= _aside
+		if _path.is_empty():
+			_attend(delta)
+		else:
+			_walk(delta)
+		if plan != null and _stance != "sit":
+			_make_way(delta)
+		position += _aside
 	_suffer(delta)
 	if _spray != null and (task != "fire" or not _path.is_empty()):
 		_spray.queue_free()
