@@ -4,7 +4,7 @@ extends Node
 ## A plate holds ink in its alpha: a black side view on top, and the ship from the bow below it.
 
 const WIDTH := 1600
-const BOW := 620
+const BOW := 960
 const SEA := Color(1, 0, 1)      ## Painted on the water, then cut out, so hulls end at the waterline
 
 
@@ -22,14 +22,12 @@ func _ready() -> void:
 
 func _plate(id: String, kind := "ships") -> void:
 	var spec := Library.data(kind, id)
-	for other in Library.data_ids(kind):       # A model that only stands in for a sister ship
-		if spec.is_empty() and Library.data(kind, other).get("model", "") == id:
-			spec = Library.data(kind, other)
 	if spec.is_empty():
 		return
-	var length: float = spec.length_m
 	var scene: PackedScene = load("res://assets/ships/%s.tscn" % id if kind == "ships" else "res://assets/boats/%s/exterior.tscn" % id)
 	var ship := scene.instantiate() as Node3D
+	# Some lengths in the data are between perpendiculars, and the hull runs on beyond them
+	var length := maxf(spec.length_m, _long(ship)) if kind == "ships" else float(spec.length_m)
 	# Metres across the picture, and from the water to a little above the masts
 	var across := length * HandbookFigure.PLATE_MARGIN
 	var up: float = spec.mast_height_m * 1.32 if kind == "ships" else HandbookFigure.PLATE_TOP_M
@@ -60,6 +58,17 @@ func _plate(id: String, kind := "ships") -> void:
 	plate.blit_rect(bow, used, Vector2i((WIDTH - used.size.x) / 2, tall + 50))
 	plate.save_png("res://help/plates/%s.png" % id)
 	print("plate ", id)
+
+
+## The length of a model from stem to stern, in metres.
+func _long(ship: Node3D) -> float:
+	add_child(ship)
+	var reach := 0.0
+	for mesh: MeshInstance3D in ship.find_children("*", "MeshInstance3D", true, false):
+		var box := mesh.global_transform * mesh.get_aabb()
+		reach = maxf(reach, maxf(-box.position.z, box.end.z))
+	remove_child(ship)
+	return reach * 2.0
 
 
 func _photo(ship: Node3D, size: Vector2i, aim: Callable) -> Image:

@@ -79,6 +79,13 @@ func _see_pointing() -> void:
 		var at: Variant = Net.get_desk(POINT + str(player.peer_id), "")
 		if not player.get("is_local", false) and at is String and at != "":
 			pointing[at] = pointing.get(at, []) + [player.name]
+	for area: Dictionary in areas:
+		if _pins.has(area.id):
+			var plate: Button = _pins[area.id]
+			var who := SavesScreen.names_in_words(PackedStringArray(pointing.get(area.id, [])))
+			plate.text = area.title if who == "" else "%s  (%s)" % [area.title, who]
+			plate.reset_size()
+	_lay_pins()
 	queue_redraw()
 
 
@@ -240,7 +247,5 @@ func _draw() -> void:
 			var way := (at - from).normalized()
 			draw_colored_polygon([from + way * 10, from - way * 7 + way.orthogonal() * 7, from - way * 7 - way.orthogonal() * 7], VTheme.colour("brass", 0.9))
 			continue
-		if pointing.has(area.id):
-			draw_string(italic, at + Vector2(30, 44), SavesScreen.names_in_words(PackedStringArray(pointing[area.id])), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, VTheme.colour("brass"))
 		draw_circle(at, 17.0, VTheme.colour("brass", 0.16 if here else 0.06))
 		draw_arc(at, 17.0, 0, TAU, 40, VTheme.colour("brass", 1.0 if here else 0.6), 3.0 if here else 1.6, true)
