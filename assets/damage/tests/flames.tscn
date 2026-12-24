@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://assets/damage/tests/flames.gd" id="1"]
+[node name="Flames" type="Node3D"]
+script = ExtResource("1")
