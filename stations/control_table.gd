@@ -41,6 +41,10 @@ const ALL := {
 	"folboat": {"station": "", "name": "Folding canoe", "verb": "Send it ashore", "kind": "press", "order": ["folboat_launch"]},
 	"gun_pipe": {"station": "", "name": "Deck gun, by voice pipe", "verb": "Order", "kind": "detent", "options": ["below", "manned", "firing"],
 		"order": ["gun", "man"]},
+	"deck_gun": {"station": "", "name": "Deck gun", "verb": "Work it yourself", "kind": "gun", "gun": "deck"},
+	"light_gun": {"station": "", "name": "Light gun", "verb": "Work it yourself", "kind": "gun", "gun": "light"},
+	"deck_gun_load": {"station": "", "name": "Deck gun", "verb": "Hold to load", "kind": "work", "gun": "deck"},
+	"light_gun_load": {"station": "", "name": "Light gun", "verb": "Hold to change the drum", "kind": "work", "gun": "light"},
 	"klaxon": {"station": "helm", "name": "Klaxon", "verb": "Crash dive", "kind": "press", "order": ["crash_dive"]},
 
 	# Ballast and engineering
@@ -218,6 +222,10 @@ static func tube_to_load(entry: Dictionary, state: Dictionary) -> Dictionary:
 ## Called when a job is taken in hand and once a second while it is held.
 static func work(entry: Dictionary, state: Dictionary, begun: bool) -> void:
 	var target := ""
+	if entry.has("gun"):
+		if state.get("weapons", {}).get("guns", {}).get(entry.gun, {}).get("load", 0.0) < 1.0:
+			Net.send_command("gun_load", {"gun": entry.gun})
+		return
 	if entry.has("load"):
 		var t := tube_to_load(entry, state)
 		if t.get("state", "") in ["empty", "fired"] and begun:
@@ -415,6 +423,18 @@ static func errand(state: Dictionary) -> Dictionary:
 	return best
 
 
+## What a player needs to know before he takes a gun, or helps at one.
+static func _own_gun_words(gun: Dictionary) -> String:
+	if gun.is_empty():
+		return ""
+	var left := "%d rounds left" % gun.rounds
+	if not gun.works:
+		return "Out of action"
+	if gun.weapon in ["lewis_303", "oerlikon_20mm"]:
+		return "%s. %d in the drum, %s" % [gun.name, gun.in_drum, left]
+	return "%s. %s, %s" % [gun.name, "Loaded" if gun.loaded else ("Loading, %d%%" % roundi(gun.load * 100.0) if gun.load > 0.0 else "Empty"), left]
+
+
 static func _canoe_words(state: Dictionary) -> String:
 	var asked: Dictionary = state.get("requests", {})
 	match asked.get("folboat", "aboard"):
@@ -448,6 +468,8 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 		return ""
 	if entry.has("pump"):
 		return _pump_words(entry, v, state)
+	if entry.has("gun"):
+		return _own_gun_words(state.get("weapons", {}).get("guns", {}).get(entry.gun, {}))
 	match entry.kind:
 		"toggle":
 			if entry.has("engine") and reading(state, "machinery.%s.diesel" % entry.engine) == "starting":

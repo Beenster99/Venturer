@@ -1,0 +1,109 @@
+class_name GunMount
+extends RefCounted
+## The two guns as they are drawn outside: turning them, their recoil, and where a player stands to work them.
+## world-art draws them; until a boat's gun has the moving parts, stand-in places round it are used.
+
+const PIVOTS := {"deck": "gun", "light": "gun_aa"}
+## Where things are on a gun that has no marks of its own: forward is -Z, the pivot at its foot.
+const EYE := {"deck": Vector3(-0.38, 1.32, 0.42), "light": Vector3(0.0, 1.45, 0.62)}
+const GRIPS := {"deck": [Vector3(-0.50, 0.66, -0.06), Vector3(-0.30, 0.66, -0.06)], "light": [Vector3(-0.16, 1.18, 0.30), Vector3(0.16, 1.18, 0.30)]}
+const GUNNER := {"deck": Vector3(-0.60, 0.0, 0.30), "light": Vector3(0.0, 0.0, 0.70)}
+const LOADER := {"deck": Vector3(-0.66, 0.0, 1.42), "light": Vector3(0.75, 0.0, 0.35)}
+const RECOIL_M := {"deck": 0.34, "light": 0.05}
+
+var id := ""
+var node: Node3D
+var rest_deg := 0.0              ## how it points when nobody has it: 0 forward, 180 aft
+var train := 0.0                 ## degrees from the bow, starboard positive
+var elevation := 0.0
+var _elevate: Node3D
+var _recoil: Node3D
+var _drum: Node3D
+var _recoil_rest := Vector3.ZERO
+var _kick := 0.0
+
+
+## This gun on the boat drawn round `inside`, or null if she has none to be seen.
+static func of(inside: Node3D, gun: String) -> GunMount:
+	var boat := inside.get_parent() as BoatView if inside != null else null
+	if boat == null or not boat.model.parts.has(PIVOTS[gun]):
+		return null
+	var known: Dictionary = boat.get_meta("gun_mounts", {})
+	if not known.has(gun):
+		var mount := GunMount.new()
+		mount.id = gun
+		mount.node = boat.model.parts[PIVOTS[gun]]
+		mount.rest_deg = -rad_to_deg(mount.node.rotation.y)
+		mount.train = mount.rest_deg
+		mount._elevate = mount._child("elevate")
+		mount._recoil = mount._child("recoil")
+		mount._drum = mount._child("drum")
+		if mount._recoil != null:
+			mount._recoil_rest = mount._recoil.position
+		known[gun] = mount
+		boat.set_meta("gun_mounts", known)
+	return known[gun]
+
+
+func _child(called: String) -> Node3D:
+	return node.find_child(called, true, false) as Node3D
+
+
+func lay(train_deg: float, elevation_deg: float) -> void:
+	train = train_deg
+	elevation = elevation_deg
+	node.rotation.y = -deg_to_rad(train)
+	if _elevate != null:
+		_elevate.rotation.x = deg_to_rad(elevation)
+
+
+func fired() -> void:
+	_kick = 1.0
+
+
+## The barrel runs back in an instant and out again slowly. The light gun shakes while it fires.
+func step(delta: float, state: Dictionary) -> void:
+	if state.get("firing", false) and id == "light":
+		_kick = randf_range(0.3, 1.0)
+	_kick = move_toward(_kick, 0.0, delta * (1.1 if id == "deck" else 9.0))
+	if _recoil != null:
+		_recoil.position = _recoil_rest + Vector3(0.0, 0.0, RECOIL_M[id] * smoothstep(0.0, 1.0, _kick))
+	if _drum != null:
+		_drum.visible = state.get("in_drum", 1) > 0
+
+
+## A place on the gun, in the boat's inside coordinates: a mark of its own, or the stand-in for it.
+func place(inside: Node3D, mark: String, instead: Vector3) -> Vector3:
+	var found := _child(mark)
+	return inside.to_local(found.global_position) if found != null else inside.to_local(node.global_transform * instead)
+
+
+func eye(inside: Node3D) -> Vector3:
+	return place(inside, "eye", EYE[id])
+
+
+func gunner(inside: Node3D) -> Vector3:
+	return place(inside, "layer", GUNNER[id])
+
+
+func loader(inside: Node3D) -> Vector3:
+	return place(inside, "loader", LOADER[id])
+
+
+## Where the gunner's hands go, in the world.
+func grips() -> Array:
+	var wheel := _child("wheel_layer")
+	if id == "deck" and wheel != null:
+		return [wheel.global_transform * Vector3(-0.10, 0.0, 0.0), wheel.global_transform * Vector3(0.10, 0.0, 0.0)]
+	var out := []
+	for side in 2:
+		var grip := _child(["grip_l", "grip_r"][side])
+		out.append(grip.global_position if grip != null else node.global_transform * (GRIPS[id][side] as Vector3))
+	return out
+
+
+## Whether somebody on the bridge looks at it. `from` and `ahead` are in the boat's inside places.
+func is_in_sight(inside: Node3D, from: Vector3, ahead: Vector3) -> bool:
+	var to := inside.to_local(node.global_transform * Vector3(0.0, 0.9, 0.0)) - from
+	var along := to.dot(ahead)
+	return node.is_visible_in_tree() and along > 0.3 and along < 9.0 and (to - ahead * along).length() < 1.1

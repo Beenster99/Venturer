@@ -89,8 +89,11 @@ func step(delta: float, snapshot: Dictionary) -> void:
 	if manned and _men.is_empty():
 		_floor = FLOOR.get(str(boat.get("class_id", "")), -0.35)
 		_call_up(gun.get("ready", false))
+	var gunner := Gunner.holder("deck")
+	if gunner != 0:
+		_train = _gun.rotation.y
 	if _men.is_empty():
-		if absf(_train) > 0.001:
+		if gunner == 0 and absf(_train) > 0.001:
 			_turn_gun(0.0, delta)
 		return
 	for contact: Dictionary in snapshot.get("contacts", []):
@@ -99,7 +102,7 @@ func step(delta: float, snapshot: Dictionary) -> void:
 	var want := 0.0
 	if manned and not is_nan(_target):
 		want = clampf(wrapf(-deg_to_rad(_target - boat.get("heading_deg", 0.0)), -PI, PI), -TRAIN_MAX, TRAIN_MAX)
-	if _men[0].up >= 1.0 and _men[1].up >= 1.0:
+	if gunner == 0 and _men[0].up >= 1.0 and _men[1].up >= 1.0:
 		_turn_gun(want, delta)
 	var anyone := false
 	for i in _men.size():
@@ -156,7 +159,7 @@ func _work(i: int, delta: float) -> void:
 			man.up = move_toward(man.up, 1.0, delta / RISE_S)
 	elif leaving and there:
 		man.up = move_toward(man.up, 0.0, delta / RISE_S)
-	body.visible = man.up > 0.0
+	body.visible = man.up > 0.0 and not (i == 0 and Gunner.holder("deck") != 0)      # a player has the gunlayer's place
 	if not body.visible:
 		return
 	var way := goal - (man.at as Vector3)

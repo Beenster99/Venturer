@@ -153,9 +153,30 @@ func _process(delta: float) -> void:
 		_keep_the_target_in_sight()
 	_draw_only_who_can_be_seen()
 	_tell_who_comes()
+	_turn_the_guns(delta)
 	var at_the_gun := _gun_crew()
 	if at_the_gun != null:
 		at_the_gun.step(delta, Net.snapshot)
+
+
+## A gun that a player has turns as he turns it. The sailors turn the deck gun themselves; the light gun goes back to its rest.
+func _turn_the_guns(delta: float) -> void:
+	var outside: Node3D = stations.bridge.people() if stations != null else null
+	for id: String in ["deck", "light"]:
+		var mount := GunMount.of(outside, id)
+		if mount == null:
+			continue
+		var now := Gunner.state(id)
+		if player.gunner.gun == id:
+			mount.lay(player.gunner.train, player.gunner.barrel())
+		elif Gunner.holder(id) != 0:
+			var ease := 1.0 - exp(-delta * 9.0)
+			mount.lay(mount.train + SimUnits.wrap180(now.train_deg - mount.train) * ease, lerpf(mount.elevation, now.elevation_deg, ease))
+		elif id == "light":
+			mount.lay(mount.train + clampf(SimUnits.wrap180(mount.rest_deg - mount.train), -40.0 * delta, 40.0 * delta), move_toward(mount.elevation, 0.0, 25.0 * delta))
+		else:
+			mount.lay(-rad_to_deg(mount.node.rotation.y), move_toward(mount.elevation, 3.0 if Net.snapshot.get("weapons", {}).get("gun", {}).get("firing", false) else 0.0, 4.0 * delta))
+		mount.step(delta, now)
 
 
 ## Sailors step aside for whoever comes through: you, or a friend.
@@ -223,11 +244,11 @@ func _on_pose(peer_id: int, data: PackedByteArray) -> void:
 	if pose.is_empty() or not _friends.has(peer_id):
 		return
 	var hand := Vector3.INF
-	if stations != null and pose.control >= 0 and pose.control < stations.controls.size():
+	if stations != null and pose.mode != LocalPlayer.Mode.GUN and pose.control >= 0 and pose.control < stations.controls.size():
 		hand = stations.controls.values()[pose.control].part.global_position
 	var figure: CrewFigure = _friends[peer_id]
 	var home: Node = self
-	if stations != null and pose.at.y + CrewFigure.EYE_M > stations.bridge.head_out_m and stations.bridge.people() != null:
+	if stations != null and (pose.mode == LocalPlayer.Mode.GUN or pose.at.y + CrewFigure.EYE_M > stations.bridge.head_out_m) and stations.bridge.people() != null:
 		home = stations.bridge.people()
 		hand = Vector3.INF
 	if figure.get_parent() != home:
@@ -239,6 +260,7 @@ func _on_pose(peer_id: int, data: PackedByteArray) -> void:
 func _on_event(event: Dictionary) -> void:
 	if event.get("type") == "gun_fired" and event.get("by", "us") == "us" and _gun_crew() != null:
 		_gun_crew().fired(event.get("bearing_deg", 0.0))
+		GunMount.of(stations.bridge.people(), "deck").fired()
 	if event.get("type") != "charge_explosion":
 		return
 	var shock: float = event.get("shock", 0.0)

@@ -106,8 +106,36 @@ func marker_for(station: String) -> Marker3D:
 	return null
 
 
+## The guns stand outside, so what is pointed at is only a place in the air where the gun is drawn.
+func _rig_guns() -> void:
+	if bridge.deck == null or controls.has("deck_gun") or bridge.people() == null:
+		return
+	for id: String in ["deck", "light"]:
+		var mount := GunMount.of(bridge.people(), id)
+		if mount == null:
+			continue
+		for use: String in ["%s_gun" % id, "%s_gun_load" % id]:
+			var place := Node3D.new()
+			place.name = use
+			place.set_meta("control_id", use)
+			add_child(place)
+			place.global_position = bridge.people().to_local(mount.node.global_transform * Vector3(0.0, 0.9, 0.0))
+			_adopt(place)
+			controls[use].also_lit = [mount.node]
+
+
+## The gun somebody on the bridge looks at: to work it, or to load it for the friend who has it.
+func gun_in_sight(from: Vector3, ahead: Vector3) -> BoatControl:
+	for id: String in ["deck", "light"]:
+		var mount := GunMount.of(bridge.people(), id) if controls.has(id + "_gun") else null
+		if mount != null and mount.is_in_sight(bridge.people(), from, ahead):
+			return controls[id + ("_gun" if Gunner.holder(id) in [0, Net.local_peer_id()] else "_gun_load")]
+	return null
+
+
 func _on_snapshot() -> void:
 	bridge.fit(controls)
+	_rig_guns()
 	bridge.show_canoe(Net.snapshot.get("requests", {}).get("folboat", "aboard") == "aboard")
 	if _interior != null and _interior.has_method("set_lighting"):
 		var wanted: String = Net.snapshot.get("systems", {}).get("lighting", "white")

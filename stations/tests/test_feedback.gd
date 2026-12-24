@@ -120,6 +120,49 @@ func test_a_line_round_what_can_be_used() -> String:
 
 
 ## Every telegraph aboard shows the same order, whoever gave it. The needles and the levers share one scale.
+## The wheel, its needle, the words and the boat agree on which way is up. The scales are printed with DIVE on the left and RISE on the right.
+func test_planes_wheels_and_boat_agree() -> String:
+	await _open()
+	var problems := []
+	for id: String in ["fore_planes", "after_planes", "after_planes_hand"]:
+		var wheel: BoatControl = stations.controls[id]
+		var p: Dictionary = wheel._parts[0]
+		if p.max > p.min:
+			problems.append("%s turns to the left for rise" % id)
+		for angle: float in [15.0, -15.0]:
+			var way := "rise" if angle > 0.0 else "dive"
+			if not ControlTable._planes_words(wheel.entry, angle, {}, true).contains("to " + way):
+				problems.append("%s: the words do not say %s" % [id, way])
+	for g: Gauge in stations.gauges:
+		if g._path.ends_with("planes_deg"):
+			if g._part.get_meta("rises", "") != "right":
+				problems.append("%s stands at a scale that is not known to read RISE on the right" % g._part.name)
+			if g._part.get_meta("max_deg") > g._part.get_meta("min_deg"):
+				problems.append("%s goes to the left for rise" % g._part.name)
+	var world: SimWorld = Net._world
+	for wheels: Array in [["fore_planes"], ["after_planes"], ["fore_planes", "after_planes"]]:
+		for angle: float in [15.0, -15.0]:
+			world.boat.depth = 45.0
+			world.boat.heave = 0.0
+			world.boat.pitch = 0.0
+			world.boat.main_ballast = 1.0
+			world.boat.main_vents_open = true
+			world.command("depth", {"depth_m": 45.0})
+			world.command("telegraph", {"order": "half"})
+			for i in int(200.0 / SimClock.TICK):
+				world.tick()
+			world.command("planes", {"fore_deg": 0.0, "after_deg": 0.0})
+			for id: String in wheels:
+				ControlTable.give(stations.controls[id].entry, angle, Net.snapshot)
+			var before := world.boat.depth
+			for i in int(60.0 / SimClock.TICK):
+				world.tick()
+			if signf(before - world.boat.depth) != signf(angle):
+				problems.append("%s at %.0f took her from %.0f to %.0f m" % [wheels, angle, before, world.boat.depth])
+	await _close()
+	return "; ".join(problems)
+
+
 func test_all_telegraphs_agree() -> String:
 	await _open()
 	var problems := []

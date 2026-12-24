@@ -4,7 +4,7 @@ extends CharacterBody3D
 
 signal mode_changed(mode: Mode)
 
-enum Mode { WALK, HOLD, PERISCOPE, OUTSIDE, PANEL, GLASS }
+enum Mode { WALK, HOLD, PERISCOPE, OUTSIDE, PANEL, GLASS, GUN }
 
 const WALK_SPEED := 1.55
 const CROUCH_SPEED := 0.8
@@ -61,6 +61,7 @@ var _climbing := false      ## holding the ladder; everything in reach can still
 var _to_ladder := 0.0       ## seconds of turning to face the rungs
 var _glass: BoatControl = null
 var _glass_wait := 0.0
+var gunner := Gunner.new()
 var _lamp := HandLamp.new(false)
 var _lamp_wish: Variant = null     # what the lamp key last asked for, until the room's light changes
 var _was_dark := false
@@ -85,6 +86,8 @@ func _ready() -> void:
 	_fov = _setting("graphics/fov", 75.0)
 	_lamp.top_level = true
 	add_child(_lamp)
+	add_child(gunner)
+	add_child(GunSight.new(gunner))
 	Net.sim_event.connect(_on_event)
 
 
@@ -111,7 +114,7 @@ func _busy() -> bool:
 
 ## Out of any sight or periscope with the key that everybody tries first. Pressed again, it opens the menu.
 func _input(event: InputEvent) -> void:
-	if mode in [Mode.GLASS, Mode.PERISCOPE, Mode.OUTSIDE] and not _busy() and event.is_action_pressed("menu"):
+	if mode in [Mode.GLASS, Mode.PERISCOPE, Mode.OUTSIDE, Mode.GUN] and not _busy() and event.is_action_pressed("menu"):
 		leave_station()
 		get_viewport().set_input_as_handled()
 
@@ -130,6 +133,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		leave_station()
 	elif event.is_action_pressed("zoom") and mode == Mode.PERISCOPE:
 		stations.periscope.swap_power()
+	elif event.is_action_pressed("zoom") and mode == Mode.GUN:
+		gunner.zoomed = not gunner.zoomed
 	elif event.is_action_pressed("zoom") and mode == Mode.WALK and _setting("controls/zoom_mode", "hold") == "toggle":
 		_zoomed = not _zoomed
 	elif InputMap.has_action(LAMP_KEY) and event.is_action_pressed(LAMP_KEY):
@@ -170,6 +175,8 @@ func _steer(pixels: Vector2, sensitivity: float, inverted := false) -> void:
 		Mode.GLASS:
 			yaw = wrapf(yaw - deg_to_rad(pixels.x * 0.03 * optics), -PI, PI)
 			pitch = clampf(pitch + deg_to_rad(up * 0.03 * optics), -0.5, 1.2)
+		Mode.GUN:
+			gunner.steer(pixels.x * optics, up * optics)
 		Mode.OUTSIDE:
 			stations.outside.turn(pixels.x * 0.2 * optics, -up * 0.2 * optics)
 
@@ -186,6 +193,8 @@ func _use() -> void:
 				ControlTable.mark(Net.snapshot)
 			else:
 				leave_station()
+		Mode.GUN:
+			gunner.press()
 		Mode.WALK:
 			if focused == null:
 				return
@@ -205,6 +214,9 @@ func _use() -> void:
 					_go(Mode.HOLD)
 				"surface":
 					_open_surface(focused)
+				"gun":
+					gunner.take(focused.entry.gun)
+					_go(Mode.GUN)
 				"ladder":
 					_take_ladder()
 				"glass":
@@ -214,6 +226,8 @@ func _use() -> void:
 
 
 func _unuse() -> void:
+	if mode == Mode.GUN:
+		gunner.release()
 	if mode != Mode.HOLD:
 		return
 	if _setting("controls/interact_mode", "hold") == "hold":
@@ -242,6 +256,8 @@ func _nudge(way: float) -> void:
 			stations.periscope.raise(_scope if way > 0.0 else "none")
 		Mode.OUTSIDE:
 			stations.outside.pull(way)
+		Mode.GUN:
+			gunner.set_range(way)
 
 
 func _glass_bearing() -> float:
@@ -282,6 +298,11 @@ func leave_station() -> void:
 		Mode.GLASS:
 			_glass = null
 			_go(Mode.WALK)
+		Mode.GUN:
+			yaw = -deg_to_rad(gunner.train)
+			pitch = 0.0
+			gunner.leave()
+			_go(Mode.WALK)
 		Mode.PANEL:
 			if UI.has_method("close_panel"):
 				UI.call("close_panel")
@@ -290,9 +311,9 @@ func leave_station() -> void:
 
 func _go(next: Mode) -> void:
 	_zoomed = false
-	var seen := [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS]
+	var seen := [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS, Mode.GUN]
 	if mode in seen or next in seen:
-		UI.set_station_view({Mode.PERISCOPE: "periscope", Mode.OUTSIDE: "outside", Mode.GLASS: "binoculars" if _glass != null and _glass.id.begins_with("lookout_") else "sight"}.get(next, ""))
+		UI.set_station_view({Mode.PERISCOPE: "periscope", Mode.OUTSIDE: "outside", Mode.GLASS: "binoculars" if _glass != null and _glass.id.begins_with("lookout_") else "sight", Mode.GUN: "gun_" + gunner.gun}.get(next, ""))
 	mode = next
 	mode_changed.emit(mode)
 
@@ -482,9 +503,9 @@ func _process(delta: float) -> void:
 	if _phones != null and _phones.part.global_position.distance_to(camera.global_position) > 2.2:
 		_take_off_phones()
 	_hold_time += delta
-	if mode == Mode.GLASS and not _busy() and Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.5:
+	if mode in [Mode.GLASS, Mode.GUN] and not _busy() and Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.5:
 		_walked_off_s += delta
-		if _walked_off_s > 0.25:  # he simply walks away from it
+		if _walked_off_s > (0.25 if mode == Mode.GLASS else 0.6):  # he simply walks away from it
 			leave_station()
 	else:
 		_walked_off_s = 0.0
@@ -493,6 +514,8 @@ func _process(delta: float) -> void:
 		if _glass_wait <= 0.0:
 			_glass_wait = 0.3 if _glass.entry.order[0] == "bridge_sight" else 1.0
 			_point_glass()
+	if mode == Mode.GUN and not gunner.step(delta):
+		_go(Mode.WALK)
 	if mode == Mode.HOLD and held.entry.kind == "work":
 		_work_wait -= delta
 		if _work_wait <= 0.0:
@@ -516,7 +539,7 @@ func _hold_lamp() -> void:
 		_lamp_wish = null
 	var inside: bool = global_position.y < stations.upper_hatch - STAND_HEIGHT
 	var wanted: bool = dark if _lamp_wish == null else _lamp_wish
-	_lamp.on = wanted and inside and mode not in [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS]
+	_lamp.on = wanted and inside and mode not in [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS, Mode.GUN]
 	if _lamp.on:
 		# Held at the shoulder, so that things throw their shadows a little to one side.
 		var way := camera.global_transform
@@ -551,7 +574,10 @@ func _stick(delta: float) -> void:
 	_turning_s = _turning_s + delta if absf(way) > 0.5 else 0.0
 	if absf(way) > 0.5:
 		_repeat -= delta
-		if _repeat <= 0.0 and mode in [Mode.HOLD, Mode.WALK]:
+		if _repeat <= 0.0 and mode == Mode.GUN:
+			_repeat = 0.08
+			gunner.set_range(signf(way))
+		elif _repeat <= 0.0 and mode in [Mode.HOLD, Mode.WALK]:
 			_repeat = 0.05
 			var target := held if mode == Mode.HOLD else focused
 			if target != null and target.entry.kind == "dial":
@@ -591,6 +617,8 @@ func _move_camera(delta: float) -> void:
 		fov = 32.0
 	elif mode == Mode.GLASS:
 		fov = _glass.entry.fov
+	elif mode == Mode.GUN:
+		fov = gunner.fov()
 	_fov = lerpf(_fov, fov, 1.0 - exp(-delta * 10.0))
 	camera.fov = _fov
 
@@ -604,7 +632,14 @@ func _move_camera(delta: float) -> void:
 		return
 	if feet.y + _eye > stations.bridge.head_out_m:
 		# The sea world rolls the bridge itself, so the head keeps upright with the deck.
-		stations.bridge.look(Transform3D(look * jolt, feet + Vector3.UP * _eye + aside + look * bob), _fov)
+		var eye := Transform3D(look * jolt, feet + Vector3.UP * _eye + aside + look * bob)
+		var people: Node3D = stations.bridge.people() if mode == Mode.GUN else null
+		var mount := GunMount.of(people, gunner.gun) if people != null else null
+		if mount != null:
+			var at_gun := gunner.eye(people, mount)
+			at_gun.basis *= jolt
+			eye = eye.interpolate_with(at_gun, smoothstep(0.0, 1.0, gunner.into))
+		stations.bridge.look(eye, _fov)
 	else:
 		stations.bridge.close()
 
@@ -649,6 +684,9 @@ func _look_over_the_side(delta: float) -> void:
 
 
 func _on_event(event: Dictionary) -> void:
+	if event.get("type") == "gun_fired" and event.get("by") == "us" and mode == Mode.GUN:
+		_shock_speed += Vector3(0.0, 0.7, 0.6)
+		Settings.vibrate(0.3, 0.8, 0.25)
 	if event.get("type") != "charge_explosion":
 		return
 	var shock: float = event.get("shock", 0.0)
@@ -686,9 +724,8 @@ func _look_for_controls() -> void:
 			var control: BoatControl = stations.control_at(hit.collider)
 			if control != null and control.usable() and (found == null or control.target_size < found.target_size):
 				found = control
-		# Leaning out over the screen he can call down to the gun as well as through the pipe.
-		if found == null and _over > 0.5 and GunCrew.is_in_sight(stations.bridge.people(), from, ahead):
-			found = stations.controls.get("gun_pipe")
+		if found == null and stations.bridge.showing:
+			found = stations.gun_in_sight(from, ahead)
 	elif mode == Mode.GLASS:
 		found = _glass
 	elif mode != Mode.HOLD:
@@ -733,6 +770,11 @@ func _send_pose(delta: float) -> void:
 	if _pose_wait > 0.0:
 		return
 	_pose_wait = POSE_EVERY
+	var people: Node3D = stations.bridge.people() if mode == Mode.GUN else null
+	var mount := GunMount.of(people, gunner.gun) if people != null else null
+	if mount != null:  # friends see him at the gun
+		Net.send_pose(CrewPose.pack(mount.gunner(people), -deg_to_rad(gunner.train), deg_to_rad(gunner.elevation), false, mode, int(gunner.gun == "light")))
+		return
 	Net.send_pose(CrewPose.pack(global_position, yaw, pitch, _eye < (STAND_EYE + CROUCH_EYE) * 0.5, mode,
 		stations.controls.keys().find(held.id) if held != null else -1, _lamp.on))
 
