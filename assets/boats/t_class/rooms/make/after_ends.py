@@ -5,6 +5,7 @@ from furniture import *
 
 F, S_, A = 24.5, 30.05, 32.2             # bulkhead at frame 117, the frame where the steering gear begins, after end
 RM = Room("after_ends", F, A, lambda z: 2.44-.50*max(0, (z-F)/(A-F))**1.6, seed=117, fast="--fast" in sys.argv); RM.uv = uv = faces.uv; put, solid, node, add, control = RM.put, RM.solid, RM.node, RM.add, RM.control
+FLANGE = (.92, 1.78, 26.45)              # the second flange that can weep; other classes put it elsewhere
 
 
 def structure():
@@ -63,7 +64,7 @@ def steering():
     q = b @ T(.42, 1.32, 0); bx = Part(); bx.add("cream", box(.30, .34, .10, .01, .02), T(0, 0, .05)); bx.add("steel", lathe([(.07, .10), (.07, .115), (.03, .13), (0, .13)], 32, .002)); bx.add("bright", screw_corners(.26, .30, .10, .007)); put(bx, q); h = Part(); h.add("bright", box(.030, .22, .016, .004), T(0, .09, 0)); h.add("red", ball(.024, 16, 10), T(0, .215, 0)); h.add("brass", lathe([(0, 0), (.028, 0), (.028, .02), (0, .026)], 20, .002)); control("steering_change", "Steering: hand or power", q @ T(0, 0, .130), h, ((0, .09, .02), (.18, .32, .12)), 50, -50, kind="switch"); RM.face("p_steer", .20, .057, q @ T(0, -.115, .101))
     p = T(-1.18, 1.05, 31.35) @ R("y", 90); hs = Part(); hs.add("cream", box(.30, .52, .24, .02, .05), T(0, -.02, -.14)); hs.add("bright", cyl(.022, .12, 18), T(0, .06, -.03)); hs.add("steel", box(.10, .80, .10, .006), T(0, -.62, -.16)); hs.add("bright", cyl(.026, .9, 18), T(0, .06, -.16) @ R("x", -90)); hs.add("steel", bolts(8, .10, .007, .008, -.02), T(0, .06, 0)); put(hs, p); solid((-1.30, .7, 31.35), (.36, 1.4, .5))
     v = handwheel(.46, 5, "bright", "brass"); v.add("wood_dark", lathe([(0, 0), (.013, 0), (.018, .03), (.015, .10), (0, .11)], 14, .001), T(.205, 0, .01)); control("after_planes_hand", "After planes, hand gear", p @ T(0, .06, .10), v, ((0, 0, .03), (.52, .52, .16)), 720, -720, kind="wheel"); RM.face("p_aplanes", .20, .048, p @ T(0, -.21, -.018)); g, z = gauge(.20, uv["planes"], "brass", "black", bolts_n=6, depth=.05); q = p @ T(0, .42, -.10); put(g, q); RM.pointer("boat.after_planes_deg", q @ T(0, 0, z), needle(.072), 120, -120, -25, 25)
-    RM.leak("after_ends_1", "Weeping stern gland", frame((.72, .72, A-.10), (0, 0, -1)), .13); RM.leak("after_ends_2", "Weeping flange over the bunks", frame((.92, 1.78, 26.45), (-.85, -.4, 0)), .12)
+    RM.leak("after_ends_1", "Weeping stern gland", frame((.72, .72, A-.10), (0, 0, -1)), .13); RM.leak("after_ends_2", "Weeping flange over the bunks", frame(FLANGE, (-.85, -.4, 0)), .12)
     put(junction_box(.2, .24, .09, "cream", (3, 1)), b @ T(-.42, 1.45, 0)); put(switch_box(), b @ T(-.70, 1.30, 0)); RM.face("s7", .13, .033, b @ T(-.42, 1.29, .004)); RM.dial(.16, "g11", b @ T(0, 1.62, 0), 35)
 
 

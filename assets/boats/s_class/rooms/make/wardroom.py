@@ -1,6 +1,7 @@
 """S-class wardroom. A watertight bulkhead stands before it and none behind it: it opens straight into the control room, as the builder's drawings
 show. The furniture is an estimate. Run: python3 wardroom.py [--fast]"""
 from borrow import *
+import quarters
 
 F, A = -4.8, -2.3                        # watertight bulkhead, control room partition
 PX0, PX1 = .05, .76                      # the passage runs just to starboard of the centre line
@@ -31,6 +32,7 @@ def wardroom():
         while x < .27: w = .018+RM.rnd.random()*.03; h = .15+RM.rnd.random()*.05; k.put(book(.11, h, w, "book_"+("red", "blue", "navy", "green")[int(RM.rnd.random()*4)]), T(x, y+h/2, .13) @ R("y", 90)); x += w+.003
     put(k, b @ T(.62, 1.40, 0)); RM.extinguisher("wardroom", b @ T(.12, .40, .08)); RM.face("p_f60", .09, .065, b @ T(.12, 1.95, .004)); put(junction_box(.18, .2, .09, "cream", (3, 1)), b @ T(1.22, 1.40, 0))
     w = T(0, 0, F+.02); RM.dial(.17, "clock", w @ T(-.38, 1.62, 0), -60, "bronze", needle_mat="needle_dark"); RM.dial(.17, "glass", w @ T(-.62, 1.62, 0), 50, "bronze", needle_mat="needle_dark"); RM.dial(.17, "depth", w @ T(-.86, 1.62, 0), 80, "bronze"); RM.face("p_wardroom", .17, .052, w @ T(-.62, 1.86, 0))
+    quarters.officers_wall(RM, uv, T(0, 0, F+.075), x1=.02, seed=3, rack_at=-.75)
     # half-height panelling and a curtain towards the passage
     for a, e in ((z0, z0+.30), (z1-.26, z1)): RM.wall(PX0-.02, a, e, 1.96, 1, "orange_wood", "wood"); RM.wall(PX0-.06, a, e, 1.96, -1, "orange_wood", "wood", solid=False)
     add("brass", sweep([(PX0-.04, 1.90, z0+.28), (PX0-.04, 1.90, z1-.25)], .010, 8)); put(cloth(.36, 1.80, 6, .035, "cloth_green", 50, .06), T(PX0-.04, 1.885, z0+.50) @ R("y", 90))
@@ -45,6 +47,7 @@ def wardroom():
 def overhead():
     RM.longs((23, 50), 1.0); RM.looms((13,), 9); RM.cross_pipe(-3.6, -1.05, 1.05, 1.98, .028, "white_worn", valves=((-.3, .12),))
     p, g = lampshade(.34, .20); zc = (F+A)/2+.25; m = T(-.92, 1.88, zc); add("cable", sweep([(-.92, 2.07, zc), (-.92, 1.89, zc)], .005, 6)); put(p, m); RM.node("Lamp_white_wardroom", m, None, g, lamp="shade", energy=1.6, range=3.4, shadow=1, offset=0.0, drop=.13)
+    RM.leak("wardroom_1", "Weeping flange over the captain's berth", frame((.96, 1.78, -3.05), (-.9, -.3, 0)), .12); RM.leak("wardroom_2", "Weeping flange over the settee", frame((-.96, 1.70, -2.85), (.9, -.3, -.2)), .12)
     RM.lamp("captain", frame((1.60, 1.52, -2.62), (-1, -.3, 0)), False, .45, 2.0, False, scale=.7); RM.lamp("night0", T(.42, 2.06, -3.9) @ R("x", 90), False, .85, 2.8, True, "red", .8)
 
 

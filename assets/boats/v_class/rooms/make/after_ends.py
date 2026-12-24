@@ -15,7 +15,7 @@ def structure():
 
 
 def gear():
-    borrow(X, RM, z=-6.52); X.chamber(); borrow(X, RM, z=-9.8, paint=dict(wood_dark="black")); X.steering()
+    borrow(X, RM, z=-6.52); X.chamber(); borrow(X, RM, z=-9.8, paint=dict(wood_dark="black"), FLANGE=(.86, 1.78, 19.10+9.8)); X.steering()
 
 
 def gyro():

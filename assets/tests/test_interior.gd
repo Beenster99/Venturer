@@ -62,6 +62,26 @@ func _doors_and_controls(id: String) -> String:
 	return ", ".join(problems)
 
 
+func test_flanges_stand_where_they_leak() -> String:
+	return await _each(_flanges_stand_where_they_leak)
+
+
+## Each compartment has two flanges that can weep, and both are inside it: the crew is sent to a room by its name.
+func _flanges_stand_where_they_leak(id: String) -> String:
+	var boat: Node3D = await _aboard(id)
+	var problems := PackedStringArray()
+	var rooms: BoatRooms = boat.get_node("Rooms")
+	for place: String in ["tube_space", "stowage", "messes", "wardroom", "control_room", "engine_room", "motor_room", "after_ends", "conning_tower"]:
+		for number in [1, 2]:
+			var flange: Node3D = boat.find_child("Ctl_leak_%s_%d" % [place, number], true, false)
+			if flange == null:
+				problems.append("no flange %d in %s" % [number, place])
+			elif rooms.compartment_at(boat.to_local(flange.global_position)) != place:
+				problems.append("flange %d of %s is in %s" % [number, place, rooms.compartment_at(boat.to_local(flange.global_position))])
+	boat.free()
+	return ", ".join(problems)
+
+
 func test_every_surface_is_painted() -> String:
 	return await _each(_every_surface_is_painted)
 

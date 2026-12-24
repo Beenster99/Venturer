@@ -21,7 +21,7 @@ def berths():
 
 
 def gear():
-    borrow(X, RM, z=-7.42, paint=dict(cream="grey")); X.chamber(); borrow(X, RM, z=-11.1, paint=dict(cream="green_paint", bright="brass")); X.steering(); borrow(X, RM, x=-.06, z=-11.1-.92, paint=dict(green_paint="grey")); X.lathe_bench()
+    borrow(X, RM, z=-7.42, paint=dict(cream="grey")); X.chamber(); borrow(X, RM, z=-11.1, paint=dict(cream="green_paint", bright="brass"), FLANGE=(.86, 1.74, 18.45+11.1)); X.steering(); borrow(X, RM, x=-.06, z=-11.1-.92, paint=dict(green_paint="grey")); X.lathe_bench()
 
 
 def overhead():

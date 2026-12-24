@@ -49,7 +49,7 @@ def engines():
 
 
 def stands():
-    E.F, E.M = 10.2, 19.0; borrow(E, RM, z=-3.80, paint=PAINT); E.stands(); E.forward_bulkhead()
+    E.F, E.M = 10.2, 19.0; borrow(E, RM, z=-3.80, paint=PAINT, COOLING=11.7+3.8); E.stands(); E.forward_bulkhead()
 
 
 def motors():
