@@ -8,6 +8,7 @@ def curve(xs, ys): return lambda x: interp(x, xs, ys)
 def mirrored(half): return half + [(x, -y) for x, y in reversed(half) if y > .001]     # an outline from its starboard half
 
 class Warship(Ship):
+    aft = (2.2, 1.9)      # how slowly the stern draws in, at the keel and how much more at the deck
     def lines(self, beam, keel, stem, tail, mid, full=(1.75, .62), shoulder=1.3, bilge=.75, flare=.13):
         """keel, stem, tail are curves; full = how full the bow and the stern are."""
         self.B, self.keel, self.stem, self.tail, self.mid, self.full, self.shoulder, self.bilge, self.flare = beam, keel, stem, tail, mid, full, shoulder, bilge, flare
@@ -19,7 +20,7 @@ class Warship(Ship):
         if x > self.mid:
             t = (x - self.mid) / (a - self.mid); p = self.full[0] + self.shoulder * up; f = 1 - max(t, 0) ** p if t < 1 else 0
         else:
-            t = (self.mid - x) / (self.mid - b); p = 2.2 + 1.9 * up; k = self.full[1]
+            t = (self.mid - x) / (self.mid - b); p = self.aft[0] + self.aft[1] * up; k = self.full[1]
             f = 1 - k * max(t, 0) ** p if t < .93 else (1 - k * .93 ** p) * max(1 - ((t - .93) / .07) ** 2, 0) ** .5
         if z < 0:
             d = (z - zk) / max(-zk, .1); f *= 0 if d <= 0 else min(1, (1 - (1 - min(d / self.bilge, 1)) ** 2.3) ** .62)
@@ -142,10 +143,18 @@ class Warship(Ship):
         """One mounting that turns. prof = the shield's side outline (forward, up) from its front foot over the top; back = closed at the rear."""
         self.lathe((x, y, z), [(width * .92, 0), (width * .92, .12), (width * .7, .2), (width * .66, .65)], 'gun', 24); self.part(name, (x, y, z + .6))
         w = [width * k for k in np.interp(range(len(prof)), [0, 1, len(prof) - 1], [.92, 1, .86])]; rear = prof[-1][0]
+        c0 = np.array([x + face * (prof[0][0] + rear) / 2, y, z + 1.2])
+        def plate(v):      # the outer skin, and for a shield open at the back an inner one 5 cm in, cut into the same triangles so that they never cross
+            v = [np.array(p, float) for p in v]; m = np.mean(v, 0); nrm = np.cross(v[1] - v[0], v[2] - v[0]); nrm /= max(np.linalg.norm(nrm), 1e-9)
+            if np.dot(nrm, m - c0) > 0: v = v[::-1]      # station and beam change places on the way to Blender, which mirrors the winding
+            else: nrm = -nrm
+            n = len(v); fan = [(i, (i + 1) % n, n) for i in range(n)] if n > 4 else [(0, 1, 2), (0, 2, 3)]
+            self.add(v + [m], fan, 'paint', False)
+            if not back: self.add([p - nrm * .05 for p in v + [m]], [f[::-1] for f in fan], 'paint', False)
         foot = prof[0][1]; P = lambda i, s: (x + face * prof[i][0], y + s * w[i], z + prof[i][1])
         for s in (1, -1):
-            r = [P(i, s) for i in range(len(prof))] + [(x + face * rear, y + s * w[-1], z + foot)]; n = len(r); self.add(r, [tuple(range(n)), tuple(reversed(range(n)))], 'paint', False)
-        q = lambda a: self.add(a, [(0, 1, 2, 3), (3, 2, 1, 0)], 'paint', False)
+            r = [P(i, s) for i in range(len(prof))] + [(x + face * rear, y + s * w[-1], z + foot)]; plate(r)
+        q = plate
         for i in range(len(prof) - 1): q([P(i, -1), P(i, 1), P(i + 1, 1), P(i + 1, -1)])
         if back: q([(x + face * rear, y - w[-1], z + foot), (x + face * rear, y + w[-1], z + foot), P(len(prof) - 1, 1), P(len(prof) - 1, -1)])
         e = math.radians(el); d = np.array([face * math.cos(e), 0, math.sin(e)])
