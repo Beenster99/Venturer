@@ -163,9 +163,11 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 					return no("There is no high-pressure air to blow with.")
 			b.blowing = args.on
 		"q_tank":
-			if not args.flood and b.q_tank > 0.0 and b.q_flood:
-				b.hp_air = maxf(0.0, b.hp_air - b.spec().hp_air.q_blow)
-			b.q_flood = args.flood
+			if args.flood:
+				b.q_flood = true
+				b.q_by_hand = true
+			else:
+				b.blow_q()
 		"trim_pump":
 			if not b.works("ballast_pump"):
 				return no("The ballast pump is out of action.")
@@ -476,6 +478,7 @@ static func _go_under(w: SimWorld, fast: bool) -> void:
 	b.main_vents_open = true
 	b.telegraph = "full" if fast else "half"
 	b.q_flood = fast
+	b.q_by_hand = false
 	b.auto_depth = true
 	b.depth_reported = false
 	b.depth_order = b.spec().periscope_depth_m + (18.0 if fast else 0.0)

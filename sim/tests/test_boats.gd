@@ -163,3 +163,50 @@ func test_the_angle_belongs_to_one_end() -> String:
 	if w.snapshot(["solution"]).solution.facing != "stern" or absf(w.fire_control.angle) < 150.0:
 		return "she lies astern, and the angle is %.0f" % w.fire_control.angle
 	return "a bow tube fired on the stern tube's angle" if w.command("fire_on_angle", {"tubes": [1]}).ok else ""
+
+
+## Whoever is at the engineering station and however she was sent under, a boat in trim stops where she was told to.
+func test_a_dive_from_full_ahead_ends_at_the_depth_ordered() -> String:
+	for boat: String in SimData.ids("boats"):
+		for order: String in ["dive", "crash_dive"]:
+			for sailors: bool in [true, false]:
+				var w := SimWorld.create("first_contact", {"seed": 1, "boat": boat, "strays": false, "requests": []})
+				w.ships.clear()
+				w.traffic.clear()
+				w.air.setup(w, {})
+				var wanted: float = w.boat.spec().test_depth_m - 13.0
+				w.command("surface")
+				_seconds(w, 300)
+				w.command("telegraph", {"order": "full"})
+				w.command("assist", {"job": "engines", "on": sailors})
+				_seconds(w, 60)
+				w.command(order)
+				_seconds(w, 25)
+				w.command("telegraph", {"order": "slow"})
+				w.command("depth", {"depth_m": wanted})
+				w.command("silent_running", {"on": true})
+				var deepest := 0.0
+				for i in 700:
+					_seconds(w, 1)
+					deepest = maxf(deepest, w.boat.depth)
+				if deepest > wanted + 5.0 or w.boat.depth < wanted - 5.0:
+					return "%s, %s: %.0f m ordered, went to %.0f and is at %.0f" % [boat, order, wanted, deepest, w.boat.depth]
+	return ""
+
+
+func test_a_q_tank_flooded_by_hand_is_blown_by_hand() -> String:
+	var w := SimWorld.create("first_contact", {"seed": 1, "strays": false, "requests": []})
+	w.ships.clear()
+	w.command("q_tank", {"flood": true})
+	w.command("depth", {"depth_m": 40.0})
+	_seconds(w, 60)
+	if w.boat.q_tank < 1.0:
+		return "somebody blew it"
+	w.command("q_tank", {"flood": false})
+	_seconds(w, 20)
+	return "" if w.boat.q_tank == 0.0 else "it would not blow"
+
+
+func _seconds(w: SimWorld, count: int) -> void:
+	for i in count * 5:
+		w.tick()
