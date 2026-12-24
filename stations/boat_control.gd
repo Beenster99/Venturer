@@ -27,7 +27,8 @@ var _sounded := 0
 func setup(node: Node3D) -> void:
 	part = node
 	id = str(node.get_meta("control_id"))
-	entry = ControlTable.find(id)
+	# The diesel-electric boats have a generator switch where the T-class has a clutch.
+	entry = ControlTable.find(id.replace("engine_clutch", "generator_switch") if "enerator" in str(node.get_meta("title", "")) else id)
 	title = entry.get("name", str(node.get_meta("title", "")))
 	name = "Drive_" + id
 	for area: Area3D in node.find_children("*", "Area3D", true, false):

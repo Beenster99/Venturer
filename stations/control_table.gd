@@ -94,9 +94,12 @@ const ALL := {
 		"off": "Shut", "on": "Ready"},
 
 	# Engine and motor rooms
-	"battery_group": {"station": "", "name": "Battery grouping", "kind": "show", "shows": "grouped"},
-	"battery_vent": {"station": "", "name": "Battery ventilation", "kind": "show", "shows": "charging"},
-	"induction": {"station": "", "name": "Air induction valve", "kind": "show", "shows": "breathing"},
+	"battery_group": {"station": "engineering", "name": "Battery grouping", "verb": "Change over", "kind": "detent", "options": ["down", "up"],
+		"names": {"down": "Grouped down, to save the battery", "up": "Grouped up, for full speed"}, "read": "systems.battery_grouping", "order": ["battery_group", "to"]},
+	"battery_vent": {"station": "engineering", "name": "Battery fans", "verb": "Switch", "kind": "toggle", "read": "systems.battery_fans",
+		"order": ["battery_fans", "on"], "off": "Stopped", "on": "Running, and can be heard under water"},
+	"induction": {"station": "engineering", "name": "Air induction valve", "verb": "Turn", "kind": "toggle", "read": "machinery.valves.induction",
+		"order": ["engine_valve", "open"], "with": {"valve": "induction"}, "off": "Shut", "on": "Open"},
 	"main_breaker": {"station": "engineering", "name": "Main breaker", "verb": "Switch", "kind": "toggle", "power": "motor_room",
 		"order": ["breaker", "on"], "with": {"compartment": "motor_room"}, "off": "Off", "on": "On"},
 
@@ -149,7 +152,10 @@ static func _machine(what: String, side: String) -> Dictionary:
 		"diesel_throttle":
 			return {"station": "", "name": called + " fuel wheel", "kind": "show", "read": at + ".engine_rpm", "full": 460.0}
 		"exhaust":
-			return {"station": "", "name": called + " exhaust valve", "kind": "show", "shows": "breathing"}
+			return {"station": "engineering", "name": called + " exhaust valve", "verb": "Turn", "kind": "toggle", "read": "machinery.valves.exhaust_" + side,
+				"order": ["engine_valve", "open"], "with": {"valve": "exhaust_" + side}, "off": "Shut", "on": "Open"}
+		"generator_switch":
+			return {"station": "", "name": called + " generator switch", "kind": "show", "read": at + ".on", "full": 1.0}
 	return {}
 
 
@@ -275,8 +281,6 @@ static func value(entry: Dictionary, state: Dictionary) -> Variant:
 		return false
 	if entry.has("power"):
 		return room(state, entry.power).get("power", true)
-	if entry.has("shows"):
-		return 1.0 if _shows(entry.shows, state) else 0.0
 	if entry.has("stages"):
 		return 1.0 if tube(state, entry.load).get("stage") in entry.stages else 0.0
 	if entry.has("leak"):
@@ -297,19 +301,7 @@ static func value(entry: Dictionary, state: Dictionary) -> Variant:
 			if entry.order[0] == "trim_pump" and state.get("systems", {}).get("trim_auto", false):
 				found = "auto"
 			return maxi(entry.options.find(found), 0)
-	return float(found) if found is float or found is int else entry.get("lo", 0.0)
-
-
-## Fittings the sailors see to themselves, whose position follows from what the boat is doing.
-static func _shows(what: String, state: Dictionary) -> bool:
-	match what:
-		"charging":
-			return reading(state, "systems.charging") == true
-		"grouped":
-			return reading(state, "boat.telegraph") in ["half", "full", "full_astern"]
-		"breathing":
-			return reading(state, "machinery.port.on") == true or reading(state, "machinery.starboard.on") == true
-	return false
+	return float(found) if found is float or found is int or found is bool else entry.get("lo", 0.0)
 
 
 ## A position from 0 to 1 for the moving part.
