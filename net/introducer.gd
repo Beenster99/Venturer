@@ -5,9 +5,11 @@ extends Node
 
 signal message_received(message: Dictionary)
 signal reachable_changed(reachable: bool)
+signal woke                ## The computer slept: every address and open line may be out of date.
 
 const DEFAULT_URL := "https://ntfy.sh"
 const MAX_LINE := 16384
+const ASLEEP_S := 20.0     ## a gap this long between two frames means the computer slept, and the old line is dead
 
 var base_url := DEFAULT_URL
 var _code: RoomCode
@@ -21,6 +23,7 @@ var _quiet_s := 0.0
 var _connect_s := 0.0
 var _seen := {}
 var _reachable := false
+var _last_frame := 0.0
 var _host := ""
 var _port := 443
 var _tls := true
@@ -36,6 +39,7 @@ func open(code: RoomCode, since := "") -> void:
 	_parse_url()
 	_retry_in = 0.0
 	_retry_delay = 1.0
+	_last_frame = Time.get_unix_time_from_system()
 	set_process(true)
 
 
@@ -51,6 +55,10 @@ func close() -> void:
 func use_proxy(host: String, port: int) -> void:
 	_proxy = host
 	_proxy_port = port
+
+
+func is_reachable() -> bool:
+	return _reachable
 
 
 ## Returns true once the service has accepted the message. Tries three times.
@@ -95,6 +103,12 @@ func _parse_url() -> void:
 func _process(delta: float) -> void:
 	if _code == null:
 		return
+	var now := Time.get_unix_time_from_system()
+	if now - _last_frame > ASLEEP_S:
+		_drop()
+		_retry_in = 1.0
+		woke.emit()
+	_last_frame = now
 	if _http == null:
 		_retry_in -= delta
 		if _retry_in <= 0.0:
