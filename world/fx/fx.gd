@@ -23,7 +23,7 @@ func _material(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("puff_a", load("res://world/fx/puff_a.png"))
 		m.set_shader_parameter("puff_b", load("res://world/fx/puff_b.png"))
 		m.set_shader_parameter("spray", load("res://world/fx/spray.png"))
-		m.set_shader_parameter("use_spray", 1.0 if kind.begins_with("water") else 0.0)
+		m.set_shader_parameter("use_spray", 1.0 if kind.begins_with("water") or kind == "deep_spray" else 0.0)
 		m.set_shader_parameter("stretch", 1.8 if kind == "water_tall" else 1.0)
 		m.set_shader_parameter("fire", {"fire": 9.0, "blast": 30.0, "deep_blast": 5.0}.get(kind, 0.0))
 		m.set_shader_parameter("under_water", kind.begins_with("deep"))
@@ -166,6 +166,8 @@ func deep_blast(at: Vector3) -> void:
 	flash(at, Color(1.0, 0.85, 0.6), 30.0, 90.0, 0.35)
 	burst("deep_blast", at, {"count": 30, "life": 1.4, "speed": [8.0, 26.0], "spread": 180.0, "drag": [16.0, 26.0], "size": [3.0, 14.0], "color": Color(0.9, 0.95, 1.0, 0.8), "radius": 2.0})
 	burst("deep", at, {"count": 80, "life": 9.0, "speed": [2.0, 10.0], "spread": 180.0, "drag": [2.0, 4.0], "gravity": Vector3(0, 1.4, 0), "size": [2.0, 11.0], "color": Color(0.8, 0.9, 0.95, 0.45), "radius": 5.0, "burst": 0.8, "rough": 1.0}, 0.15)
+	# Streams of bubbles thrown out and then climbing.
+	burst("deep_spray", at, {"count": 160, "life": 11.0, "speed": [5.0, 30.0], "spread": 180.0, "drag": [9.0, 16.0], "gravity": Vector3(0, 2.6, 0), "size": [0.5, 3.4], "color": Color(0.85, 0.95, 1.0, 0.7), "radius": 4.0, "burst": 0.75, "rough": 2.0, "spin": 0.0}, 0.1)
 
 
 func shell_splash(at: Vector3, calibre_mm: float) -> void:
@@ -197,9 +199,9 @@ func burning(size: float) -> Node3D:
 	return n
 
 
-func funnel_smoke(diesel: bool) -> GPUParticles3D:
-	return emitter("smoke", {"count": 70, "life": 20.0, "speed": [2.0, 4.0], "spread": 9.0, "gravity": wind * 0.05 + Vector3(0, 0.03, 0), "drag": [0.05, 0.2],
-		"size": [1.6, 24.0], "color": Color(0.16, 0.16, 0.17, 0.20) if diesel else Color(0.09, 0.085, 0.08, 0.36), "color_end": Color(0.35, 0.35, 0.36, 0.06), "radius": 0.7, "rough": 1.0})
+func funnel_smoke(diesel: bool, size := 1.0) -> GPUParticles3D:
+	return emitter("smoke", {"count": 70, "life": 20.0, "speed": [2.0 * size, 4.0 * size], "spread": 9.0, "gravity": wind * 0.05 + Vector3(0, 0.03, 0), "drag": [0.05, 0.2],
+		"size": [1.6 * size, 24.0 * size], "color": Color(0.16, 0.16, 0.17, 0.20) if diesel else Color(0.09, 0.085, 0.08, 0.36), "color_end": Color(0.35, 0.35, 0.36, 0.06), "radius": 0.7 * size, "rough": 1.0})
 
 
 func bow_spray(beam: float) -> GPUParticles3D:

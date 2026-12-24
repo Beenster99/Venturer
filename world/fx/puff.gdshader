@@ -75,10 +75,11 @@ void fragment() {
 	a *= smoothstep(0.5, 4.0, near);
 	if (under_water) {
 		vec3 here = daylight_at(wpos.y);
-		col = here * tint.rgb * (0.10 + 0.25 * clamp(col.g / max(amb.g + sun.g, 0.0001), 0.0, 1.0)) + vec3(1.0, 0.75, 0.45) * fire * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0);
+		col = here * tint.rgb * (0.05 + 0.60 * pow(clamp(col.g / max(amb.g + sun.g, 0.0001), 0.0, 1.0), 1.3)) + vec3(1.0, 0.75, 0.45) * fire * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0);
 		col = through_water(col, wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD.y);
 	} else {
-		if (wpos.y < -0.4 && CAMERA_POSITION_WORLD.y > 0.0) a *= 0.0;
+		// What flies above the sea is not seen from below it, and the other way round.
+		if (wpos.y < -0.4 || CAMERA_POSITION_WORLD.y < -0.3) a = 0.0;
 		col = through_air(col, wpos - CAMERA_POSITION_WORLD);
 	}
 	ALBEDO = col;

@@ -128,3 +128,28 @@ func test_u_boat_dives_and_shows_her_periscope() -> String:
 			problem = "still in sight when deep"
 	sea.queue_free()
 	return problem
+
+
+func test_open_bridge_rides_the_boat() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	sea.apply_scene({"boat": {"class_id": "t_class", "x_m": 0.0, "y_m": 0.0, "heading_deg": 90.0, "depth_m": 4.5, "speed_kn": 10.0, "roll_deg": 12.0}, "ships": []})
+	sea.set_view("bridge")
+	sea.set_bridge(Transform3D(Basis.IDENTITY, BoatView.BRIDGE_DECK.t_class + Vector3(0, 1.6, 0)), 70.0)
+	var fine := Node3D.new()
+	await tree.process_frame
+	sea.fit_bridge(fine)
+	await tree.process_frame
+	var cam := sea.camera
+	var problem := ""
+	if (-cam.global_basis.z).dot(Vector3.RIGHT) < 0.95:
+		problem = "looking ahead on an easterly course does not look east"
+	elif cam.position.y < 4.5 or cam.position.y > 8.0:
+		problem = "eye %.1f m above the sea" % cam.position.y
+	elif absf(cam.global_basis.x.y) < 0.1:
+		problem = "the view does not roll with her"
+	elif not sea._boat.model.parts.has("bridge") or (sea._boat.model.parts.bridge as Node3D).visible:
+		problem = "the plain bridge is still there"
+	sea.queue_free()
+	return problem

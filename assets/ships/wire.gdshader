@@ -11,7 +11,7 @@ void vertex() {
 	float d = length(w - CAMERA_POSITION_WORLD);
 	float half_px = d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 	float want = max(radius, half_px * 1.0);
-	cover = clamp(radius / want, 0.0, 1.0);
+	cover = pow(clamp(radius / want, 0.0, 1.0), 1.4);
 	VERTEX += NORMAL * (want - radius);
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }

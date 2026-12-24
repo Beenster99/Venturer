@@ -139,7 +139,7 @@ vec4 high_cloud(sampler3D shape, vec3 dir, vec3 light_dir, vec3 light_col, vec3 
 	vec2 p = dir.xz * t + drift * 0.4;
 	vec2 q = vec2(p.x * 0.92 + p.y * 0.39, p.y * 0.92 - p.x * 0.39);
 	float bend = textureLod(shape, vec3(q / 150000.0, 0.13), 0.0).r;
-	q.y += (bend - 0.5) * 14000.0;
+	q.y += (bend - 0.5) * 6000.0;
 	float lod = clamp(log2(t / 30000.0), 0.0, 3.0);
 	float veil = textureLod(shape, vec3(q / vec2(90000.0, 47000.0), 0.55), 0.0).r;
 	float comb = textureLod(shape, vec3(q / vec2(37000.0, 5200.0), 0.25), lod).r * 0.6
@@ -216,9 +216,12 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			float to_sun = 0.0;
 			float ls = 55.0;
 			vec3 lp = p;
-			for (int j = 0; j < 5; j++) {
+			// Close by the fine detail counts; further into the cloud its rough shape is enough, at half the price.
+			for (int j = 0; j < (trans > 0.35 ? 5 : 3); j++) {
 				lp += light_dir * ls;
-				to_sun += cloud_density(shape, detail, lp, cover, kind, top, lod + 1.0, false) * ls * 0.030;
+				float ld = cloud_density(shape, detail, lp, cover, kind, top, lod + 1.0, j > 0);
+				if (j > 0) ld = clamp(ld * 1.25, 0.0, 1.0) * smoothstep(0.08, 0.45, ld);
+				to_sun += ld * ls * 0.030;
 				ls *= 1.9;
 			}
 			// Three softer copies of the same light stand in for light bouncing inside the cloud.
