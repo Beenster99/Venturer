@@ -164,7 +164,7 @@ func _tell_who_comes() -> void:
 	for friend: CrewFigure in _friends.values():
 		CrewFigure.passers.append([friend.position, friend.going])
 	CrewFigure.standing.clear()
-	for one: CrewFigure in _watch.hands + _sailors.map(func(post: Array) -> CrewFigure: return post[0]):
+	for one: CrewFigure in (_watch.hands if _watch != null else [] as Array[CrewFigure]) + _sailors.map(func(post: Array) -> CrewFigure: return post[0]):
 		CrewFigure.standing[one] = true
 
 
