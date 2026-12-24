@@ -236,6 +236,7 @@ func _build_side() -> void:
 		UI.notice("Long code copied. It holds your internet address, so send it only to your crew."))
 	_long.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	code_col.add_child(_long)
+	_long.add_theme_color_override("font_color", VTheme.colour("fog"))
 	code_box.add_child(code_col)
 	code_box.visible = host         # A friend has already used it, and only the host can let people in
 	_side.add_child(code_box)
