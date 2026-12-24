@@ -49,7 +49,12 @@ const SOUNDS := {
 	"torpedo_fire": {"files": ["torpedo_fire_1", "torpedo_fire_2"], "db": -4.0, "size": 14.0},
 	"tube_load": {"files": ["tube_load"], "db": -10.0, "size": 9.0},
 	"tube_door": {"files": ["tube_door"], "db": -10.0, "size": 8.0},
-	"gun_fire": {"files": ["gun_fire_1"], "db": -5.0, "size": 12.0},
+	"deck_gun": {"outside": true, "files": ["deck_gun_1", "deck_gun_2", "deck_gun_3"], "db": 0.0, "bus": &"Sea", "pitch": 0.03, "size": 14.0},
+	"gun_fire": {"outside": true, "files": ["gun_fire_1"], "db": -6.0, "bus": &"Sea", "pitch": 0.04, "size": 14.0},  # The roar that rolls after it.
+	"deck_gun_below": {"outside": true, "files": ["deck_gun_below_1", "deck_gun_below_2"], "db": -7.0, "pitch": 0.04, "size": 14.0},
+	"breech": {"outside": true, "files": ["breech"], "db": -8.0, "pitch": 0.04, "size": 5.0},
+	"oerlikon_last": {"outside": true, "files": ["oerlikon_last"], "db": -5.0, "bus": &"Sea", "size": 14.0},
+	"vickers_last": {"outside": true, "files": ["vickers_last"], "db": -9.0, "bus": &"Sea", "size": 14.0},
 	"gun_far": {"outside": true, "files": ["gun_far_1"], "db": -12.0, "bus": &"Sea", "size": 12.0},
 	"rifle_far": {"outside": true, "files": ["rifle_far_1", "rifle_far_2", "rifle_far_3"], "db": -17.0, "bus": &"Sea", "size": 12.0, "limit": 2},
 	"paddle": {"files": ["paddle_1", "paddle_2", "paddle_3"], "db": -19.0, "bus": &"Sea", "pitch": 0.08, "size": 3.0},

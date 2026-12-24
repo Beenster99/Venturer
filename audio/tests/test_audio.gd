@@ -499,7 +499,7 @@ func test_talk_suits_the_moment_and_gives_way() -> String:
 
 
 func test_a_damaged_boat_has_her_sounds() -> String:
-	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch", "paddle", "rifle_far", "shell_ashore", "explosion_ashore", "morse_key"]:
+	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch", "paddle", "rifle_far", "shell_ashore", "explosion_ashore", "morse_key", "deck_gun", "deck_gun_below", "breech", "oerlikon_last", "vickers_last"]:
 		if not SoundTable.SOUNDS.has(id):
 			return id
 		for file: String in SoundTable.SOUNDS[id].files:
@@ -521,3 +521,36 @@ func test_a_long_signal_is_announced_by_its_sender() -> String:
 			if VoiceBank.shared().compose("hydrophone", "Signal from %s." % boat).is_empty():
 				return "nobody can say %s" % boat
 	return ""
+
+
+## A burst starts with the trigger, ends on a whole round, and does not run on when the word that it ended is lost.
+func test_the_light_gun_fires_in_whole_rounds() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var before := Net.snapshot
+	var guns := GunSound.new(BoatAcoustics.new())
+	tree.root.add_child(guns)
+	var problems := []
+	for weapon: String in ["vickers_k", "oerlikon_20mm"]:
+		var rate := float(SimData.weapon(weapon).rate_per_min)
+		Net.snapshot = {"weapons": {"guns": {"light": {"weapon": weapon, "firing": true}}}}
+		guns.light_gun(true)
+		var rounds: float = guns._air.stream.get_length() * rate / 60.0
+		if absf(rounds - roundf(rounds)) > 0.02:
+			problems.append("%s: %.3f rounds to a loop" % [weapon, rounds])
+		if not guns._air.playing or not guns._hull.playing:
+			problems.append(weapon + " is silent")
+		guns.light_gun(false)
+		if guns._stop_in > 60.0 / rate + 0.001:
+			problems.append(weapon + " fires on after the trigger is let go")
+		guns._process(0.2)
+		if guns.is_firing() or guns._air.playing:
+			problems.append(weapon + " does not stop")
+		guns.light_gun(true)
+		Net.snapshot.weapons.guns.light.firing = false
+		for i in 12:
+			guns._process(0.1)
+		if guns.is_firing():
+			problems.append(weapon + " runs on although the boat says she is not firing")
+	Net.snapshot = before
+	guns.free()
+	return "; ".join(problems)

@@ -8,3 +8,4 @@
 | The crew's voices, kept in `licensed/crew_voices_2.res`, outside the repository | Spoken for Venturer with ElevenLabs text to speech, eight stock voices, lines in `source/voices.py`, `crew_wordings.json` and `crew_chatter.json` | [ElevenLabs](https://elevenlabs.io), project owner's account | [ElevenLabs terms](https://elevenlabs.io/terms-of-use): commercial use depends on the account's plan |
 | `step_water_*`, `paddle_*`, `extinguisher`, `cough_*`, in `licensed/` | Shaped in `source/damage.py` from the effects and voices above | As above | As above |
 | `rifle_far_*`, `shell_ashore_*`, `explosion_ashore`, `morse_key` | Synthesised for Venturer in `source/damage.py` | Original | Part of this project |
+| `deck_gun*`, `oerlikon_*`, `vickers_*`, `breech` | Synthesised for Venturer in `source/guns.py` | Original | Part of this project |

@@ -76,6 +76,7 @@ var _ended := false
 var _phones: Hydrophone
 var _crew: CrewVoice
 var _chatter: CrewChatter
+var _guns: GunSound
 var _place_of := {}     ## loop name: where it is in the boat now
 var _acoustics := BoatAcoustics.new()
 var _heard := {}        ## loop name: smoothed loss in dB through the doors
@@ -121,6 +122,8 @@ func _ready() -> void:
 	_crew.acoustics = _acoustics
 	_crew.station = _station
 	add_child(_crew)
+	_guns = GunSound.new(_acoustics)
+	add_child(_guns)
 	_chatter = CrewChatter.new()
 	_chatter.crew = _crew
 	_chatter.acoustics = _acoustics
@@ -157,6 +160,7 @@ func set_headphones(on: bool) -> void:
 
 func set_outside(on: bool, below: bool = true) -> void:
 	outside = on
+	_guns.outside = on
 	under_water = below
 	_tone(_phones.active)
 
@@ -512,9 +516,11 @@ func _on_event(event: Dictionary) -> void:
 				Audio.cue("contact")
 		"gun_fired":
 			if e.get("by", "us") == "us":
-				Audio.play("gun_fire", _acoustics.bridge_at + Vector3(0, 0.5, -7.0))
+				_guns.deck_fired()
 			else:
 				Audio.play("gun_far", _direction(bearing) * 8.0 + Vector3.UP * 2.0)
+		"light_gun":
+			_guns.light_gun(e.get("firing", false))
 		"shell_splash", "gun_hit":
 			var near := clampf(1.0 - e.get("range_m", 200.0) / 4000.0, 0.0, 1.0)
 			Audio.play("shell_splash", _direction(bearing) * 7.0 + Vector3.UP * 2.0, lerpf(-22.0, 2.0, near))
@@ -663,6 +669,8 @@ func _process(delta: float) -> void:
 func _listen(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	_acoustics.listen_from(camera.global_position if camera and not outside else Vector3(0, 1.6, 0))
+	if camera and outside:  # What he hears is still placed round the eye he left in the boat.
+		_acoustics.ear = camera.global_position
 	for link in _acoustics.links:
 		for door: Node3D in link.doors:
 			var open := BoatAcoustics.openness(door)
