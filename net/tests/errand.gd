@@ -468,3 +468,31 @@ func _climb(key: String, done: Callable) -> bool:
 		"holding on" if _player._climbing else "standing", _player.mode, "busy" if _player._busy() else "free"])
 	await _wait(3.0)
 	return false
+
+
+func _on_event(e: Dictionary) -> void:
+	super(e)
+	if e.type == "torpedo_fired" and Net._world != null:
+		_say(_aim_and_truth())
+
+
+## At each shot: what the fire control believes of the target, and what is so. Only the host knows the second.
+func _aim_and_truth() -> String:
+	var w: SimWorld = Net._world
+	var told := w.snapshot(["solution", "contacts"])
+	for c: Dictionary in told.contacts:
+		if c.id != told.solution.get("contact"):
+			continue
+		var real: SimShip = null
+		for ship: SimShip in w.ships:
+			if real == null or absf(SimUnits.wrap180(w.bearing_to(ship) - c.bearing_deg)) < absf(SimUnits.wrap180(w.bearing_to(real) - c.bearing_deg)):
+				real = ship
+		if real == null:
+			break
+		var shallowest := INF
+		for step in 40:
+			shallowest = minf(shallowest, w.chart_depth(lerpf(w.boat.x, real.x, step / 40.0), lerpf(w.boat.y, real.y, step / 40.0)))
+		return "aim: %s believed %d m, %.1f kn on %03d, chance %s; truly %s, %d m, %.1f kn on %03d, bearing %.1f off; shallowest water between %.1f m; %s" % [c.id, c.range_m, c.get("speed_kn", 0.0), roundi(c.get("course_deg", 0.0)),
+			told.solution.get("hit_chance"), real.spec().id, w.distance_to_point(real.x, real.y), real.speed, roundi(real.heading), SimUnits.wrap180(c.bearing_deg - w.bearing_to(real)), shallowest,
+			w.ordnance.torpedoes.map(func(t: Dictionary) -> String: return "%03d at %.1f m" % [roundi(t.heading), t.set_depth])]
+	return "aim: at no contact, solution %s" % told.solution
