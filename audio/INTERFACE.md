@@ -7,7 +7,8 @@ Autoload `Audio` (`audio/audio.gd`), after `Net` and before `UI`. `audio/boat_so
 - Already made by `boat_sound`, so do not repeat them: telegraph bell, vents and blow levers, pump, compressor and silent running switches, periscope hoist, tubes, klaxon, torpedoes, explosions, asdic, leaks and creaks.
 
 **Doors and compartments**
-- Doors and hatches are nodes named `Door_<from>_<to>` anywhere under `Interior`, standing at the doorway, with a property `openness` from 0 (shut) to 1 (open). A joint with no door node counts as shut, except messes to wardroom and engine room to motor room; the two hatches follow whether the boat is surfaced.
+- Doors and hatches are nodes named `Door_<from>_<to>` anywhere under `Interior`, standing at the doorway, with a property `openness` from 0 (shut) to 1 (open). A pair side by side ends in `_port` and `_starboard`. Below, a joint with no door node is always open; a hatch with no node follows whether the boat is surfaced.
+- The lengths of the compartments come from `Interior/Rooms.compartments`, the ends of the boat from `Ctl_tube_door_1` and `Ctl_hand_steering`. Without them the T-class is assumed.
 - Opening and shutting sounds come from the change in `openness`. Do not play them.
 - Every placed sound, `Audio.play` included, is muffled or carried through doorways by itself. `Audio.carry(position)` gives `{db, muffled, position}` for anything you play yourself.
 - With no door nodes at all, sounds behave as in Stage 1.

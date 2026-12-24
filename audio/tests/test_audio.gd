@@ -173,7 +173,7 @@ func test_a_shut_door_muffles_and_an_open_one_carries() -> String:
 	var shut := a.hear(diesel)
 	a.listen_from(Vector3(0, 1.6, 12.0))
 	var beside := a.hear(diesel)
-	var found := a.links.filter(func(l: Dictionary) -> bool: return l.node != null).size()
+	var found := a.links.filter(func(l: Dictionary) -> bool: return not l.doors.is_empty()).size()
 	boat.free()
 	if found != 7:
 		return "%d of 7 doors were found" % found
@@ -278,3 +278,44 @@ func test_the_closing_piece_waits_for_the_homecoming_film() -> String:
 	Audio.film_over()
 	var stale := Audio._cue.playing
 	return "" if heard == [true, true, true] and not stale else "%s, from an earlier patrol %s" % [heard, stale]
+
+
+## Every boat that can be sailed, with her own rooms and all her doors.
+func test_sound_fits_every_boat() -> String:
+	var wrong := []
+	for id: String in ["s_class", "t_class", "u_class", "v_class"]:
+		var boat := (load("res://assets/boats/%s/interior.tscn" % id) as PackedScene).instantiate() as Node3D
+		var doors := boat.find_children("Door_*", "Node3D", true, false)
+		for door: Node in doors:
+			door.set_script(load("res://stations/door_leaf.gd"))
+			door.set("openness", 1.0)
+		var a := BoatAcoustics.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(boat)
+		a.find_doors(boat)
+		var known: int = a.links.reduce(func(sum: int, l: Dictionary) -> int: return sum + l.doors.size(), 0)
+		if known != doors.size() or known < 7:
+			wrong.append("%s: %d of %d doors" % [id, known, doors.size()])
+		for entry in BoatAcoustics.HULL:
+			var length := a.along(entry[0], 1.0).z - a.along(entry[0], 0.0).z
+			if length < 1.5 or length > 16.0 or a.room_at(a.middle(entry[0])) != entry[0]:
+				wrong.append("%s %s is %.1f m long" % [id, entry[0], length])
+			if a.middle(entry[0]).z != clampf(a.middle(entry[0]).z, -30.0, 32.0):
+				wrong.append("%s %s lies outside the boat" % [id, entry[0]])
+			# With every door open, nothing below is dulled anywhere.
+			a.listen_from(a.middle("control_room"))
+			if a.hear(a.middle(entry[0])).muffled:
+				wrong.append("%s %s is muffled with all doors open" % [id, entry[0]])
+		# The engines stand between their own controls and the clutches.
+		var throttle := (boat.find_child("Ctl_diesel_port", true, false) as Node3D).global_position.z
+		var clutch := (boat.find_child("Ctl_engine_clutch_port", true, false) as Node3D).global_position.z
+		var engine := a.along("engine_room", 0.55).z
+		if engine < throttle or engine > clutch:
+			wrong.append("%s engine heard at %.1f, not between %.1f and %.1f" % [id, engine, throttle, clutch])
+		for door: Node in doors:
+			door.set("openness", 0.0)
+		a.listen_from(a.middle("wardroom"))
+		var through := a.hear(a.middle("control_room"))
+		if through.muffled == (id == "s_class"):  # Only the S-class wardroom has no door aft.
+			wrong.append("%s wardroom to control room, all doors shut: muffled %s" % [id, through.muffled])
+		boat.free()
+	return ", ".join(wrong)
