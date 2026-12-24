@@ -43,3 +43,24 @@ func test_passengers_sail_with_the_boat() -> String:
 				if str(one[3]).contains("They are aboard"): return ""
 			return "the page at sea should say they are aboard: %s" % [world.snapshot().requests]
 	return "no landing was asked for in 29 campaigns"
+
+
+## Every kind the staff can ask for has its words, a name on the chart and a page, with what the rules really send.
+func test_every_kind_can_be_shown() -> String:
+	var shown := PackedStringArray()
+	for kind: String in Requests.kinds():
+		if not Requests.TITLES.has(kind) or not Requests.PLACES.has(kind): return "no words for " + kind
+		if not HandbookPages.has(Requests.PAGES.get(kind, "")): return "no handbook page for " + kind
+		for area: String in ["off_norway", "north_of_crete", "first_contact"]:
+			var world := SimWorld.create(area, {"seed": 3, "requests": [{"id": "Q1", "kind": kind, "level": 5}]})
+			for i in 30: world.tick()
+			var page := Requests.page(world.snapshot())
+			if page.is_empty(): continue
+			if str(page[0][2]).length() < 20: return "%s came without a text" % kind
+			for fact: String in page[0][3]:
+				if fact.contains("%") or fact.contains("null") or not fact.ends_with("."): return "%s has a bad line: %s" % [kind, fact]
+			shown.append(kind)
+			if OS.has_environment("SHOW_REQUESTS"): print(kind, " | ", Requests.name_on_chart(world.snapshot().requests.list[0]), " | ", page[0])
+			break
+	var missing := Requests.kinds().filter(func(kind: String) -> bool: return kind not in shown)
+	return "" if missing.is_empty() else "never asked for in three areas: " + ", ".join(PackedStringArray(missing))

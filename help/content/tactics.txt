@@ -123,14 +123,14 @@ An escort can only attack what it can find. This is how to give it nothing.
 
 # Lying on the bottom
 
-If the sea bed is less than {boat.test_depth_m|depth} down, and soft, you can settle on it with everything stopped. Nothing is quieter. But you cannot dodge there, and if they know the spot you are a fixed target.
+If the sea bed is less than {boat.test_depth_m|depth} down, and soft, you can settle on it with everything stopped. Nothing is quieter, and asdic can hardly tell you from the ground. But you cannot dodge there, and if they know the spot you are a fixed target.
 
 > Waiting costs air. Know how many hours you have before you begin.
 
 ~ boat-noise hunt boat-air shallow-water
 
 
-@ requests | tactics | Requests from others | request signal shore agents army staff ask optional landing fetch look u-boat
+@ requests | tactics | Requests from others | request mission level signal shore agents army staff ask optional landing fetch look u-boat
 Other people know that a submarine is off this coast, and some of them ask for something. The army wants to know about a beach. A staff officer has two passengers. A U-boat is expected on passage.
 
 A request is a signal, and nothing more. It stays in the log and on the chart whether anybody acts on it or not. Nobody counts the ones you leave, and you may stop halfway through one. What came of it, if anything did, is written under the request.
@@ -138,6 +138,20 @@ A request is a signal, and nothing more. It stays in the log and on the chart wh
 - **On the chart** a request is a square, with a ring round it as wide as the doubt about the place.
 - **Look at the water.** A beach is shallow for a long way out. The chart gives the soundings, and the patrol’s other business goes on meanwhile.
 - **In port,** a campaign shows requests beside the reports for each area. Passengers have to come aboard there, before you sail.
+
+# What they may ask
+
+| Request | What it is |
+| People to put ashore, or to bring off | [[landings|A night landing by folboat]] |
+| Airmen or sailors adrift | A dinghy near a doubtful position. [[rafts|Rafts and wreckage]] |
+| A place to look at, or a beach to survey | [[reconnaissance|Looking at a coast]] |
+| A light for others to steer by | [[marker-light|Showing a light at a given hour]] |
+| Men to blow something up | [[landings|A landing]] that everybody hears |
+| Something ashore for the gun | [[shore-targets|Shelling the shore]] |
+| A certain ship, or a U-boat | One ship out of all that pass. [[uboat-hunt|Meeting a U-boat]] |
+| News of a great ship, or one at anchor | [[great-ships|Great ships]] |
+
+A crew the flotilla thinks well of is asked for harder things. The easier requests go on coming as well.
 
 ~ landings reconnaissance uboat-hunt signals
 
@@ -147,7 +161,7 @@ The folboat is a canvas canoe that comes apart. It lies in the torpedo stowage i
 
 # The paddle in
 
-It takes about 4 minutes to put together on the casing, with the boat nearly stopped and the sea not too rough. Then it paddles at about 3 knots, so a mile takes 20 minutes, and it has to come back. It stays about 10 minutes at the beach, and returns to the place where it was launched.
+It takes about 4 minutes to put together on the casing, with the boat nearly stopped and the sea not too rough. Wind off the land allows a little more sea than wind on to the beach. Then it paddles at about 3 knots, so a mile takes 20 minutes, and it has to come back. It stays about 10 minutes at the beach, and returns to the place where it was launched.
 
 How it went ashore is only known when the canoe is alongside again. The heaving line on the bridge brings the men back aboard.
 
@@ -170,7 +184,11 @@ The men in the canoe know that a submarine may have to dive. They go back to whe
 
 A sentry who sees a submarine close in fires a flare, and tells every ship that will listen.
 
-~ requests shallow-water daylight limni-1941 rhodes-1941
+# When they go to blow something up
+
+Two men need about 75 minutes ashore. After that the noise tells the whole coast that somebody was there, and ships and aircraft come to look for the boat that brought them.
+
+~ requests shallow-water daylight limni-1941 urge-train
 
 
 @ reconnaissance | tactics | Looking at a coast | reconnaissance photograph beach harbour look survey periscope soundings anchorage count ships
@@ -186,7 +204,53 @@ Somebody has no photograph of an anchorage and would like to know what lies ther
 
 The boat is in shallow water, near an enemy’s shore, for as long as the look lasts. Nothing needs to be fired, and a coast that has not noticed you goes on as usual. What was seen counts as soon as it is in the log.
 
-~ requests station-periscope shallow-water rhodes-1941
+# Surveying a beach
+
+A staff that means to land an army wants two things. One is the look of the beach by daylight, through the periscope, from within 2 miles. The other is the depth of the water off it, which two men in a [[landings|folboat]] measure by night with a line. Each is of use to them without the other.
+
+~ requests station-periscope landings rhodes-1941
+
+
+@ marker-light | tactics | Showing a light for others | beacon marker light lamp signal hour position aircraft landing craft
+Ships and aircraft that have to find a dark coast at night can steer by a lamp. A submarine can be put in the right place beforehand and show one.
+
+The request names a spot and an hour. The lamp on the bridge does the work, so the boat has to be on the surface, on the spot, with the lamp lit. Part of the hour is of use to them too.
+
+- The chart marks the spot. A boat that is stopped still drifts with the wind.
+- The lamp is seen for miles, and not only by those it is meant for.
+- Whether anybody comes is their business. You may see nothing of them.
+
+~ requests navigation daylight husky-lights
+
+
+@ shore-targets | tactics | Shelling the shore | gun shell bombard railway factory oil tank battery coast target ashore
+The deck gun reaches a railway, an oil tank or a workshop near the beach. The staff sometimes names one.
+
+- **It has to be seen first.** Until somebody has seen the building, the gun has nothing to point at. After that it can be chosen at the gun like a ship.
+- **It does not move,** so the range stays good once the shells are falling right. The boat rolls all the same.
+- **Shells are few.** They are the same ones you might want for a ship later.
+
+The gun crew needs the boat on the surface and close in. Some places have a battery near them, which nobody may have noticed until it fires. One shell through the pressure hull and a boat can no longer dive.
+
+~ requests gun shallow-water boat-damage
+
+
+@ great-ships | tactics | Great ships | battleship cruiser tirpitz scharnhorst harbour fjord anchor report contact warship big
+A battleship or a heavy cruiser can change what a whole fleet does, on either side. So the staff sometimes wants to know where she is more than anything else.
+
+# Reporting her
+
+Once a ship has been seen, a signal about her can be sent to base from the surface. It is short, and it is also a wireless transmission: the enemy may take a bearing of it. A message from a boat that is found and sunk afterwards has still been sent.
+
+# At sea
+
+She is fast, often over 25 knots, and has destroyers round her. A boat has usually one chance, from ahead of her, and it lasts minutes. The [[salmon-cruisers|true accounts]] tell of some that came off.
+
+# At anchor
+
+A great ship in a fjord or a bay lies still. Round her are narrow water, shoals, patrols and people listening. Getting in, seeing her and getting out are three separate things, and a crew may stop after any of them.
+
+~ requests judging ship-tirpitz ship-scharnhorst trident-prinz-eugen
 
 
 @ uboat-hunt | tactics | Meeting a U-boat | u-boat uboat submarine hunt surfaced dived snorkel ambush

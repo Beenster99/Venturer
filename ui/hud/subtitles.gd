@@ -20,6 +20,8 @@ func _init() -> void:
 
 ## With a board or the chart up, the keys for it are at the bottom left, so the words move clear of them.
 func _process(_delta: float) -> void:
+	for line: Control in get_children():      # Only the newest, or they would hide the page that is being read
+		line.visible = UI.panel == null or line == get_child(-1)
 	var aside := 300.0 if UI.panel != null else 0.0
 	if not is_equal_approx(position.x + size.x * 0.5 - get_parent_area_size().x * 0.5, aside):
 		position.x = get_parent_area_size().x * 0.5 + aside - size.x * 0.5

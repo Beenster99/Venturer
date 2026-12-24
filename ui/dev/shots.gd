@@ -111,6 +111,8 @@ func _ready() -> void:
 	for id: String in ["off_norway", "north_of_crete"]:
 		if "coast-" + id in _only:
 			await _coast(id)
+	if "asked-at-sea" in _only:
+		await _asked_at_sea()
 	if _want("patrol-hud"):
 		await _patrol()
 	get_tree().quit()
@@ -237,6 +239,27 @@ func _training() -> void:
 	UI.open_panel("chart")
 	await get_tree().create_timer(1.0).timeout
 	await _shot("training-chart")
+	UI.close_panel()
+
+
+## Real requests on the chart of a coast.
+func _asked_at_sea() -> void:
+	UI._close_all()
+	Net.leave()
+	Net.host_game(true)
+	var asked: Array = []
+	for kind: String in ["shell", "beacon", "raid", "rescue"]:
+		asked.append({"id": "Q%d" % asked.size(), "kind": kind, "level": 4})
+	Game.start_patrol({"scenario_id": "off_norway", "seed": 11, "campaign_options": {"requests": asked}})
+	while Game.state != &"PATROL":
+		await get_tree().process_frame
+	await get_tree().create_timer(2.0).timeout
+	print("asked ", Requests.at_sea(Net.snapshot).size())
+	UI.open_panel("chart", "requests")
+	for step in 2:
+		(UI.panel as ChartPanel)._zoom_by(1)
+	await get_tree().create_timer(4.0).timeout
+	await _shot("asked-at-sea")
 	UI.close_panel()
 
 

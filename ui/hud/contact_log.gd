@@ -77,7 +77,7 @@ func update(s: Dictionary) -> void:
 static func page(s: Dictionary) -> Dictionary:
 	var held: Array = s.get("contacts", []).filter(func(c: Dictionary) -> bool: return c.status != "sunk")
 	held.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.age_s < b.age_s)
-	return {"boat": _boat_words(s), "contacts": held.map(func(c: Dictionary) -> Array: return [c.id, _name(c), _age(c), _facts(c)]), "reports": entries.size()}
+	return {"boat": _boat_words(s), "contacts": held.map(func(c: Dictionary) -> Array: return [c.id, _name(c), _age(c), _facts(c), SimCommands.CATALOGUE.has("report_contact") and "sight" in c.get("sources", [])]), "reports": entries.size()}
 
 
 static func write(body: VBoxContainer, seen: Dictionary) -> void:
@@ -96,6 +96,11 @@ static func write(body: VBoxContainer, seen: Dictionary) -> void:
 			var words := Kit.label(fact[1], "PaperBody", true)
 			words.size_flags_horizontal = SIZE_EXPAND_FILL
 			body.add_child(Kit.row(8, [name, words]))
+		if c[4]:
+			var tell := Kit.button("Report her to base", "PaperButton", func() -> void: Net.send_command("report_contact", {"contact": c[0]}))
+			tell.name = "Report_" + str(c[0])
+			tell.size_flags_horizontal = SIZE_SHRINK_BEGIN
+			body.add_child(tell)
 	if entries.is_empty():
 		return
 	body.add_child(_rule())

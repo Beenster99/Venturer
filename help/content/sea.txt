@@ -11,12 +11,12 @@ Plan the battery along with the course. The chart shows what a leg will use befo
 
 
 @ shallow-water | sea | Shallow water | bottom aground shoal seabed grounding keel depth
-Under about 200 feet a submarine loses most of her choices. She cannot go under the layer, she cannot dodge downwards, and asdic echoes come back more strongly.
+Under about 200 feet a submarine loses most of her choices. She cannot go under the layer, and she cannot dodge downwards. In return, asdic finds her less well there, because echoes from the bottom get mixed with hers.
 
 - Watch **water under us** on the chart and the depth gauge.
 - Going bow down, the bow is much deeper than the gauge says.
 - A warning appears when the chart shows too little water ahead on this course.
-- If you touch, stop the motors and come up gently. Hard ground at speed damages the hull.
+- Touching the bottom with way on hurts the boat, and does not finish her. The faster she goes and the harder the ground, the worse it is.
 - If she runs aground on a shore or a rock, ring for astern on the telegraph to get her off.
 
 Land is drawn on the chart. Low rocks lie off many shores, so give a coast plenty of room.
@@ -65,6 +65,8 @@ From the bridge or through the periscope you may see something small in the wate
 
 - **Wreckage and oil** mean that a ship went down here, perhaps days ago.
 - **A raft** may have men on it, or nobody. They may be our airmen, or sailors from the other side.
+
+Airmen who come down at sea sit in a small dinghy. Base may send the place where they were last heard of, which can be miles out. If they hear or see you, they burn red flares.
 
 # Taking men aboard
 

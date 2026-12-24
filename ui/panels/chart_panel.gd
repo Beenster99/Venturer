@@ -622,6 +622,7 @@ class Sheet extends Control:
 				for i in 24:
 					draw_arc(at, ring, TAU * i / 24.0, TAU * (i + 0.5) / 24.0, 5, Color(tint, 0.6), 1.5, true)
 			draw_rect(Rect2(at - Vector2(7, 7), Vector2(14, 14)), tint, false, 2.0, true)
+			draw_string_outline(book, at + Vector2(14, -8), Requests.name_on_chart(request), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(VTheme.colour("paper"), 0.85))
 			draw_string(book, at + Vector2(14, -8), Requests.name_on_chart(request), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
 		for thing: Dictionary in sea.get("objects", []):
 			var bearing := deg_to_rad(thing.bearing_deg)

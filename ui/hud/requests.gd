@@ -3,9 +3,14 @@ extends RefCounted
 ## What others have asked of the boat, as it reached her: the signal, the place, and what is known since.
 ## A request is shown like any other signal. Nothing here says whether to act on it, and none is ever marked as failed.
 
-const TITLES := {"landing": "People to put ashore", "fetch": "People to bring off", "look": "A place to look at", "uboat": "A U-boat expected"}
-const PLACES := {"landing": "Beach", "fetch": "Beach", "look": "To look at", "uboat": "U-boat expected"}
-const PAGES := {"landing": "landings", "fetch": "landings", "look": "reconnaissance", "uboat": "uboat-hunt"}
+const TITLES := {"landing": "People to put ashore", "fetch": "People to bring off", "look": "A place to look at", "uboat": "A U-boat expected",
+	"rescue": "Men adrift", "ship": "A certain ship", "shell": "Something ashore for the gun", "beacon": "A light for others", "survey": "A beach to survey",
+	"raid": "Men to blow something up", "report": "News of a great ship", "harbour": "A great ship at anchor"}
+const PLACES := {"landing": "Beach", "fetch": "Beach", "look": "To look at", "uboat": "U-boat expected",
+	"rescue": "Men adrift", "ship": "Expected", "shell": "Target ashore", "beacon": "Show a light", "survey": "Beach to survey", "raid": "Landing place", "report": "Great ship", "harbour": "Anchorage"}
+const PAGES := {"landing": "landings", "fetch": "landings", "look": "reconnaissance", "uboat": "uboat-hunt",
+	"rescue": "rafts", "ship": "judging", "shell": "shore-targets", "beacon": "marker-light", "survey": "reconnaissance", "raid": "landings", "report": "great-ships", "harbour": "great-ships"}
+const BY_CANOE := ["landing", "fetch", "survey", "raid"]
 
 
 ## Every kind the rules know, so that a new one turns up by itself.
@@ -22,7 +27,7 @@ const FOLBOAT := {"aboard": "The folboat is stowed below.", "getting ready": "Th
 
 ## Where the canoe is, when there is anything on hand that needs one.
 static func folboat(s: Dictionary) -> String:
-	if not at_sea(s).any(func(r: Dictionary) -> bool: return r.kind in ["landing", "fetch"] and r.get("result") == null):
+	if not at_sea(s).any(func(r: Dictionary) -> bool: return r.kind in BY_CANOE and r.get("result") == null):
 		return ""
 	return FOLBOAT.get(s.requests.get("folboat", ""), "")
 
@@ -37,6 +42,9 @@ static func page(s: Dictionary) -> Array:
 		if s.requests.get("party") != null and s.requests.party.get("request", "") == request.id:
 			var people := int(s.requests.party.get("people", 0))
 			facts.push_front("They are aboard: %s." % ("1 person" if people == 1 else "%d people" % people))
+		var target: Variant = request.get("target")
+		if target is Dictionary:
+			facts.append(target_words(target))
 		out.append([TITLES.get(request.kind, "Request"), came, request.text, facts, request.get("result"), PAGES.get(request.kind, "requests")])
 	out.reverse()
 	return out
@@ -62,6 +70,13 @@ static func name_on_chart(request: Dictionary) -> String:
 	return name if request.get("letter") == null else "%s, letter %s" % [name, request.letter]
 
 
+## A building or a ship that a request names, as far as the crew has seen it.
+static func target_words(target: Dictionary) -> String:
+	if target.get("state") == null:
+		return "Nobody aboard has seen the %s yet." % target.name
+	return "The %s is %s." % [target.name, {"hit": "damaged"}.get(target.state, target.state)]
+
+
 # --- In port ------------------------------------------------------------------------------------
 
 ## The requests about one area, or about all of them, for the chart room. Only landings have anybody to take aboard.
@@ -81,7 +96,7 @@ static func port_entry(request: Dictionary, with_area: bool, host: bool) -> Cont
 	elif request.get("aboard", false):
 		lines.add_child(Kit.label("They are aboard.", "TypedStrong", true))
 	var near: bool = UI.campaign.view().get("areas", []).any(func(a: Dictionary) -> bool: return a.id == request.area and a.theatre == UI.campaign.view().theatre)
-	if host and near and request.kind == "landing" and not request.get("passed", false) and request.get("result") == null:
+	if host and near and request.get("passengers", request.kind == "landing") and not request.get("passed", false) and request.get("result") == null:
 		var aboard: bool = request.get("aboard", false)
 		var move := Kit.button("Send them back ashore" if aboard else "Take them aboard", "PaperButton", func() -> void:
 			UI.campaign.order("disembark" if aboard else "embark", {} if aboard else {"request": request.id}))

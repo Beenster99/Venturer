@@ -237,6 +237,39 @@ The beach meant for tanks was too steep for them. Off another lay a hidden bank 
 ~ reconnaissance landings
 
 
+@ urge-train | history | Urge and the train, 1941 | urge tomkinson wilson hughes taormina sicily railway tunnel folboat raid u class sabotage
+On the night of 27 June 1941 HMS Urge surfaced off Taormina in Sicily. At 23.24 she put a folboat into the water about 1,350 yards from the beach and drew back a mile. In it were Lieutenant Robert Wilson of the Royal Artillery and Marine Hughes, with explosives for the railway.
+
+At one in the morning she came in again. At 01.41 the canoe was alongside. She was on her way out to sea when, ten minutes later, a train was seen making for the tunnel where the charge lay, and then there was a bright flash.
+
+The Italian record says that a goods train was partly thrown off the rails and a few people were hurt. The line was open again within days.
+
+# What it changed
+
+It is described as the first train destroyed by British commandos in the war. Two men and a canvas canoe had done it, and more such parties sailed in submarines after them.
+
+# Accounts disagree
+
+- One history puts the raid on the west coast of Italy.
+- Another names a different officer as its leader.
+
+~ landings shore-targets
+
+
+@ husky-lights | history | Seven lights off Sicily, 1943 | husky sicily safari shakespeare seraph unrivalled unison unseen unruffled beacon marker invasion light
+In July 1943 a great fleet had to find the beaches of Sicily in the dark. Seven British submarines went ahead of it.
+
+HMS Safari, Shakespeare and Seraph marked the way for the American landings. HMS Unrivalled, Unison, Unseen and Unruffled did the same for the British ones. They sailed days beforehand, fixed their positions under water by daylight, and lay on the bottom so as not to drift. In the night they came up and put out folboats with men who would signal the landing craft in with lights.
+
+The landings began before three in the morning on 10 July.
+
+# What decided it
+
+Being exactly in the right place, and nobody ashore knowing that they were there.
+
+~ marker-light seraph-missions
+
+
 @ seraph-missions | history | Seraph’s special jobs, 1942 and 1943 | seraph jewell giraud mincemeat spain secret
 Not every patrol was about sinking ships. HMS Seraph, under Lieutenant Bill Jewell, had a run of the strangest errands of the war.
 
