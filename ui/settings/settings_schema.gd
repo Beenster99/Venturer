@@ -107,7 +107,7 @@ const ROWS := [
 	{"key": "graphics/fog", "type": "choice", "label": "Mist and haze", "default": "high", "options": QUALITY, "cost": "medium",
 		"help": "Quality of sea mist, breath-heavy air and light beams. It changes the look only. How far you can see is set by the weather and is the same for everyone."},
 	{"key": "graphics/water", "type": "choice", "label": "Sea", "default": "high", "options": QUALITY, "cost": "high",
-		"help": "Detail of waves, foam and spray. The size of the waves is part of the weather and does not change. Applies from the next patrol."},
+		"help": "Detail of waves, foam and spray. The size of the waves comes from the weather, whatever you choose here. Applies from the next patrol."},
 	{"key": "graphics/detail", "type": "choice", "label": "Model detail", "default": "high", "options": QUALITY, "cost": "low",
 		"help": "How far away ships and fittings keep their full detail. Applies from the next patrol."},
 	{"key": "graphics/bloom", "type": "toggle", "label": "Glow", "default": true, "cost": "low",
