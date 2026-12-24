@@ -91,6 +91,8 @@ func _convert(node: Node3D, scene: Node, room: StaticBody3D) -> void:
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		return
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if node is MeshInstance3D and node.mesh is ArrayMesh:
+		(node.mesh as ArrayMesh).shadow_mesh = null  # Never needed without shadows, and two fifths of the file.
 	if notes.has("control_id") or notes.has("gauge") or notes.has("scope") or notes.has("scope_part"):
 		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 

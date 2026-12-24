@@ -128,6 +128,10 @@ func quit(code: int = 0) -> void:
 	Net.leave()
 	for i in 10:
 		await get_tree().process_frame
+	# Now and then the engine crashes on Windows while it takes itself apart, long after everything is saved. So once
+	# every node has left the tree, and has saved and stopped its threads, the process ends there.
+	if OS.has_feature("windows") and OS.has_feature("template") and code == 0:
+		get_tree().root.tree_exited.connect(func() -> void: OS.kill(OS.get_process_id()))
 	get_tree().quit(code)
 
 
