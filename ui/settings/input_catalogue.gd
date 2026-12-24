@@ -42,7 +42,7 @@ const GROUPS := [
 	{"title": "Help and menus", "actions": [
 		["handbook", "Open the handbook", ["key:H", "key:F1", "pad:4"]],
 		["station_names", "Show the names of the stations", ["key:T", "", ""]],
-		["contact_log", "Chart and contact log", ["key:Tab", "", "pad:3"]],
+		["contact_log", "Situation and chart", ["key:Tab", "", "pad:3"]],
 		["menu", "Menu", ["key:Escape", "", "pad:6"]],
 	]},
 ]

@@ -71,6 +71,7 @@ func rebuild() -> void:
 func enter() -> void:
 	ContactLog.start()
 	PatrolTrack.start()
+	HydrophoneLog.start()
 	TrainingCard.start()
 	station = &""
 	_active = true
@@ -96,6 +97,7 @@ func _on_snapshot() -> void:
 		prompt.update(Net.snapshot, &"eyepiece" if view == "periscope" else station)
 	contact_log.update(Net.snapshot)
 	PatrolTrack.follow(Net.snapshot)
+	HydrophoneLog.follow(Net.snapshot)
 	if UI.panel:
 		UI.panel.update(Net.snapshot)
 
@@ -166,7 +168,8 @@ func set_view(kind: String) -> void:
 	if kind == "periscope":
 		HintPrompt.learned("eyepiece")
 		Settings.set_profile("hints", "search", HintPrompt.times_done("search") + 1)
-	prompt.beside = kind == "periscope"
+	prompt.beside = kind in ["periscope", "gun_deck", "gun_light"]
+	subtitles.to_the_side = kind in ["gun_deck", "gun_light"]     # The sight tells its range and the last fall of shot in the middle
 	prompt.above = 210.0 if kind == "" else (300.0 if kind == "periscope" else 260.0)
 
 
@@ -174,6 +177,7 @@ func set_view(kind: String) -> void:
 func show_labels() -> void:
 	control_label.visible = view in ["", "sight", "binoculars"] and UI.panel == null
 	names.visible = view == "" and UI.panel == null
+	warnings.visible = not UI.panel is ChartPanel     # Its first page tells all of them, and its tabs lie under them
 
 
 ## The handbook page that fits what is happening now.

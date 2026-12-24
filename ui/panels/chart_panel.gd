@@ -20,12 +20,17 @@ var _dragged := 0.0
 var _points: Array = []             ## The route, in metres. Shared by the whole crew through the simulation.
 var _held := -1                     ## The point being dragged
 var _held_from := Vector2.ZERO      ## Where it lay, which is how the others know it
-var _page := "contacts"             ## What the side of the sheet shows: "contacts" or "route"
+var _page := "contacts"             ## What the side of the sheet shows
 var _tabs: Dictionary = {}
 var _hold_until := 0                ## Our own change stands until the simulation has answered
 var _speed := "slow"                ## What the sums assume
 var _mode := "motor"
 var _plan: RoutePlan
+var _picture := "chart"
+var _names: Dictionary = {}
+var _boat := BoatPicture.new()
+var _boat_holder: Control
+var _listening := ListeningPicture.new()
 
 
 func _init(page := "route") -> void:
@@ -52,12 +57,12 @@ func _ready() -> void:
 	_sheet.focus_mode = FOCUS_ALL
 	_sheet.gui_input.connect(_on_chart_input)
 	_sheet.mouse_exited.connect(func() -> void: _cursor = null)
-	line.add_child(Kit.fill(_sheet))
+	line.add_child(Kit.fill(_make_pictures()))
 	_side = Kit.column(8)
 	var heads := HFlowContainer.new()
 	heads.add_theme_constant_override("h_separation", 10)
 	heads.add_theme_constant_override("v_separation", 8)
-	var pages := [["contacts", "Contact log"], ["route", "Our boat and route"], ["requests", "Requests"]]
+	var pages := [["situation", "Situation"], ["contacts", "Contact log"], ["route", "Route"], ["requests", "Requests"]]
 	if _page == "recap":
 		pages.push_front(["recap", "Where we are"])
 	for one: Array in pages:
@@ -75,8 +80,43 @@ func _ready() -> void:
 	UI.quiet_focus.call_deferred(_sheet)
 
 
+## The chart, the boat and the hydrophone's picture take turns on the left of the sheet, with their names above.
+func _make_pictures() -> Control:
+	var names := Kit.row(10)
+	for one: Array in [["chart", "Chart"], ["boat", "The boat"], ["listening", "Listening"]]:
+		var tab := Kit.button(one[1], "PaperButton", show_picture.bind(one[0]))
+		tab.name = "Picture_" + one[0]
+		tab.toggle_mode = true
+		names.add_child(tab)
+		_names[one[0]] = tab
+	_boat.board_wanted.connect(func(board: String) -> void: UI.open_from_map.call_deferred(board))
+	_listening.trained.connect(func(bearing: float) -> void: order("hydrophone_train", {"bearing_deg": bearing}))
+	_boat_holder = Kit.margin(_boat, 24, 10, 24, 20)
+	var stack := Kit.column(0, [Kit.margin(names, 24, 18, 0, 12)])
+	for picture: Control in [_sheet, _boat_holder, _listening]:
+		stack.add_child(Kit.fill(picture))
+	show_picture("chart")
+	return stack
+
+
+func show_picture(which: String) -> void:
+	_picture = which
+	for one: String in _names:
+		(_names[one] as Button).set_pressed_no_signal(one == which)
+	_sheet.visible = which == "chart"
+	_boat_holder.visible = which == "boat"
+	_listening.visible = which == "listening"
+	if is_inside_tree():
+		_show_now.call_deferred()
+
+
+func _show_now() -> void:
+	_boat.update(Net.snapshot)
+	_listening.update(Net.snapshot)
+
+
 func help_page() -> String:
-	return "station-chart"
+	return {"boat": "situation", "listening": "station-hydrophone"}.get(_picture, "situation" if _page == "situation" else "station-chart")
 
 
 func _turn_to(page: String) -> void:
@@ -114,6 +154,8 @@ func update(s: Dictionary) -> void:
 	if _follow:
 		_centre = Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
 	_sheet.queue_redraw()
+	_boat.update(s)
+	_listening.update(s)
 	_fill_side(s)
 
 
@@ -135,6 +177,16 @@ func _fill_side(s: Dictionary) -> void:
 				Kit.clear(_side)
 				if canoe != "": _side.add_child(Kit.label(canoe, "PaperBody", true))
 				Requests.write(_side, asked))
+		return
+	var told := Sitrep.page(s)
+	(_tabs.situation as Button).text = "Situation" if told.jobs.is_empty() or _page == "situation" else "Situation (%d)" % told.jobs.size()
+	if _page == "situation":
+		var marked := JSON.stringify(told)
+		if marked != _signature:
+			_signature = marked
+			keep_focus(func() -> void:
+				Kit.clear(_side)
+				Sitrep.write(_side, told, order))
 		return
 	if _page == "contacts":
 		var seen := ContactLog.page(s)
