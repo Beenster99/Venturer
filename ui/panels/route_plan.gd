@@ -4,6 +4,8 @@ extends RefCounted
 ## It only answers "what if": it never chooses a route or judges one.
 
 const SPEEDS := ["silent", "slow", "half", "full"]
+const MODES := {"motor": "Dived", "diesel": "Surfaced", "diesel_charge": "Surfaced, charging"}
+const CHARGE_SHARE := {"diesel": 0.35, "diesel_charge": 1.0}   ## How much of the engines goes to the battery
 const MILE := 1852.0
 
 var _boat := SimBoat.new()
@@ -13,16 +15,16 @@ func _init(boat_id: String) -> void:
 	_boat.setup(boat_id)
 
 
-func speed(order: String, dived: bool) -> float:
-	return _boat.spec().speeds["submerged" if dived else "surfaced"][order]
+func speed(order: String, mode: String) -> float:
+	return _boat.speed_in(order, mode)
 
 
 ## One entry for each leg: {course_deg, metres, hours, battery, battery_left, fuel, air_left}. hours, battery_left and
 ## air_left count from now to the end of that leg. battery is the share the leg takes, below zero when it charges.
-func legs(from: Vector2, points: Array, order: String, dived: bool, battery: float, air: float) -> Array:
+func legs(from: Vector2, points: Array, order: String, mode: String, battery: float, air: float) -> Array:
 	var out: Array = []
-	var knots := speed(order, dived)
-	var spec := _boat.spec()
+	var knots := speed(order, mode)
+	var dived := mode == "motor"
 	var hours := 0.0
 	for point: Vector2 in points:
 		var away := point - from
@@ -30,11 +32,11 @@ func legs(from: Vector2, points: Array, order: String, dived: bool, battery: flo
 		var before := battery
 		if dived:
 			battery -= _boat.battery_drain(knots) * time
-			air -= time / float(spec.air_endurance_h)
+			air -= time / float(_boat.spec().air_endurance_h)
 		else:
 			# The engines charge more slowly as the battery fills
 			for i in 24:
-				battery = minf(1.0, battery + 0.35 * minf(1.0, (1.05 - battery) * 3.0) / float(spec.battery.charge_hours) * time / 24.0)
+				battery = minf(1.0, battery + _boat.charge_rate(CHARGE_SHARE[mode], battery) * time / 24.0)
 			air = 1.0
 		hours += time
 		out.append({"course_deg": fposmod(rad_to_deg(atan2(away.x, away.y)), 360.0), "metres": away.length(), "hours": hours,

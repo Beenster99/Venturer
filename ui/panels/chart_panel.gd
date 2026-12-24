@@ -20,7 +20,7 @@ var _points: Array = []             ## The route, in metres. Shared by the whole
 var _held := -1                     ## The point being dragged
 var _hold_until := 0                ## Our own change stands until the simulation has answered
 var _speed := "slow"                ## What the sums assume
-var _dived := true
+var _mode := "motor"
 var _plan: RoutePlan
 
 
@@ -28,7 +28,7 @@ func _init() -> void:
 	super()
 	id = "chart"
 	_plan = RoutePlan.new(HandbookPages.boat_id())
-	_dived = not Net.snapshot.get("boat", {}).get("surfaced", false)
+	_mode = "diesel" if Net.snapshot.get("boat", {}).get("surfaced", false) else "motor"
 
 
 func _ready() -> void:
@@ -108,7 +108,7 @@ func _fill_side(s: Dictionary) -> void:
 			totals = _totals(s, here)
 	var following: bool = s.get("route", {}).get("following", false)
 	var contacts: Array = s.get("contacts", []).filter(func(c: Dictionary) -> bool: return c.status != "sunk")
-	var signature := JSON.stringify([facts, trip, legs, totals, following, _speed, _dived, contacts.map(func(c: Dictionary) -> Array: return [c.id, c.description, c.status, roundi(c.bearing_deg)]), Settings.using_pad])
+	var signature := JSON.stringify([facts, trip, legs, totals, following, _speed, _mode, contacts.map(func(c: Dictionary) -> Array: return [c.id, c.description, c.status, roundi(c.bearing_deg)]), Settings.using_pad])
 	if signature == _signature:
 		return
 	_signature = signature
@@ -144,9 +144,10 @@ func _how_to() -> String:
 func _write_route(legs: Array, totals: Array, following: bool, sums: bool) -> void:
 	_side.add_child(Kit.margin(Kit.label("Our route", "PaperSubheading"), 0, 12, 0, 0))
 	if sums:
-		_side.add_child(_stepper("Speed", "PlanSpeed", SPEED_NAMES[_speed] + ", " + Units.speed(_plan.speed(_speed, _dived)), func(step: int) -> void:
+		_side.add_child(_stepper("Speed", "PlanSpeed", SPEED_NAMES[_speed] + ", " + Units.speed(_plan.speed(_speed, _mode)), func(step: int) -> void:
 			_speed = RoutePlan.SPEEDS[wrapi(RoutePlan.SPEEDS.find(_speed) + step, 0, 4)]))
-		_side.add_child(_stepper("Travel", "PlanDepth", "Dived" if _dived else "Surfaced", func(_step: int) -> void: _dived = not _dived))
+		_side.add_child(_stepper("Travel", "PlanDepth", RoutePlan.MODES[_mode], func(step: int) -> void:
+			_mode = RoutePlan.MODES.keys()[wrapi(RoutePlan.MODES.keys().find(_mode) + step, 0, 3)]))
 	var table := GridContainer.new()
 	table.columns = legs[0].size()
 	table.add_theme_constant_override("h_separation", 14)
@@ -171,24 +172,24 @@ func _write_route(legs: Array, totals: Array, following: bool, sums: bool) -> vo
 ## The heading row, then one row for each leg.
 func _leg_rows(s: Dictionary, here: Vector2, sums: bool) -> Array:
 	var systems: Dictionary = s.get("systems", {})
-	var out: Array = [["Leg", "Course", "Distance", "Arrive", "Battery" if _dived else "Fuel"] if sums else ["Leg", "Course", "Distance"]]
+	var out: Array = [["Leg", "Course", "Distance", "Arrive", "Battery" if _mode == "motor" else "Fuel"] if sums else ["Leg", "Course", "Distance"]]
 	var n := 0
-	for leg: Dictionary in _plan.legs(here, _points, _speed, _dived, systems.get("battery", 1.0), systems.get("air_quality", 1.0)):
+	for leg: Dictionary in _plan.legs(here, _points, _speed, _mode, systems.get("battery", 1.0), systems.get("air_quality", 1.0)):
 		n += 1
 		var row: Array = [str(n), Units.bearing(leg.course_deg), _miles(leg.metres)]
 		if sums:
 			row.append(Units.clock(s.get("clock", {}).get("time_of_day_h", 0.0) + leg.hours))
-			row.append(_share(leg.battery if _dived else leg.fuel))
+			row.append(_share(leg.battery if _mode == "motor" else leg.fuel))
 		out.append(row)
 	return out
 
 
 func _totals(s: Dictionary, here: Vector2) -> Array:
 	var systems: Dictionary = s.get("systems", {})
-	var last: Dictionary = _plan.legs(here, _points, _speed, _dived, systems.get("battery", 1.0), systems.get("air_quality", 1.0)).back()
+	var last: Dictionary = _plan.legs(here, _points, _speed, _mode, systems.get("battery", 1.0), systems.get("air_quality", 1.0)).back()
 	var out: Array = [["Whole route", Units.duration(last.hours * 3600.0)],
 		["Battery at the end", "%d%%" % roundi(last.battery_left * 100.0) if last.battery_left > 0.0 else "Runs out on the way"]]
-	if _dived:
+	if _mode == "motor":
 		out.append(["Air at the end", "%d%%" % roundi(last.air_left * 100.0) if last.air_left > 0.0 else "Runs out on the way"])
 	out.append(["Least water on the way", Units.depth(RoutePlan.shallowest(_sheet.terrain(), here, _points))])
 	return out

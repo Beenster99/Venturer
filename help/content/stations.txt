@@ -136,6 +136,31 @@ Look along the line she is steering. Pick a place ahead of her, 1,000 to 2,000 y
 ~ attack shallow-water station-hydrophone
 
 
+@ station-engines | stations | Engines and main motors | diesel clutch motor charge battery shaft switchboard propulsion hand steering
+She has two shafts. Each has a diesel engine, a clutch, and an electric motor on the same line.
+
+| To do this | Diesel | Clutch | Motor |
+| Run on the battery | Stopped | Out | Drive |
+| Run on the engine | Running | In | Off |
+| Charge the battery | Running | In | Charge |
+
+A diesel takes a moment to start, and it runs only on the surface. If she dives, the engines stop and the motors take over.
+
+# Who does the work
+
+The order from the control room, *motors*, *diesels* or *diesels and charge*, is carried out by the sailors on both sides. Touch an engine, clutch or motor yourself and the job is yours until you hand it back.
+
+# One side each
+
+The shafts are separate, so one can charge while the other drives. On one shaft alone she makes about three quarters of her speed. If one engine is damaged, the other still works.
+
+# Steering and planes by hand
+
+If the power gear fails, the rudder and after planes can be worked by hand from the after ends. It is slow, but it does not need electricity.
+
+~ boat-speed boat-fire station-helm
+
+
 @ station-torpedo | stations | Torpedo tubes and firing | fire tubes load ready bow cap salvo depth setting
 # Making ready
 
@@ -153,5 +178,12 @@ She loses weight at the bow as each torpedo leaves. The sailors flood tanks to m
 # Loading again
 
 Spares go into the inside tubes only. Each takes about {boat.reload_time_s|time}, with the boat nearly level and silent routine off.
+
+1. **Drain** the tube, with its bow cap shut.
+2. **Rig** the loading gear and line the torpedo up.
+3. **Haul** it in. It weighs about a ton and a half, so this is the longest part.
+4. **Shut** the rear door.
+
+The sailors do this by themselves while their help with the tubes is on. Lend a hand and it goes faster. If you switch their help off, a tube loads only while a player works at it.
 
 ~ torpedoes firing station-calculator

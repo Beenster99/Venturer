@@ -2,6 +2,7 @@ class_name TorpedoPanel
 extends BoardPanel
 ## The torpedo board: every tube, what is in it, and orders to load, make ready or shut.
 
+const STAGES := {"drain": "Draining the tube", "rig": "Rigging the gear", "haul": "Hauling in", "shut": "Shutting the door"}
 const STATES := {"empty": "Empty", "loading": "Loading", "loaded": "Loaded, cap shut", "ready": "Ready to fire", "fired": "Fired"}
 
 var _body: VBoxContainer
@@ -74,7 +75,8 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 		line.add_child(name)
 		var words: String = STATES.get(t.state, t.state)
 		if t.state == "loading":
-			words = "Loading, %s left" % Units.duration(t.seconds_left) if t.get("seconds_left") != null else "Loading, %d%%" % roundi(t.progress * 100)
+			var stage: Variant = t.get("stage")
+			words = "%s, %s" % [STAGES.get(stage, "Loading"), Units.duration(t.seconds_left) + " left" if t.get("seconds_left") != null else "%d%%" % roundi(t.progress * 100)]
 		elif t.state == "ready":
 			words += ", set to %s" % Units.depth(t.run_depth_m)
 		var state := Kit.label(words, "PaperBody")

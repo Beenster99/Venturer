@@ -3,7 +3,8 @@ extends RefCounted
 ## Names, uses and handbook pages for every control aboard, and the wording of every warning.
 
 const STATION_PAGES := {"helm": "station-helm", "planes": "station-planes", "ballast": "station-ballast", "hydrophone": "station-hydrophone",
-	"periscope": "station-periscope", "fruit_machine": "station-calculator", "chart": "station-chart", "torpedo": "station-torpedo", "damage": "boat-damage", "gun": "gun"}
+	"periscope": "station-periscope", "fruit_machine": "station-calculator", "chart": "station-chart", "torpedo": "station-torpedo", "damage": "boat-damage", "gun": "gun",
+	"engine_room": "station-engines", "motor_room": "station-engines", "after_ends": "station-engines", "stowage": "station-torpedo", "tube_space": "station-torpedo"}
 
 const USE := [["interact", "Use"]]
 const TURN := [["interact", "Hold"], ["control_increase", "Up"], ["control_decrease", "Down"]]

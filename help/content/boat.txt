@@ -27,7 +27,9 @@ Under water she runs on electric motors and a battery. On the surface she runs o
 
 # Charging
 
-The diesels need air, so she charges on the surface. A flat battery takes about {boat.battery.charge_hours|hours} to fill. Diesels are the loudest thing aboard and anyone can see you, so charge at night and well away from ships.
+The diesels need air, so she charges on the surface. A flat battery takes about {boat.battery.charge_hours|hours} to fill. Diesels are the loudest thing aboard, and on the surface anyone can see you. The last part of a charge is slow: a battery that is nearly full takes in less and less.
+
+[[station-engines|Engines and main motors]] explains how the two shafts are worked.
 
 > Start a fight with at least half the battery. Hiding afterwards can take hours.
 
@@ -97,7 +99,7 @@ The sun warms the top of the sea. Where it meets the cold water below, sound ben
 
 
 @ boat-damage | boat | Damage and repairs | leak flood pump repair party team flooding compartment equipment broken
-The damage board shows each compartment and everything that is broken. You have {boat.repair_teams} repair parties to send.
+The damage board shows the whole boat in section. Choose a compartment to see what is wrong in it. You have {boat.repair_teams} repair parties to send.
 
 1. **Stop the worst leak first.** Water makes her heavy, and she sinks deeper, which makes the leak worse.
 2. **Then pump.** Pumping before a leak is closed only slows it. Pumps are loud.
@@ -112,4 +114,26 @@ A flooded boat needs speed to keep her depth. If she still sinks, pump trim wate
 
 > Depth makes every leak faster. If it is safe, come shallower while you work.
 
-~ station-ballast boat-depth depth-charges
+~ boat-fire station-ballast boat-depth depth-charges
+
+
+@ boat-fire | boat | Fire, smoke, power and doors | burning smoke breaker electrical fuse bulkhead watertight door shut
+# Fire
+
+Fires start mostly in the engine and motor rooms, where there is oil and heavy current. A repair party sent to a burning compartment fights the fire first, then the leak. You can also go in and help.
+
+# Smoke
+
+Smoke slows everybody who works in it. It drifts through open doors and clears slowly. On the surface with a diesel running it clears fast, because the engines draw air through the boat.
+
+# Power
+
+A shock can trip the breakers and leave a compartment dark. Nothing electrical works there until somebody restores the power. That includes the main motors, the gyro compass and the hydrophones.
+
+# Doors
+
+A shut door holds back water, smoke and fire. It also keeps people out of each other’s way, so remember who is on the other side. The messes and wardroom share one space, and so do the engine and motor rooms: there is no door between them.
+
+> Shut the doors on both sides of a flood and it can fill only that one space.
+
+~ boat-damage station-engines depth-charges

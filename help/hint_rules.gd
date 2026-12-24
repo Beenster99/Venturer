@@ -27,6 +27,21 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 	if not contacts.is_empty():
 		out.append(_hint("log", "Press {key:contact_log} for the contact log: what we know, how sure we are, and how old it is."))
 
+	# What is wrong in the boat, and how to deal with it
+	var rooms: Array = s.get("damage", {}).get("compartments", [])
+	for room: Dictionary in rooms:
+		if room.get("fire", 0.0) > 0.0:
+			out.append(_hint("fire_aboard", "Fire in the %s. The damage board sends repair parties, and a shut door keeps fire and smoke in." % room.name.to_lower()))
+			break
+	for room: Dictionary in rooms:
+		if not room.get("power", true):
+			out.append(_hint("power", "The %s has no power, so nothing electrical works there. Restore it at the damage board." % room.name.to_lower()))
+			break
+	if s.get("damage", {}).get("equipment", []).any(func(e: Dictionary) -> bool: return e.id in ["steering", "after_planes"] and not e.works):
+		out.append(_hint("hand_gear", "The power gear aft has failed. The rudder and after planes can be worked by hand from the after ends."))
+	if not under and systems.get("battery", 1.0) < 0.6 and not systems.get("charging", false):
+		out.append(_hint("charge", "The battery is at %d%%. The diesels can charge it while we are on the surface." % roundi(systems.battery * 100.0)))
+
 	# Once the crew has begun to set up a shot, help with the steps
 	if station in [&"fruit_machine", &"torpedo"] or solution.get("contact") != null:
 		if solution.get("contact") == null:
@@ -64,6 +79,8 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 			if absf(systems.get("trim_error_t", 0.0)) > 3.0:
 				out.append(_hint("trim", "The boat is %s. Pump water %s until she holds depth at slow speed." % (["heavy", "out"] if systems.trim_error_t > 0 else ["light", "in"])))
 		&"chart":
+			if s.get("route", {}).get("points", []).is_empty():
+				out.append(_hint("route", "Lay points on the chart to plan a route. It shows when we would arrive, and what each leg takes from the battery."))
 			if not contacts.is_empty():
 				out.append(_hint("chart", "The shaded areas show where each contact could be. They shrink as we learn more."))
 	if contacts.is_empty() and station == &"" and s.get("clock", {}).get("time_s", 0.0) > 6.0:
@@ -79,7 +96,7 @@ static func learned_by(e: Dictionary) -> String:
 		"order_ack":
 			return {"solution_target": "pick_target",
 				"solve": "solve", "tube_ready": "ready_tubes", "fire_on_angle": "fire", "fire": "fire", "periscope": "raise_scope", "observe": "observe",
-				"periscope_depth": "periscope_depth", "hydrophone_sweep": "sweep", "hydrophone_train": "train", "helm": "steer", "depth": "depth",
+				"periscope_depth": "periscope_depth", "hydrophone_sweep": "sweep", "hydrophone_train": "train", "helm": "steer", "depth": "depth", "route_set": "route", "breaker": "power", "hand_gear": "hand_gear", "propulsion": "charge",
 				"trim_pump": "trim", "time_vote": "time"}.get(e.get("command", ""), "")
 		"contact_new":
 			return "train"
