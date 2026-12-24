@@ -10,6 +10,7 @@ const BATTERY_M := 7000.0
 const BEACON_M := 600.0
 const BEACON_S := 3600.0
 const PHOTOGRAPH_S := 120.0
+const CLEAR_M := 12000.0          ## no guard starts nearer to the boat than this, if there is water for it
 const HURT := 0.42                ## what is wrong with a ship that somebody has hit before
 const STEAM_S := 1800.0           ## smoke shows over an anchorage this long before a great ship leaves it
 
@@ -196,6 +197,21 @@ static func _ditch(w: SimWorld, r: Dictionary, rng: RandomNumberGenerator) -> bo
 	return true
 
 
+## The last ship added is on her beat, but nobody begins a patrol under her guns: she starts well off, and comes back to it.
+static func start_clear(w: SimWorld) -> void:
+	var s: SimShip = w.ships[-1]
+	var gap := w.distance_to(s)
+	if gap >= CLEAR_M:
+		return
+	var rad := deg_to_rad(s.base_course)
+	var along := Vector2(sin(rad), cos(rad)) * (1.0 if sin(rad) * (s.x - w.boat.x) + cos(rad) * (s.y - w.boat.y) >= 0.0 else -1.0)
+	for i in 60:
+		if w.distance_to(s) >= CLEAR_M or w.terrain.depth_m(s.x + along.x * 250.0, s.y + along.y * 250.0) < 15.0:
+			break
+		s.x += along.x * 250.0
+		s.y += along.y * 250.0
+
+
 ## Escorts going up and down off a place.
 static func _watched(w: SimWorld, at: Vector2, out: Vector2, rng: RandomNumberGenerator, count: int, name: String, off: float) -> void:
 	var slow := serving("escort", w.theatre, w.month()).filter(func(id: String) -> bool: return SimData.ship(id).max_speed_kn < 20.0)
@@ -205,6 +221,7 @@ static func _watched(w: SimWorld, at: Vector2, out: Vector2, rng: RandomNumberGe
 		var spot := at + out * (off + i * 1300.0)
 		w._add_ship({"id": "%s %d" % [name, i + 1], "ship": slow[rng.randi() % slow.size()], "bearing_deg": SimUnits.bearing(spot.x, spot.y), "range_m": spot.length(),
 			"course_deg": SimUnits.bearing(out.y, -out.x), "beat_m": rng.randf_range(5000.0, 9000.0), "speed_kn": rng.randf_range(6.0, 9.0), "zigzag": false})
+		start_clear(w)
 
 
 ## The better the crew, the worse the coasts they are sent to.
