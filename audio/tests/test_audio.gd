@@ -323,7 +323,7 @@ func test_sound_fits_every_boat() -> String:
 
 ## Lines exactly as the sim writes them, one of each kind, with awkward numbers.
 const SPOKEN := {
-	"hydrophone": ["Propellers heard, bearing 007.", "Radar contact, bearing about 359.", "Contact A again, bearing 180.", "Contact H lost.", "Torpedo running, bearing 266!",
+	"hydrophone": ["Propellers heard, bearing 007.", "Radar contact, bearing about 359.", "Contact A again, bearing 180.", "Contact H lost.", "Contact A: her propellers are speeding up.", "Contact R: her propellers are slowing down.", "Torpedo running, bearing 266!",
 		"Radar: aircraft, about 14 miles.", "Asdic, sir. They are pinging.", "No explosion. That one missed.", "Torpedo hit!", "She's going down.",
 		"Something is scraping along the side. It sounds like a wire.", "Something heavy knocked against the hull and slid away."],
 	"lieutenant": ["Dive! Dive! Dive!", "Diving stations.", "Surface!", "Silent running.", "Bearing 045. Range 4200 yards. Course about 310.", "Bearing 300. Range 900 yards. Course about 001.",
@@ -336,7 +336,9 @@ const SPOKEN := {
 		"Steering gear out of action.", "Asdic and hydrophones working again.", "Port engine running.", "Starboard engine choked. No air: the induction is shut, and so is the way up to the bridge.",
 		"Engines stopped. Main motors in hand.", "Grouped up.", "The bridge hatch is open! Water is pouring down the tower.", "Battery gas has exploded under the messes!"],
 	"lookout": ["Aircraft! Bearing 090.", "Torpedo track, bearing 214!", "Mine! Floating, bearing 031.", "Ship in sight, bearing 278.", "Hit!", "She has turned away, trailing smoke!",
-		"A raft with 4 men on it. One of them is waving.", "3 men aboard. Airmen, ours, and very cold.", "Wreckage and oil, bearing 155."],
+		"A raft with 4 men on it. One of them is waving.", "3 men aboard. Airmen, ours, and very cold.", "Wreckage and oil, bearing 155.",
+		"The fishing boat has seen us. They are hauling in their nets in a hurry.", "The fishing boat has seen us. They are standing and looking at us.", "There's a squall coming over.",
+		"Fog coming down.", "The fog is thinning.", "It's coming on to rain.", "It's coming on to snow.", "It's clearing.", "Her sides are dropping! She has guns behind there!"],
 }
 
 

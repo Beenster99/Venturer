@@ -89,6 +89,7 @@ def write_lines():
     for c in LETTERS:
         pieces(n, [("Contact", "contact"), (c, key(c)), ("again,", "again")])
     pieces(n, [("Contact", "contact"), ("B", "b"), ("lost.", "lost")])
+    line(n, "her propellers are speeding up."); line(n, "her propellers are slowing down.")
     line(n, "Asdic, sir. They are pinging.", says="Azdick, sir. They are pinging."); line(n, "No explosion. That one missed."); line(n, "Torpedo hit!"); line(n, "She's going down.")
     line(n, "Something is scraping along the side. It sounds like a wire."); line(n, "Something heavy knocked against the hull and slid away.")
     for i in range(1, 21):
@@ -137,6 +138,11 @@ def write_lines():
     for t in ("Planks, a hatch cover and oil. Whatever it was went down some days ago.", "Something small in the water. Too far to make out.", "A raft with nobody on it.",
               "Nobody. Only a water breaker and a torn blanket.", "Airmen, ours, and very cold.", "Enemy sailors. Put a guard on them."):
         line(n, t)
+    for t in ("The fishing boat has seen us.", "They are hauling in their nets in a hurry.", "Someone aboard her is waving.", "They have gone back to their nets.",
+              "They are standing and looking at us.", "There's a squall coming over.", "Fog coming down.", "The fog is thinning.", "It's coming on to rain.",
+              "It's coming on to snow.", "It's clearing."):
+        line(n, t)
+    line(n, "Her sides are dropping! She has guns behind there!", URGENT)
     for i in range(1, 10):
         pieces(n, [("A raft with", "a raft with"), (SMALL[i], f"#{i}"), ("men on it.", "men on it"), ("One of them is waving.", "one of them is waving")][: 4 if i in (3, 8) else 3])
     pieces(n, [("Six", "#6"), ("men aboard.", "men aboard")])

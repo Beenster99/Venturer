@@ -18,13 +18,13 @@ const AFTER := {"torpedo_fired": 0.8, "torpedo_hit": 1.8, "gun_hit": 0.7, "charg
 ## Who reports what. Where it depends on more than the type, see who_says.
 const REPORTS := {
 	"contact_new": "hydrophone", "contact_lost": "hydrophone", "contact_regained": "hydrophone", "torpedo_hit": "hydrophone", "torpedo_missed": "hydrophone",
-	"torpedo_incoming": "hydrophone", "aircraft_echo": "hydrophone", "wire_scrape": "hydrophone",
+	"torpedo_incoming": "hydrophone", "aircraft_echo": "hydrophone", "wire_scrape": "hydrophone", "propeller_change": "hydrophone",
 	"depth_reached": "helm", "heading_reached": "helm", "surfaced": "helm", "dived": "helm",
 	"torpedo_fired": "torpedo", "tube_ready": "torpedo", "tube_loaded": "torpedo",
 	"leak": "engines", "leak_stopped": "engines", "equipment_damaged": "engines", "equipment_repaired": "engines", "fire_started": "engines", "fire_out": "engines",
 	"power_lost": "engines", "power_restored": "engines", "engine_started": "engines", "engine_stopped": "engines", "engine_stifled": "engines",
 	"battery_grouped": "engines", "battery_explosion": "engines", "valve_flooding": "engines", "hatch_flooding": "engines",
-	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout",
+	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout", "weather": "lookout",
 }
 const STATIONS := {"lieutenant": "periscope", "hydrophone": "hydrophone", "helm": "helm"}
 const PLACES := {"torpedo": "tube_space", "engines": "engine_room", "lookout": "bridge"}
