@@ -286,7 +286,7 @@ func test_what_is_asked_grows_with_the_level() -> String:
 			c.command("wait", {"days": 50})
 			for r: Dictionary in c.requests:
 				seen[r.kind] = seen.get(r.kind, 0) + 1
-				if int(SimErrands.table()[r.kind].level) > c.level():
+				if r.after == null and int(SimErrands.table()[r.kind].level) > c.level():  # what follows from their own work may ask more
 					return "%s was asked of a crew at level %d" % [r.kind, c.level()]
 		kinds[level] = seen
 	if kinds[0.0].size() < 3 or kinds[1.0].size() < 9 or not kinds[1.0].has("harbour"):

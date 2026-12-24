@@ -15,7 +15,7 @@ const WAIT_S := 5400.0            ## how long the paddlers lie off for a boat th
 const LAUNCH_WITHIN_M := 5000.0
 const LIGHT_M := 5500.0           ## a shaded torch on a dark night
 const LETTERS := ["A", "K", "R", "U", "V", "N", "D"]
-const KINDS := ["look", "landing", "rescue", "uboat", "fetch", "ship", "shell", "beacon", "survey", "raid", "report", "harbour"]  ## in data/sea/requests.json
+const KINDS := ["look", "landing", "rescue", "uboat", "fetch", "ship", "shell", "beacon", "survey", "raid", "report", "line", "harbour"]  ## in data/sea/requests.json
 const SURVEY_S := 1800.0
 const RAID_S := 4500.0
 const FUSE_S := 420.0
@@ -47,6 +47,8 @@ static func for_patrol(data: Dictionary, seed_value: int, date: String) -> Array
 ## Whether that could be asked for there. Beaches and anchorages need a coast.
 static func possible(kind: String, data: Dictionary, date: String) -> bool:
 	var needs: Dictionary = SimErrands.table()[kind]
+	if kind == "line":
+		return not data.get("lanes", {}).is_empty() and not SimPatrolLine.quarry(data.area.theatre, date.left(7)).is_empty()
 	if kind in ["uboat", "ship", "report"]:
 		return not data.get("lanes", {}).is_empty() and not SimErrands.serving({"uboat": "submarine", "ship": "merchant", "report": "warship"}[kind], data.area.theatre, date.left(7)).is_empty()
 	return not needs.get("coast", false) or data.get("seabed", {}).has("coast") and (not needs.get("night", false) or dark_hours(data.get("environment", {}).get("latitude", data.area.lat), date) > 4.0)
@@ -69,8 +71,12 @@ static func sailings(requests: Array, data: Dictionary) -> Array:
 			var lane: Dictionary = data.lanes[lane_of(r, data)].duplicate(true)
 			lane.merge({"id": "expected %s" % r.id, "ship": "type_viic", "range_m": SimTraffic.BEYOND_THE_HORIZON, "speed_kn": [10, 12], "homeward": true, "zigzag": false})
 			found.append({"first_h": maxf(0.05, r.due_h - 1.2), "every_h": 1.0e6, "ships": [lane]})
-		elif r.kind in ["ship", "report"] and r.get("real", false):
+		elif r.kind in ["ship", "report", "line"] and r.get("real", false):
 			found.append(SimErrands.sailing(r, data.lanes[lane_of(r, data)]))
+		if r.get("double_h", 0.0) > 0.0:
+			var alike: Dictionary = data.lanes[lane_of(r, data)].duplicate(true)
+			alike.merge({"id": "alike %s" % r.id, "ship": r.ship, "range_m": SimTraffic.BEYOND_THE_HORIZON})
+			found.append({"first_h": r.double_h, "every_h": 1.0e6, "ships": [alike]})
 	return found
 
 
@@ -85,6 +91,8 @@ func setup(w: SimWorld, data: Dictionary, asked: Array) -> void:
 		rng.seed = hash([w.seed_value, r.id, r.kind])
 		var made := _new(w, data, r, rng)
 		if not made.is_empty():
+			if r.get("why", "") != "":
+				made.text = r.why + " " + made.text
 			list.append(made)
 
 
@@ -98,18 +106,20 @@ func _new(w: SimWorld, data: Dictionary, asked: Dictionary, rng: RandomNumberGen
 		var day := "today" if w.clock.time_of_day_h() + due / 3600.0 < 24.0 else "tomorrow"
 		r.text = "A U-boat is expected to pass through your area about %02d00 %s, steering about %03d. We would be glad if she did not arrive." % [roundi(hour) % 24, day, roundi(steer / 10.0) * 10 % 360]
 		return r
-	if asked.kind in ["ship", "report", "rescue"]:
+	if asked.kind in ["ship", "report", "rescue", "line"]:
 		return r if SimErrands.begin(w, r, asked, data, {}, rng) else {}
-	var beach := _beach(w, rng)
+	var beach := _same_beach(w, asked)
+	if beach.is_empty():
+		beach = _beach(w, rng)
 	if beach.is_empty():
 		return {}
 	r.x = beach.x
 	r.y = beach.y
 	var error := 300.0
 	r.place = {"x_m": beach.x + rng.randfn(0.0, error * 0.5), "y_m": beach.y + rng.randfn(0.0, error * 0.5), "error_m": error}
-	r.guard = rng.randf()
+	r.guard = maxf(rng.randf(), maxf(asked.get("watch", 0.0), asked.get("stir", 0.0)))
 	if asked.kind not in ["look", "harbour"]:
-		SimErrands.guard_coast(w, r, beach, rng)
+		SimErrands.guard_coast(w, r, beach, rng, maxf(asked.get("watch", 0.0), asked.get("stir", 0.0)))
 	if asked.kind in ["shell", "beacon", "survey", "raid", "harbour"]:
 		if asked.kind in ["survey", "raid"] and rng.randf() < 0.06 * r.level:
 			r.meets = "enemy"
@@ -117,11 +127,13 @@ func _new(w: SimWorld, data: Dictionary, asked: Dictionary, rng: RandomNumberGen
 	if asked.kind == "look":
 		r.text = "We have no photograph of the anchorage marked on your chart. What lies there?"
 		anchorage = {"x_m": beach.x, "y_m": beach.y}
-		_moor(w, data, beach, rng)
+		_moor(w, data, beach, rng, asked.get("ship", ""))
 		return r
 	r.letter = LETTERS[rng.randi() % LETTERS.size()]
 	var luck := rng.randf()
-	r.meets = "friends" if luck < 0.68 else ("nobody" if luck < 0.86 else "enemy")
+	# With every level there is a little less to be sure of.
+	var odds: Array = asked.get("odds", [0.84 - 0.05 * r.level, 0.13 + 0.01 * r.level])
+	r.meets = "friends" if luck < odds[0] else ("nobody" if luck < odds[0] + odds[1] else "enemy")
 	if not asked.get("in_time", true):
 		r.meets = "nobody"  # their friends come on the nights agreed, and on no others
 	# An enemy who has made them talk shows the right letter. Mostly he has only guessed.
@@ -131,9 +143,24 @@ func _new(w: SimWorld, data: Dictionary, asked: Dictionary, rng: RandomNumberGen
 		party = {"request": r.id, "people": people}
 		r.text = "%s to be put ashore by night on the beach marked on your chart. Friends there will show the letter %s." % ["One agent is" if people == 1 else ("Two agents are" if people == 2 else "Three agents are"), r.letter]
 	else:
-		r.people = rng.randi_range(1, 3)
+		r.people = int(asked.people) if asked.has("spot") else rng.randi_range(1, 3)
 		r.text = "Some of our people hope to be on the beach marked on your chart after dark. They will show the letter %s. The folboat can bring off three." % r.letter
 	return r
+
+
+## The beach of an earlier patrol, if this is the same coast.
+func _same_beach(w: SimWorld, asked: Dictionary) -> Dictionary:
+	var coast: CoastShape = w.terrain.coast()
+	if coast == null or not asked.has("spot"):
+		return {}
+	var seaward := deg_to_rad(coast.bearing_deg + 180.0)
+	var out := Vector2(sin(seaward), cos(seaward))
+	var at := Vector2(asked.spot[0], asked.spot[1])
+	return {"x": at.x, "y": at.y, "out": out} if _water_enough(w, at, out) and w.terrain.depth_m(at.x - out.x * 45.0, at.y - out.y * 45.0) <= 0.5 else {}
+
+
+func _water_enough(w: SimWorld, at: Vector2, out: Vector2) -> bool:
+	return [1100.0, 1500.0, 2200.0, 3500.0, 5000.0].all(func(off: float) -> bool: return w.terrain.depth_m(at.x + out.x * off, at.y + out.y * off) > 22.0)
 
 
 ## A stretch of real shore with water enough for a boat a mile off. {x, y, out: which way the sea lies}
@@ -152,18 +179,14 @@ func _beach(w: SimWorld, rng: RandomNumberGenerator) -> Dictionary:
 			var inland := at - out * 200.0
 			if w.terrain.land_m(inland.x, inland.y) <= 0.0:
 				break  # a skerry, not the shore
-			var clear := true
-			for off: float in [1100.0, 1500.0, 2200.0, 3500.0, 5000.0]:
-				var there := at + out * off
-				clear = clear and w.terrain.depth_m(there.x, there.y) > 22.0
-			if clear:
+			if _water_enough(w, at, out):
 				return {"x": at.x + out.x * 20.0, "y": at.y + out.y * 20.0, "out": out}
 			break
 	return {}
 
 
 ## What lies at anchor. Real ships, for whoever looks, or for a torpedo.
-func _moor(w: SimWorld, data: Dictionary, beach: Dictionary, rng: RandomNumberGenerator) -> void:
+func _moor(w: SimWorld, data: Dictionary, beach: Dictionary, rng: RandomNumberGenerator, surely: String = "") -> void:
 	var kinds := {"merchant": [], "escort": [], "warship": []}
 	for id: String in SimData.ids("ships"):
 		var spec := SimData.ship(id)
@@ -175,6 +198,8 @@ func _moor(w: SimWorld, data: Dictionary, beach: Dictionary, rng: RandomNumberGe
 			wanted.append(kinds.merchant[rng.randi() % kinds.merchant.size()])
 		if rng.randf() < 0.4 and not kinds.escort.is_empty():
 			wanted.append(kinds.escort[rng.randi() % kinds.escort.size()])
+	if surely != "" and rng.randf() < 0.8:
+		wanted = [surely] + wanted.slice(1)
 	moor(w, wanted, beach, rng, 1)
 	var side := Vector2(beach.out.y, -beach.out.x)
 	if not kinds.escort.is_empty() and rng.randf() < 0.55:
@@ -185,7 +210,7 @@ func _moor(w: SimWorld, data: Dictionary, beach: Dictionary, rng: RandomNumberGe
 
 
 ## Anchors them side by side off the beach, the first where the water is deepest.
-func moor(w: SimWorld, wanted: Array, beach: Dictionary, rng: RandomNumberGenerator, first: int) -> void:
+func moor(w: SimWorld, wanted: Array, beach: Dictionary, rng: RandomNumberGenerator, first: int, harm: float = 0.0) -> void:
 	var side := Vector2(beach.out.y, -beach.out.x)
 	for i in wanted.size():
 		var spot: Vector2 = Vector2(beach.x, beach.y)
@@ -195,7 +220,7 @@ func moor(w: SimWorld, wanted: Array, beach: Dictionary, rng: RandomNumberGenera
 				break
 		if w.terrain.depth_m(spot.x, spot.y) <= 13.0:
 			continue
-		w._add_ship({"id": "at anchor %d" % (i + first), "ship": wanted[i], "bearing_deg": SimUnits.bearing(spot.x, spot.y), "range_m": spot.length(), "course_deg": rng.randf_range(0.0, 360.0), "speed_kn": 0.0, "zigzag": false, "anchored": true})
+		w._add_ship({"id": "at anchor %d" % (i + first), "ship": wanted[i], "bearing_deg": SimUnits.bearing(spot.x, spot.y), "range_m": spot.length(), "course_deg": rng.randf_range(0.0, 360.0), "speed_kn": 0.0, "zigzag": false, "anchored": true, "hurt": harm if i == 0 else 0.0})
 
 
 func request(id: String) -> Dictionary:
@@ -506,7 +531,7 @@ func snapshot() -> Dictionary:
 	for r: Dictionary in list:
 		if r.received_s >= 0.0:
 			known.append({"id": r.id, "kind": r.kind, "text": r.text, "received_s": r.received_s, "place": r.place.duplicate() if r.place != null else null, "letter": r.letter, "facts": r.facts.duplicate(), "result": r.result,
-				"level": r.get("level", 1), "window": r.get("window"), "target": SimErrands.target_view(r)})
+				"level": r.get("level", 1), "window": r.get("window"), "friends": SimPatrolLine.friends_view(r), "target": SimErrands.target_view(r)})
 	return {"list": known, "party": null if party.is_empty() else party.duplicate(),
 		"folboat": "getting ready" if preparing != "" else ("aboard" if canoe.is_empty() else "away"), "ready": clampf(ready_s / PREPARE_S, 0.0, 1.0) if preparing != "" else 0.0}
 

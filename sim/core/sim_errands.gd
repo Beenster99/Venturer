@@ -10,6 +10,8 @@ const BATTERY_M := 7000.0
 const BEACON_M := 600.0
 const BEACON_S := 3600.0
 const PHOTOGRAPH_S := 120.0
+const HURT := 0.42                ## what is wrong with a ship that somebody has hit before
+const STEAM_S := 1800.0           ## smoke shows over an anchorage this long before a great ship leaves it
 
 
 static func table() -> Dictionary:
@@ -36,7 +38,7 @@ static func planned(asked: Array, data: Dictionary, date: String, seed_value: in
 		if r.kind in ["uboat", "ship", "report"]:
 			if not r.has("due_h"):
 				r.due_h = rng.randf_range(2.0, 7.0)
-				r.real = r.get("real", rng.randf() < 0.8)
+				r.real = r.get("real", rng.randf() < r.get("sure", 0.8))
 		if r.kind in ["ship", "report"]:
 			var month := date.left(7)
 			var theatre: String = data.get("area", {}).get("theatre", "")
@@ -56,6 +58,12 @@ static func planned(asked: Array, data: Dictionary, date: String, seed_value: in
 			for i in (rng.randi_range(level / 2, (level + 1) / 2) if r.kind == "ship" else rng.randi_range(2, 3)):
 				if not escorts.is_empty():
 					r.screen.append(escorts[rng.randi() % escorts.size()])
+			if r.get("hurt", false) or r.get("screen_less", 0) > 0:
+				r.screen = r.screen.slice(0, maxi(1, r.screen.size() - 1))
+			if r.kind == "ship" and rng.randf() < 0.15 * (level - 2):
+				r.double_h = maxf(0.05, r.due_h - 1.4 + rng.randf_range(0.7, 1.6) * (1.0 if rng.randf() < 0.5 else -1.0))
+		if r.kind == "line" and not SimPatrolLine.plan(r, data, date, rng):
+			continue
 		ready.append(r)
 	return ready
 
@@ -66,6 +74,10 @@ static func sailing(r: Dictionary, lane: Dictionary) -> Dictionary:
 	var first := lane.duplicate(true)
 	first.merge({"id": name, "ship": r.ship, "range_m": SimTraffic.BEYOND_THE_HORIZON})
 	first.erase("speed_kn")
+	if r.get("hurt", false):
+		first.hurt = HURT
+	if r.get("shift_m", 0.0) != 0.0:
+		first.pass_m = [first.pass_m[0] * 0.3 + r.shift_m, first.pass_m[1] * 0.3 + r.shift_m]
 	var ships: Array = [first]
 	for i: int in r.screen.size():
 		ships.append({"id": "%s escort %d" % [name, i + 1], "ship": r.screen[i], "near": name, "ward": name, "bearing_deg": SimTraffic.STATIONS[i % SimTraffic.STATIONS.size()], "range_m": [900, 1500]})
@@ -93,14 +105,21 @@ static func begin(w: SimWorld, r: Dictionary, asked: Dictionary, data: Dictionar
 			r.ship_name = the(SimData.ship(asked.ship))
 			if r.kind == "ship":
 				var with: String = ["alone as far as we know", "with one escort", "with two escorts", "with three escorts"][mini(asked.screen.size(), 3)]
-				r.text = "%s is expected to pass through your area %s, %s. Her cargo matters more than most. We want her stopped." % [capital(r.ship_name), when, with]
+				r.text = "%s is expected to pass through your area %s, %s. Her cargo matters more than most. We want her stopped.%s" % [capital(r.ship_name), when, with, " Another just like her is on that coast, alone." if asked.get("double_h", 0.0) > 0.0 else ""]
 			else:
 				r.text = "%s may pass through your area %s, with destroyers. The fleet has to know that she is out. A signal from you, with her course and speed, is worth more to us than anything else you could do." % [capital(r.ship_name), when]
+			if not asked.get("real", true) and rng.randf() < 0.7:
+				r.news = [SimPatrolLine.stood_down(asked, r.ship_name, rng)]
+		"line":
+			SimPatrolLine.begin(w, r, asked, data, rng)
 		"rescue":
 			return _ditch(w, r, rng)
 		"shell":
 			var choice: Array = SimData.record("sea", "requests").shore_targets[w.theatre]
 			var what: Array = choice[rng.randi() % choice.size()]
+			for one: Array in choice:
+				if one[0] == asked.get("target", ""):
+					what = one
 			_build(r, what, beach, 60.0)
 			r.battery = rng.randf() < 0.2 * (r.level - 1)
 			r.text = "There is a %s on the shore where your chart is marked. The gun could put it out of use.%s" % [what[1], " A coastal battery has been reported near it." if r.battery and rng.randf() < 0.7 else ""]
@@ -121,7 +140,7 @@ static func begin(w: SimWorld, r: Dictionary, asked: Dictionary, data: Dictionar
 			w.requests.party = {"request": r.id, "people": 2}
 			r.text = "A %s runs close behind the beach marked on your chart. Two men and their charges are aboard. They need the folboat, about an hour and a quarter ashore, and a boat to come back to." % target[1]
 		"harbour":
-			_great_ship_at_anchor(w, r, beach, asked.get("ship", ""), rng)
+			_great_ship_at_anchor(w, r, beach, asked, rng)
 	return true
 
 
@@ -189,21 +208,22 @@ static func _watched(w: SimWorld, at: Vector2, out: Vector2, rng: RandomNumberGe
 
 
 ## The better the crew, the worse the coasts they are sent to.
-static func guard_coast(w: SimWorld, r: Dictionary, beach: Dictionary, rng: RandomNumberGenerator) -> void:
+static func guard_coast(w: SimWorld, r: Dictionary, beach: Dictionary, rng: RandomNumberGenerator, watch: float) -> void:
 	r.guard = maxf(r.guard, rng.randf_range(0.0, 0.15 * (r.level - 1)))
-	if rng.randf() < 0.11 * (r.level - 1):
+	if rng.randf() < 0.11 * (r.level - 1) + 0.25 * watch:
 		_watched(w, Vector2(beach.x, beach.y), beach.out, rng, 1, "coast guard %s" % r.id, rng.randf_range(4200.0, 6000.0))
 
 
-static func _great_ship_at_anchor(w: SimWorld, r: Dictionary, beach: Dictionary, asked_ship: String, rng: RandomNumberGenerator) -> void:
+static func _great_ship_at_anchor(w: SimWorld, r: Dictionary, beach: Dictionary, asked: Dictionary, rng: RandomNumberGenerator) -> void:
 	var great := serving("warship", w.theatre, w.month())
 	var plain := great.is_empty()
 	if plain:
 		great = serving("merchant", w.theatre, w.month()).filter(func(id: String) -> bool: return SimData.ship(id).worth > 25.0)
+	var asked_ship: String = asked.get("ship", "")
 	var kind: String = asked_ship if asked_ship in great else great[rng.randi() % great.size()]
 	r.ship_name = "a loaded supply ship" if plain else the(SimData.ship(kind))
 	r.wanted = "at anchor 0"
-	var there := rng.randf() < 0.8
+	var there: bool = rng.randf() < asked.get("sure", 0.8)
 	w.requests.anchorage = {"x_m": beach.x, "y_m": beach.y}
 	var berths: Array = ([kind] if there else [])
 	if plain and there:
@@ -211,16 +231,20 @@ static func _great_ship_at_anchor(w: SimWorld, r: Dictionary, beach: Dictionary,
 	var fast := serving("escort", w.theatre, w.month()).filter(func(id: String) -> bool: return SimData.ship(id).max_speed_kn >= 25.0)
 	if there and not fast.is_empty() and rng.randf() < 0.6:
 		berths.append(fast[rng.randi() % fast.size()])
-	w.requests.moor(w, berths, beach, rng, 0)
+	w.requests.moor(w, berths, beach, rng, 0, HURT if asked.get("hurt", false) else 0.0)
 	# Whoever keeps watch in these waters is needed at the anchorage, so there are not two watches to get by.
 	w.ships = w.ships.filter(func(s: SimShip) -> bool: return not s.id.begins_with("patrol "))
 	_watched(w, Vector2(beach.x, beach.y), beach.out, rng, int(rng.randf() < 0.65), "anchorage guard", 4200.0)
 	r.text = "%s been lying in the anchorage marked on your chart. She will not stay there for ever. The approach is narrow water, and may well be watched. We would give a great deal to be rid of her." % (capital(r.ship_name) + " has")
+	# Some do not wait to be found. Whoever is outside then sees her smoke first, and has a chase before him.
+	r.sails_s = rng.randf_range(2.0, 6.5) * 3600.0 if there and not plain and not asked.get("hurt", false) and rng.randf() < 0.45 else INF
 
 
 # --- at sea -----------------------------------------------------------------
 
 static func step_second(w: SimWorld, q: SimRequests, r: Dictionary) -> void:
+	if r.kind in ["ship", "report"]:
+		SimPatrolLine.hear(w, r)
 	match r.kind:
 		"ship", "harbour":
 			if r.get("done", false):
@@ -230,6 +254,9 @@ static func step_second(w: SimWorld, q: SimRequests, r: Dictionary) -> void:
 				q.settle(w, r, "%s was sunk." % capital(r.ship_name), 24.0 if r.kind == "harbour" else 16.0)
 			elif r.kind == "harbour":
 				q.look_in(w, r)
+				_leaving(w, q, r)
+		"line":
+			SimPatrolLine.step_second(w, q, r)
 		"rescue":
 			_raft_flares(w, r)
 		"shell":
@@ -245,6 +272,33 @@ static func step_second(w: SimWorld, q: SimRequests, r: Dictionary) -> void:
 			q.shore_watch(w, r)
 			if r.get("blast_s", INF) <= w.clock.time_s():
 				_blast(w, q, r)
+
+
+## A great ship raises steam and goes, whoever is watching. Afterwards somebody on the coast says that she has.
+static func _leaving(w: SimWorld, q: SimRequests, r: Dictionary) -> void:
+	var her := SimPatrolLine.ship(w, r)
+	if her == null or her.doomed():
+		return
+	var t := w.clock.time_s()
+	var gap := w.distance_to(her)
+	if not her.anchored:
+		if not r.get("gone", false):
+			r.gone = true
+			r.told_s = t + w.rng.randf_range(1500.0, 3600.0)
+		elif t >= r.told_s:
+			r.told_s = INF
+			w.wireless.waiting.append(w.wireless._seen_at(w, "%s under way from her anchorage" % r.ship_name, her.x, her.y, her.base_course, her.speed, w.rng.randf_range(300.0, 900.0)))
+		return
+	if t > r.sails_s - STEAM_S and not r.get("smoke", false) and gap < minf(12000.0, w.environment.visibility_m) and w.environment.daylight > 0.15 and q.eyes_on(w, her.x, her.y):
+		r.smoke = true
+		q.note(w, r, "Smoke over the anchorage, bearing %03d, and more of it than there was." % (roundi(w.bearing_to(her)) % 360))
+	if t < r.sails_s:
+		return
+	her.weigh(w)
+	for s: SimShip in w.ships:
+		if s.anchored and s.is_escort():
+			s.anchored = false
+			s.ward = her.id
 
 
 ## They burn one when they think somebody is near, which may not be us.
@@ -359,20 +413,23 @@ static func _blast(w: SimWorld, q: SimRequests, r: Dictionary) -> void:
 ## A signal has gone to base about a ship. Tells whether it was the one they had asked for.
 static func reported(w: SimWorld, q: SimRequests, c: Dictionary) -> void:
 	for r: Dictionary in q.list:
-		if r.kind == "report" and r.received_s >= 0.0 and String(c.ship).begins_with(r.wanted) and not "escort" in String(c.ship) and c.last_sight_s > 0.0:
+		if r.kind in ["report", "line"] and r.received_s >= 0.0 and String(c.ship).begins_with(r.wanted) and not "escort" in String(c.ship) and c.last_sight_s > 0.0:
 			var sure: bool = c.identity >= 0.62
 			var points := 32.0 if sure else 20.0
+			if r.kind == "line":
+				SimPatrolLine.reported(w, q, r, sure, "%s was reported at %s, steering %03d at %d knots." % [capital(r.ship_name) if sure else "A great ship", q.clock_words(w), roundi(c.course) % 360, roundi(c.speed)])
+				continue
 			if points > r.points:
 				q.settle(w, r, "%s was reported at %s, steering %03d at %d knots." % [capital(r.ship_name) if sure else "A great ship", q.clock_words(w), roundi(c.course) % 360, roundi(c.speed)], points)
 
 
 ## What was hurt and not finished, once the patrol is over.
 static func at_the_end(w: SimWorld, r: Dictionary) -> void:
-	if r.kind in ["ship", "harbour"] and not r.get("done", false):
+	if r.kind in ["ship", "harbour", "line"] and not r.get("done", false):
 		for s: SimShip in w.ships:
-			if s.id.begins_with(r.wanted) and not "escort" in s.id and not s.sunk and s.health < 0.8:
+			if s.id.begins_with(r.wanted) and not "escort" in s.id and s.hurt_by_us():
 				r.result = "%s was damaged." % capital(r.ship_name)
-				r.points = 7.0
+				r.points = maxf(r.points, 7.0)
 
 
 # --- views ------------------------------------------------------------------

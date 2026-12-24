@@ -19,11 +19,12 @@ const GEAR_A_DAY := 0.12
 const RESCUED_DAYS := 24
 const JOBS := ["listening", "lookout", "torpedoes", "engines", "handling"]
 const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-const STANDING := [[0.0, "New to the flotilla"], [6.0, "Finding their feet"], [14.0, "Trusted"], [28.0, "One of the best crews in the flotilla"], [50.0, "Known throughout the Navy"]]
+const STANDING := [[0.0, "New to the flotilla"], [6.0, "Finding their feet"], [13.0, "Trusted"], [22.0, "One of the best crews in the flotilla"], [34.0, "Known throughout the Navy"]]
 const COMMANDS := {
 	"sail": {"area": TYPE_STRING}, "wait": {"days": TYPE_FLOAT}, "move": {"theatre": TYPE_STRING}, "take_boat": {"boat": TYPE_STRING},
 	"refit": {"refit": TYPE_STRING}, "unfit": {"refit": TYPE_STRING}, "load": {"torpedoes": TYPE_DICTIONARY}, "name_boat": {"name": TYPE_STRING},
 	"embark": {"request": TYPE_STRING}, "disembark": {},
+	"volunteer": {"kind": TYPE_STRING},
 	"debug_level": {"level": TYPE_FLOAT}, "debug_request": {"kind": TYPE_STRING},
 }
 const OK := {"ok": true, "reason": ""}
@@ -50,6 +51,16 @@ var debugged := false               ## somebody has used the debug menu on it
 var any_date := false               ## boats and refits may be had before their time, for testing
 var requests: Array = []            ## what the staff would like done, see SimStaff
 var next_request := 1
+var following: Array = []           ## what comes of earlier requests, not asked yet: see SimSequels
+var watched := {}                   ## area -> 0..1, how much its coast is on the alert because of what we did there
+var asked_times := {}               ## kind -> how often this crew has been asked
+var asked_last := {}                ## theatre -> the kind asked there last
+var did_last: Array = []            ## the kinds of work done on the last patrol
+var stories: Array = []             ## the turns lately taken by follow-ups, so that they are not told again too soon
+var opened := 1                     ## the level whose work the staff has begun to give us
+var opening: Array = []             ## kinds new to us, which the staff means to ask next
+var opening_day := 0
+var volunteered := ""               ## the kind of work the crew has asked for
 
 var rng := RandomNumberGenerator.new()
 var intelligence := SimIntelligence.new()
@@ -348,6 +359,9 @@ func command(name: String, args: Dictionary = {}) -> Dictionary:
 			if party.is_empty():
 				return _no("We have no passengers.")
 			party.aboard = false
+		"volunteer":
+			var not_that := SimStaff.volunteer(self, args.kind)
+			return OK if not_that == "" else _no(not_that)
 		"debug_level": return _debug_level(args.level, args.get("any_date", false) == true)
 		"debug_request":
 			var trouble := SimStaff.ask_now(self, args.kind, str(args.get("area", "")))
@@ -485,7 +499,7 @@ func patrol_options() -> Dictionary:
 	for job: String in JOBS:
 		skills[job] = clampf(crew[job] - tired * 0.25, 0.0, 1.0)
 	var start: PackedStringArray = SimData.scenario(patrol.area).time.split(":")
-	return {"seed": seed_value * 1000 + patrols + 1, "difficulty": difficulty, "date": date_on(patrol.arrived_day), "boat": b.class_id,
+	return {"seed": SimTerrain.seed_for([seed_value, patrol.area, "land"], patrols + 1), "difficulty": difficulty, "date": date_on(patrol.arrived_day), "boat": b.class_id,
 		"campaign": {"fit": {"name": b.name, "refits": b.refits.duplicate()}, "hull": b.hull, "equipment": b.equipment.duplicate(), "leaks": b.leaks.duplicate(),
 			"torpedoes": b.torpedoes.duplicate(), "gun_rounds": b.gun_rounds, "skills": skills,
 			"requests": SimStaff.for_patrol(self),
@@ -525,6 +539,7 @@ func come_home(world: SimWorld) -> Dictionary:
 		b.gun_rounds = world.tubes.gun_rounds
 	var entry := _entry(world, b, lost)
 	var asked := SimStaff.come_home(self, world, lost)
+	did_last = asked.map(func(one: Dictionary) -> String: return SimStaff.find(self, one.id).kind)
 	_pass_days(last_day - day + (RESCUED_DAYS if lost else int(patrol.passage)), false)
 	entry.home = date()
 	log.append(entry)
@@ -570,11 +585,11 @@ func _entry(world: SimWorld, b: Dictionary, lost: bool) -> Dictionary:
 	var tonnage := 0
 	var damaged: Array = []
 	for s: SimShip in world.ships:
-		if s.spec().has("protected"):
+		if s.spec().has("protected") or s.sunk_by_others:
 			continue
 		if s.sunk:
 			tonnage += int(s.spec().grt if s.spec().grt > 0 else s.spec().displacement_t)
-		elif s.health < 0.8:
+		elif s.hurt_by_us():
 			damaged.append(s.spec().name)
 	var sunk: Array = world.stats.sunk.map(func(id: String) -> String: return world.ship(id).spec().name)
 	var name: String = SimData.scenario(patrol.area).title
@@ -593,7 +608,7 @@ func snapshot() -> Dictionary:
 			words = s[1]
 	return {"date": date(), "day": day, "state": state, "theatre": theatre, "port": port_on(theatre, date()).duplicate(),
 		"theatres": theatres.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": theatres[id].name, "port": port_on(id, date()).name, "move_days": 0 if id == theatre else MOVE_DAYS}),
-		"areas": area_ids().map(_area_view), "reports": intelligence.snapshot(self), "requests": SimStaff.snapshot(self), "boat": null if boat().is_empty() else _boat_view(boat()), "boats": boats.map(_boat_line),
+		"areas": area_ids().map(_area_view), "reports": intelligence.snapshot(self), "requests": SimStaff.snapshot(self), "volunteered": volunteered, "work": SimStaff.work(self), "boat": null if boat().is_empty() else _boat_view(boat()), "boats": boats.map(_boat_line),
 		"refits": _refit_views(), "crew": crew.merged({"patrols": patrols, "tired": tired}), "depot": depots[theatre].duplicate(), "next_delivery": date_on(delivery_day),
 		"standing": {"value": standing, "text": words, "level": level(), "levels": STANDING.size(), "next_at": STANDING[level()][0] if level() < STANDING.size() else null}, "debugged": debugged,
 		"patrol": null if patrol.is_empty() else {"area": patrol.area, "sailed": date_on(patrol.sailed_day), "arrives": date_on(patrol.arrived_day)}, "log": log.duplicate(true)}

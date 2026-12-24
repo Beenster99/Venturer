@@ -7,6 +7,7 @@ const STAND_OFF_M := 1300.0
 
 var stage := "going"         ## going, waiting, away, done
 var log_lines: Array = []
+var wanted := ""             ## the request it has come for, when there are several
 var careful := true          ## goes in only for the right letter
 var _since := 0.0
 var _moving_s := 0.0
@@ -38,7 +39,10 @@ func step() -> void:
 	_next_s = _now + 1.0
 	_engineering()
 	var r: Dictionary = asked[0]
-	if r.kind in ["ship", "uboat", "report"]:
+	for one: Dictionary in asked:
+		if one.id == wanted:
+			r = one
+	if r.kind in ["ship", "uboat", "report", "line"]:
 		_lie_in_wait(r)
 		return
 	if r.place == null or r.result != null and stage != "away" and r.kind not in ["survey", "shell", "harbour"]:
@@ -197,7 +201,7 @@ func _look_in(r: Dictionary) -> void:
 
 ## Has the ordinary crew hunt whatever comes by, and tells base about a great ship before anything else.
 func _lie_in_wait(r: Dictionary) -> void:
-	if r.kind == "report" and r.result == null:
+	if r.kind in ["report", "line"] and r.result == null:
 		for c: Dictionary in _s.contacts:
 			if "Heavy cruiser" in c.description or "Battleship" in c.description or "Light cruiser" in c.description:
 				if not world.boat.surfaced():
@@ -205,7 +209,7 @@ func _lie_in_wait(r: Dictionary) -> void:
 				if world.command("report_contact", {"contact": c.id}, player).ok:
 					_say("reported %s" % c.description)
 				return
-	if r.result != null or _now > 13.0 * 3600.0:
+	if r.result != null and not (r.kind == "line" and "reported" in r.result) or _now > 13.0 * 3600.0:
 		_turn_for_home()
 		return
 	super.step()

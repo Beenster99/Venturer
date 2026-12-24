@@ -12,11 +12,226 @@
     "survey": {"level": 3, "name": "Survey a beach", "source": "Combined operations", "coast": true, "night": true, "folboat": true, "passengers": true},
     "raid": {"level": 4, "name": "Land saboteurs and bring them back", "source": "Combined operations", "coast": true, "night": true, "folboat": true, "passengers": true},
     "report": {"level": 4, "name": "Report a great ship", "source": "Admiralty operational intelligence centre", "days": [2, 5]},
+    "line": {"level": 5, "name": "Lie in wait with other boats", "source": "Flag officer, submarines", "days": [2, 5]},
     "harbour": {"level": 5, "name": "Attack a ship at anchor", "source": "Naval intelligence", "coast": true}
   },
-  "shore_targets": {
-    "mediterranean": [["viaduct", "railway viaduct"], ["store", "fuel store"], ["wireless", "wireless station"]],
-    "norway": [["factory", "fish oil factory"], ["store", "fuel store"], ["wireless", "wireless station"]]
+  "levels": [
+    "Being in the right place, and seeing without being seen. One look, one landing, one dinghy, one U-boat.",
+    "Whose word to trust. The light on the beach may show the wrong letter, and the ship may not come.",
+    "The exact place at the exact hour, with other people depending on it. There may be two ships alike.",
+    "Two things to do in one patrol, and a time to hold fire: a report may be worth more than a torpedo.",
+    "Plans that change under you. Other boats, a ship that raises steam, and narrow water."
+  ],
+  "follows": {
+    "landing": {
+      "done": [
+        {"kind": "fetch", "chance": 0.35, "wait": [10, 20], "why": "The agents you landed have done what they went for, and ask to be taken home from the same beach.", "here": true, "level": 1, "give": {"odds": [0.85, 0.05], "people": 2}},
+        {"kind": "ship", "chance": 0.3, "wait": [6, 16], "why": "The agents you landed have a window that looks on the quays, and they have begun to send.", "give": {"sure": 0.95}},
+        {"kind": "look", "chance": 0.25, "wait": [6, 16], "why": "The agents you landed say that ships lie along the coast from them, but not what ships.", "level": 1}
+      ],
+      "alone": [
+        {"kind": "fetch", "chance": 0.6, "wait": [8, 18], "why": "The agents you landed with nobody to meet them have sent one signal, shorter than was agreed. They ask to be taken off the same beach.", "here": true, "level": 1, "give": {"odds": [0.45, 0.15], "people": 2}},
+        {"kind": "look", "chance": 0.3, "wait": [8, 18], "why": "The agents you landed with nobody to meet them have been heard from. They speak of ships at anchor.", "level": 1}
+      ],
+      "left_alone": [
+        {"kind": "fetch", "chance": 0.4, "wait": [8, 18], "why": "The agents we wrote about went in by fishing boat in the end. They are finished there, and the fishing boat has been taken.", "level": 1},
+        {"kind": "shell", "chance": 0.3, "wait": [8, 18], "why": "The agents we wrote about went in by fishing boat in the end, and have marked something on a chart for us."}
+      ],
+      "not_done": [
+        {"kind": "shell", "chance": 0.35, "wait": [8, 18], "why": "The agents went in by another way, and have marked something on a chart for us."},
+        {"kind": "look", "chance": 0.3, "wait": [8, 18], "why": "The agents went in by another way. What they say of the shipping needs a second pair of eyes.", "level": 1}
+      ],
+      "left": [
+        {"kind": "fetch", "chance": 0.9, "wait": [3, 7], "why": "The man you left on the beach with his canoe is alive, and hidden by a farmer near the same place.", "here": true, "level": 1, "give": {"odds": [0.8, 0.12], "people": 1}}
+      ],
+      "caught": [
+        {"kind": "look", "chance": 0.4, "wait": [8, 18], "why": "Nothing has been heard of the agents, nor of your man. More ships than usual have been seen going in along that coast.", "level": 1, "give": {"stir": 0.5}}
+      ]
+    },
+    "fetch": {
+      "done": [
+        {"kind": "raid", "chance": 0.4, "wait": [5, 14], "why": "The people you brought off know every path behind that beach, and have drawn a map of the railway.", "here": true},
+        {"kind": "shell", "chance": 0.3, "wait": [5, 14], "why": "One of the people you brought off worked in the place, and has marked it on a chart.", "here": true},
+        {"kind": "ship", "chance": 0.3, "wait": [4, 10], "why": "One of the people you brought off was a clerk in the harbour office.", "give": {"sure": 0.95}}
+      ],
+      "left": [
+        {"kind": "landing", "chance": 0.7, "wait": [4, 9], "why": "Your canoe was found, and the people on that beach have scattered. Somebody must go in and gather them.", "level": 1, "give": {"stir": 0.4}}
+      ],
+      "not_done": [
+        {"kind": "landing", "chance": 0.4, "wait": [5, 12], "why": "The people on the beach have gone back into hiding. Somebody must go in with money and a wireless set.", "level": 1}
+      ],
+      "left_alone": [
+        {"kind": "landing", "chance": 0.35, "wait": [5, 12], "why": "The people who waited on the beach have gone back into hiding. Somebody must go in with money and a wireless set.", "level": 1},
+        {"kind": "rescue", "chance": 0.3, "wait": [1, 3], "why": "Some of the people who waited on the beach put to sea by themselves, and an aircraft went to look for them.", "level": 1}
+      ]
+    },
+    "look": {
+      "seen": [
+        {"kind": "harbour", "chance": 0.5, "wait": [4, 9], "why": "{Ship} was in the anchorage when you looked, and has not been seen to leave.", "here": true, "needs_ship": true},
+        {"kind": "ship", "chance": 0.7, "wait": [4, 9], "why": "{Ship} was in the anchorage when you looked. She has been loading since.", "needs_ship": true, "give": {"sure": 0.92}}
+      ],
+      "empty": [
+        {"kind": "landing", "chance": 0.4, "wait": [6, 14], "why": "Your photograph shows an empty anchorage. We want somebody ashore there who can say when that changes.", "level": 1},
+        {"kind": "beacon", "chance": 0.35, "wait": [6, 14], "why": "Your photograph shows an empty anchorage, and nothing to stop a raiding force."}
+      ],
+      "not_done": [
+        {"kind": "landing", "chance": 0.4, "wait": [6, 14], "why": "We still know nothing of that anchorage. If it cannot be seen from the sea, somebody must go and live beside it.", "level": 1}
+      ],
+      "left_alone": [
+        {"kind": "ship", "chance": 0.35, "wait": [4, 10], "why": "An aircraft has photographed the anchorage at last. {Ship}, among others, was in it.", "needs_ship": true},
+        {"kind": "landing", "chance": 0.3, "wait": [6, 14], "why": "Two aircraft have failed to bring back a photograph of the anchorage. Somebody must go and live beside it.", "level": 1}
+      ]
+    },
+    "rescue": {
+      "done": [
+        {"kind": "look", "chance": 0.5, "wait": [4, 10], "why": "The airmen you brought home flew low over an anchorage on their way out, and could not agree on what they saw there.", "level": 1},
+        {"kind": "shell", "chance": 0.3, "wait": [4, 10], "why": "The airmen you brought home were on their way to a target on that coast. It is still there."}
+      ]
+    },
+    "uboat": {
+      "done": [
+        {"kind": "rescue", "chance": 0.35, "wait": [2, 8], "why": "With the U-boat gone our aircraft have been busier in those waters, and one has not come home.", "level": 1},
+        {"kind": "ship", "chance": 0.3, "wait": [4, 10], "why": "Since the U-boat was lost the enemy keeps his escorts at home to hunt for you, and must sail a ship almost alone.", "give": {"screen_less": 1}}
+      ],
+      "not_done": [
+        {"kind": "rescue", "chance": 0.3, "wait": [2, 8], "why": "A bomber went to look for the U-boat you were told about, and was shot down by her.", "level": 1}
+      ],
+      "left_alone": [
+        {"kind": "rescue", "chance": 0.25, "wait": [2, 8], "why": "A bomber went to look for the U-boat, and was shot down by her.", "level": 1}
+      ]
+    },
+    "ship": {
+      "done": [
+        {"kind": "look", "chance": 0.4, "wait": [5, 12], "why": "Since {ship} was sunk nothing has sailed on that coast. They must be lying somewhere.", "needs_ship": true, "level": 1},
+        {"kind": "landing", "chance": 0.3, "wait": [5, 12], "why": "Since {ship} was sunk they have changed their sailings. We need somebody on the quays.", "needs_ship": true, "level": 1}
+      ],
+      "hurt": [
+        {"kind": "harbour", "chance": 0.5, "wait": [3, 7], "why": "{Ship} was brought in after your attack, down by the head, and lies at anchor for repairs.", "needs_ship": true, "give": {"hurt": true, "sure": 0.92}},
+        {"kind": "look", "chance": 0.5, "wait": [3, 7], "why": "{Ship} was brought in after your attack. Nobody has seen where they put her.", "needs_ship": true, "level": 1}
+      ],
+      "not_done": [
+        {"kind": "shell", "chance": 0.45, "wait": [6, 14], "why": "The cargo came through, and lies in a store beside the water."},
+        {"kind": "landing", "chance": 0.25, "wait": [6, 14], "why": "The cargo came through. We should like to know who sees it on its way.", "level": 1}
+      ],
+      "not_there": [
+        {"kind": "look", "chance": 0.4, "wait": [4, 10], "why": "{Ship} did not sail when we said. She may still be lying behind the islands.", "needs_ship": true, "level": 1}
+      ],
+      "left_alone": [
+        {"kind": "shell", "chance": 0.45, "wait": [6, 14], "why": "The cargo we wrote about came through, and lies in a store beside the water."},
+        {"kind": "raid", "chance": 0.3, "wait": [6, 14], "why": "The cargo we wrote about came through, and goes on from there by rail."}
+      ]
+    },
+    "shell": {
+      "done": [
+        {"kind": "raid", "chance": 0.35, "wait": [6, 14], "why": "What you shelled will not work again this year, so everything goes by the railway now."},
+        {"kind": "ship", "chance": 0.35, "wait": [5, 12], "why": "What you shelled will not work again this year, so they are sending what it made by sea.", "give": {"sure": 0.92}}
+      ],
+      "half": [
+        {"kind": "ship", "chance": 0.4, "wait": [5, 12], "why": "What you set on fire is being rebuilt, and the machines for it come by sea.", "give": {"sure": 0.92}},
+        {"kind": "raid", "chance": 0.35, "wait": [6, 14], "why": "The fire was put out, and there are guns there now. It may be easier from behind.", "here": true}
+      ],
+      "not_done": [
+        {"kind": "raid", "chance": 0.35, "wait": [6, 14], "why": "The target on the shore is still at work. The line that feeds it runs close behind the beach."}
+      ],
+      "left_alone": [
+        {"kind": "raid", "chance": 0.3, "wait": [6, 14], "why": "The target on the shore is still at work. The line that feeds it runs close behind the beach."},
+        {"kind": "rescue", "chance": 0.35, "wait": [2, 6], "why": "Bombers were sent to the target on the shore in the end. One of them is down.", "level": 1}
+      ]
+    },
+    "beacon": {
+      "done": [
+        {"kind": "fetch", "chance": 0.6, "wait": [2, 5], "why": "The raiding force came home, but not all of it. Some are hidden near a beach along that coast.", "give": {"odds": [0.75, 0.15], "stir": 0.5}},
+        {"kind": "shell", "chance": 0.3, "wait": [4, 9], "why": "The raiding force found its beach, but had no time to finish one thing it saw there.", "give": {"stir": 0.4}}
+      ],
+      "not_done": [
+        {"kind": "survey", "chance": 0.45, "wait": [4, 10], "why": "The raiding force turned back in the dark. Before it tries again it wants to know its beach."}
+      ],
+      "left_alone": [
+        {"kind": "survey", "chance": 0.4, "wait": [4, 10], "why": "The raiding force found nobody to guide it, and turned back. Before it tries again it wants to know its beach."}
+      ]
+    },
+    "survey": {
+      "done": [
+        {"kind": "beacon", "chance": 0.6, "wait": [5, 12], "why": "The beach you surveyed will do. A first landing has been fixed.", "give": {"sure": 1}},
+        {"kind": "raid", "chance": 0.3, "wait": [5, 12], "why": "Your soundings show that the beach will not bear an army, but two men could cross it.", "here": true}
+      ],
+      "photographed": [
+        {"kind": "beacon", "chance": 0.45, "wait": [6, 14], "why": "Your photographs had to serve without soundings. The army has decided to try the beach."}
+      ],
+      "sounded": [
+        {"kind": "shell", "chance": 0.4, "wait": [6, 14], "why": "Your swimmer brought back more than soundings. He had seen something worth a gun.", "here": true}
+      ],
+      "left": [
+        {"kind": "fetch", "chance": 0.9, "wait": [3, 7], "why": "Your swimmer and your paddler are alive, and hidden near the same beach. They know what the army is asking about, and must not be found.", "here": true, "give": {"odds": [0.8, 0.1], "people": 2}}
+      ],
+      "left_alone": [
+        {"kind": "landing", "chance": 0.35, "wait": [6, 14], "why": "The beach was not surveyed. Somebody is to walk along it as a fisherman.", "level": 1}
+      ]
+    },
+    "raid": {
+      "done": [
+        {"kind": "ship", "chance": 0.45, "wait": [4, 9], "why": "With the bridge down, what went by rail must go by sea.", "give": {"sure": 0.95}},
+        {"kind": "rescue", "chance": 0.2, "wait": [2, 7], "why": "Bombers went to keep the bridge from being mended. One of them is down.", "level": 1},
+        {"kind": "line", "chance": 0.3, "wait": [5, 12], "why": "With the bridge down, they have to risk a great ship on the coast road."}
+      ],
+      "left": [
+        {"kind": "fetch", "chance": 0.9, "wait": [3, 7], "why": "The men you landed are alive. They are making for the same beach, and the whole coast is looking for them.", "here": true, "give": {"odds": [0.7, 0.15], "people": 3, "stir": 0.8}}
+      ],
+      "not_done": [
+        {"kind": "shell", "chance": 0.45, "wait": [5, 12], "why": "The bridge still stands. There is something else on that line that a gun could reach."}
+      ],
+      "left_alone": [
+        {"kind": "shell", "chance": 0.4, "wait": [5, 12], "why": "The bridge still stands. There is something else on that line that a gun could reach."}
+      ]
+    },
+    "report": {
+      "done": [
+        {"kind": "harbour", "chance": 0.6, "wait": [3, 7], "why": "After your signal {ship} turned back, and has gone in to wait.", "needs_ship": true, "give": {"sure": 0.92}},
+        {"kind": "line", "chance": 0.4, "wait": [4, 9], "why": "Thanks to your signal we know where {ship} is. She has to come back some day.", "needs_ship": true}
+      ],
+      "not_done": [
+        {"kind": "line", "chance": 0.5, "wait": [4, 9], "why": "{Ship} got out unseen. She has to come back, and this time there will be more of us waiting.", "needs_ship": true}
+      ],
+      "left_alone": [
+        {"kind": "line", "chance": 0.45, "wait": [4, 9], "why": "{Ship} got out unseen. She has to come back, and this time there will be more of us waiting.", "needs_ship": true}
+      ]
+    },
+    "line": {
+      "hurt": [
+        {"kind": "harbour", "chance": 0.8, "wait": [3, 8], "why": "{Ship} was hit on her way through the line, and lies at anchor with men working on her day and night.", "needs_ship": true, "give": {"hurt": true, "sure": 0.95}}
+      ],
+      "seen": [
+        {"kind": "harbour", "chance": 0.5, "wait": [3, 8], "why": "{Ship} came through the line, and has gone in to an anchorage.", "needs_ship": true},
+        {"kind": "report", "chance": 0.4, "wait": [6, 14], "why": "{Ship} came through the line. She will put to sea again when she is ready.", "needs_ship": true}
+      ],
+      "not_done": [
+        {"kind": "report", "chance": 0.35, "wait": [6, 14], "why": "The line saw nothing of {ship}. We must find her again.", "needs_ship": true}
+      ],
+      "left_alone": [
+        {"kind": "harbour", "chance": 0.4, "wait": [3, 8], "why": "{Ship} came through between the other boats, and has gone in to an anchorage.", "needs_ship": true}
+      ]
+    },
+    "harbour": {
+      "done": [
+        {"kind": "rescue", "chance": 0.3, "wait": [2, 7], "why": "An aircraft went to photograph what is left of {ship}, and is down in the sea.", "needs_ship": true, "level": 1}
+      ],
+      "hurt": [
+        {"kind": "line", "chance": 0.7, "wait": [4, 9], "why": "{Ship} is afloat, but cannot be mended there. She must go home, slowly, along the coast.", "needs_ship": true, "give": {"hurt": true, "sure": 0.95}}
+      ],
+      "gone": [
+        {"kind": "line", "chance": 0.7, "wait": [3, 8], "why": "{Ship} left the anchorage, and is lying further up the coast. She cannot stay there.", "needs_ship": true, "give": {"sure": 0.92}}
+      ],
+      "seen": [
+        {"kind": "report", "chance": 0.5, "wait": [4, 10], "why": "{Ship} is still where you saw her, with steam up some days.", "needs_ship": true}
+      ],
+      "not_done": [
+        {"kind": "line", "chance": 0.4, "wait": [4, 10], "why": "{Ship} is making ready to leave the anchorage.", "needs_ship": true}
+      ],
+      "left_alone": [
+        {"kind": "report", "chance": 0.4, "wait": [4, 10], "why": "{Ship} has been seen with steam up.", "needs_ship": true}
+      ]
+    }
   },
+  "shore_targets": {"mediterranean": [["viaduct", "railway viaduct"], ["store", "fuel store"], ["wireless", "wireless station"]], "norway": [["factory", "fish oil factory"], ["store", "fuel store"], ["wireless", "wireless station"]]},
   "raid_target": ["bridge", "railway bridge"]
 }
