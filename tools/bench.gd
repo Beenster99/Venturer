@@ -108,6 +108,7 @@ func _aboard(places: Array, parts: bool) -> void:
 			for part: Array in [["_yaw", 140.0], ["_pitch", 9.0 if s == "outside" else -4.0], ["_distance", 90.0], ["_distance_now", 90.0]]:
 				stations.outside.set(part[0], part[1])
 		if s == "periscope":
+			await _run_for(1.0)      # she must be up at periscope depth before it can be raised
 			Net.send_command("periscope", {"raise": "search"})
 			stations.outside.close()
 			stations.periscope.look()
@@ -135,14 +136,15 @@ func _room_parts(s: String) -> void:
 	for w: WorldEnvironment in patrol.interior.find_children("*", "WorldEnvironment", true, false):
 		env = w.environment
 	var lamps: Array = patrol.interior.find_children("*", "Light3D", true, false).filter(func(l: Light3D) -> bool: return l.shadow_enabled)
+	var probes: Array = patrol.interior.find_children("*", "ReflectionProbe", true, false)
+	var twins: Array = patrol.crew.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 	var again := func() -> void: Settings._apply_quality()
 	var tries := [
-		["half size bounce light", func() -> void: rs.gi_set_use_half_resolution(true), again],
-		["low bounce light", func() -> void: rs.voxel_gi_set_quality(RenderingServer.VOXEL_GI_QUALITY_LOW), again],
-		["half size SSIL", func() -> void: rs.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50, 300), again],
-		["half size SSIL and bounce", func() -> void:
-			rs.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50, 300)
-			rs.gi_set_use_half_resolution(true), again],
+		["whole size SSIL and bounce", func() -> void:
+			rs.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, false, 0.5, 4, 50, 300)
+			rs.gi_set_use_half_resolution(false), again],
+		["finest shapes", func() -> void: view.mesh_lod_threshold = 0.5, again],
+		["coarser shapes", func() -> void: view.mesh_lod_threshold = 2.0, again],
 		["shadow filter 3", func() -> void: rs.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM), again],
 		["shadow filter 2", func() -> void: rs.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW), again],
 		["no lamp shadows", func() -> void:
@@ -150,6 +152,14 @@ func _room_parts(s: String) -> void:
 			func() -> void:
 				for l: Light3D in lamps: l.shadow_enabled = true],
 		["no people", func() -> void: patrol.crew.visible = false, func() -> void: patrol.crew.visible = true],
+		["people without shadows", func() -> void:
+			for m: GeometryInstance3D in twins: m.visible = false,
+			func() -> void:
+				for m: GeometryInstance3D in twins: m.visible = true],
+		["no reflections in rooms", func() -> void:
+			for p: Node3D in probes: p.visible = false,
+			func() -> void:
+				for p: Node3D in probes: p.visible = true],
 		["MSAA 2x", func() -> void: view.msaa_3d = Viewport.MSAA_2X, again],
 		["no MSAA", func() -> void: view.msaa_3d = Viewport.MSAA_DISABLED, again],
 		["TAA", func() -> void:
