@@ -33,6 +33,7 @@ const BASE := {
 var parts: Dictionary = {}
 var _materials: Array[ShaderMaterial] = []
 var _lit := 0.0
+var _way := 0.0
 var _lights: MultiMeshInstance3D
 
 
@@ -67,6 +68,16 @@ func _material(id: String) -> ShaderMaterial:
 			mat.set_shader_parameter(key, source[key])
 	_materials.append(mat)
 	return mat
+
+
+## Foam climbs her side when she moves through the water, metres a second.
+func make_way(speed_mps: float) -> void:
+	if absf(speed_mps - _way) < 0.15 and (speed_mps > 0.0 or _way == 0.0):
+		return
+	_way = speed_mps
+	for m in _materials:
+		m.set_shader_parameter("half_len", length_m * 0.5)
+		m.set_shader_parameter("wash", _way)
 
 
 ## Lamps on (1) or off (0). Far off each lamp is still a point of light, too small to be seen as a bulb.

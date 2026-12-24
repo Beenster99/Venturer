@@ -198,10 +198,10 @@ func play_event(event: Dictionary) -> void:
 		"gun_hit":
 			var at := _place(event)
 			var near := _nearest_ship(at)
-			var y := 5.0
 			if near and event.get("by", "us") == "us":
-				at = Vector2(near.position.x, near.position.z) + Vector2(randf_range(-8, 8), randf_range(-8, 8))
-			fx.gun_flash(Vector3(at.x, y + _drop(at), at.y), Vector3.UP, 170.0)
+				near.struck()
+			else:
+				fx.shell_hit(Vector3(at.x, 5.0 + _drop(at), at.y), Vector3.UP)
 		"shore_shell":
 			var at := _place(event)
 			var mark: ShoreTarget = _targets.get(event.get("request", ""))
@@ -226,7 +226,10 @@ func play_event(event: Dictionary) -> void:
 			if event.get("by", "us") == "us":
 				var b := deg_to_rad(event.get("bearing_deg", 0.0))
 				var dir := Vector3(sin(b), 0.05, -cos(b))
-				fx.gun_flash(dir * 9.0 + Vector3(0, 5.0, 0), dir, 102.0)
+				var from := Vector3(0, 5.0, 0)
+				if _boat and _boat.model.parts.has("gun"):
+					from = _boat.transform * ((_boat.model.parts["gun"] as Node3D).position + Vector3(0, 1.2, 0))
+				fx.gun_flash(from + dir * 4.6, dir, 102.0)
 
 
 # --- Reading the sim ---------------------------------------------------------

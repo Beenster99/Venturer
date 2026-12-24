@@ -61,6 +61,8 @@ func _ready() -> void:
 			w.apply_scene(s.scene)
 			w._process(0.25)
 		w._process(0.01)
+		for ev: Dictionary in s.get("events", []):
+			w.call("play_event", ev)
 		w.bed.finish(w.camera.position)
 		w.ocean.time = s.get("t", 100.0)
 		Engine.time_scale = s.get("rush", 1.0)
