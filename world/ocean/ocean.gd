@@ -7,6 +7,7 @@ var time := 0.0
 var _mat := ShaderMaterial.new()
 var _origin := Vector2.ZERO
 var _boils: Array[Dictionary] = []
+var _slicks: Array[Dictionary] = []
 
 const QUALITY := {
 	"low": [128, 120, 260], "medium": [256, 170, 380], "high": [256, 230, 560], "ultra": [512, 300, 760],
@@ -66,6 +67,13 @@ func step(delta: float, origin_x: float, origin_z: float, cam: Camera3D) -> void
 		list.append(Vector4.ZERO)
 	_mat.set_shader_parameter("boils", list)
 	_mat.set_shader_parameter("boil_count", _boils.size())
+	var oil := PackedVector4Array()
+	for s in _slicks:
+		s.age += delta
+		oil.append(Vector4(s.x - origin_x, s.z - origin_z, s.radius * (0.25 + 0.75 * (1.0 - exp(-s.age / 90.0))), smoothstep(0.0, 8.0, s.age) * (1.0 - smoothstep(900.0, 1500.0, s.age))))
+	oil.resize(4)
+	_mat.set_shader_parameter("slicks", oil)
+	_mat.set_shader_parameter("slick_count", _slicks.size())
 
 
 ## A round patch of white, churned water that spreads and fades. Place in true metres.
@@ -73,6 +81,13 @@ func add_boil(x: float, z: float, radius: float, strength: float, life: float) -
 	if _boils.size() >= 12:
 		_boils.pop_front()
 	_boils.append({"x": x, "z": z, "radius": radius, "strength": strength, "life": life, "age": 0.0})
+
+
+## Oil that a dying ship leaves, spreading for some minutes. Place in true metres.
+func add_slick(x: float, z: float, radius: float) -> void:
+	if _slicks.size() >= 4:
+		_slicks.pop_front()
+	_slicks.append({"x": x, "z": z, "radius": radius, "age": 0.0})
 
 
 ## Each entry: {pos: Vector2 (relative), yaw: radians, length, beam, speed_mps}

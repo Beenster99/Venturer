@@ -10,6 +10,8 @@ func _ready() -> void:
 		# A new sea for each picture, so nothing is left over from the last one.
 		if w:
 			w.free()
+		if s.has("quality"):
+			get_node("/root/Settings").call("set_value", "graphics/water", s.quality)
 		w = load("res://world/sea_world.tscn").instantiate()
 		add_child(w)
 		w.sky.state.merge(s.get("sky", {}), true)
@@ -32,6 +34,16 @@ func _ready() -> void:
 		if s.has("outside"):
 			w.set_view("outside")
 			w.set_outside(s.outside.yaw, s.outside.pitch, s.outside.distance)
+		if s.has("floor"):
+			# A diver's view: so many metres above the bottom at a place beside the boat.
+			var f: Dictionary = s.floor
+			w._process(0.01)
+			w.set_view("free")
+			w.camera.fov = 65.0
+			w.camera.position = Vector3(f.get("x", 0.0), 0, f.get("z", 0.0))
+			w.camera.position.y = w.bed.height_at(Vector2(w.camera.position.x, w.camera.position.z)) + f.up
+			w.camera.rotation = Vector3(deg_to_rad(f.pitch), -deg_to_rad(f.yaw), 0)
+			w.sky.eye_depth = -w.camera.position.y
 		# Runs the boat along for a while first, so she has a wake behind her.
 		for i in int(s.get("run", 0)):
 			var b: Dictionary = s.scene.boat

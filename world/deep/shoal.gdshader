@@ -39,6 +39,6 @@ void fragment() {
 	vec3 col = mix(vec3(0.30, 0.33, 0.34), vec3(0.012, 0.018, 0.02), smoothstep(-0.1, 0.5, belly));
 	vec3 look = normalize(w - CAMERA_POSITION_WORLD);
 	float flash = pow(clamp(dot(reflect(look, n), vec3(0.0, 1.0, 0.0)), 0.0, 1.0), 3.0);
-	col = col * daylight_at(w.y) * (0.6 + 0.35 * n.y + caustics(w) * 0.5) + daylight_at(w.y) * flash * 0.8 * pow(1.0 - abs(n.y), 2.0);
+	col = col * daylight_at(w.y) * (0.4 + 0.3 * n.y + caustics(w) * 0.5) + daylight_at(w.y) * flash * 0.35 * pow(1.0 - abs(n.y), 2.0);
 	ALBEDO = through_water(col, w - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD.y);
 }

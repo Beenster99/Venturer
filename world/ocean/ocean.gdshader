@@ -18,6 +18,9 @@ uniform sampler2D kelvin : filter_linear_mipmap, repeat_disable, hint_default_bl
 // Rings of disturbed water: x, z, radius, strength
 uniform vec4 boils[12];
 uniform int boil_count = 0;
+// Oil on the water: x, z, radius, strength
+uniform vec4 slicks[4];
+uniform int slick_count = 0;
 // Lamps on shore, for the streaks they lay on the water: place, brightness
 uniform vec4 lamps[6];
 uniform int lamp_count = 0;
@@ -95,13 +98,23 @@ void fragment() {
 	vec2 slope = s0.xy + s1.xy + s2.xy * gust;
 	float var = max(s0.w - dot(s0.xy, s0.xy), 0.0) + max(s1.w - dot(s1.xy, s1.xy), 0.0) + max(s2.w - dot(s2.xy, s2.xy), 0.0) * gust * gust;
 	var += (sea_state.z * 1.6 + 0.0035 + 0.010 * sea_state.y) * gust + 0.00006;
+	// Oil calms the ripples and lies in long streaks downwind.
+	float oil = 0.0;
+	for (int i = 0; i < slick_count; i++) {
+		vec2 off = flat_xz - slicks[i].xy;
+		vec2 lie = vec2(dot(off, sea_origin_b.zw), dot(off, vec2(-sea_origin_b.w, sea_origin_b.z)));
+		float ragged = textureLod(foam_tex, vec2(along.x / 310.0, along.y / 90.0), 1.0).b - 0.5;
+		oil = max(oil, slicks[i].w * (1.0 - smoothstep(0.6, 1.0, length(lie * vec2(0.62, 1.4)) / slicks[i].z + ragged * 0.9)));
+	}
+	slope = mix(slope, s0.xy + s1.xy * 0.35, oil);
+	var *= 1.0 - 0.8 * oil;
 	// Rain dimples the surface.
 	var += sea_air.z * 0.006;
 	vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 	bool below = CAMERA_POSITION_WORLD.y < world.y && (!FRONT_FACING || CAMERA_POSITION_WORLD.y < -4.0);
 	vec3 light_dir = sea_sun_dir.xyz;
 	vec3 down_light = sea_sun_col.rgb * max(light_dir.y, 0.0) + sea_amb.rgb;
-	vec3 deep = sea_deep.rgb * down_light;
+	vec3 deep = sea_deep.rgb * down_light * (1.0 - 0.75 * oil);
 	vec3 col;
 	if (below) {
 		// Looking up from under the water: a bright window overhead, dark mirror outside it.
@@ -137,6 +150,8 @@ void fragment() {
 			+ sky_light(normalize(r + vec3(-sig * 1.4, sig * 2.9, -sig * 0.8)), lod + 1.4) * 0.25;
 		// Sea water takes a little of the warmth out of what it mirrors.
 		refl *= vec3(0.84, 0.95, 1.04);
+		// A red sky and a blue one do not add up to a purple sea: the odd light between them goes to grey.
+		refl.g = mix(refl.g, max(refl.g, min(refl.r, refl.b) * 0.97), 0.85);
 		if (mirror_ships) {
 			vec3 nr = normalize(vec3(-slope.x * 0.45, 1.0, -slope.y * 0.45));
 			vec3 rr = reflect(-v, nr);
@@ -204,7 +219,7 @@ void fragment() {
 			float br = boils[i].z;
 			boil = max(boil, boils[i].w * (1.0 - smoothstep(br * 0.55, br, bd)));
 		}
-		float want = clamp(cap * sea_state.x + ship_foam + boil, 0.0, 1.0);
+		float want = clamp((cap * sea_state.x + ship_foam + boil) * (1.0 - 0.8 * oil), 0.0, 1.0);
 		vec2 fuv = flat_xz + sea_origin_a.zw;
 		float tex_near = texture(foam_tex, fuv / 11.125).r;
 		float tex_far = texture(foam_tex, fuv / 44.5).r;

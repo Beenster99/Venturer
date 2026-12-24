@@ -67,7 +67,7 @@ vec3 sky_ambient(vec3 n) {
 // --- Under water --------------------------------------------------------------
 
 // Clear blue Mediterranean at one end, cold green northern water full of life at the other. sea_deep.w tells which.
-#define COLD_WATER clamp((sea_deep.w - 0.0175) / 0.0095, 0.0, 1.0)
+#define COLD_WATER clamp((sea_deep.w - 0.0175) / 0.0055, 0.0, 1.0)
 #define WATER_K mix(vec3(0.110, 0.034, 0.027), vec3(0.120, 0.039, 0.043), COLD_WATER)            // daylight lost per metre of depth
 #define WATER_TINT mix(vec3(0.0070, 0.0240, 0.0340), vec3(0.0085, 0.0290, 0.0280), COLD_WATER)   // what the water sends back of the light in it
 #define WATER_SIDE mix(vec3(0.050, 0.005, 0.0), vec3(0.050, 0.0, 0.006), COLD_WATER)             // colour lost on the way to the eye
@@ -91,11 +91,16 @@ vec3 water_glow(vec3 dir, float y) {
 	return l * (0.12 + 0.85 * up * up + 1.3 * pow(max(dir.y, 0.0), 3.0)) + l * sun * 2.2 * clamp(sea_sun_col.g / max(sea_amb.g, 0.0001) * 0.4, 0.0, 1.0);
 }
 
+// How fast things are lost to sight, per metre. Sight closes in as the light goes.
+float water_loss(float eye_y) {
+	return sea_deep.w * (1.0 + 0.9 * smoothstep(12.0, 60.0, -eye_y));
+}
+
 vec3 through_water(vec3 col, vec3 from_eye, float eye_y) {
 	float d = length(from_eye);
 	vec3 dir = from_eye / max(d, 0.001);
 	vec3 glow = water_glow(dir, eye_y + dir.y * 15.0);
-	return mix(glow, col * exp(-d * WATER_SIDE), exp(-d * sea_deep.w));
+	return mix(glow, col * exp(-d * WATER_SIDE), exp(-d * water_loss(eye_y)));
 }
 
 // Bright threads thrown on things by the waves above.

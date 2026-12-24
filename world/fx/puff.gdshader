@@ -77,7 +77,11 @@ void fragment() {
 	a *= smoothstep(0.5, 4.0, near);
 	if (under_water) {
 		vec3 here = daylight_at(wpos.y);
-		col = here * tint.rgb * (0.05 + 0.60 * pow(clamp(col.g / max(amb.g + sun.g, 0.0001), 0.0, 1.0), 1.3)) + vec3(1.0, 0.75, 0.45) * fire * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0);
+		// A cloud of gas and bubbles is bright on top, where the daylight strikes it, and dark in its folds and below.
+		float mass = clamp(col.g / max((amb.g + sun.g) * max(tint.g, 0.01), 0.0001), 0.0, 1.0);
+		vec2 on = fract(uvs * 4.0) - 0.5;
+		float crown = clamp(0.5 + 0.9 * dot(vec2(on.x, -on.y), vec2(frame[0].y, frame[1].y)), 0.0, 1.0);
+		col = here * tint.rgb * (0.02 + 1.25 * pow(mass, 2.0) * (0.25 + 1.1 * crown)) + vec3(1.0, 0.75, 0.45) * fire * pow(clamp(1.0 - age * 3.0, 0.0, 1.0), 2.0);
 		col = through_water(col, wpos - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD.y);
 	} else {
 		// What flies above the sea is not seen from below it, and the other way round.

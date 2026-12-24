@@ -4,12 +4,18 @@ extends Node3D
 ## Tiles and the things on them are made on worker threads, nearest first, and dropped when left behind.
 
 const TILE := 128.0
-const CELLS := 40
 const REACH := 2            ## tiles each way
 const SIGHT := 230.0        ## further off than this from the eye, the floor is lost in the gloom
 
 var terrain: SimTerrain
 var amount := 1.0           ## how much weed and stone, from the detail setting
+## 0 = Mediterranean, 1 = off Norway: kelp on the rocks and stones the ice left behind
+var cold := 0.0:
+	set(value):
+		if absf(value - cold) > 0.3:
+			cold = value
+			if terrain:
+				use(terrain)
 
 var _tiles: Dictionary = {}       # Vector2i -> Node3D
 var _coming: Dictionary = {}      # Vector2i -> task id
@@ -21,12 +27,14 @@ var _weed := ShaderMaterial.new()
 var _rough := FastNoiseLite.new()
 var _rocks: Array[ArrayMesh] = []
 var _tuft: ArrayMesh
+var _kelp: ArrayMesh
+var _dune := FastNoiseLite.new()
 var _features: Dictionary = {}
 var _feature_cell := Vector2i(1 << 20, 0)
 var _origin := Vector2.ZERO
 
 const GONE := {"dissolve": 2.0}      ## people, lamps and canvas do not last
-const WRECKS := {"ankara": 0.42, "orsa": 0.35, "trawler": 0.30}
+const WRECKS := {"ankara": 0.50, "orsa": 0.50, "trawler": 0.62}
 
 
 func _init() -> void:
@@ -40,9 +48,14 @@ func _init() -> void:
 	_rough.frequency = 1.0 / 30.0
 	_rough.fractal_octaves = 4
 	_rough.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	_dune.seed = 12
+	_dune.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_dune.frequency = 1.0 / 46.0
+	_dune.fractal_octaves = 2
 	for i in 6:
 		_rocks.append(_rock(i))
-	_tuft = _grass()
+	_tuft = _grass(11, 0.022, 0.42)
+	_kelp = _fronds()
 
 
 func use(t: SimTerrain) -> void:
@@ -90,7 +103,7 @@ func step(origin_x: float, origin_z: float, eye: Vector3, heading: float, half_l
 	wanted.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return (a - c).length_squared() < (b - c).length_squared())
 	while _coming.size() < 3 and not wanted.is_empty():
 		var k: Vector2i = wanted.pop_front()
-		_coming[k] = WorkerThreadPool.add_task(_make.bind(k, terrain), false, "sea floor")
+		_coming[k] = WorkerThreadPool.add_task(_make.bind(k, terrain, 64 if amount > 0.6 else 40, cold), false, "sea floor")
 	_place_features(Vector2(origin_x + eye.x, origin_z + eye.z))
 
 
@@ -110,12 +123,29 @@ func _exit_tree() -> void:
 
 
 func _height(x: float, z: float) -> float:
-	return -terrain.depth_m(x, -z)
+	var rock := 0.0
+	for at: Vector2 in [Vector2.ZERO, Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
+		if terrain.kind(x + at.x, -z - at.y) == "rock":
+			rock += 0.2
+	return -terrain.depth_m(x, -z) + _lift(x, z, rock)
+
+
+## What the drawn floor adds to the depth the rules know: crags broken into ledges, and low swells of sand.
+## Sand stays within a man's height of the true depth, so what grounds the boat is still what you see.
+func _lift(x: float, z: float, rock: float) -> float:
+	var up := (1.0 - rock) * 0.7 * _dune.get_noise_2d(x, z * 0.6)
+	if rock > 0.0:
+		var crag := maxf(_rough.get_noise_2d(x, z), 0.0) * 9.0
+		var tread := 1.7
+		var part := fposmod(crag, tread) / tread
+		up += rock * (crag - part * tread + smoothstep(0.35, 0.8, part) * tread)
+	return up
 
 
 # --- Tiles, made on worker threads ---------------------------------------------
 
-func _make(key: Vector2i, land: SimTerrain) -> void:
+func _make(key: Vector2i, land: SimTerrain, cells: int, north: float) -> void:
+	var CELLS := cells
 	var step_m := TILE / CELLS
 	var n := CELLS + 3              # one row spare all round, for smooth normals
 	var hs := PackedFloat32Array()
@@ -136,12 +166,11 @@ func _make(key: Vector2i, land: SimTerrain) -> void:
 				c.b = 1.0
 			ks[j * n + i] = c
 			hs[j * n + i] = -land.depth_m(x, -z)
-	# Crags rise where the ground is rock. The kinds are blurred first, so they rise gently.
-	for j in range(1, n - 1):
-		for i in range(1, n - 1):
-			var r := (ks[j * n + i].r * 2.0 + ks[j * n + i - 1].r + ks[j * n + i + 1].r + ks[(j - 1) * n + i].r + ks[(j + 1) * n + i].r) / 6.0
-			if r > 0.0:
-				hs[j * n + i] += r * maxf(_rough.get_noise_2d(key.x * TILE + i * step_m, key.y * TILE + j * step_m), 0.0) * 9.0
+	# The kinds are blurred first, so they rise gently.
+	for j in n:
+		for i in n:
+			var r := (ks[j * n + i].r * 2.0 + ks[j * n + maxi(i - 1, 0)].r + ks[j * n + mini(i + 1, n - 1)].r + ks[maxi(j - 1, 0) * n + i].r + ks[mini(j + 1, n - 1) * n + i].r) / 6.0
+			hs[j * n + i] += _lift(key.x * TILE + (i - 1) * step_m, key.y * TILE + (j - 1) * step_m, r)
 	var v := PackedVector3Array()
 	var nn := PackedVector3Array()
 	var cc := PackedColorArray()
@@ -167,7 +196,8 @@ func _make(key: Vector2i, land: SimTerrain) -> void:
 	rng.seed = hash(key)
 	var stones: Array[Transform3D] = []
 	var grass: Array[Transform3D] = []
-	for t in int(2600 * amount):
+	var kelp: Array[Transform3D] = []
+	for t in int(4500 * amount):
 		var fx := rng.randf() * CELLS
 		var fz := rng.randf() * CELLS
 		var i := int(fx)
@@ -177,13 +207,18 @@ func _make(key: Vector2i, land: SimTerrain) -> void:
 		var k := ks[at]
 		var luck := rng.randf()
 		var p := Vector3(fx * step_m, h, fz * step_m)
-		if k.g > 0.5:
-			grass.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.9)), p))
-		elif luck < (0.11 if k.r > 0.5 else 0.004):
-			var s := 0.25 + pow(rng.randf(), 4.0) * (3.6 if k.r > 0.5 else 0.9)
+		var stony := k.r > 0.5
+		# Meadows have bare lanes in them, and stones lie in fields.
+		var patch := _dune.get_noise_2d((key.x * TILE + p.x) * 1.7 + 900.0, (key.y * TILE + p.z) * 1.7)
+		if north > 0.5 and h > -42.0 and (stony or k.g > 0.5) and luck < 0.30 + patch * 0.5:
+			kelp.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 1.5)), p - Vector3(0, 0.1, 0)))
+		elif k.g > 0.5 and patch > -0.25 and luck > 0.02:
+			grass.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.7, 1.0, 1.7) * rng.randf_range(0.6, 1.5)), p))
+		elif luck < (0.09 if stony else 0.004 + 0.05 * maxf(patch - 0.15, 0.0) + 0.006 * north):
+			var s := 0.22 + pow(rng.randf(), 5.0) * (3.6 if stony else 1.0 + 2.4 * north)
 			stones.append(Transform3D(Basis.from_euler(Vector3(rng.randf(), rng.randf() * TAU, rng.randf())).scaled(Vector3(s, s * rng.randf_range(0.5, 0.9), s)), p - Vector3(0, s * 0.25, 0)))
 	_lock.lock()
-	_done.append({"key": key, "arrays": arrays, "stones": stones, "grass": grass, "shape": rng.randi() % 6, "land": land})
+	_done.append({"key": key, "arrays": arrays, "stones": stones, "grass": grass, "kelp": kelp, "shape": rng.randi() % 6, "land": land})
 	_lock.unlock()
 
 
@@ -211,7 +246,9 @@ func _gather() -> void:
 		if not d.stones.is_empty():
 			root.add_child(_many(_rocks[d.shape], d.stones, _stone, SIGHT))
 		if not d.grass.is_empty():
-			root.add_child(_many(_tuft, d.grass, _weed, 150.0))
+			root.add_child(_many(_tuft, d.grass, _weed, 120.0))
+		if not d.kelp.is_empty():
+			root.add_child(_many(_kelp, d.kelp, _weed, 130.0))
 		add_child(root)
 		_tiles[key] = root
 
@@ -367,15 +404,16 @@ func _rock(which: int) -> ArrayMesh:
 	return st.commit()
 
 
-func _grass() -> ArrayMesh:
+## A tuft of so many blades, each so wide at the foot, growing within a circle.
+func _grass(blades: int, wide: float, spread: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for b in 11:
+	for b in blades:
 		var a := rng.randf() * TAU
-		var foot := Vector3(cos(a), 0, sin(a)) * rng.randf() * 0.42
-		var side := Vector3(-sin(a * 3.1), 0, cos(a * 3.1)) * 0.022
+		var foot := Vector3(cos(a), 0, sin(a)) * rng.randf() * spread
+		var side := Vector3(-sin(a * 3.1), 0, cos(a * 3.1)) * wide
 		var tall := rng.randf_range(0.45, 1.0)
 		var lean := Vector3(rng.randfn(0, 0.16), 0, rng.randfn(0, 0.16))
 		st.set_color(Color(rng.randf(), 0, 0))
@@ -392,3 +430,42 @@ func _grass() -> ArrayMesh:
 				st.add_vertex(q[0])
 			last = next
 	return st.commit()
+
+
+## Kelp: a bare stalk as thick as a wrist, and a hand of long straps that hang over at the top.
+func _fronds() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for plant in 2:
+		var foot := Vector3(rng.randfn(0, 0.35), 0, rng.randfn(0, 0.35)) * plant
+		var stalk := rng.randf_range(0.7, 1.2)
+		var top := foot + Vector3(rng.randfn(0, 0.12), stalk, rng.randfn(0, 0.12))
+		st.set_color(Color(rng.randf(), 0, 0))
+		_strap(st, PackedVector3Array([foot, foot.lerp(top, 0.5), top]), PackedFloat32Array([0.035, 0.025, 0.03]), 0.0, 0.25, 0.4)
+		_strap(st, PackedVector3Array([foot, foot.lerp(top, 0.5), top]), PackedFloat32Array([0.035, 0.025, 0.03]), 1.57, 0.25, 0.4)
+		for b in 7:
+			var a := TAU * (b + rng.randf() * 0.7) / 7.0
+			var out := Vector3(cos(a), 0, sin(a))
+			var length := rng.randf_range(0.7, 1.5)
+			var line := PackedVector3Array()
+			for k in 5:
+				var f := k / 4.0
+				line.append(top + out * length * (f * 0.75) + Vector3(0, length * (0.55 * f - 0.95 * f * f), 0))
+			_strap(st, line, PackedFloat32Array([0.02, 0.07, 0.085, 0.06, 0.008]), a + 1.57, 0.4, 1.0)
+	return st.commit()
+
+
+## A ribbon along a line, so wide at each point (half width), turned to face across `turn`.
+func _strap(st: SurfaceTool, line: PackedVector3Array, wide: PackedFloat32Array, turn: float, from: float, to: float) -> void:
+	var side := Vector3(cos(turn), 0, sin(turn))
+	for k in line.size() - 1:
+		var f0 := lerpf(from, to, float(k) / (line.size() - 1))
+		var f1 := lerpf(from, to, float(k + 1) / (line.size() - 1))
+		var a := side * wide[k]
+		var b := side * wide[k + 1]
+		for q: Array in [[line[k] - a, f0], [line[k] + a, f0], [line[k + 1] + b, f1], [line[k] - a, f0], [line[k + 1] + b, f1], [line[k + 1] - b, f1]]:
+			st.set_uv(Vector2(0, q[1]))
+			st.set_normal(Vector3.UP)
+			st.add_vertex(q[0])

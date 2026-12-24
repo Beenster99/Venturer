@@ -129,7 +129,8 @@ void fragment() {
 	if (growth > 0.0) {
 		float g = smoothstep(0.30, 0.62, mid * 0.6 + small * 0.4 + 0.25 * on.y) * growth;
 		col = mix(col, mix(vec3(0.10, 0.075, 0.045), vec3(0.12, 0.13, 0.07), big), g);
-		col = mix(col, vec3(0.30, 0.27, 0.20), smoothstep(0.55, 0.95, on.y) * growth * 0.7);
+		col = mix(col, mix(vec3(0.115, 0.10, 0.075), vec3(0.06, 0.055, 0.04), small), smoothstep(0.45, 0.95, on.y) * growth * smoothstep(0.25, 0.6, big + mid * 0.4) * 0.85);
+		col *= 0.5;
 		r = mix(r, 0.97, g);
 	}
 	// Daylight fades with depth, and the waves above focus what is left.
@@ -164,6 +165,6 @@ void fragment() {
 	} else {
 		EMISSION *= exp(-dist * WATER_SIDE);
 		ALBEDO *= exp(-dist * WATER_SIDE);
-		FOG = vec4(water_glow(wv, CAMERA_POSITION_WORLD.y + wv.y * 15.0), 1.0 - exp(-dist * sea_deep.w));
+		FOG = vec4(water_glow(wv, CAMERA_POSITION_WORLD.y + wv.y * 15.0), 1.0 - exp(-dist * water_loss(CAMERA_POSITION_WORLD.y)));
 	}
 }

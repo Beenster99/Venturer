@@ -21,16 +21,16 @@ void vertex() {
 	vec3 dir = normalize(vec3(lean.x, -1.0, lean.y));
 	vec3 side = normalize(cross(dir, -p));
 	float px = d * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
-	float thin = mix(0.0032, 0.009 + 0.008 * INSTANCE_CUSTOM.x, snow);
+	float thin = mix(0.0028, 0.009 + 0.008 * INSTANCE_CUSTOM.x, snow);
 	float wide = max(thin, px * mix(0.75, 0.9, snow));
 	// Blown flakes smear a little along their path.
 	vec3 w = c + side * VERTEX.x * 2.0 * wide + dir * VERTEX.y * mix(0.55 + 0.35 * INSTANCE_CUSTOM.x, 2.0 * wide + 0.10 * sea_state.y, snow);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
-	shine = min(thin / wide * mix(4.0, 1.6, snow), 1.0) * smoothstep(0.5, 2.5, d) * (1.0 - smoothstep(box.x * 0.34, box.x * 0.5, d)) * step(INSTANCE_CUSTOM.y, share);
+	shine = min(thin / wide * mix(5.0, 1.6, snow), 1.0) * smoothstep(mix(0.5, 1.2, 1.0 - step(0.5, snow)), mix(2.5, 4.0, 1.0 - step(0.5, snow)), d) * (1.0 - smoothstep(box.x * 0.34, box.x * 0.5, d)) * step(INSTANCE_CUSTOM.y, share);
 	if (w.y < 0.0) shine = 0.0;
 }
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	ALBEDO = mix(sea_amb.rgb * 2.6, sea_amb.rgb * 2.2 + sea_sun_col.rgb * 0.4, snow);
-	ALPHA = shine * mix(0.42 * (1.0 - abs(q.y)), 0.9 * smoothstep(1.0, 0.35, length(q)), snow);
+	ALPHA = shine * mix(0.55 * (1.0 - abs(q.y)) * (1.0 - q.x * q.x), 0.9 * smoothstep(1.0, 0.35, length(q)), snow);
 }

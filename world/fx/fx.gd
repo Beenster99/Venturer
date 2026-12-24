@@ -168,10 +168,12 @@ func depth_charge(at: Vector3, depth: float) -> void:
 
 func deep_blast(at: Vector3) -> void:
 	flash(at, Color(1.0, 0.85, 0.6), 30.0, 90.0, 0.35)
-	burst("deep_blast", at, {"count": 30, "life": 1.4, "speed": [8.0, 26.0], "spread": 180.0, "drag": [16.0, 26.0], "size": [3.0, 14.0], "color": Color(0.9, 0.95, 1.0, 0.8), "radius": 2.0})
-	burst("deep", at, {"count": 80, "life": 9.0, "speed": [2.0, 10.0], "spread": 180.0, "drag": [2.0, 4.0], "gravity": Vector3(0, 1.4, 0), "size": [2.0, 11.0], "color": Color(0.8, 0.9, 0.95, 0.45), "radius": 5.0, "burst": 0.8, "rough": 1.0}, 0.15)
+	burst("deep_blast", at, {"count": 30, "life": 1.1, "speed": [10.0, 34.0], "spread": 180.0, "drag": [22.0, 36.0], "size": [2.0, 9.0], "color": Color(0.9, 0.95, 1.0, 0.85), "radius": 1.5})
+	# The gas bubble: a boiling ball that swells, folds in on itself and climbs, trailing smaller clouds.
+	burst("deep", at, {"count": 90, "life": 6.0, "speed": [3.0, 17.0], "spread": 180.0, "drag": [6.0, 11.0], "gravity": Vector3(0, 2.2, 0), "size": [3.0, 11.0], "color": Color(0.80, 0.90, 0.95, 0.8), "color_end": Color(0.45, 0.52, 0.55, 0.15), "radius": 3.0, "burst": 0.88, "rough": 3.0, "spin": 30.0}, 0.08)
+	burst("deep", at + Vector3(0, 3, 0), {"count": 46, "life": 13.0, "speed": [1.0, 7.0], "spread": 70.0, "drag": [0.6, 1.4], "gravity": Vector3(0, 0.55, 0), "size": [3.0, 15.0], "color": Color(0.36, 0.42, 0.44, 0.30), "color_end": Color(0.20, 0.24, 0.25, 0.08), "radius": 6.0, "burst": 0.55, "rough": 2.0, "spin": 14.0}, 0.5)
 	# Streams of bubbles thrown out and then climbing.
-	burst("deep_spray", at, {"count": 160, "life": 11.0, "speed": [5.0, 30.0], "spread": 180.0, "drag": [9.0, 16.0], "gravity": Vector3(0, 2.6, 0), "size": [0.5, 3.4], "color": Color(0.85, 0.95, 1.0, 0.7), "radius": 4.0, "burst": 0.75, "rough": 2.0, "spin": 0.0}, 0.1)
+	burst("deep_spray", at, {"count": 220, "life": 11.0, "speed": [6.0, 42.0], "spread": 180.0, "drag": [11.0, 20.0], "gravity": Vector3(0, 2.6, 0), "size": [0.35, 2.4], "color": Color(0.85, 0.95, 1.0, 0.75), "radius": 3.0, "burst": 0.75, "rough": 2.0, "spin": 0.0}, 0.05)
 
 
 func shell_splash(at: Vector3, calibre_mm: float) -> void:

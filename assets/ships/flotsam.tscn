@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/flotsam/flotsam.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/flotsam/flotsam_ao.png" id="3"]
+[node name="Flotsam" type="Node3D"]
+script = ExtResource("1")
+ship_id = "flotsam"
+length_m = 3.6
+beam_m = 2.2
+draught_m = 0.2
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"all": {"wear": 0.8, "rough": 0.7, "salt": 0.3},
+"canvas": {"paint": Color(0.34, 0.35, 0.33, 1), "rough": 0.8},
+"trim": {"paint": Color(0.38, 0.33, 0.24, 1), "rough": 0.95},
+"wood": {"paint": Color(0.27, 0.21, 0.145, 1), "rough": 0.7},
+"boat": {"paint": Color(0.36, 0.365, 0.35, 1), "rough": 0.6},
+"vest": {"paint": Color(0.33, 0.27, 0.16, 1), "rough": 0.95, "wear": 0.4},
+"hair": {"paint": Color(0.05, 0.035, 0.025, 1), "rough": 0.7, "wear": 0.0},
+"iron": {"paint": Color(0.055, 0.045, 0.038, 1), "rough": 0.55, "wear": 1.0},
+"horn": {"paint": Color(0.10, 0.085, 0.06, 1), "rough": 0.5},
+"belt": {"paint": Color(0.55, 0.54, 0.50, 1), "rough": 0.8}
+}

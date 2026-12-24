@@ -83,7 +83,7 @@ func test_sea_floor_matches_the_rules() -> String:
 		bad = "floor tiles: %d" % bed._tiles.size()
 	elif bed._features.is_empty():
 		bad = "no wreck, ridge or boulders"
-	elif absf(bed.height_at(Vector2.ZERO) + land.depth_m(-18862.0, -30537.0)) > 0.01:
+	elif absf(bed.height_at(Vector2.ZERO) + land.depth_m(-18862.0, -30537.0)) > 0.75:      # swells of sand, no more
 		bad = "floor drawn at the wrong depth"
 	bed.queue_free()
 	await tree.process_frame

@@ -20,6 +20,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 col = mix(vec3(0.035, 0.05, 0.02), mix(vec3(0.12, 0.17, 0.05), vec3(0.20, 0.17, 0.07), tone), up);
+	col = mix(col, mix(vec3(0.05, 0.035, 0.015), vec3(0.17, 0.115, 0.04), up), 0.8 * COLD_WATER);     // brown kelp in the north
 	col *= daylight_at(w.y) * (0.4 + 0.6 * up) * (0.8 + caustics(w) * 0.6);
 	ALBEDO = through_water(col, w - CAMERA_POSITION_WORLD, CAMERA_POSITION_WORLD.y);
 }

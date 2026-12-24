@@ -52,7 +52,7 @@ func setup(quality: String) -> void:
 	_sky_mat.set_shader_parameter("detail_tex", load("res://world/sky/cloud_detail.res"))
 	_sky_mat.set_shader_parameter("stars", load("res://world/sky/stars.png"))
 	_sky_mat.set_shader_parameter("live", _live)
-	_sky_mat.set_shader_parameter("cloud_steps", {"low": 16, "medium": 24, "high": 36, "ultra": 60}.get(quality, 36))
+	_sky_mat.set_shader_parameter("cloud_steps", {"low": 10, "medium": 17, "high": 32, "ultra": 60}.get(quality, 32))
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32

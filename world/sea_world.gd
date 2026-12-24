@@ -29,6 +29,8 @@ var _view_above := true     # which side of the surface the outside view is on
 var _wave_height := 0.5
 var _ships: Dictionary = {}
 var _planes: Dictionary = {}
+var _objects: Dictionary = {}
+var _mines: Dictionary = {}
 var _torpedoes: Dictionary = {}
 var _charges: Dictionary = {}
 var _have_scene := false
@@ -139,6 +141,8 @@ func apply_scene(scene: Dictionary) -> void:
 	_sync_boat(String(boat.get("class_id", "t_class")))
 	_sync_ships(scene.get("ships", []))
 	_sync_planes(scene.get("aircraft", []))
+	_sync_objects(scene.get("objects", []))
+	_sync_mines(scene.get("mines", []))
 	_sync_torpedoes(scene.get("torpedoes", []))
 	_sync_charges(scene.get("charges", []))
 	if not _have_scene:
@@ -278,6 +282,7 @@ func _apply_sea(e: Dictionary) -> void:
 	var dir := Vector2(sin(to), -cos(to))
 	ocean.sim.set_sea(snappedf(h, 0.02), snappedf(dir.angle(), 0.02), 0.18 + snappedf(h, 0.02) * 0.18, snappedf(dir.angle(), 0.02) + 0.7, 7.5 + snappedf(h, 0.1) * 0.6)
 	_wave_height = h
+	bed.cold = _cold
 	var rs := RenderingServer
 	var l := ocean.sim.patch_len
 	rs.global_shader_parameter_set("sea_patch", Vector4(l.x, l.y, l.z, h))
@@ -349,6 +354,45 @@ func _sync_planes(list: Array) -> void:
 		if not here.has(id):
 			(_planes[id] as PlaneView).queue_free()
 			_planes.erase(id)
+
+
+## objects: [{id, kind, x_m, y_m, heading_deg, seen}], kind "raft" (with people > 0), "mine" or "wreckage".
+func _sync_objects(list: Array) -> void:
+	var here := {}
+	for o: Dictionary in list:
+		here[o.id] = true
+		if not _objects.has(o.id):
+			var f := Flotsam.new()
+			f.setup(o.get("kind", "wreckage"), hash(o.id), int(o.get("people", 0)))
+			add_child(f)
+			_objects[o.id] = f
+		var n: Flotsam = _objects[o.id]
+		n.x = o.x_m
+		n.z = -float(o.y_m)
+		n.visible = _view != &"outside" or o.get("seen", true)
+	for id: Variant in _objects.keys():
+		if not here.has(id):
+			(_objects[id] as Flotsam).queue_free()
+			_objects.erase(id)
+
+
+## mines: [{x_m, y_m, depth_m}], moored below the surface. They never move, so their place is their name.
+func _sync_mines(list: Array) -> void:
+	var here := {}
+	for m: Dictionary in list:
+		var key := Vector2(m.x_m, m.y_m)
+		here[key] = true
+		if not _mines.has(key):
+			var f := Flotsam.new()
+			f.x = m.x_m
+			f.z = -float(m.y_m)
+			f.moor(m.depth_m, -bed.terrain.depth_m(m.x_m, m.y_m) if bed.terrain else -120.0)
+			add_child(f)
+			_mines[key] = f
+	for key: Vector2 in _mines.keys():
+		if not here.has(key):
+			(_mines[key] as Flotsam).queue_free()
+			_mines.erase(key)
 
 
 func _sync_torpedoes(list: Array) -> void:
@@ -472,6 +516,9 @@ func _process(delta: float) -> void:
 	for p: PlaneView in _planes.values():
 		p.step(delta, _origin_x, _origin_z, camera.position)
 		p.visible = _view != &"outside" or p.seen
+	for f: Node in get_children():
+		if f is Flotsam:
+			(f as Flotsam).step(delta, _origin_x, _origin_z, ocean, camera.position)
 	for t: Dictionary in _torpedoes.values():
 		t.x += t.vx * delta
 		t.z += t.vz * delta
@@ -571,7 +618,7 @@ func _rainfall(delta: float) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.mesh = QuadMesh.new()
-		mm.instance_count = 16000
+		mm.instance_count = 11000
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 8
 		for i in mm.instance_count:

@@ -26,6 +26,7 @@ var _roll := 0.0
 var _heave := 0.0
 var _flash_seen := 0.0
 var _foam_t := 0.0
+var _strewn := 0               # pieces of wreckage she has left
 var _wobble := randf() * 10.0
 var _diver := false            # a U-boat: she can go under
 var _under := 0.0
@@ -159,10 +160,33 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 			_foam_t = 2.2
 			var k := randf_range(-0.4, 0.4) * model.length_m
 			ocean.add_boil(x + fwd.x * k, z + fwd.y * k, model.beam_m * randf_range(0.9, 1.8), 0.4 + 0.5 * sinking, 9.0)
+			_leave_wreckage(sinking, fwd, ocean)
+			# Air and steam driven out of her as she fills.
+			if sinking > 0.5 and visible:
+				_fx.burst("steam", Vector3(rel.x + fwd.x * k * 0.4, 1.0, rel.y + fwd.y * k * 0.4), {"count": 30, "life": 6.5, "speed": [6.0, 20.0], "spread": 13.0, "drag": [3.0, 5.0], "gravity": _fx.wind * 0.25, "size": [3.0, 17.0], "color": Color(0.88, 0.90, 0.92, 0.75), "radius": 2.5, "burst": 0.4})
 			if sinking > 0.35:
 				_fx.burst("mist", Vector3(rel.x + fwd.x * k, 0.5, rel.y + fwd.y * k), {"count": 22, "life": 7.0, "speed": [3.0, 11.0], "spread": 34.0, "drag": [1.5, 3.0], "size": [4.0, 19.0], "color": Color(0.9, 0.92, 0.94, 0.6), "radius": 5.0, "burst": 0.3})
 	_searchlight(delta)
 	_gun()
+
+
+## Oil, and whatever floats, come up round her as she goes. Things of an unseen ship are not shown.
+func _leave_wreckage(sinking: float, fwd: Vector2, ocean: Ocean) -> void:
+	if not seen or sinking < 0.2:
+		return
+	if _strewn == 0:
+		ocean.add_slick(x, z, model.length_m * 0.9)
+	var want := int(clampf(sinking * 1.3, 0.0, 1.0) * clampf(model.length_m * 0.22, 5.0, 26.0))
+	while _strewn < want:
+		_strewn += 1
+		var f := Flotsam.new()
+		f.setup("wreckage", hash(id) + _strewn)
+		var along := randf_range(-0.55, 0.55) * model.length_m
+		var out := (1.0 if randf() < 0.5 else -1.0) * (model.beam_m * 0.6 + absf(randfn(0.0, 16.0)))
+		f.x = x + fwd.x * along - fwd.y * out
+		f.z = z + fwd.y * along + fwd.x * out
+		f.life = randf_range(500.0, 1100.0)
+		get_parent().add_child(f)
 
 
 func _turn_screws(delta: float) -> void:

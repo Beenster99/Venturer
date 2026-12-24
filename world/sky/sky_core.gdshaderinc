@@ -100,7 +100,7 @@ float remap01(float v, float lo, float hi) { return clamp((v - lo) / (hi - lo), 
 const float CLOUD_BASE = 900.0;
 
 // cover 0..1, kind 0 = flat grey layer, 1 = heaped fair-weather cloud
-float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, float kind, float top, float lod, bool rough) {
+float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, float kind, float top, float lod, bool rough, int sizes) {
 	float wide = textureLod(shape, vec3(p.xz / 34000.0, 0.31), 0.0).r;
 	float middle = textureLod(shape, vec3(p.zx / 12700.0, 0.77), 0.0).r;
 	// Gatherings and gaps at two sizes, and bases that are not all at one height.
@@ -119,8 +119,8 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	if (d <= 0.0 || rough) return d;
 	// Heaps on heaps: three sizes of knuckle, the smallest only where it can be told apart.
 	float e = textureLod(detail, p / vec3(1700.0, 1450.0, 1700.0), lod).r * 0.55;
-	e += lod < 2.6 ? textureLod(detail, p / vec3(530.0, 470.0, 530.0) + 0.37, lod).r * 0.30 : 0.15;
-	e += lod < 1.0 ? textureLod(detail, p / vec3(170.0, 150.0, 170.0) + 0.71, lod).r * 0.15 : 0.075;
+	e += sizes > 1 && lod < 2.6 ? textureLod(detail, p / vec3(530.0, 470.0, 530.0) + 0.37, lod).r * 0.30 : 0.15;
+	e += sizes > 2 && lod < 1.0 ? textureLod(detail, p / vec3(170.0, 150.0, 170.0) + 0.71, lod).r * 0.15 : 0.075;
 	if (kind < 0.5) e = mix(1.0 - e, e, clamp(h * 5.0, 0.0, 1.0));
 	// Eat into the edges and leave the thick middle alone.
 	d = remap01(d, (1.0 - e) * mix(0.62, 0.72, kind) * (1.0 - local * 0.35), 1.0);
@@ -189,6 +189,10 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 	t1 = min(t1, t0 + 14000.0);
 	float dt = (t1 - t0) / float(steps) * 0.7;
 	float c = dot(dir, light_dir);
+	// Fewer steps draw plainer cloud: one or two sizes of knuckle instead of three, and shorter work for the shadows.
+	int sizes = steps < 14 ? 1 : (steps < 30 ? 2 : 3);
+	int sun_steps = steps < 14 ? 2 : (steps < 30 ? 3 : 6);
+	float stretch = steps < 14 ? 6.0 : (steps < 30 ? 4.0 : 1.9);
 	float phase = min(mix(hg(c, 0.68), hg(c, -0.18), 0.45), 0.24) + 0.02;
 	float trans = 1.0;
 	vec3 sum = vec3(0.0);
@@ -204,7 +208,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 		vec3 p = cloud_point(dir, t, drift);
 		float lod = clamp(log2(t / 24000.0), 0.0, 2.0);
 		if (!near_cloud) {
-			if (cloud_density(shape, detail, p, cover, kind, top, lod, true) > 0.0) {
+			if (cloud_density(shape, detail, p, cover, kind, top, lod, true, sizes) > 0.0) {
 				near_cloud = true;
 				clear = 0;
 				// Find where it begins, so neighbouring pixels start from the same place.
@@ -212,7 +216,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 				float b = t;
 				for (int j = 0; j < 4; j++) {
 					float mid = 0.5 * (a + b);
-					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, true) > 0.0) b = mid;
+					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, true, sizes) > 0.0) b = mid;
 					else a = mid;
 				}
 				t = b;
@@ -221,7 +225,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			}
 			continue;
 		}
-		float d = cloud_density(shape, detail, p, cover, kind, top, lod, false);
+		float d = cloud_density(shape, detail, p, cover, kind, top, lod, false, sizes);
 		if (d > 0.004) {
 			if (!inside) {
 				// Close in on the cloud's face, so its outline is crisp instead of dithered.
@@ -230,12 +234,12 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 				float far = t;
 				for (int j = 0; j < 4; j++) {
 					float mid = 0.5 * (near + far);
-					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, false) > 0.004) far = mid;
+					if (cloud_density(shape, detail, cloud_point(dir, mid, drift), cover, kind, top, lod, false, sizes) > 0.004) far = mid;
 					else near = mid;
 				}
 				t = far + fine * 0.35;
 				p = cloud_point(dir, t, drift);
-				d = max(cloud_density(shape, detail, p, cover, kind, top, lod, false), d * 0.5);
+				d = max(cloud_density(shape, detail, p, cover, kind, top, lod, false, sizes), d * 0.5);
 			}
 			clear = 0;
 			float sigma = d * mix(0.030, 0.045, kind);
@@ -243,12 +247,12 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			float ls = 30.0;
 			vec3 lp = p;
 			// Close by the fine detail counts; further into the cloud its rough shape is enough, at half the price.
-			for (int j = 0; j < 6; j++) {
+			for (int j = 0; j < sun_steps; j++) {
 				lp += light_dir * ls;
-				float ld = cloud_density(shape, detail, lp, cover, kind, top, lod + float(j), j > 1);
-				if (j > 1) ld = smoothstep(0.02, 0.85, ld) * (j > 3 ? 0.6 : 1.0);
+				float ld = cloud_density(shape, detail, lp, cover, kind, top, lod + float(j), j > 1 || sizes < 2, sizes);
+				if (j > 1 || sizes < 2) ld = smoothstep(0.02, 0.85, ld) * (j > 3 ? 0.6 : 1.0);
 				to_sun += ld * ls * 0.030;
-				ls *= 1.9;
+				ls *= stretch;
 			}
 			// Three softer copies of the same light stand in for light bouncing inside the cloud.
 			float powder = 1.0 - 0.75 * exp(-(d * 2.0 + to_sun * 1.6));
