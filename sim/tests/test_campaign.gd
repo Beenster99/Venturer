@@ -122,7 +122,7 @@ func test_losing_the_boat_is_not_the_end() -> String:
 	c.crew.handling = 0.9
 	var was: String = c.boat_id
 	var back := _home(c, "off_naples", func(w: SimWorld) -> void: w.boat._lose(w, "Test."); w._judge())
-	if not back.lost or c.state != "in_port" or c.snapshot().boat != null or c.crew.handling > 0.5:
+	if not back.lost or c.state != "in_port" or c.snapshot().boat != null or c.crew.handling > 0.6:
 		return "after losing her: %s" % back
 	if c.command("sail", {"area": "off_naples"}).ok or c.command("take_boat", {"boat": was}).ok:
 		return "sailed in a lost boat"
@@ -238,3 +238,16 @@ func test_orders_that_cannot_be() -> String:
 			return "%s was carried out" % [order]
 	c.command("move", {"theatre": "norway"})
 	return "" if c.theatre == "norway" and c.command("sail", {"area": "off_norway"}).ok else "she did not move"
+
+
+func test_a_ship_going_down_counts_when_we_leave() -> String:
+	for hurt: Dictionary in [{"health": 0.0, "sinking": 0.01}, {"health": 0.2, "sinking": 0.0}]:
+		var w := SimWorld.create("off_lister", {"seed": 4, "date": "1941-08-10"})
+		w.ships.clear()
+		w.traffic.clear()
+		w._add_ship({"id": "prey", "ship": "ore_steamer", "bearing_deg": 0.0, "range_m": 9000.0, "course_deg": 90.0, "speed_kn": 0.0})
+		w.ships[0].health = hurt.health
+		w.ships[0].sinking = hurt.sinking
+		if not w.command("end_patrol").ok or w.outcome.result != "victory" or w.outcome.stats.sunk != ["prey"]:
+			return "%s: %s" % [hurt, w.outcome]
+	return ""

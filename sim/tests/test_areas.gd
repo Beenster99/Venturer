@@ -163,3 +163,50 @@ func test_radar_finds_a_boat_in_the_dark() -> String:
 			n += int(w.ships[0].alert > 0.3)
 		found[date] = n
 	return "" if found["1942-11-14"] <= 2 and found["1944-11-14"] >= 6 else "found by %s" % found
+
+
+func test_half_a_screen_stays_with_its_convoy() -> String:
+	var w := SimWorld.create("off_lister", {"seed": 3, "date": "1944-02-10"})
+	w.ships.clear()
+	w.traffic.clear()
+	w.boat.depth = 40.0
+	w._add_ship({"id": "convoy", "ship": "ore_steamer", "bearing_deg": 0.0, "range_m": 3000.0, "course_deg": 90.0, "speed_kn": 8.0})
+	for i in 4:
+		w._add_ship({"id": "escort %d" % i, "ship": "m35", "ward": "convoy", "bearing_deg": 20.0 * i, "range_m": 1500.0 + 200.0 * i, "course_deg": 90.0, "speed_kn": 8.0})
+	for s: SimShip in w.ships:
+		s.alarm(w, w.boat.x, w.boat.y, 200.0)
+	var attacking := 0
+	var crowded := 0
+	for i in 5 * 900:
+		w.tick()
+		var screen: Array = w.ships.filter(func(s: SimShip) -> bool: return s.is_escort())
+		crowded += int(screen.filter(func(s: SimShip) -> bool: return s.hunting()).size() > 2)
+		attacking = maxi(attacking, screen.filter(func(s: SimShip) -> bool: return s.hunting()).size())
+	if crowded > 5 * 15:
+		return "more than two hunted for %d s" % (crowded / 5.0)
+	return "" if attacking > 0 else "nobody hunted"
+
+
+func test_great_ships_only_where_they_were() -> String:
+	for case: Array in [["vestfjord", "1943-04-10", ["scharnhorst", "tirpitz"]], ["vestfjord", "1943-11-10", ["scharnhorst"]], ["vestfjord", "1944-03-10", []], ["off_norway", "1942-07-10", ["admiral_hipper", "tirpitz"]]]:
+		var data := SimTraffic.on_date(SimData.scenario(case[0]), case[1])
+		var met := []
+		for group: Array in [data.ships] + data.traffic.map(func(s: Dictionary) -> Array: return s.ships):
+			for s: Dictionary in group:
+				if SimData.ship(s.ship).type == "warship" and not s.ship in met:
+					met.append(s.ship)
+		met.sort()
+		if met != case[2]:
+			return "%s on %s: %s" % [case[0], case[1], met]
+	return ""
+
+
+func test_a_close_charge_opens_the_nearest_rooms() -> String:
+	var near := 0
+	var far := 0
+	for seed_value in range(1, 41):
+		var w := SimWorld.create("off_naples", {"seed": seed_value})
+		w.boat.blast(w, 7.0, 7.0, 1.0)
+		near += int(w.boat.compartments.tube_space.leak > 0.0)
+		far += int(w.boat.compartments.after_ends.leak > 0.0)
+	return "" if near > 30 and far < 10 else "bow %d, stern %d of 40" % [near, far]

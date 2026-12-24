@@ -488,7 +488,7 @@ func come_home(world: SimWorld) -> Dictionary:
 	if state == "at_sea":
 		state = "in_port"
 	if lost:
-		tired = 0.5
+		tired = 0.0
 	else:
 		_fill()
 	var debrief := entry.duplicate(true)
@@ -511,7 +511,7 @@ func _seen(world: SimWorld) -> Dictionary:
 func _learn(world: SimWorld, lost: bool) -> void:
 	if lost:
 		for job: String in JOBS:
-			crew[job] = maxf(0.2, crew[job] * 0.4)
+			crew[job] = maxf(0.3, crew[job] * 0.6)
 		return
 	var hours := clampf(world.clock.time_s() / 3600.0, 0.0, 48.0) / 48.0
 	var contacts := minf(1.0, world.sensors.contacts.size() / 12.0)

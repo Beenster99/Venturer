@@ -145,6 +145,10 @@ func step(dt: float) -> void:
 
 
 ## Sinking, or flooding slowly. True once she is past doing anything else.
+func doomed() -> bool:
+	return sinking > 0.0 or health < 0.25
+
+
 func _sink_or_settle(w: SimWorld) -> bool:
 	if sinking > 0.0:
 		sinking += 1.0 / (90.0 + _spec.displacement_t * 0.045)
@@ -440,6 +444,11 @@ func _command_escort(w: SimWorld) -> void:
 		alert = 0.35
 		alarmed_at = -1.0
 		_enter(w, "steady")
+	if hunting() and not state in ["attack", "open_out"] and _enough_hunting(w, guarding):
+		# Half a convoy's screen hunts, and nowhere more than two together: the rest have ships to guard and a beat to keep.
+		rest_until = t + 600.0
+		sigma = -1.0
+		_enter(w, "steady")
 	match state:
 		"steady":
 			_keep_station(w, charge_of)
@@ -516,7 +525,26 @@ func _listen(w: SimWorld) -> void:
 		_enter(w, "sprint")
 
 
+## Others with a better idea of where she is are already seeing to it.
+func _enough_hunting(w: SimWorld, guarding: bool) -> bool:
+	var better := 0
+	var screen := 1
+	for s: SimShip in w.ships:
+		if s == self or s.sunk or not s.is_escort():
+			continue
+		var beside := guarding and s.ward == ward
+		screen += int(beside)
+		if s.hunting() and (beside or Vector2(s.x - x, s.y - y).length() < 6000.0) and (s.state in ["attack", "open_out"] or s.sigma < sigma or (s.sigma == sigma and s.id < id)):
+			better += 1
+	return better >= (mini(ceili(screen * 0.5), 2) if guarding else 2)
+
+
+## Only one runs in at a time: the others would deafen it, and lose her in the noise. They stand off and listen.
 func _begin_attack(w: SimWorld) -> void:
+	if w.ships.any(func(s: SimShip) -> bool: return s != self and s.is_escort() and not s.sunk and s.state in ["attack", "open_out"] and Vector2(s.x - x, s.y - y).length() < 2500.0):
+		if state != "listen":
+			_start_listening(w)
+		return
 	_enter(w, "attack")
 	goal_x = 99999999.0
 

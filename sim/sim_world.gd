@@ -396,8 +396,17 @@ func _limit_time() -> void:
 
 func _judge() -> void:
 	if not boat.alive:
-		_finish("lost", "Lost with all hands", [boat.lost_reason])
+		_count_the_doomed()
+		_finish("lost", "The boat is lost", [boat.lost_reason])
 		return
+
+
+## A ship that is going down, or holed too badly to save, is ours whether or not we stay to watch.
+func _count_the_doomed() -> void:
+	for s: SimShip in ships:
+		if not s.sunk and s.doomed():
+			s.sunk = true
+			stats.sunk.append(s.id)
 
 
 ## The crew decides when a patrol is over. They must have shaken off whoever is near first.
@@ -409,6 +418,7 @@ func head_home() -> Dictionary:
 	for c in sensors.contacts:
 		if c.status == "tracked" and sensors.range_to(self, c) < 6000.0 and advice.is_warship(self, c):
 			return SimCommands.no("Contact %s is too close. Get clear first." % c.id)
+	_count_the_doomed()
 	var prizes: Array = stats.sunk.filter(func(id: String) -> bool: return ship(id).spec().type in ["merchant", "warship"])
 	if not prizes.is_empty():
 		_finish("victory", "Home, with a ship sunk" if prizes.size() == 1 else "Home, with %d ships sunk" % prizes.size(), ["We got away."])
@@ -657,7 +667,7 @@ func scene_state() -> Dictionary:
 		var sea: float = environment.sea_state
 		var c := sensors.contact_for(s.id)
 		var seen: bool = not c.is_empty() and t - c.last_sight_s < 4.0
-		ship_list.append({"id": s.id, "ship_id": s.spec_id, "x_m": s.x, "y_m": s.y, "depth_m": s.depth, "heading_deg": s.heading, "speed_kn": s.speed,
+		ship_list.append({"id": s.id, "ship_id": s.spec_id, "model": s.spec().get("model", s.spec_id), "x_m": s.x, "y_m": s.y, "depth_m": s.depth, "heading_deg": s.heading, "speed_kn": s.speed,
 			"roll_deg": sin(t * 0.7 + s.length()) * sea * 1.3 + s.list_deg, "pitch_deg": sin(t * 0.5 + s.length()) * sea * 0.4, "list_deg": s.list_deg,
 			"sinking": s.sinking, "sunk": s.sunk, "burning": s.burning, "smoke": clampf(s.speed / s.spec().max_speed_kn, 0.05, 1.0), "seen": seen,
 			"searchlight_deg": SimUnits.bearing(s.datum_x - s.x, s.datum_y - s.y) if s.is_escort() and s.hunting() and environment.daylight < 0.1 and t - s.last_visual < 60.0 else null,

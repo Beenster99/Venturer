@@ -1,0 +1,81 @@
+{
+  "id": "tirpitz",
+  "name": "Battleship Tirpitz",
+  "type": "warship",
+  "nationality": "German",
+  "ships": [
+    "Tirpitz"
+  ],
+  "in_service_from": "1941-02",
+  "commonness": 0.06,
+  "worth": 100,
+  "displacement_t": 52600,
+  "grt": 0,
+  "length_m": 253.6,
+  "beam_m": 36.0,
+  "draught_m": 10.0,
+  "mast_height_m": 47.4,
+  "max_speed_kn": 29,
+  "cruise_speed_kn": 18,
+  "turning_radius_m": 850,
+  "acceleration_time_s": 220,
+  "noise": {
+    "base_db": 111,
+    "per_knot_db": 1.0,
+    "kind": "turbine",
+    "blades": 3,
+    "rpm_per_kn": 8.5,
+    "voice": "cruiser"
+  },
+  "sensors": {
+    "lookout": 1.2,
+    "radar_range_m": 6500,
+    "radar_from": "1941-01"
+  },
+  "weapons": {
+    "main_battery": {
+      "name": "380 mm",
+      "count": 8
+    },
+    "gun": {
+      "name": "105 mm",
+      "count": 8,
+      "range_m": 14000,
+      "rate_per_min": 8,
+      "damage": 0.12
+    }
+  },
+  "toughness": 3.2,
+  "looks": "Enormous and broad, with one large capped funnel amidships and four twin turrets, two at each end. Splinter paint breaks up her outline in the fjords.",
+  "sounds": "Three heavy propellers turning fast under a deep turbine note.",
+  "tactics": "She hardly ever puts to sea, and never alone. Destroyers sweep ahead of her and aircraft circle when the weather allows.",
+  "weak_points": [
+    "You will get one chance, from a place you chose beforehand",
+    "Slow to turn, and large enough to hit at long range",
+    "It takes several hits to sink her: slowing her is an achievement too"
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/German_battleship_Tirpitz"
+  ],
+  "estimated": [
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun",
+    "commonness",
+    "toughness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1942-02",
+      "1942-10"
+    ],
+    [
+      "norway",
+      "1943-03",
+      "1943-09"
+    ]
+  ]
+}

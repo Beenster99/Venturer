@@ -547,7 +547,9 @@ func _strike(w: SimWorld, amount: float, where: float = 0.0, shock: float = -1.0
 	transient_db = maxf(transient_db, 14.0 * shock)
 	for id in compartments:
 		var near := 1.0 - minf(1.0, absf(_layout[id].arm - where) * 0.8)
-		if w.rng.randf() < amount * 3.4 * (0.2 + near):
+		# The hull opens near the blow. The far end of the boat only shakes.
+		var opens := 1.0 - minf(1.0, absf(_layout[id].arm - where) * 1.5)
+		if w.rng.randf() < amount * 3.4 * (0.04 + opens):
 			var opened: float = w.rng.randf_range(0.3, 1.0) * amount * DEPTH_CHARGE_LEAK * _spec.ballast.main_t / 270.0
 			compartments[id].leak = minf(0.25, compartments[id].leak + opened)
 			w.raise("leak", "alarm" if opened > 0.03 else "warning", "%s: water coming in." % _layout[id].name, {"compartment": id})

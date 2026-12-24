@@ -67,7 +67,7 @@ func _plan(c: SimCampaign, area: String, data: Dictionary) -> void:
 	var hunters: Array = ships.escort.filter(func(id: String) -> bool: return (id == "z_1936a") == (kind == "warship"))
 	match kind:
 		"warship":
-			p.column = [[ships.warship[c.rng.randi() % ships.warship.size()], 1]]
+			p.column = [[_which_warship(c, ships.warship), 1]]
 			p.speed_kn = [17, 23]
 		"submarine":
 			p.column = [[ships.submarine[0], 1]]
@@ -79,6 +79,19 @@ func _plan(c: SimCampaign, area: String, data: Dictionary) -> void:
 		for i in 2 if kind == "warship" else mini(3, 1 + int(p.column.size() / 2.0) + int(c.date() > "1942")):
 			p.screen.append([hunters[c.rng.randi() % hunters.size()], 1])
 	plans.append(p)
+
+
+## The greatest ships come out least.
+func _which_warship(c: SimCampaign, ids: Array) -> String:
+	var all := 0.0
+	for id: String in ids:
+		all += SimData.ship(id).commonness
+	var pick := c.rng.randf() * all
+	for id: String in ids:
+		pick -= SimData.ship(id).commonness
+		if pick <= 0.0:
+			return id
+	return ids.back()
 
 
 ## Somebody noticed. They may have the days wrong, or even the place.

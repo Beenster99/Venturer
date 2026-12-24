@@ -1,6 +1,6 @@
 {
   "id": "off_norway",
-  "title": "Off Norway",
+  "title": "Off Trondheim",
   "brief": "Ore and supplies move along this coast in coastal steamers, and German heavy ships use the same water to reach Trondheim. Patrol the area, do what damage you can, and bring the boat home.",
   "date": "1942-02-22",
   "time": "10:15",
@@ -936,6 +936,37 @@
             8,
             14
           ]
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "tirpitz",
+              0.05
+            ]
+          ],
+          "screen": [
+            [
+              "z_1936a",
+              1
+            ],
+            [
+              "z_1936a",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            17,
+            21
+          ],
+          "first_h": [
+            1.5,
+            8
+          ],
+          "every_h": [
+            10,
+            16
+          ]
         }
       ],
       "patrols": [
@@ -964,7 +995,7 @@
       "to": "1944-05-31",
       "skill": 1.05,
       "known": {
-        "traffic": "Coastal convoys, larger and better guarded.",
+        "traffic": "Coastal convoys, larger and better guarded. Heavy ships may still pass in 1943.",
         "escorts": "Minesweepers, now with radar, and trawlers with sonar.",
         "aircraft": "Seaplanes every clear day.",
         "water": "Good water for hiding, with islands and shallows close in. Snow and rain shut the sea off without warning. Many U-boats pass."
@@ -1069,6 +1100,37 @@
           "every_h": [
             6,
             10
+          ]
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "tirpitz",
+              0.05
+            ]
+          ],
+          "screen": [
+            [
+              "z_1936a",
+              1
+            ],
+            [
+              "z_1936a",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            17,
+            21
+          ],
+          "first_h": [
+            1.5,
+            8
+          ],
+          "every_h": [
+            10,
+            16
           ]
         }
       ],

@@ -392,7 +392,7 @@
     {
       "from": "1942-10-01",
       "to": "1943-09-08",
-      "skill": 1.1,
+      "skill": 1.0,
       "known": {
         "traffic": "Everything for Tunisia and Sicily sails from here.",
         "escorts": "Torpedo boats and the new corvettes, nearly all with sonar. The German destroyer Hermes works here in the spring of 1943.",
@@ -419,15 +419,15 @@
           "screen": [
             [
               "gabbiano",
-              1
+              0.9
             ],
             [
               "orsa",
-              0.8
+              0.6
             ],
             [
               "orsa",
-              0.3
+              0.2
             ]
           ],
           "speed_kn": [
@@ -455,7 +455,11 @@
           "screen": [
             [
               "gabbiano",
-              0.8
+              0.5
+            ],
+            [
+              "orsa",
+              0.4
             ]
           ],
           "speed_kn": [
@@ -497,11 +501,11 @@
       "patrols": [
         [
           "gabbiano",
-          1
+          0.5
         ],
         [
           "orsa",
-          0.6
+          0.4
         ]
       ]
     }

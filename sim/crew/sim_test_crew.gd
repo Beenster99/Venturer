@@ -273,7 +273,8 @@ func _dodge(hunter: Dictionary) -> bool:
 
 
 func _deepest() -> float:
-	return minf(_s.boat.test_depth_m, _s.environment.chart_depth_m - 9.0)
+	# Nobody takes a battered boat to her full depth.
+	return minf(_s.boat.test_depth_m * (0.5 + 0.5 * _s.damage.hull), _s.environment.chart_depth_m - 9.0)
 
 
 func _depth(metres: float) -> void:
@@ -294,6 +295,10 @@ func _go_quiet(hunter: Dictionary) -> void:
 		return
 	if _s.boat.depth_m < 25.0 and not _threatened():
 		_order("telegraph", {"order": "slow"})
+	elif _water_aboard() > 6.0:
+		# With water in her she sinks unless she keeps some way on.
+		_order("silent_running", {"on": false})
+		_order("telegraph", {"order": "half" if _water_aboard() > 15.0 else "slow"})
 	else:
 		_order("silent_running", {"on": true})
 		_order("telegraph", {"order": "silent"})

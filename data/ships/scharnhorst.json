@@ -1,0 +1,76 @@
+{
+  "id": "scharnhorst",
+  "name": "Battleship Scharnhorst",
+  "type": "warship",
+  "nationality": "German",
+  "ships": [
+    "Scharnhorst"
+  ],
+  "in_service_from": "1939-01",
+  "commonness": 0.08,
+  "worth": 96,
+  "displacement_t": 38700,
+  "grt": 0,
+  "length_m": 235.0,
+  "beam_m": 30.0,
+  "draught_m": 9.7,
+  "mast_height_m": 50.6,
+  "max_speed_kn": 30,
+  "cruise_speed_kn": 19,
+  "turning_radius_m": 800,
+  "acceleration_time_s": 190,
+  "noise": {
+    "base_db": 110,
+    "per_knot_db": 1.0,
+    "kind": "turbine",
+    "blades": 3,
+    "rpm_per_kn": 9.0,
+    "voice": "cruiser"
+  },
+  "sensors": {
+    "lookout": 1.2,
+    "radar_range_m": 6500,
+    "radar_from": "1941-01"
+  },
+  "weapons": {
+    "main_battery": {
+      "name": "283 mm",
+      "count": 9
+    },
+    "gun": {
+      "name": "105 mm",
+      "count": 7,
+      "range_m": 14000,
+      "rate_per_min": 8,
+      "damage": 0.12
+    }
+  },
+  "toughness": 2.6,
+  "looks": "Very long and low, with a flared clipper bow, one tall capped funnel and a mast standing alone behind it. Three triple turrets, two forward and one aft.",
+  "sounds": "Three heavy propellers turning fast under a deep turbine note.",
+  "tactics": "She passes at speed with destroyers on either bow, zigzags, and will not stop for you. If alarmed she is gone in minutes.",
+  "weak_points": [
+    "You will get one chance, from a place you chose beforehand",
+    "A destroyer's single torpedo sent her home for months in 1940",
+    "It takes several hits to sink her: slowing her is an achievement too"
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/German_battleship_Scharnhorst"
+  ],
+  "estimated": [
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun",
+    "commonness",
+    "toughness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1943-03",
+      "1943-12"
+    ]
+  ]
+}

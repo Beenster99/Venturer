@@ -169,7 +169,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `cancel_fire` | | command |
 | `gun` | `man`: bool | gun |
 | `gun_target` | `contact`, `fire`: bool | gun |
-| `end_patrol` | (set course for home; refused with a reason while hunted, with weapons in the water, or with a warship close) | command |
+| `end_patrol` | (set course for home; a ship already going down counts as sunk; refused with a reason while hunted, with weapons in the water, or with a warship close) | command |
 | `assist` | `job`, `on` | any |
 | `time_vote` | `multiplier` | any |
 | `pause_vote` | `on` | any |
@@ -314,7 +314,7 @@ signal event_raised(event)                                  # as in SimWorld; `t
 | `name_boat` | `name` | |
 
 `debrief` from `come_home`: the new `log` entry plus `date`, `standing_change`, `crew_change`, `damage` (as in `boat`), `reports_checked`: [{`id`,`checked`}], and `lost` with `text`. If the boat was lost the
-crew is picked up, most of its experience is gone, `boat` is null and it takes another with `take_boat`: the campaign never ends by losing.
+crew is picked up, much of its experience is gone, `boat` is null and it takes another with `take_boat`: the campaign never ends by losing.
 
 After `sail` the date is already the day of arrival. While `state` is "at_sea" every order is refused. Save the campaign after `sail` and again after `come_home`; `SimWorld.save_state()` holds the patrol itself.
 

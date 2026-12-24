@@ -598,6 +598,37 @@
             8,
             14
           ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "tirpitz",
+              0.08
+            ]
+          ],
+          "screen": [
+            [
+              "z_1936a",
+              1
+            ],
+            [
+              "z_1936a",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            17,
+            21
+          ],
+          "first_h": [
+            1.5,
+            8
+          ],
+          "every_h": [
+            10,
+            16
+          ]
         }
       ],
       "patrols": [
@@ -626,7 +657,7 @@
       "to": "1945-04-30",
       "skill": 1.05,
       "known": {
-        "traffic": "Ore ships in guarded convoys.",
+        "traffic": "Ore ships in guarded convoys. The German battleships lie in the fjords, and in 1943 they still come out now and then.",
         "escorts": "Minesweepers with radar, trawlers with sonar.",
         "aircraft": "Seaplanes on clear days.",
         "water": "Far from home. No sun in midwinter and no night at midsummer, so there may be nowhere to charge unseen. U-boats work from here against the Arctic convoys."
@@ -723,6 +754,68 @@
           "every_h": [
             6,
             10
+          ]
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "tirpitz",
+              0.08
+            ]
+          ],
+          "screen": [
+            [
+              "z_1936a",
+              1
+            ],
+            [
+              "z_1936a",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            17,
+            21
+          ],
+          "first_h": [
+            1.5,
+            8
+          ],
+          "every_h": [
+            10,
+            16
+          ]
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "scharnhorst",
+              0.12
+            ]
+          ],
+          "screen": [
+            [
+              "z_1936a",
+              1
+            ],
+            [
+              "z_1936a",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            17,
+            21
+          ],
+          "first_h": [
+            1.5,
+            8
+          ],
+          "every_h": [
+            10,
+            16
           ]
         }
       ],

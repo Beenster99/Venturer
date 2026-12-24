@@ -92,13 +92,11 @@ func _engineering() -> void:
 	var y: Dictionary = _s.systems
 	if y.q_tank > 0.9 and _s.boat.depth_m > _s.boat.periscope_depth_m - 1.0:
 		_order("q_tank", {"flood": false})
-	var water := 0.0
-	for c in _s.damage.compartments:
-		water += c.water_t
+	var water := _water_aboard()
 	_catch_her(y)
 	var hunted := _threatened()
 	for c in _s.damage.compartments:
-		var wanted: bool = c.water_t > 0.3 and (not hunted or water > 12.0 or _s.boat.surfaced)
+		var wanted: bool = c.water_t > 0.3 and (not hunted or water > 5.0 or _s.boat.surfaced)
 		if wanted != c.pump:
 			_order("bilge_pump", {"compartment": c.id, "on": wanted})
 	var free: int = _s.damage.teams_free
@@ -119,17 +117,26 @@ func _engineering() -> void:
 		_order("repair", {"target": job[1], "teams": 1})
 
 
+func _water_aboard() -> float:
+	var water := 0.0
+	for c in _s.damage.compartments:
+		water += c.water_t
+	return water
+
+
 ## She is sinking and the planes cannot hold her: speed first, then air in the tanks.
 func _catch_her(systems: Dictionary) -> void:
 	var b: Dictionary = _s.boat
 	if b.surfaced or b.ordered_depth_m == null:
 		return
 	var below: float = b.depth_m - maxf(b.ordered_depth_m, b.periscope_depth_m)
-	if below > 9.0 and b.depth_rate_mps > 0.02:
+	var heavy := _water_aboard() > 15.0
+	if below > (4.0 if heavy else 9.0) and b.depth_rate_mps > 0.02:
 		_catching = true
 		world.command("silent_running", {"on": false}, player)
 		world.command("telegraph", {"order": "full" if b.depth_m > b.test_depth_m else "half"}, player)
-		if b.depth_m > b.test_depth_m + 12.0 and not systems.blowing:
+		# A battered hull gives way sooner, so there is less room to wait and see.
+		if b.depth_m > b.test_depth_m * ((0.8 if heavy else 0.96) + 0.17 * _s.damage.hull) and not systems.blowing:
 			world.command("main_vents", {"open": false}, player)
 			world.command("blow_main", {"on": true}, player)
 	elif _catching:
