@@ -393,3 +393,18 @@ func test_no_guard_starts_on_top_of_the_boat() -> String:
 					all += 1
 					near += int(w.distance_to(s) < 10500.0)
 	return "" if all > 20 and near <= all / 20 else "%d of %d guards start near" % [near, all]
+
+
+## A search has to be made on the surface. Nobody who could shoot is in sight when it begins, and the traffic still comes.
+func test_a_search_does_not_begin_in_sight_of_the_enemy() -> String:
+	for area: String in ["first_contact", "off_norway", "off_naples"]:
+		for i in 6:
+			var asked := [{"id": "Q1", "kind": "rescue", "level": 1}]
+			var w := SimWorld.create(area, {"seed": i + 1, "date": "1942-10-10", "strays": false, "requests": asked})
+			var plain := SimWorld.create(area, {"seed": i + 1, "date": "1942-10-10", "strays": false, "requests": []})
+			if w.ships.size() < plain.ships.size():
+				return "somebody is missing"
+			for s: SimShip in w.ships:
+				if s.spec().has("gun") and w.distance_to(s) < 12000.0:
+					return "%s %d: %s at %d m" % [area, i + 1, s.id, w.distance_to(s)]
+	return ""
