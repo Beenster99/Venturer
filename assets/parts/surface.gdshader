@@ -32,8 +32,20 @@ void vertex() {
 	object_normal = NORMAL;
 }
 
-vec4 tri(sampler2D tex, vec3 p, vec3 w) {
-	return texture(tex, p.zy) * w.x + texture(tex, p.xz) * w.y + texture(tex, p.xy) * w.z;
+// Most of a boat faces one way at a time, so only the sides that show are looked up. The sizes of the steps between
+// pixels are worked out first, because a lookup that some pixels skip cannot find them for itself.
+vec4 tri(sampler2D tex, vec3 p, vec3 w, vec3 dx, vec3 dy) {
+	vec4 sum = vec4(0.0);
+	if (w.x > 0.0) {
+		sum += textureGrad(tex, p.zy, dx.zy, dy.zy) * w.x;
+	}
+	if (w.y > 0.0) {
+		sum += textureGrad(tex, p.xz, dx.xz, dy.xz) * w.y;
+	}
+	if (w.z > 0.0) {
+		sum += textureGrad(tex, p.xy, dx.xy, dy.xy) * w.z;
+	}
+	return sum;
 }
 
 void fragment() {
@@ -41,25 +53,39 @@ void fragment() {
 	vec3 n = dot(object_normal, object_normal) > 1e-6 ? normalize(object_normal) : vec3(0.0, 1.0, 0.0);
 	vec3 w = pow(abs(n), vec3(6.0));
 	w /= w.x + w.y + w.z;
+	w = max(w - 0.004, 0.0);         // less than one step in 255 of any colour
+	w /= w.x + w.y + w.z;
+	vec3 dx = dFdx(object_pos);
+	vec3 dy = dFdy(object_pos);
 	vec3 p = object_pos / texture_size_m;
+	vec3 pdx = dx / texture_size_m;
+	vec3 pdy = dy / texture_size_m;
 
 	// Whiteout-blended normals from three sides.
-	vec3 nx = texture(normal_tex, p.zy).xyz * 2.0 - 1.0;
-	vec3 ny = texture(normal_tex, p.xz).xyz * 2.0 - 1.0;
-	vec3 nz = texture(normal_tex, p.xy).xyz * 2.0 - 1.0;
-	nx.xy *= normal_strength; ny.xy *= normal_strength; nz.xy *= normal_strength;
-	vec3 bent = vec3(0.0, nx.y, nx.x) * w.x + vec3(ny.x, 0.0, ny.y) * w.y + vec3(nz.xy, 0.0) * w.z + n;
+	vec3 bent = n;
+	if (w.x > 0.0) {
+		vec2 t = (textureGrad(normal_tex, p.zy, pdx.zy, pdy.zy).xy * 2.0 - 1.0) * normal_strength;
+		bent += vec3(0.0, t.y, t.x) * w.x;
+	}
+	if (w.y > 0.0) {
+		vec2 t = (textureGrad(normal_tex, p.xz, pdx.xz, pdy.xz).xy * 2.0 - 1.0) * normal_strength;
+		bent += vec3(t.x, 0.0, t.y) * w.y;
+	}
+	if (w.z > 0.0) {
+		vec2 t = (textureGrad(normal_tex, p.xy, pdx.xy, pdy.xy).xy * 2.0 - 1.0) * normal_strength;
+		bent += vec3(t, 0.0) * w.z;
+	}
 	bent = dot(bent, bent) > 1e-6 ? normalize(bent) : n;
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bent, 0.0)).xyz);
 
-	vec4 broad = tri(noise_tex, object_pos * 0.55 + 0.37 * COLOR.b, w);
-	vec4 fine = tri(noise_tex, object_pos * 2.9 + COLOR.b, w);
+	vec4 broad = tri(noise_tex, object_pos * 0.55 + 0.37 * COLOR.b, w, dx * 0.55, dy * 0.55);
+	vec4 fine = tri(noise_tex, object_pos * 2.9 + COLOR.b, w, dx * 2.9, dy * 2.9);
 
 	vec3 color = base_color * (1.0 + (COLOR.b - 0.5) * 2.0 * tint_variation);
 	float rough = roughness;
 	float metal = metallic;
 	if (use_pattern) {
-		vec3 pat = (texture(pattern_tex, p.zy) * w.x + texture(pattern_tex, p.xz) * w.y + texture(pattern_tex, p.xy) * w.z).rgb;
+		vec3 pat = tri(pattern_tex, p, w, pdx, pdy).rgb;
 		color *= mix(1.0, pat.r * 2.0, pattern_strength);
 		rough = mix(rough, pat.g, 0.35);
 	}
