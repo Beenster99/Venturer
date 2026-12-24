@@ -140,6 +140,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `request_received`, `request_news` | `request`: a signal that asks for something; something established or finished about one |
 | `shore_light` | `request`, `bearing_deg`, `letter`: what the light on the beach is flashing, which may not be the letter agreed |
 | `folboat` | `request`, `state` "away","lost","aboard" |
+| `bottomed` | `depth_m`: she struck the bottom with way on her, which hurts but does not break her |
 | `shore_explosion` | `request`, `bearing_deg`, `range_m`: the saboteurs' charges |
 | `shore_shell` | `request`, `bearing_deg`, `range_m`, `hit`: where one of our shells fell ashore |
 | `wireless_sent` | `contact` |

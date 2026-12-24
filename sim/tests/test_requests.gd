@@ -107,8 +107,8 @@ func test_the_folboat_waits_for_a_boat_that_dived() -> String:
 	_run(w, 200.0)
 	w.command("telegraph", {"order": "stop"})
 	w.command("signal_lamp", {"on": true})  # they are a mile or so off by now, and cannot see her without
-	if not _bring_back(w, 3000):
-		return "they could not find her again: %.0f m off, %s" % [w.distance_to_point(w.flotsam.canoe().get("x", 0.0), w.flotsam.canoe().get("y", 0.0)), w.requests.canoe]
+	if not _bring_back(w, 4500):
+		return "they could not find her again: surfaced %s, depth %.1f, speed %.1f, %s, %.0f m off, %s" % [w.boat.surfaced(), w.boat.depth, w.boat.speed, w.flotsam.canoe(), w.distance_to_point(w.flotsam.canoe().get("x", 0.0), w.flotsam.canoe().get("y", 0.0)), w.requests.canoe]
 	w = _world("landing")
 	_off_the_beach(w, "friends")
 	w.command("folboat_launch", {"request": "Q1"})

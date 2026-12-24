@@ -55,8 +55,11 @@ func height(x_m: float, y_m: float) -> float:
 	var h := land * 0.03
 	if land > 0.0:
 		h = (1.0 - exp(-land / 1900.0)) * (150.0 + 1150.0 * pow(ridge, 1.6)) * smoothstep(0.0, 1.0, cut) - (1.0 - cut) * 30.0 + 2.0
-	# Low bare rocks strewn off the shore.
+	# Low bare rocks strewn off the shore, each on a foot that shelves away under the water, and none far out.
 	var isle := _isles.get_noise_2d(x_m, y_m) - 0.20 - 0.45 * (1.0 - skerries) - 0.16 * smoothstep(-1200.0, -4000.0, land)
+	var near := smoothstep(-4600.0, -3000.0, land)
 	if land < 900.0 and isle > 0.0:
-		h = maxf(h, 55.0 * (1.0 - exp(-isle * 6.0)) * smoothstep(-4600.0, -3000.0, land))
+		h = maxf(h, lerpf(minf(h, 0.0), 55.0 * (1.0 - exp(-isle * 6.0)), near))
+	elif h < 0.0 and isle > -0.32:
+		h *= 1.0 - smoothstep(-0.32, 0.0, isle) * near
 	return h

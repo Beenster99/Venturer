@@ -9,6 +9,9 @@ var stage := "going"         ## going, waiting, away, done
 var log_lines: Array = []
 var careful := true          ## goes in only for the right letter
 var _since := 0.0
+var _moving_s := 0.0
+var _backing_until := -1.0
+var _round_it := 0.0
 var _seaward := Vector2.ZERO
 
 
@@ -24,6 +27,8 @@ func step() -> void:
 		return
 	_now = world.clock.time_s()
 	_s = world.snapshot()
+	if _off_the_rocks():
+		return
 	var hunter := _hunter()
 	var threat: bool = _s.threat.level in ["hunted", "under_attack"] or not _s.aircraft.is_empty() or not hunter.is_empty() and hunter.range_m < 4500.0
 	var asked: Array = _s.requests.list
@@ -68,6 +73,24 @@ func step() -> void:
 				_to_the_beach(r)
 		_:
 			_to_the_beach(r)
+
+
+## Engines ahead and no way on her means that she is aground: astern for a while, and round it.
+func _off_the_rocks() -> bool:
+	if _now < _backing_until:
+		_next_s = _now + 1.0
+		if _now > _backing_until - 400.0:
+			world.command("telegraph", {"order": "half"}, player)
+			world.command("helm", {"heading_deg": _round_it}, player)
+		return true
+	if absf(world.boat.speed) > 0.3 or world.boat.telegraph in ["stop", "silent", "slow_astern"]:
+		_moving_s = _now
+	elif _now - _moving_s > 90.0:
+		_moving_s = _now
+		_round_it = SimUnits.wrap360(world.boat.heading + 80.0)
+		_backing_until = _now + 600.0
+		world.command("telegraph", {"order": "slow_astern"}, player)
+	return false
 
 
 func _say(text: String) -> void:

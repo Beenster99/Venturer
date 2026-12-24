@@ -72,6 +72,7 @@ var lost_reason := ""
 var was_surfaced := true
 const LIFT_OFF_T := 6.0
 var bottomed := false
+var bumped_s := -INF         ## when she last struck the bottom
 var measured_layer := false
 var depth_reported := true
 var heading_reported := true
@@ -352,8 +353,13 @@ func _vertical(w: SimWorld, dt: float) -> void:
 	var bottom: float = w.chart_depth(x, y)
 	bottomed = depth >= bottom - 0.05
 	if bottomed:
-		if heave + absf(way) > 1.6:
-			_strike(w, 0.05 * (heave + absf(way)))
+		var blow := heave + absf(way)
+		if blow > 1.6 and w.clock.time_s() > bumped_s + 5.0:
+			# One blow, and the mud takes most of the way off her. She is not broken up by sliding along it.
+			bumped_s = w.clock.time_s()
+			_strike(w, 0.022 * blow)
+			speed *= 0.35
+			w.raise("bottomed", "warning", "She has touched the bottom.", {"depth_m": bottom})
 		depth = bottom
 		heave = minf(heave, 0.0)
 

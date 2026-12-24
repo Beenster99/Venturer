@@ -308,3 +308,23 @@ func test_a_stopped_boat_holds_her_depth_and_can_surface() -> String:
 		if not w.boat.surfaced():
 			return "%s: told to surface and stop, she lies at %.0f m" % [boat, w.boat.depth]
 	return ""
+
+
+## Running on to a rising bottom is a mistake that costs something, not the boat.
+func test_touching_the_bottom_does_not_break_her_up() -> String:
+	for order: String in ["slow", "half", "full"]:
+		var data: Dictionary = SimData.scenario("first_contact").duplicate(true)
+		data.ships = []
+		data.traffic = []
+		data.seabed = {"depth_m": 45, "relief_m": 6, "least_m": 30}
+		var w := SimWorld.create("first_contact", {"seed": 3, "strays": false, "scenario_data": data})
+		var bottom := w.chart_depth(w.boat.x, w.boat.y)
+		w.boat.depth = bottom - 1.0
+		w.command("depth", {"depth_m": bottom + 20.0})
+		w.command("telegraph", {"order": order})
+		w.boat.speed = w.boat.speed_for(order)
+		var hull := w.boat.hull
+		_run(w, 120.0)
+		if not w.boat.alive or w.boat.hull < hull - 0.4:
+			return "%s: hull %.2f from %.2f" % [order, w.boat.hull, hull]
+	return ""
