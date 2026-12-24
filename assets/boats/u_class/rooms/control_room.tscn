@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/boats/u_class/control_room_mesh.glb" id="1"]
+[ext_resource type="VoxelGIData" path="res://assets/boats/u_class/control_room_bounce.res" id="2"]
+
+[node name="ControlRoom" type="Node3D"]
+
+[node name="Room" parent="." instance=ExtResource("1")]
+
+[node name="ReflectPassage" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -3.2)
+size = Vector3(4.6, 2.6, 3.3)
+interior = true
+box_projection = true
+enable_shadows = true
+blend_distance = 0.6
+ambient_mode = 0
+max_distance = 8.0
+
+[node name="ReflectForward" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -0.3)
+size = Vector3(4.6, 2.6, 3)
+interior = true
+box_projection = true
+enable_shadows = true
+blend_distance = 0.6
+ambient_mode = 0
+max_distance = 8.0
+
+[node name="ReflectAfter" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 2.9)
+size = Vector3(4.6, 2.6, 3.6)
+interior = true
+box_projection = true
+enable_shadows = true
+blend_distance = 0.6
+ambient_mode = 0
+max_distance = 8.0
+
+[node name="Bounce" type="VoxelGI" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.02, 0.2)
+subdiv = 1
+size = Vector3(4.7, 2.8, 9.0)
+data = ExtResource("2")

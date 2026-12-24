@@ -81,4 +81,5 @@ def overhead():
     RM.lamp("escape", T(.14, 2.16, 25.5) @ R("x", 90), True, .9, 3.0, True); RM.lamp("mess", T(-.32, 2.10, 28.15) @ R("x", 90), True, 1.1, 3.6, True); RM.lamp("gear", T(-.10, 1.92, 31.25) @ R("x", 90), True, .9, 2.8, True); [RM.lamp(f"night{i}", T(x, 2.12-.08*i, z) @ R("x", 90), False, .85, 2.8, i == 0, "red", .8) for i, (x, z) in enumerate(((.1, 26.9), (.1, 30.5)))]
 
 
-structure(); chamber(); stokers_mess(); steering(); lathe_bench(); overhead(); RM.save(os.path.join(faces.HERE, "../after_ends_mesh.glb"))
+if __name__ == "__main__":
+    structure(); chamber(); stokers_mess(); steering(); lathe_bench(); overhead(); RM.save(os.path.join(faces.HERE, "../after_ends_mesh.glb"))

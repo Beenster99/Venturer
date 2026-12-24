@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/boats/u_class/rooms/accommodation_mesh.glb" id="1"]
+[ext_resource type="VoxelGIData" path="res://assets/boats/u_class/rooms/accommodation_bounce.res" id="2"]
+
+[node name="Accommodation" type="Node3D"]
+
+[node name="Room" parent="." instance=ExtResource("1")]
+
+[node name="Reflect1" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -9.375)
+size = Vector3(4.6, 2.6, 3.750)
+interior = true
+box_projection = true
+enable_shadows = true
+blend_distance = 0.6
+ambient_mode = 0
+max_distance = 8.0
+
+[node name="Reflect2" type="ReflectionProbe" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, -5.925)
+size = Vector3(4.6, 2.6, 3.750)
+interior = true
+box_projection = true
+enable_shadows = true
+blend_distance = 0.6
+ambient_mode = 0
+max_distance = 8.0
+
+[node name="Bounce" type="VoxelGI" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, -7.650)
+subdiv = 1
+size = Vector3(5, 3, 7.100)
+data = ExtResource("2")

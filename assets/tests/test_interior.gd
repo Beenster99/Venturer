@@ -1,29 +1,42 @@
 extends RefCounted
-## The joined T-class: every door works, a person can walk her whole length, and only what can be seen is drawn.
+## The joined boats: every door works, a person can walk the whole length, and only what can be seen is drawn.
 
-const BOAT := "res://assets/boats/t_class/interior.tscn"
 const DOORS := ["Door_tube_space_stowage", "Door_stowage_messes", "Door_wardroom_control_room", "Door_control_room_engine_room",
 	"Door_motor_room_after_ends", "Door_control_room_conning_tower", "Door_conning_tower_bridge"]
-## The way through the boat at deck level, from the tubes to the steering gear.
-const WALK := [Vector2(0, -24.6), Vector2(0.46, -23.8), Vector2(0.46, -22.4), Vector2(0.2, -21), Vector2(0.4, -16.4), Vector2(0.4, -9.4),
-	Vector2(0.4, -4), Vector2(0.4, -1.7), Vector2(0.72, -0.6), Vector2(0.72, 2.2), Vector2(0.05, 3.2), Vector2(0, 9), Vector2(0, 29), Vector2(-0.2, 30.8)]
+## walk: the way through at deck level, from the tubes to the steering gear. low: a door one stoops through. at: a place in each compartment.
+const BOATS := {
+	"t_class": {
+		"walk": [Vector2(0, -24.6), Vector2(0.46, -23.8), Vector2(0.46, -22.4), Vector2(0.2, -21), Vector2(0.4, -16.4), Vector2(0.4, -9.4),
+			Vector2(0.4, -4), Vector2(0.4, -1.7), Vector2(0.72, -0.6), Vector2(0.72, 2.2), Vector2(0.05, 3.2), Vector2(0, 9), Vector2(0, 29), Vector2(-0.2, 30.8)],
+		"low": -23.2, "tower": Vector3(0, 4, 1.05),
+		"at": {"tube_space": -24.0, "messes": -12.0, "wardroom": -7.0, "control_room": 8.0, "motor_room": 22.0, "after_ends": 28.0}},
+	"u_class": {
+		"walk": [Vector2(0, -19.3), Vector2(0, -17.8), Vector2(0.2, -15), Vector2(0.4, -11.8), Vector2(0.4, -7.4),
+			Vector2(0.4, -3.8), Vector2(0.4, -1.25), Vector2(0.72, -0.8), Vector2(0.72, -0.2), Vector2(0.88, 0.1), Vector2(0.88, 1.9), Vector2(0.05, 2.9), Vector2(0, 5), Vector2(0, 18.4), Vector2(-0.2, 19.4)],
+		"low": -18.8, "tower": Vector3(0, 3.6, 0.95),
+		"at": {"tube_space": -19.4, "messes": -9.0, "wardroom": -6.0, "control_room": 5.5, "motor_room": 15.0, "after_ends": 19.0}},
+}
 
 
 func test_doors_and_controls() -> String:
-	var boat: Node3D = load(BOAT).instantiate()
+	return await _each(_doors_and_controls)
+
+
+func _doors_and_controls(id: String) -> String:
+	var boat: Node3D = _boat(id)
 	var problems := PackedStringArray()
 	var ids := {}
 	for node: Node3D in boat.find_children("*", "Node3D", true, false):
 		if not node.has_meta("control_id"):
 			continue
-		var id: String = node.get_meta("control_id")
-		if ids.has(id) and not str(node.name).begins_with("Door_tube_space_stowage"):
-			problems.append("two controls called " + id)
-		ids[id] = true
+		var control: String = node.get_meta("control_id")
+		if ids.has(control) and not str(node.name).begins_with("Door_tube_space_stowage"):
+			problems.append("two controls called " + control)
+		ids[control] = true
 		if node.get_node_or_null("Point") == null:
-			problems.append(id + " cannot be pointed at")
+			problems.append(control + " cannot be pointed at")
 		if not node.get_meta("axis") is Vector3:
-			problems.append(id + " has no axis")
+			problems.append(control + " has no axis")
 	for door: String in DOORS:
 		var leaves := boat.find_children(door + "*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.has_meta("control_id"))
 		if leaves.is_empty():
@@ -36,7 +49,11 @@ func test_doors_and_controls() -> String:
 
 
 func test_every_surface_is_painted() -> String:
-	var boat: Node3D = load(BOAT).instantiate()
+	return await _each(_every_surface_is_painted)
+
+
+func _every_surface_is_painted(id: String) -> String:
+	var boat: Node3D = _boat(id)
 	var bare := PackedStringArray()
 	for mesh: MeshInstance3D in boat.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
@@ -48,7 +65,11 @@ func test_every_surface_is_painted() -> String:
 
 
 func test_a_person_can_walk_through() -> String:
-	var boat := await _aboard()
+	return await _each(_a_person_can_walk_through)
+
+
+func _a_person_can_walk_through(id: String) -> String:
+	var boat := await _aboard(id)
 	_swing(boat, "Door_", 1.0)
 	await boat.get_tree().physics_frame
 	await boat.get_tree().physics_frame
@@ -59,10 +80,11 @@ func test_a_person_can_walk_through() -> String:
 	ask.shape = body
 	ask.collision_mask = 1
 	var stuck := PackedStringArray()
-	for i in WALK.size() - 1:
+	var walk: Array = BOATS[id].walk
+	for i in walk.size() - 1:
 		for step in 40:
-			var at: Vector2 = WALK[i].lerp(WALK[i + 1], step / 40.0)
-			body.height = 1.18 if absf(at.y + 23.2) < 0.6 else 1.68  # stooping through the tube space doors
+			var at: Vector2 = walk[i].lerp(walk[i + 1], step / 40.0)
+			body.height = 1.18 if absf(at.y - BOATS[id].low) < 0.6 else 1.68  # stooping through the tube space doors
 			ask.transform = Transform3D(Basis.IDENTITY, Vector3(at.x, 0.06 + body.height / 2.0, at.y))
 			var hit := boat.get_world_3d().direct_space_state.intersect_shape(ask, 1)
 			if not hit.is_empty():
@@ -73,7 +95,11 @@ func test_a_person_can_walk_through() -> String:
 
 
 func test_only_what_can_be_seen_is_drawn() -> String:
-	var boat := await _aboard()
+	return await _each(_only_what_can_be_seen_is_drawn)
+
+
+func _only_what_can_be_seen_is_drawn(id: String) -> String:
+	var boat := await _aboard(id)
 	var rooms: BoatRooms = boat.get_node("Rooms")
 	var problems := PackedStringArray()
 	if rooms.rooms_seen(Vector3(0, 1.6, 1)).keys() != ["control_room", "offices"]:
@@ -81,22 +107,47 @@ func test_only_what_can_be_seen_is_drawn() -> String:
 	_swing(boat, "Door_wardroom_control_room", 1.0)
 	if not rooms.rooms_seen(Vector3(0.4, 1.6, -2)).has("accommodation"):
 		problems.append("the wardroom is not seen through its open door")
-	if rooms.rooms_seen(Vector3(-1.4, 1.6, -9.6)).has("offices"):
+	if rooms.rooms_seen(Vector3(-1.4, 1.6, -7)).has("offices"):
 		problems.append("the offices are seen round a corner")
 	_swing(boat, "Door_control_room_conning_tower", 1.0)
-	if not rooms.rooms_seen(Vector3(0, 1.6, 0.9)).has("conning_tower") or not rooms.rooms_seen(Vector3(0, 4, 1.05)).has("control_room"):
+	if not rooms.rooms_seen(Vector3(0, 1.6, 0.9)).has("conning_tower") or not rooms.rooms_seen(BOATS[id].tower).has("control_room"):
 		problems.append("the open lower hatch shows nothing")
-	if rooms.compartment_at(Vector3(0, 4, 1.05)) != "conning_tower":
+	if rooms.compartment_at(BOATS[id].tower) != "conning_tower":
 		problems.append("the conning tower is not known")
-	for pair in [["tube_space", -24.0], ["messes", -12.0], ["wardroom", -7.0], ["control_room", 8.0], ["motor_room", 22.0], ["after_ends", 28.0]]:
-		if rooms.compartment_at(Vector3(0, 1, pair[1])) != pair[0]:
-			problems.append("%s is taken for %s" % [pair[0], rooms.compartment_at(Vector3(0, 1, pair[1]))])
+	for name: String in BOATS[id].at:
+		if rooms.compartment_at(Vector3(0, 1, BOATS[id].at[name])) != name:
+			problems.append("%s is taken for %s" % [name, rooms.compartment_at(Vector3(0, 1, BOATS[id].at[name]))])
 	boat.free()
 	return ", ".join(problems)
 
 
+func test_lamps_come_on_one_by_one_when_a_door_opens() -> String:
+	return await _each(_lamps_come_on_one_by_one_when_a_door_opens)
+
+
+func _lamps_come_on_one_by_one_when_a_door_opens(id: String) -> String:
+	var boat := await _aboard(id)
+	var rooms: BoatRooms = boat.get_node("Rooms")
+	var eye := Vector3(0.4, 1.6, -2)
+	rooms.look_from(eye)
+	_swing(boat, "Door_wardroom_control_room", 1.0)
+	rooms.look_from(eye)
+	var waiting := rooms._waiting.size()
+	for i in waiting:
+		rooms._process(0.0)
+	var dark := 0
+	for lamp: Node3D in rooms._shaded.accommodation:
+		dark += 0 if lamp.visible else 1
+	boat.free()
+	return "" if waiting > 1 and dark == 0 else "%d lamps waited, %d never lit" % [waiting, dark]
+
+
 func test_daylight_falls_through_the_open_hatch() -> String:
-	var boat := await _aboard()
+	return await _each(_daylight_falls_through_the_open_hatch)
+
+
+func _daylight_falls_through_the_open_hatch(id: String) -> String:
+	var boat := await _aboard(id)
 	boat.set_daylight(Color(0.6, 0.7, 0.9), 1.0)
 	var light := boat.find_child("Lamp_day_hatch", true, false).get_node("Light") as Light3D
 	var dark := light.visible
@@ -107,9 +158,22 @@ func test_daylight_falls_through_the_open_hatch() -> String:
 	return "" if lit and not dark else "daylight is wrong: shut %s, open %s" % [dark, lit]
 
 
-func _aboard() -> Node3D:
+func _each(check: Callable) -> String:
+	var problems := PackedStringArray()
+	for id: String in BOATS:
+		var said: String = await check.call(id)
+		if said != "":
+			problems.append(id + ": " + said)
+	return "; ".join(problems)
+
+
+func _boat(id: String) -> Node3D:
+	return load("res://assets/boats/%s/interior.tscn" % id).instantiate()
+
+
+func _aboard(id: String) -> Node3D:
 	var tree := Engine.get_main_loop() as SceneTree
-	var boat: Node3D = load(BOAT).instantiate()
+	var boat: Node3D = _boat(id)
 	tree.root.add_child(boat)
 	await tree.physics_frame
 	return boat
