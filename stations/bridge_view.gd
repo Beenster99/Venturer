@@ -27,6 +27,7 @@ func lay_out() -> Node3D:
 	HeavingLine.hang(deck)
 	CanoeBag.stow(deck)
 	GunPipe.fit(deck)
+	HatchMouth.fit(deck)
 	return deck
 
 
@@ -38,6 +39,7 @@ func fit(controls: Dictionary) -> void:
 	HeavingLine.hang(_drawn)
 	CanoeBag.stow(_drawn)
 	GunPipe.fit(_drawn)
+	HatchMouth.fit(_drawn)
 	sea().fit_bridge(_drawn)
 	for node: Node3D in _drawn.find_children("*", "Node3D", true, false):
 		var id := str(node.get_meta("control_id", ""))

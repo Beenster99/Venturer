@@ -182,6 +182,8 @@ static func _fitting(id: String) -> Dictionary:
 		var door := id.begins_with("tube_door_")
 		return {"station": "attack", "name": "No. %d tube %s" % [n, "rear door" if door else "drain"], "verb": "Hold to load",
 			"kind": "work", "load": n, "stages": ["rig", "haul"] if door else ["drain"], "ease": 3.0}
+	if id == "ladder_bridge":
+		return {"station": "", "name": "Ladder below", "verb": "Climb down", "kind": "ladder"}
 	if id.begins_with("ladder_"):
 		return {"station": "", "name": "Ladder", "verb": "Take hold", "kind": "ladder"}
 	if id.begins_with("lookout_") or id in ["bridge_bearing", "bridge_sight"]:

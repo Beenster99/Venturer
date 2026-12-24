@@ -67,6 +67,7 @@ func test_ladder() -> String:
 		if not seen:
 			problems.append(id + " cannot be pointed at from the bridge")
 	problems.append_array(await _sweep_with_glasses())
+	problems.append_array(await _find_the_way_down())
 	player._take_ladder()
 	await _wait(0.5)
 	if not player._climbing:
@@ -82,6 +83,32 @@ func test_ladder() -> String:
 	Net.snapshot_changed.disconnect(keep)
 	await _close()
 	return "\n     ".join(problems)
+
+
+## Wherever he stands within a pace or two, looking down at the open hatch finds the ladder, and one click starts him down.
+func _find_the_way_down() -> Array:
+	var problems := []
+	var hatch: Vector3 = stations.controls.ladder_bridge.middle()
+	var found := 0
+	var tried := 0
+	for around in 8:
+		for far: float in [0.6, 0.9, 1.3]:
+			var at := hatch + Vector3(sin(around * TAU / 8.0), 0.0, cos(around * TAU / 8.0)) * far
+			if absf(at.x) > 0.62:
+				continue
+			at.y = stations.bridge_deck + 0.02
+			tried += 1
+			await _look_from(at, hatch + Vector3(0.0, 0.05, 0.0))
+			found += int(player.focused == stations.controls.ladder_bridge)
+	if found < tried * 0.85:
+		problems.append("the way down is found from %d places of %d" % [found, tried])
+	var before: float = stations.bridge_deck
+	player._take_ladder()
+	await _wait(1.6)
+	if player.global_position.y > before - 0.6:
+		problems.append("one click does not start him down")
+	await _hold_until("move_forward", func() -> bool: return not player._climbing)
+	return problems
 
 
 ## Holding the binoculars tells the boat which way is being searched, the lamp answers its switch and the sight marks.

@@ -123,6 +123,50 @@ func test_a_held_gun_keeps_its_aim_on_a_rolling_boat() -> String:
 	return problem
 
 
+## Every shot is one kick that can be seen, the light gun's at its weapon's own rate, on the guns all four boats carry.
+func test_the_guns_kick() -> String:
+	var problems := []
+	var fx := SeaFx.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(fx)
+	for boat: String in ["t_class", "s_class", "u_class", "v_class"]:
+		var hull := BoatView.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(hull)
+		hull.setup(boat, fx)
+		for id: String in ["deck", "light"]:
+			var mount := GunMount.of(hull.inside, id)
+			if mount == null or mount._elevate == null or id == "deck" and mount._recoil == null:
+				problems.append("%s: the %s gun has no barrel that moves" % [boat, id])
+				continue
+			var weapon := "oerlikon_20mm" if hull.model.top_gun_stays() else "vickers_k"
+			var state := {"firing": id == "light", "weapon": weapon, "in_drum": 1}
+			var barrel := mount._recoil if mount._recoil != null else mount._elevate
+			var from := barrel.position.z
+			var back := 0.0
+			var jump := 0.0
+			var rounds := 0
+			if id == "deck":
+				mount.fired()
+			for i in 120:
+				mount.lay(0.0, 0.0)
+				rounds += mount.step(1.0 / 60.0, state)
+				back = maxf(back, barrel.position.z - from)
+				jump = maxf(jump, rad_to_deg(mount._elevate.rotation.x))
+			if back < (0.25 if id == "deck" else 0.02) or jump < 0.2:
+				problems.append("%s: the %s gun runs back %.3f m and jumps %.2f degrees" % [boat, id, back, jump])
+			var due: float = SimData.weapon(weapon).rate_per_min / 30.0
+			if id == "light" and absf(rounds - due) > 1.5:
+				problems.append("%s: %d kicks in two seconds for %.0f rounds" % [boat, rounds, due])
+			state.firing = false
+			for i in 60:
+				mount.lay(0.0, 0.0)
+				mount.step(1.0 / 60.0, state)
+			if absf(barrel.position.z - from) > 0.001 or absf(mount._elevate.rotation.x) > 0.001:
+				problems.append("%s: the %s gun does not come back to rest" % [boat, id])
+		hull.free()
+	fx.free()
+	return "; ".join(problems)
+
+
 func test_a_player_works_the_light_gun() -> String:
 	await _open()
 	var world: SimWorld = Net._world

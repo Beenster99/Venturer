@@ -12,7 +12,10 @@ const LOADER := {"deck": Vector3(-0.66, 0.0, 1.42), "light": Vector3(0.75, 0.0, 
 ## From the deck gun's "eye": just before the telescope's front glass, and the top of the ring sight.
 const FRONT_GLASS := Vector3(0.0, -0.097, -0.64)
 const RING_TOP := Vector3(0.0, 0.04, -0.52)
-const RECOIL_M := {"deck": 0.34, "light": 0.05}
+const RECOIL_M := {"deck": 0.36, "light": 0.06}
+const SHAKE_M := 0.026            ## a light gun with no barrel of its own that moves jolts back whole in its pivot
+const JUMP_DEG := {"deck": 1.1, "light": 0.35}     ## how far the barrel is thrown up by a shot
+const RUN_OUT_S := 0.9           ## the deck gun's barrel, back to where it was
 
 var id := ""
 var node: Node3D
@@ -23,7 +26,11 @@ var _elevate: Node3D
 var _recoil: Node3D
 var _drum: Node3D
 var _recoil_rest := Vector3.ZERO
+var _elevate_rest := Vector3.ZERO
+var _up := 0.0                   # the barrel's angle without the jump of the shot
 var _kick := 0.0
+var _throw := Vector2.ZERO       # this shot's jump of the barrel, across and up, in radians
+var _next := 0.0                 # rounds due from the light gun
 
 
 ## This gun on the boat drawn round `inside`, or null if she has none to be seen.
@@ -51,6 +58,8 @@ func _find_parts() -> void:
 	_elevate = _child("elevate")
 	_recoil = _child("recoil")
 	_drum = _child("drum")
+	if _elevate != null:
+		_elevate_rest = _elevate.position
 	if _recoil != null:
 		_recoil_rest = _recoil.position
 
@@ -73,23 +82,36 @@ func lay(train_deg: float, elevation_deg: float, held := false) -> void:
 		turn = atan2(-on_deck.x, -on_deck.z)
 		up = asin(clampf(on_deck.y, -1.0, 1.0))
 	node.rotation.y = turn
+	_up = up
 	if _elevate != null:
-		_elevate.rotation.x = up
+		_elevate.rotation = Vector3(up + _throw.y * _kick, _throw.x * _kick, 0.0)
 
 
 func fired() -> void:
 	_kick = 1.0
+	_throw = Vector2(randf_range(-0.6, 0.6) if id == "light" else 0.0, randf_range(0.4, 1.0) if id == "light" else 1.0) * deg_to_rad(JUMP_DEG[id])
 
 
-## The barrel runs back in an instant and out again slowly. The light gun shakes while it fires.
-func step(delta: float, state: Dictionary) -> void:
-	if state.get("firing", false) and id == "light":
-		_kick = randf_range(0.3, 1.0)
-	_kick = move_toward(_kick, 0.0, delta * (1.1 if id == "deck" else 9.0))
+## The barrel runs back in an instant and out again slowly. The light gun kicks with every round, at its own rate.
+## Returns how many rounds have gone since the last frame.
+func step(delta: float, state: Dictionary) -> int:
+	var rounds := 0
+	_kick = move_toward(_kick, 0.0, delta / RUN_OUT_S if id == "deck" else delta * 22.0)
+	if id == "light" and state.get("firing", false):
+		_next += delta * float(SimData.weapon(state.weapon).rate_per_min) / 60.0
+		rounds = floori(_next)
+		_next -= rounds
+		if rounds > 0:
+			fired()
+	else:
+		_next = 0.9
 	if _recoil != null:
 		_recoil.position = _recoil_rest + Vector3(0.0, 0.0, RECOIL_M[id] * smoothstep(0.0, 1.0, _kick))
+	elif id == "light" and _elevate != null:
+		_elevate.position = _elevate_rest + _elevate.basis.z * SHAKE_M * _kick
 	if _drum != null:
 		_drum.visible = state.get("in_drum", 1) > 0
+	return rounds
 
 
 ## A place on the gun, in the boat's inside coordinates: a mark of its own, or the stand-in for it.
@@ -102,8 +124,10 @@ func place(inside: Node3D, mark: String, instead: Vector3) -> Vector3:
 ## it tips, or through the telescope from its front glass: nothing of his own gun may stand in the way.
 func eye(inside: Node3D, through_telescope := false) -> Vector3:
 	var mark := _child("eye")
-	if mark == null or _elevate == null or id != "deck":
+	if mark == null or _elevate == null:
 		return place(inside, "eye", EYE[id])
+	if id == "light":      # his head keeps still while the gun shakes in front of it
+		return inside.to_local(node.global_transform * (_elevate_rest + Basis(Vector3.RIGHT, _up) * mark.position))
 	if through_telescope:
 		return inside.to_local(mark.global_transform * FRONT_GLASS)
 	var tips := deg_to_rad(maxf(elevation, 0.0))
