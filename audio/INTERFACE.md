@@ -16,6 +16,7 @@ Autoload `Audio` (`audio/audio.gd`), after `Net` and before `UI`. `audio/boat_so
 - `Audio.ui(name)`: `hover`, `click`, `back`, `confirm`, `page`, `hint`, `refused`, `warning`. Every `BaseButton` makes `hover` and `click` by itself; set metadata `sound` to `back`, `confirm`, `page` or `none` to change it. A refused command, a sim warning and a change of time multiplier are already covered.
 - `Settings` sets the volume of the buses Master, Hydrophone, Engines, Voices, Effects, Music, Interface and Voice. Audio fades only its own buses beneath them. Night mode and output device are handled here.
 - Music follows `Events.state_changed`.
+- `Audio.film(place, coming_home, seconds)` and `Audio.film_over()` give the harbour films their music and harbour, in three equal shots, and hush the boat between the two calls.
 
 **coop**
 - Emit `Events.station_entered(&"hydrophone")` and `station_left`: that puts the headphones on and takes them off.

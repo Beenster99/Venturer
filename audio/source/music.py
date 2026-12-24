@@ -380,7 +380,40 @@ def cues():
     s.save("cue_loss", -22)
 
 
-PIECES = {"menu": menu, "underway": underway, "tension": tension, "cues": cues}
+def films():
+    """The two harbour films: 27 seconds, three shots of nine. At 80 beats a minute a shot is three bars."""
+    s = Score(80, 9, seed=51, tail=6, loop=False)  # setting out: one horn, then the quay, then open sea
+    out = [("D2", "A3 D4 F4"), ("C2", "G3 C4 E4"), ("Bb1", "F3 Bb3 D4"), ("F2", "A3 C4 F4"), ("G2", "Bb3 D4 G4"), ("A1", "A3 D4 E4"),
+           ("Bb1", "F3 Bb3 D4"), ("C2", "G3 C4 E4"), ("D2", "A3 D4 A4")]
+    pads(s, out[:3], 0, -8, 0.34)
+    pads(s, out[3:6], 3, -5, 0.5)
+    pads(s, out[6:], 6, -2, 0.68, upper=("viola", "violin"))
+    harp_figure(s, out[3:], 3, -8, 0.46)
+    s.play("horn", melody("D4:2 A4:2 | G4:1 F4:1 E4:1 C4:1 | D4:3 F4:1", 0.5), 4, 0.05, 0.45)
+    s.play("violin", melody("A4:2 C5:2 | Bb4:3 A4:1 | F4:2 E4:2", 0.56), 3, 0.12, 0.5, bar=3)
+    s.play("horn", melody("D4:2 E4:2 | G4:2 E4:2 | D4:4", 0.76), 4, 0.04, 1.6, bar=6)
+    s.play("violin", melody("D5:2 E5:2 | G5:2 E5:2 | D5:4", 0.66), 1, 0.1, 1.8, bar=6)
+    for b, g in ((6, -9), (8, -7)):
+        s.hit("Percussion/Timpani/Timpani1_Hit_v3*", 0, g, bar=b)
+        s.play("tuba", [(0, 4, out[b][0], 0.5)], -5, 0.1, 1.5, bar=b)
+    s.save("film_setting_out", -21)
+
+    s = Score(80, 9, seed=52, tail=7, loop=False)  # coming home: broad from above, quiet on the water, warm on the quay
+    home = [("G2", "B3 D4 G4"), ("D2", "A3 D4 F#4"), ("A1", "A3 C#4 E4"), ("B1", "F#3 B3 D4"), ("G2", "G3 B3 D4"), ("A1", "E3 A3 D4"),
+            ("G2", "G3 B3 D4"), ("A1", "G3 A3 C#4"), ("D2", "F#3 A3 D4")]
+    pads(s, home[:3], 0, -4, 0.56, upper=("viola", "violin"))
+    pads(s, home[3:6], 3, -7, 0.36)
+    pads(s, home[6:], 6, -5, 0.46)
+    harp_figure(s, home, 0, -7, 0.46)
+    s.play("horn", melody("D4:2 G4:2 | F#4:3 D4:1 | E4:4", 0.62), 4, 0.05, 0.5)
+    s.play("clarinet", melody("D5:2 F#4:2 | B4:3 A4:1 | D4:2 E4:2", 0.46), 4, 0.08, 0.6, bar=3)
+    s.play("violin", melody("D5:2 B4:2 | A4:3 E4:1 | F#4:4", 0.5), 3, 0.14, 2.2, bar=6)
+    s.play("cello", melody("G3:4 | A3:2 G3:2 | F#3:4", 0.46), -1, 0.14, 2.2, bar=6)
+    s.play("piano", [(32, 6, "D5 A5", 0.24)], -6, 0.002, 4)
+    s.save("film_coming_home", -22)
+
+
+PIECES = {"films": films, "menu": menu, "underway": underway, "tension": tension, "cues": cues}
 os.makedirs(OUT, exist_ok=True)
 for piece in sys.argv[3:] or PIECES:
     PIECES[piece]()
