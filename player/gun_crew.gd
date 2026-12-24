@@ -47,6 +47,22 @@ static func of(inside: Node3D) -> GunCrew:
 	return known
 
 
+## The deck gun drawn outside, in a list, or nothing.
+static func guns(inside: Node3D) -> Array:
+	var crew := of(inside)
+	return [crew._gun] if crew != null else []
+
+
+## Whether somebody on the bridge looks at the gun. `from` and `ahead` are in the boat's inside places.
+static func is_in_sight(inside: Node3D, from: Vector3, ahead: Vector3) -> bool:
+	var crew := of(inside)
+	if crew == null:
+		return false
+	var to := crew._gun.position + Vector3.UP * 0.8 - inside.position - from
+	var along := to.dot(ahead)
+	return along > 0.5 and along < 9.0 and (to - ahead * along).length() < 1.1
+
+
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	position = _gun.position

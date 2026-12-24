@@ -16,6 +16,8 @@ const TRIM_NAMES := {"off": "Stopped", "in": "Flooding in", "out": "Pumping out"
 const POWER := ["motor", "diesel", "diesel_charge"]
 const POWER_NAMES := {"motor": "Electric motors", "diesel": "Main engines", "diesel_charge": "Main engines, charging"}
 
+const PUMP_ROOMS := {"torpedo_stowage": "torpedo stowage", "accommodation": "messes"}
+
 const ALL := {
 	# Helm and depth
 	"helm_wheel": {"station": "helm", "name": "Wheel", "verb": "Steer", "kind": "dial", "lo": -30.0, "hi": 30.0, "step": 1.0,
@@ -37,7 +39,7 @@ const ALL := {
 		"order": ["signal_lamp", "on"], "off": "Dark", "on": "Lit, and seen from far off"},
 	"heaving_line": {"station": "", "name": "Heaving line", "verb": "Throw it", "kind": "press", "order": ["pick_up"]},
 	"folboat": {"station": "", "name": "Folding canoe", "verb": "Send it ashore", "kind": "press", "order": ["folboat_launch"]},
-	"gun_pipe": {"station": "", "name": "Voice pipe to the gun", "verb": "Order", "kind": "detent", "options": ["below", "manned", "firing"],
+	"gun_pipe": {"station": "", "name": "Deck gun, by voice pipe", "verb": "Order", "kind": "detent", "options": ["below", "manned", "firing"],
 		"order": ["gun", "man"]},
 	"klaxon": {"station": "helm", "name": "Klaxon", "verb": "Crash dive", "kind": "press", "order": ["crash_dive"]},
 
@@ -111,8 +113,9 @@ const ALL := {
 	"hand_steering": {"like": "helm_wheel"},
 	"steering_change": {"station": "helm", "name": "Steering gear", "verb": "Change to", "kind": "toggle", "read": "systems.hand_steering",
 		"order": ["hand_gear", "on"], "with": {"gear": "steering"}, "off": "Power", "on": "By hand"},
-	"after_planes_hand": {"station": "helm", "name": "After planes, hand gear", "verb": "Use", "kind": "toggle", "read": "systems.hand_planes",
-		"order": ["hand_gear", "on"], "with": {"gear": "after_planes"}, "off": "Power", "on": "By hand"},
+	"after_planes_hand": {"station": "helm", "name": "After planes, hand wheel", "verb": "Work planes", "kind": "dial", "lo": -25.0, "hi": 25.0,
+		"step": 1.0, "read": "boat.after_planes_deg", "live": true, "order": ["planes", "after_deg"], "unit": "planes",
+		"gear": "after_planes", "by_hand": "systems.hand_planes"},
 
 	"reload_tackle": {"station": "attack", "name": "Loading tackle", "verb": "Hold to haul", "kind": "work", "load": 0},
 	"handbook": {"station": "", "name": "Handbook", "verb": "Open", "kind": "surface", "handbook": true},
@@ -128,7 +131,7 @@ static func find(id: String) -> Dictionary:
 		return {"station": "attack", "name": "No. %d tube" % n, "verb": "Work", "kind": "toggle", "tube": n, "off": "", "on": "Ready"}
 	if id.begins_with("pump_"):
 		var room := id.trim_prefix("pump_")
-		return {"station": "engineering", "name": "Bilge pump", "verb": "Switch", "kind": "toggle",
+		return {"station": "engineering", "name": "Bilge pump, " + PUMP_ROOMS.get(room, room.replace("_", " ")), "verb": "Switch", "kind": "toggle",
 			"pump": SimCommands.OLD_NAMES.get(room, room), "off": "Stopped", "on": "Pumping"}
 	for side: String in SimCommands.SHAFTS:
 		if id.ends_with("_" + side):
@@ -443,6 +446,8 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 			"ready": return "Ready to fire"
 			"fired": return "Fired"
 		return ""
+	if entry.has("pump"):
+		return _pump_words(entry, v, state)
 	match entry.kind:
 		"toggle":
 			if entry.has("engine") and reading(state, "machinery.%s.diesel" % entry.engine) == "starting":
@@ -466,7 +471,7 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 				"range": return "%.0f m" % v if metric else "%.0f yards" % SimUnits.yards(v)
 				"speed": return "%.1f knots" % v
 				"rudder": return "Amidships" if absf(v) < 0.6 else "%.0f° %s" % [absf(v), "starboard" if v > 0.0 else "port"]
-				"planes": return "Level" if absf(v) < 0.6 else "%.0f° %s" % [absf(v), "rise" if v > 0.0 else "dive"]
+				"planes": return _planes_words(entry, v, state, metric)
 			return "%.1f" % v
 	if entry.has("order") and entry.order[0] in ["fire", "fire_on_angle"]:
 		var n := salvo(state).size()
@@ -487,6 +492,33 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 	if entry.has("order") and entry.order[0] == "folboat_launch":
 		return _canoe_words(state)
 	return ""
+
+
+## The planes' angle, and what the boat is making of it.
+static func _planes_words(entry: Dictionary, v: float, state: Dictionary, metric: bool) -> String:
+	var boat: Dictionary = state.get("boat", {})
+	var angle := "Level" if absf(v) < 0.6 else "%.0f° to %s" % [absf(v), "rise" if v > 0.0 else "dive"]
+	if entry.has("gear"):
+		angle = ("By hand" if reading(state, entry.by_hand) else "Power gear") + ". " + angle
+	if boat.get("surfaced", false):
+		return angle + ". On the surface"
+	var depth: float = boat.get("depth_m", 0.0)
+	var rate: float = boat.get("depth_rate_mps", 0.0) * 60.0
+	var going := "steady at"
+	if absf(rate) > 2.0:
+		var fast := "%.0f %s a minute" % ([absf(rate), "m"] if metric else [SimUnits.feet(absf(rate)), "feet"])
+		going = ("sinking %s, now" if rate > 0.0 else "rising %s, now") % fast
+	return "%s. The boat is %s %s" % [angle, going, "%.0f m" % depth if metric else "%.0f feet" % SimUnits.feet(depth)]
+
+
+static func is_dry(entry: Dictionary, state: Dictionary) -> bool:
+	return room(state, entry.pump).get("water_t", 0.0) <= 0.0
+
+
+static func _pump_words(entry: Dictionary, on: Variant, state: Dictionary) -> String:
+	if is_dry(entry, state):
+		return "The room is dry"
+	return "%s. %.1f tons of water" % [entry.on if on else entry.off, room(state, entry.pump).water_t]
 
 
 ## Which way the next salvo goes. The angle is worked out for the end the target lies off; with no target, forward if it can.
@@ -520,6 +552,8 @@ static func mark(state: Dictionary) -> void:
 
 ## Carries out a control's new value. v is ignored for a press.
 static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
+	if entry.has("gear") and not reading(state, entry.by_hand):
+		Net.send_command("hand_gear", {"gear": entry.gear, "on": true})
 	if entry.has("tube"):
 		var t := tube(state, entry.tube)
 		if t.get("state", "") in ["empty", "fired"]:

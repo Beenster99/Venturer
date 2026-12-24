@@ -11,6 +11,7 @@ var entry := {}
 var part: Node3D               ## the first of its moving parts, the one a hand reaches for
 var title := ""
 var target_size := 0.0       ## how much room it takes up, to choose between two that overlap
+var also_lit: Array = []     ## what else belongs to it and is outlined with it
 var _parts: Array[Dictionary] = []      # {node, rest, axis, min, max, slide}; a pair of doors has two
 var _solid: Array[StaticBody3D] = []    # what a door blocks the way with
 var _shown := 0.0
@@ -62,6 +63,11 @@ func solid() -> Array[StaticBody3D]:
 	return _solid
 
 
+## A line round it while the player points at it.
+func light_up(on: bool) -> void:
+	Outline.show_on(_parts.map(func(p: Dictionary) -> Node3D: return p.node) + also_lit, on)
+
+
 func usable() -> bool:
 	return not entry.is_empty() and entry.kind != "show"
 
@@ -79,6 +85,9 @@ func tap() -> void:
 	if entry.kind in ["press", "toggle"]:
 		_sound()
 	match entry.kind:
+		"toggle" when entry.has("pump") and not current() and ControlTable.is_dry(entry, Net.snapshot):
+			_press = 1.0
+			Net.notice.emit("%s is dry. There is nothing to pump." % ControlTable.room(Net.snapshot, entry.pump).get("name", "That room"))
 		"press":
 			_press = 1.0
 			ControlTable.give(entry, true, Net.snapshot)
@@ -87,6 +96,10 @@ func tap() -> void:
 			_hand = not current()
 			_hand_age = 0.0
 			ControlTable.give(entry, _hand, Net.snapshot)
+		"dial":
+			if entry.has("gear"):  # a short press only changes between power and hand
+				_sound()
+				Net.send_command("hand_gear", {"gear": entry.gear, "on": not ControlTable.reading(Net.snapshot, entry.by_hand)})
 		"detent":
 			turn(1.0 if current() < entry.options.size() - 1 else -(entry.options.size() - 1.0))
 
@@ -145,7 +158,7 @@ func _sound() -> void:
 	if audio == null or not audio.has_method("play"):
 		return
 	var kind := "dial"
-	if id in ["helm_wheel", "fore_planes", "after_planes", "hydrophone_train", "blow_main"]:
+	if id in ["helm_wheel", "fore_planes", "after_planes", "after_planes_hand", "hydrophone_train", "blow_main"]:
 		kind = "wheel"
 	elif entry.kind == "detent" or id in ["main_vents", "q_tank", "fire_now"] or id.begins_with("tube"):
 		kind = "lever"
@@ -174,7 +187,7 @@ func _process(delta: float) -> void:
 		_hand_age += delta
 		if _unsent and _since_sent >= SEND_EVERY_S and (entry.get("live", false) or _hand_age >= SETTLE_S):
 			_send()
-		if not _unsent and _hand_age > HOLD_AFTER_S:
+		if not _unsent and _hand_age > HOLD_AFTER_S and not _is_catching_up():
 			_hand = null
 	var goal := ControlTable.ratio(entry, current())
 	if _let_by_s > 0.0:
@@ -192,6 +205,11 @@ func _process(delta: float) -> void:
 	_working = maxf(0.0, _working - delta * 0.8)
 	_press = maxf(0.0, _press - delta * 3.5)
 	_pose()
+
+
+## The planes follow a hand wheel slowly. The wheel stays where it was put until they have come round to it.
+func _is_catching_up() -> bool:
+	return entry.has("gear") and _hand_age < 32.0 and absf(float(_hand) - ControlTable.value(entry, Net.snapshot)) > 0.6
 
 
 ## A door never catches anyone: it blocks the way only once it has stopped and nobody stands in it.

@@ -36,6 +36,8 @@ var _leaning := 0.0
 var _lean := 0.0
 var _over := 0.0               ## how far out over the bridge screen, 0 to 1
 var _pushed_s := 0.0
+var _walked_off_s := 0.0
+var _lit: BoatControl = null
 var _tilt := Basis.IDENTITY
 var _shock := Vector3.ZERO
 var _shock_speed := Vector3.ZERO
@@ -106,6 +108,13 @@ func _busy() -> bool:
 
 
 # ---------------------------------------------------------------- Input
+
+## Out of any sight or periscope with the key that everybody tries first. Pressed again, it opens the menu.
+func _input(event: InputEvent) -> void:
+	if mode in [Mode.GLASS, Mode.PERISCOPE, Mode.OUTSIDE] and not _busy() and event.is_action_pressed("menu"):
+		leave_station()
+		get_viewport().set_input_as_handled()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _busy():
@@ -472,6 +481,12 @@ func _process(delta: float) -> void:
 	if _phones != null and _phones.part.global_position.distance_to(camera.global_position) > 2.2:
 		_take_off_phones()
 	_hold_time += delta
+	if mode == Mode.GLASS and not _busy() and Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.5:
+		_walked_off_s += delta
+		if _walked_off_s > 0.25:  # he simply walks away from it
+			leave_station()
+	else:
+		_walked_off_s = 0.0
 	if mode == Mode.GLASS:
 		_glass_wait -= delta
 		if _glass_wait <= 0.0:
@@ -670,10 +685,22 @@ func _look_for_controls() -> void:
 			var control: BoatControl = stations.control_at(hit.collider)
 			if control != null and control.usable() and (found == null or control.target_size < found.target_size):
 				found = control
+		# Leaning out over the screen he can call down to the gun as well as through the pipe.
+		if found == null and _over > 0.5 and GunCrew.is_in_sight(stations.bridge.people(), from, ahead):
+			found = stations.controls.get("gun_pipe")
 	elif mode == Mode.GLASS:
 		found = _glass
 	elif mode != Mode.HOLD:
 		found = null
+	var lit := found if mode in [Mode.WALK, Mode.HOLD] and _setting("gameplay/hint_level", "full") != "off" else null
+	if lit != _lit:
+		if is_instance_valid(_lit):
+			_lit.light_up(false)
+		_lit = lit
+		if lit != null:
+			if lit.id == "gun_pipe":
+				lit.also_lit = GunCrew.guns(stations.bridge.people())
+			lit.light_up(true)
 	if found != focused:
 		focused = found
 		Events.control_focused.emit(focused.id if focused != null else "", focused.title if focused != null else "")
@@ -687,7 +714,7 @@ func _show_label() -> void:
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
 		if mode == Mode.GLASS:
 			next.verb = "Mark target" if _glass.entry.order[0] == "bridge_sight" else "Lower"
-			next.detail = "Bearing %03d°" % (roundi(_glass_bearing()) % 360)
+			next.detail = "Bearing %03d°. %s to step back" % [roundi(_glass_bearing()) % 360, Settings.key_name("station_exit")]
 	if next == _label:
 		return
 	_label = next

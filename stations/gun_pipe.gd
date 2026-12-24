@@ -47,6 +47,22 @@ static func fit(bridge: Node3D) -> void:
 		var clip := BoxMesh.new()
 		clip.size = Vector3(0.062, 0.030, 0.085)
 		HeavingLine._add(pipe, clip, paint).position = Vector3(-0.012, up, 0.0)
+	# A white tally on the plating above it, as there is on every pipe that is needed in a hurry.
+	var tally := BoxMesh.new()
+	tally.size = Vector3(0.006, 0.075, 0.20)
+	var ivory := StandardMaterial3D.new()
+	ivory.albedo_color = Color(0.72, 0.69, 0.58)
+	ivory.roughness = 0.7
+	HeavingLine._add(pipe, tally, ivory).position = Vector3(-0.02, TALL_M + 0.13, 0.0)
+	var word := Label3D.new()
+	word.text = "GUN"
+	word.font_size = 64
+	word.pixel_size = 0.0009
+	word.outline_size = 0
+	word.modulate = Color(0.09, 0.09, 0.09)
+	word.shaded = true
+	word.transform = Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(-0.0155, TALL_M + 0.13, 0.0))
+	pipe.add_child(word)
 	# The lid, hinged at the upper edge of the mouth.
 	var across := Vector3(way.y, -way.x, 0.0)
 	var lid := Node3D.new()
