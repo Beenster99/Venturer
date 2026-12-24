@@ -323,7 +323,7 @@ func test_sound_fits_every_boat() -> String:
 
 ## Lines exactly as the sim writes them, one of each kind, with awkward numbers.
 const SPOKEN := {
-	"hydrophone": ["Hydrophone effect, bearing 007.", "Radar contact, bearing about 359.", "Contact A again, bearing 180.", "Contact H lost.", "Torpedo running, bearing 266!",
+	"hydrophone": ["Propellers heard, bearing 007.", "Radar contact, bearing about 359.", "Contact A again, bearing 180.", "Contact H lost.", "Torpedo running, bearing 266!",
 		"Radar: aircraft, about 14 miles.", "Asdic, sir. They are pinging.", "No explosion. That one missed.", "Torpedo hit!", "She's going down.",
 		"Something is scraping along the side. It sounds like a wire.", "Something heavy knocked against the hull and slid away."],
 	"lieutenant": ["Dive! Dive! Dive!", "Diving stations.", "Surface!", "Silent running.", "Bearing 045. Range 4200 yards. Course about 310.", "Bearing 300. Range 900 yards. Course about 001.",

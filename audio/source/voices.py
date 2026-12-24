@@ -83,6 +83,7 @@ def write_lines():
     line(n, "is not what we took her for", says="She is not what we took her for."); line(n, "She is this", says="She is this:")
 
     n = "hydrophone"
+    bearings(n, ["Propellers heard,", "bearing"], count=1)
     bearings(n, ["Hydrophone effect,", "bearing"]); bearings(n, ["Radar contact,", "bearing about"], count=1)
     bearings(n, ["Torpedo running,", "bearing"], "!", URGENT)
     for c in LETTERS:

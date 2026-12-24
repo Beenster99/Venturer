@@ -3,7 +3,7 @@ extends Node
 ##   godot --headless res://audio/tests/demo_voices.tscn -- <out.wav> [nocrew]
 
 const LINES := [
-	["contact_new", "notice", "Hydrophone effect, bearing 046."], ["heading_reached", "info", "Course 238, sir."], ["depth_reached", "info", "Depth 98 feet, sir."],
+	["contact_new", "notice", "Propellers heard, bearing 046."], ["heading_reached", "info", "Course 238, sir."], ["depth_reached", "info", "Depth 98 feet, sir."],
 	["order_ack", "info", "Bearing 046. Range 4200 yards. Course about 310."], ["tube_ready", "info", "No. 1 tube ready."],
 	["torpedo_incoming", "alarm", "Torpedo running, bearing 159!"], ["leak", "alarm", "Engine room: water coming in."], ["contact_regained", "notice", "Contact B again, bearing 270."],
 ]
