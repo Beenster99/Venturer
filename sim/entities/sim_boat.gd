@@ -3,6 +3,7 @@ extends SimObject
 ## The submarine: movement, ballast, battery, air, noise, damage and repairs.
 ## A purpose-built model tuned for clear cause and effect, not a naval architect's one.
 
+const Q_BLOW_M := 20.0       ## the sailors blow the Q tank on passing this
 const GRAVITY := 9.81
 const PLANE_LIMIT := 25.0
 const RUDDER_LIMIT := 30.0
@@ -42,6 +43,7 @@ var rising := false          ## ordered to the surface: she drives up, blows nea
 var blower := false          ## the low-pressure blower, which needs no stored air but works only near the surface
 var q_tank := 0.0
 var q_flood := false
+var q_by_hand := false      ## a player flooded it, so blowing it again is his affair
 var trim_t := 0.0           ## tonnes heavy
 var trim_moment := 0.0      ## positive is heavy forward
 var trim_pump := "off"
@@ -293,13 +295,16 @@ func _ballast(w: SimWorld, dt: float) -> void:
 			hp_air = maxf(0.0, hp_air - _spec.hp_air.blow_per_s * (1.0 + depth / 60.0) * dt)
 		if main_ballast <= 0.0 or hp_air <= 0.0:
 			blowing = false
+	if q_flood and not q_by_hand and depth > maxf(_spec.awash_depth_m, minf(Q_BLOW_M, depth_order - 3.0)):
+		blow_q()  # the sailors never take her down with it full
 	if q_flood and q_tank < 1.0:
 		q_tank = minf(1.0, q_tank + dt / b.q_flood_s)
 	elif not q_flood and q_tank > 0.0:
 		q_tank = maxf(0.0, q_tank - dt / (b.q_flood_s * 1.5))
 	var rate: float = b.trim_pump_tps * dt * (condition("ballast_pump") if works("ballast_pump") else 0.0)
-	if trim_auto and main_ballast > 0.98:
-		var excess := weight_excess() if not surfaced() else trim_t + water_t()
+	if trim_auto:
+		# With the main tanks empty the pump still works towards what she will need when they are full.
+		var excess: float = weight_excess() - q_tank * b.q_t if not surfaced() and main_ballast > 0.98 else trim_t + water_t()
 		if bottomed and (rising or auto_depth and depth_order < depth - 2.0):
 			excess += LIFT_OFF_T  # lying on the bottom she must be made light before she will leave it
 		elif not surfaced() and auto_depth and absf(speed) < 1.2:
@@ -315,6 +320,13 @@ func _ballast(w: SimWorld, dt: float) -> void:
 		"aft": trim_moment -= rate * 0.08
 	trim_t = clampf(trim_t, -b.trim_range_t, b.trim_range_t)
 	trim_moment = clampf(trim_moment, -1.0, 1.0)
+
+
+func blow_q() -> void:
+	if q_flood and q_tank > 0.0:
+		hp_air = maxf(0.0, hp_air - _spec.hp_air.q_blow)
+	q_flood = false
+	q_by_hand = false
 
 
 ## Tonnes heavier (+) or lighter (-) than the water she displaces.

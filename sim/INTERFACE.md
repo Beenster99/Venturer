@@ -166,7 +166,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `planes` | `fore_deg`, `after_deg` -25..25 (by hand) | planes |
 | `main_vents` | `open` | ballast |
 | `blow_main` | `on` | ballast |
-| `q_tank` | `flood` | ballast |
+| `q_tank` | `flood` (after `crash_dive` the sailors blow it on passing 20 m; flooded by this order it is ours to blow) | ballast |
 | `trim_pump` | `mode`: "off","in","out","forward","aft","auto" | ballast |
 | `dive`, `crash_dive`, `surface`, `periscope_depth` | | command (drills that set several controls) |
 | `silent_running` | `on` | command |
