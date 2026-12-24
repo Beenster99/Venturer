@@ -13,6 +13,7 @@ var z := 0.0
 var up := 1.5
 var bright := 0.0              ## as shown just now, 0..1
 var flare := false
+var red := false               ## held up by men in a dinghy, low over the water, and burning longer
 var over := false
 var _letter := "K"
 var _t := 0.0
@@ -26,13 +27,14 @@ func setup(letter: String, since_s: float) -> void:
 	_mat.set_shader_parameter("halo", 1.6)
 
 
-func fire(at: Vector2, ground: float) -> void:
+func fire(at: Vector2, ground: float, by_hand := false) -> void:
 	flare = true
+	red = by_hand
 	x = at.x
 	z = at.y
 	up = ground
-	_point(Color(1.0, 0.93, 0.80, 0.35))
-	_mat.set_shader_parameter("halo", 45.0)
+	_point(Color(1.0, 0.10, 0.045, 0.6) if red else Color(1.0, 0.93, 0.80, 0.35))
+	_mat.set_shader_parameter("halo", 9.0 if red else 45.0)
 
 
 func _point(tint: Color) -> void:
@@ -69,7 +71,11 @@ static func on_at(letter: String, t: float) -> bool:
 func step(delta: float, ox: float, oz: float, eye: Vector3) -> void:
 	_t += delta
 	var h := up
-	if flare:
+	if red:
+		h += 0.25 * sin(_t * 1.1)
+		bright = smoothstep(0.0, 0.6, _t) * (0.8 + 0.2 * randf()) * (1.0 - smoothstep(38.0, 42.0, _t))
+		over = _t > 42.0
+	elif flare:
 		# Up in two seconds, then it drifts down burning unevenly.
 		h += 75.0 * (1.0 - pow(1.0 - minf(_t / 2.2, 1.0), 2.0)) - maxf(_t - 2.2, 0.0) * 3.0
 		bright = (0.35 if _t < 2.2 else 1.0 - 0.25 * randf()) * (1.0 - smoothstep(FLARE_S - 1.5, FLARE_S, _t))
@@ -84,4 +90,4 @@ func step(delta: float, ox: float, oz: float, eye: Vector3) -> void:
 
 ## Its light on the water, in the form ocean.set_lamps wants.
 func glint() -> Vector4:
-	return Vector4(position.x, position.y, position.z, bright * (60.0 if flare else 5.0))
+	return Vector4(position.x, position.y, position.z, bright * (-12.0 if red else 60.0 if flare else 5.0))

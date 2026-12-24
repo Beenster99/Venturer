@@ -438,3 +438,37 @@ func test_the_land_close_to_keeps_the_true_shore() -> String:
 	for t: Transform3D in one.trees:
 		both += 1 if seen.has(t.origin.round()) else 0
 	return "" if both > one.trees.size() * 0.7 else "only %d of %d trees stay as the boat moves on" % [both, one.trees.size()]
+
+
+func test_shore_targets_stand_burn_and_fall() -> String:
+	var w: Node = load("res://world/sea_world.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(w)
+	var why := ""
+	w.set_coast(CoastShape.new({"distance_m": 4000.0, "bearing_deg": 90.0, "skerries": 0.1, "fjords": 0.0, "snow_line_m": 5000.0}, 7))
+	var kinds := ["viaduct", "store", "wireless", "factory", "bridge"]
+	var scene := {"boat": {"x_m": 2600.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 5.0, "speed_kn": 0.0}, "environment": {"weather": "fair"}}
+	for health: float in [1.0, 0.4, 0.0]:
+		var list := []
+		for i in kinds.size():
+			list.append({"id": "Q%d" % i, "kind": kinds[i], "x_m": 4090.0, "y_m": -400.0 + i * 200.0, "heading_deg": 270.0, "health": health})
+		scene.shore_targets = list
+		w.apply_scene(scene)
+		w._process(0.1)
+		if w._targets.size() != kinds.size():
+			why = "not every target is there"
+		for t: ShoreTarget in w._targets.values():
+			if (t._fire != null) != (health < 0.55):
+				why = "%s burns wrongly at %.1f" % [t.kind, health]
+			if t._body.mesh != ShoreTarget.model(t.kind, health <= 0.0):
+				why = "%s does not look her state at %.1f" % [t.kind, health]
+	w.play_event({"type": "shore_explosion", "request": "Q0", "bearing_deg": 90.0, "range_m": 1490.0})
+	w.play_event({"type": "shore_shell", "request": "Q1", "bearing_deg": 95.0, "range_m": 1500.0, "hit": true})
+	w.play_event({"type": "shore_shell", "request": "gone", "bearing_deg": 95.0, "range_m": 700.0, "hit": false})
+	w.play_event({"type": "sighting", "kind": "flare", "red": true, "bearing_deg": 20.0, "range_m": 900.0})
+	w._process(0.1)
+	scene.shore_targets = []
+	w.apply_scene(scene)
+	if not w._targets.is_empty():
+		why = "a target stays when the rules drop it"
+	w.queue_free()
+	return why
