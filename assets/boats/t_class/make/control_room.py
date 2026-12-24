@@ -7,7 +7,7 @@ import dials as D
 FAST = "--fast" in sys.argv
 HR = 2.44                      # pressure hull radius, centre on the deck line
 Z0, Z1 = -1.6, 4.6             # open control room, bow end to after end
-ZF, ZA = -4.8, 6.4             # the passages beyond
+ZF, ZA = -4.8, 4.6             # the wardroom bulkhead, and where the offices take over
 rnd = np.random.default_rng(76)
 nodes, chunks = [], {}
 SOLID = []                     # (centre, size, yaw) collision boxes
@@ -189,22 +189,16 @@ def bulkhead(z, side, plan, door, name):
     solid((0, h+.3, z), (4, .6, .1))
 
 
-def passage(z0, z1, x0, x1, light, door_plate):
-    """Panelled passage seen through a doorway, closed by a watertight door."""
+def passage(z0, z1, x0, x1):
+    """Panelled passage from a doorway to the bulkhead beyond, where the wardroom's own door hangs."""
     L = abs(z1-z0); zc = (z0+z1)/2; p = Part()
     for x, s in ((x0-.02, 1), (x1+.02, -1)):
         m = T(x, 0, zc) @ R("y", 90*s); p.add("wood", box(L, 2.1, .03, .002).moved(m @ T(0, 1.05, -.015)))
         for i in np.arange(-L/2+.4, L/2-.05, .62): p.add("wood_dark", box(.05, 2.1, .018, .003).moved(m @ T(i, 1.05, .008)))
         for y, hh in ((.08, .16), (1.0, .05), (2.02, .07)): p.add("wood_dark", box(L, hh, .022, .003).moved(m @ T(0, y, .010)))
-        solid((x, 1, zc), (.1, 2, L))
+        solid((x-s*.05, 1, zc), (.1, 2, L))
     p.add("cream", box(x1-x0+.1, .02, L, .001).moved(T((x0+x1)/2, 2.12, zc)))
-    sgn = 1 if z1 < z0 else -1; m = T((x0+x1)/2, 0, z1) @ (I4 if sgn > 0 else R("y", 180))
-    p.add("cream", box(1.1, 2.2, .02).moved(m @ T(0, 1.1, 0)))
-    ov = [((.27)*math.cos(t), (.27 if abs(math.sin(t)) < 2 else 0)*math.sin(t)+(.50 if math.sin(t) >= 0 else -.50)) for t in np.radians(np.arange(0, 360, 12))]
-    dm = m @ T(0, 1.02, .012); p.add("cream", extrude(ov, .05, .008).moved(dm)); p.add("steel", sweep([(q*1.12, y*1.04, .02) for q, y in ov], .022, 10, closed=True, up=(0, 0, 1)).moved(dm))
-    for q in ov[::3]: p.add("steel", box(.05, .022, .02, .003).moved(dm @ T(q[0]*1.0, q[1]*.99, .058) @ R("z", math.degrees(math.atan2(q[1], q[0])))))
-    p.add("bright", sweep([(0, -.18, .10), (0, .18, .10)], .012, 10).moved(dm)); p.add("bright", cyl(.03, .07, 16).moved(dm @ T(0, 0, .04)))
-    put(p); put(plate(uv[door_plate], .10, .075), m @ T(0, 1.9, .014)); solid(((x0+x1)/2, 1, z1), (1, 2, .1))
+    put(p)
 
 
 # ---------- overhead ----------
@@ -281,7 +275,7 @@ def lamp(name, m, bare=False, energy=1.0, rng_m=3.2, shadow=True, color="white",
 def lamps():
     lamp("helm", over(-9, -.86, .16), True, .72, 3.4); lamp("chart", over(24, -.98, .27) @ R("x", 0), False, .55, 2.6, False); lamp("planes", over(-19.0, .40, .30), True, .62, 3.0); lamp("panel", over(27, 1.42, .31), False, .66, 3.0)
     lamp("after", over(4, 3.05, .17), True, .68, 3.4); lamp("phones", over(30, 3.95, .30), False, .5, 2.6, False)
-    lamp("attack", over(-24, 3.48, .37), False, .55, 2.6, False); lamp("passage", T(.40, 2.10, -3.3) @ R("x", 90), False, .55, 3.0, True); lamp("aft_passage", T(0, 2.10, 5.5) @ R("x", 90), False, .4, 2.4, False)
+    lamp("attack", over(-24, 3.48, .37), False, .55, 2.6, False); lamp("passage", T(.40, 2.10, -3.3) @ R("x", 90), False, .55, 3.0, True)
     for n, phi, z, o, e in (("a", -20, -1.05, .30, .95), ("b", 19, .95, .36, .95), ("c", -19, 3.25, .30, .95)): lamp(n, over(phi, z, o), False, e, 2.7, True, "red", None, .8)
 
 
@@ -553,7 +547,6 @@ def scopes():
 def dressing():
     # coats and curtain in the passage, stowage and small things
     put(coat(1), T(.11, 1.74, -2.0) @ R("y", 90)); put(coat(2, "cloth_oil", 1.15), T(.11, 1.76, -2.5) @ R("y", 90)); put(coat(3, "cloth"), T(.69, 1.72, -2.9) @ R("y", -90)); cu = Part(); cu.put(cloth(.34, 1.85, 4, .03, "cloth_green", 5, .05)); put(cu, T(.60, 1.98, -3.7)); put(Part().add("brass", sweep([(.03, 2.0, -3.7), (.75, 2.0, -3.7)], .008, 8)))
-    cu = Part(); cu.put(cloth(.42, 1.86, 5, .035, "cloth_green", 7, .05)); put(cu, T(-.14, 1.96, 4.82)); put(Part().add("brass", sweep([(-.36, 1.97, 4.82), (.36, 1.97, 4.82)], .008, 8)))
     # kitbag and cable coil against the lockers
     for i in range(5): put(Part().add("rope", torus(.12-.004*i, .010, 32, 8).moved(R("x", 90))), T(-1.52, .02+i*.019, -1.0))
     b = Part(); b.add("cloth", lathe([(0, 0), (.15, .005), (.17, .06), (.165, .30), (.13, .42), (.05, .47), (.07, .52), (0, .53)], 24, .01).moved(R("x", -90))); b.add("rope", torus(.052, .007, 20, 6).moved(T(0, .47, 0) @ R("x", 90))); put(b, T(-1.35, 0, -1.20) @ R("z", 7)); solid((-1.45, .3, -1.1), (.5, .6, .6)); put(mug(), T(-1.52, .465, 1.16) @ R("x", -90)); 
@@ -582,14 +575,14 @@ def fill():
 
 
 def outer():
-    solid((2.1, 1.0, .5), (.35, 2.2, 12)); solid((-2.1, 1.0, .5), (.35, 2.2, 12))
+    solid((2.1, 1.0, 0), (.35, 2.2, 9.4)); solid((-2.1, 1.0, 0), (.35, 2.2, 9.4))
     for name, x, z, look, eye in (("helm", -.42, -.62, (0, -1), 1.15), ("planes", -.70, 1.20, (-1, 0), 1.35), ("ballast", 1.02, 1.05, (1, 0), 1.62), ("hydrophone", .86, 3.40, (1, 0), 1.15), ("periscope", 0, .62, (0, -1), 1.62), ("fruit_machine", -.82, 2.98, (-1, 0), 1.62), ("chart", .72, -.82, (1, 0), 1.62), ("torpedo", -.80, 3.98, (-1, 0), 1.62)):
         node("Stn_"+name, frame((x, 0, z), (-look[0], 0, -look[1])), None, None, marker="station", eye_height=eye)
     for i, (x, z, yaw) in enumerate(((.45, 3.0, 0), (.12, 3.75, 0), (.85, 2.45, 20))): node(f"Spawn_{i+1}", T(x, 0, z) @ R("y", yaw), None, None, marker="spawn")
     for i, (x, z, look, pose) in enumerate(((-.42, -.66, (0, -1), "sit"), (-.62, .55, (-1, 0), "sit"), (-.62, 1.85, (-1, 0), "sit"), (1.08, .45, (1, 0), "stand"), (.86, 3.40, (1, 0), "sit"), (-.88, 4.05, (-1, 0), "stand"))): node(f"Crew_{i+1}", frame((x, 0, z), (-look[0], 0, -look[1])), None, None, marker="crew", pose=pose)
 
 
-shell(); deck(); trunk(); bulkhead(Z0, 1, (-1.95, -1.05, 1.0, 1.55), (.05, .75, 1.88), "f69"); bulkhead(Z1, -1, (-1.6, -.55, .55, 1.6), (-.34, .34, 1.88), "f98"); passage(Z0, ZF+.02, .05, .75, None, "p_f69"); passage(Z1, ZA-.3, -.34, .34, None, "p_f98")
+shell(); deck(); trunk(); bulkhead(Z0, 1, (-1.95, -1.05, 1.0, 1.55), (.05, .75, 1.88), "f69"); bulkhead(Z1, -1, (-1.6, -.55, .55, 1.6), (-.34, .34, 1.88), "f98"); passage(Z0, ZF+.012, .05, .75)
 longs(); crown(); lamps(); helm(); planes(); blowing_panel(); chart_table(); tank_dials(); hydrophone(); fruit_machine(); torpedo_panel(); after_end(); scopes(); dressing(); fill(); outer()
 for i, (c, s, y) in enumerate(SOLID): node(f"Solid_{i}", T(*c) @ R("y", y), None, None, solid=list(s))
 tris = {}

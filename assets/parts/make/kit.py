@@ -357,7 +357,7 @@ def shadow_nodes(nodes, detail=0.8, cell=1.7):
     for key, (parent, lst) in cells.items():
         off = np.cumsum([0]+[len(v) for v, _ in lst]); V = np.concatenate([v for v, _ in lst]); F = np.concatenate([f+o for (_, f), o in zip(lst, off)]); a = V[F]; fn = np.cross(a[:, 1]-a[:, 0], a[:, 2]-a[:, 0]); N = np.zeros_like(V)
         for k in range(3): np.add.at(N, F[:, k], fn)
-        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); name = f"Shadow_{key[1]}{key[0]}".replace("-", "m") if parent is None else "Shadow_"+parent.name; out.append(Node(name, I4, parent, Part().add("black", Geo(V, N, None, None, F)), shadow=1))
+        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12); N[np.abs(N).sum(1) < .5] = (0, 1, 0); name = f"Shadow_{key[1]}{key[0]}".replace("-", "m") if parent is None else "Shadow_"+parent.name; out.append(Node(name, I4, parent, Part().add("black", Geo(V, N, None, None, F)), shadow=1))
     print("shadow stand-ins", sum(n.part.tris() for n in out), "triangles in", len(out)); return out
 
 
@@ -393,8 +393,8 @@ def write_glb(path, nodes, ao=None):
             used, inv = np.unique(f, return_inverse=True)
             if mat not in mats: mats.append(mat)
             prims.append({"attributes": {"POSITION": acc(m.v[used].astype("<f4"), 5126, "VEC3", 34962, mm=True), "NORMAL": acc(m.n[used].astype("<f4"), 5126, "VEC3", 34962),
-                          "TEXCOORD_0": acc(m.uv[used].astype("<f4"), 5126, "VEC2", 34962), "COLOR_0": acc(col[used], 5121, "VEC4", 34962, True)},
-                          "indices": acc(inv.reshape(-1).astype("<u4"), 5125, "SCALAR", 34963), "material": mats.index(mat)})
+                          **({"TEXCOORD_0": acc(m.uv[used].astype("<f4"), 5126, "VEC2", 34962)} if mat == "dials" else {}), "COLOR_0": acc(col[used], 5121, "VEC4", 34962, True)},
+                          "indices": acc(inv.reshape(-1).astype("<u4"), 5125, "SCALAR", 34963) if len(used) > 65535 else acc(inv.reshape(-1).astype("<u2"), 5123, "SCALAR", 34963), "material": mats.index(mat)})
         if prims:
             meshes.append({"name": nd.name, "primitives": prims}); g["mesh"] = len(meshes)-1
         ch = [idx[id(c)] for c in nodes if c.parent is nd]

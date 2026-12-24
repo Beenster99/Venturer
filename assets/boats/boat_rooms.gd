@@ -1,0 +1,103 @@
+class_name BoatRooms
+extends Node3D
+## The rooms of a whole boat, each a child scene. Draws only the room the camera is in and those that can be seen
+## from there through open doors, and keeps lamps that cast no shadow from shining through the bulkheads.
+
+## Openings between rooms: {a, b, z, x, y, w, h, door}. x and y are the middle of the opening. A door's name is the
+## node that swings in it; with no door the way is always open.
+@export var openings: Array[Dictionary] = []
+## Where each compartment ends, going aft: {name, z}. The names are those used by the simulation.
+@export var compartments: Array[Dictionary] = []
+
+const FIRST_ROOM_LAYER := 10   # drawing layers 11 to 20, one for each room; everything that moves stays on layer 1
+const IN_THE_DOORWAY := 0.35   # this near an opening, everything beyond it can be seen
+const AJAR := deg_to_rad(1.0)
+
+var _rooms: Dictionary = {}
+var _doors: Dictionary = {}
+var _seen: Dictionary = {}
+
+
+func _ready() -> void:
+	for room: Node3D in get_children():
+		_rooms[str(room.name)] = room
+		var bit := 1 << (FIRST_ROOM_LAYER + _rooms.size() - 1)
+		for mesh: VisualInstance3D in room.find_children("*", "GeometryInstance3D", true, false):
+			mesh.layers = bit
+		for light: Light3D in room.find_children("Light", "Light3D", true, false):
+			if not light.shadow_enabled:
+				light.light_cull_mask = bit | 1
+	for way in openings:
+		if way.door != "":
+			for door: Node3D in find_children(way.door + "*", "Node3D", true, false):
+				if door.has_meta("control_id"):
+					_doors.get_or_add(way.door, []).append({"node": door, "shut": door.basis})
+
+
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		look_from(to_local(camera.global_position))
+
+
+## Shows what can be seen from here, and hides the rest.
+func look_from(eye: Vector3) -> void:
+	var seen := rooms_seen(eye)
+	if seen.hash() == _seen.hash():
+		return
+	_seen = seen
+	for id: String in _rooms:
+		_rooms[id].visible = seen.has(id)
+
+
+## The compartment, by its name in the simulation, that holds this point.
+func compartment_at(point: Vector3) -> String:
+	for c in compartments:
+		if point.z < float(c.z):
+			return c.name
+	return compartments.back().name if not compartments.is_empty() else ""
+
+
+## True when the door in this opening stands even slightly open.
+func is_open(door: String) -> bool:
+	if door == "":
+		return true
+	for leaf: Dictionary in _doors.get(door, []):
+		if (leaf.node as Node3D).basis.get_rotation_quaternion().angle_to((leaf.shut as Basis).get_rotation_quaternion()) > AJAR:
+			return true
+	return false
+
+
+func rooms_seen(eye: Vector3) -> Dictionary:
+	var here := _room_at(eye)
+	var seen := {here: true}
+	for way_on: float in [-1.0, 1.0]:
+		_follow(here, way_on, eye, Rect2(-1e4, -1e4, 2e4, 2e4), seen)
+	return seen
+
+
+func _room_at(eye: Vector3) -> String:
+	var forward := ""
+	for way in openings:
+		if eye.z < float(way.z):
+			return way.a
+		forward = way.b
+	return forward
+
+
+## Openings all lie across the boat, so what is seen through a row of them is the overlap of their outlines, each
+## measured as slopes from the eye.
+func _follow(from: String, way_on: float, eye: Vector3, view: Rect2, seen: Dictionary) -> void:
+	for way in openings:
+		var next: String = way.b if way_on > 0.0 else way.a
+		if (way.a if way_on > 0.0 else way.b) != from or not is_open(way.door):
+			continue
+		var ahead := (float(way.z) - eye.z) * way_on
+		var left := view
+		if ahead > IN_THE_DOORWAY:
+			var low := Vector2(way.x - way.w / 2.0 - eye.x, way.y - way.h / 2.0 - eye.y) / ahead
+			left = view.intersection(Rect2(low, Vector2(way.w, way.h) / ahead))
+			if left.size.x <= 0.0 or left.size.y <= 0.0:
+				continue
+		seen[next] = true
+		_follow(next, way_on, eye, left, seen)

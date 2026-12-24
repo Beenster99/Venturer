@@ -49,6 +49,23 @@ class Room:
         """A needle the game moves, driven by a value in the crew's snapshot."""
         return self.node("Needle_"+path.replace(".", "_")+f"_{len(self.nodes)}", m, None, part, gauge=path, axis=[0, 0, 1], min_deg=lo, max_deg=hi, min_value=vlo, max_value=vhi)
 
+    def control(self, cid, title, m, part, area, lo=0.0, hi=90.0, axis=(0, 0, 1), slide=None, parent=None, kind="lever", name=None, **meta):
+        """Something the crew works. area = (centre, size) of what they point at, in the control's own space."""
+        e = dict(control_id=cid, title=title, axis=list(axis), kind=kind, area=[*area[0], *area[1]], **meta); e.update({"slide_m": slide} if slide else {"min_deg": lo, "max_deg": hi})
+        return self.node(name or "Ctl_"+cid, m, parent, part, **e)
+
+    def leak(self, where, title, m, d=.13, r=.030):
+        """A flanged valve that can weep. The wheel is the control; the body is fixed. Pipe along X, wheel towards +Z."""
+        s = min(d*.23, r*1.3); self.put(valve(d, stem=.08, s=s, with_wheel=False), m); self.control(f"leak_{where}", title, m @ T(0, 0, s*2.8+.06), handwheel(d, 5, "red_paint", "brass"), ((0, 0, .02), (d*1.3, d*1.3, .12)), 0, -540, kind="valve")
+
+    def extinguisher(self, where, m):
+        """Red extinguisher on a bracket, its back towards -Z, foot at the origin."""
+        self.put(Part().add("steel", box(.05, .34, .012, .003), T(0, .24, -.07)).add("steel", torus(.064, .005, 24, 6), T(0, .30, 0) @ R("x", 90)).add("steel", torus(.064, .005, 24, 6), T(0, .10, 0) @ R("x", 90)), m)
+        g = Part(); g.add("red_paint", lathe([(0, 0), (.053, 0), (.058, .01), (.058, .36), (.044, .42), (.02, .44), (.02, .46)], 26, .003), R("x", -90)); g.add("brass", lathe([(.024, .455), (.024, .485), (.012, .50), (0, .50)], 18, .001), R("x", -90)); g.add("black", sweep(fillet([(0, .47, .01), (0, .47, .07), (.02, .36, .085), (.03, .20, .07)], .03), .007, 8))
+        self.control("extinguisher_"+where, "Fire extinguisher", m, g, ((0, .24, .02), (.16, .52, .18)), 0, 0, kind="tool")
+
+    def phone(self, where, m): self.control("telephone_"+where, "Telephone", m, telephone(), ((0, 0, .06), (.24, .24, .16)), 0, 0, kind="telephone")
+
     # ---------- where the hull is ----------
     def hull(self, side, y, z, out=0.0):
         """Frame on the hull side, +Z into the room, +Y up along the plating."""
@@ -100,7 +117,7 @@ class Room:
             p.add(mat, merge([rivet(.007).moved(T(x+s, y, .087)) for y in np.arange(lo+.06, hi, .13) for s in (-.02, .02)]))
         self.put(p, m); return m
 
-    def door_leaf(self, x, z, side, w=.62, h=1.80, sill=.07, hinge=1, angle=100, mat="cream"):
+    def door_leaf(self, x, z, side, w=.62, h=1.80, sill=.07, hinge=1, angle=100, mat="cream", to=None, title="Watertight door", tag=""):
         """A watertight door hung open. hinge = +1 on the starboard side of the opening. It swings towards side."""
         W, H = w+.09, h+.09; g = Part(); out = [(q+hinge*-W/2, y) for q, y in door_outline(W, H, 0)]
         g.add(mat, extrude(out, .022, .006, True)); mid = -hinge*W/2
@@ -110,7 +127,8 @@ class Room:
         for y in (.18, .5, .82):    # clips, each with its handle
             g.add("steel", cyl(.018, .06, 12, .001, -.05).moved(T(mid-hinge*W*.40, H*y, 0))); g.add("bright", sweep([(mid-hinge*W*.40, H*y, -.045), (mid-hinge*W*.40, H*y+.14, -.060)], .009, 8))
         for y in (.25, .75): g.add("steel", box(.16, .045, .018, .003).moved(T(-hinge*.06, H*y, -.016))); g.add("steel", cyl(.014, .09, 12, .001, -.045).moved(T(0, H*y, -.006) @ R("x", 90)))
-        self.put(g, T(x+hinge*W/2, sill-.045, z+side*.035) @ R("y", hinge*side*angle))
+        # The leaf rests shut; its control swings it about its own hinge.
+        self.control(f"door_{to}", title, T(x+hinge*W/2, sill-.045, z+side*.035), g, ((mid, H/2, 0), (W, H, .16)), 0, hinge*side*angle, axis=(0, 1, 0), kind="door", name=f"Door_{to}{tag}", body=[mid, H/2, 0, W, H, .05])
 
     def wall(self, x, z0, z1, h=2.02, face=1, mat="wood", trim="wood_dark", y0=0.0, solid=True, t=.03, plinth=True):
         """A panelled fore-and-aft partition with its framed face towards face * X."""

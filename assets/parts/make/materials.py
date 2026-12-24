@@ -38,7 +38,7 @@ S = {
  "torpedo": dict(c="67645e", r=.27, m=.72, n="paint_n.png", ns=.06, size=.7, wear=.5, grime=.35, worn="a5a29b", wr=.18, wm=1.0, wetness=.7, rv=.45),
  "warhead": dict(c="3b3d38", r=.30, n="paint_n.png", ns=.10, size=.6, wear=.35, grime=.45, worn="8a7a58", wetness=.5),
  "bronze": dict(c="8a6234", r=.32, m=1.0, n="paint_n.png", ns=.12, size=.3, wear=.6, grime=.6, worn="d9ab66", wr=.18, wm=1.0, grime_c="140d06"),
- "engine": dict(c="7d837c", r=.36, **PAINT, wear=.55, grime=.75, wetness=.6), "lagging": dict(c="c9c1ab", r=.9, n="cloth_n.jpg", ns=1.4, size=.35, wear=0, grime=.7),
+ "engine": dict(c="949a90", r=.36, **PAINT, wear=.55, grime=.75, wetness=.6), "lagging": dict(c="c9c1ab", r=.9, n="cloth_n.jpg", ns=1.4, size=.35, wear=0, grime=.7),
  "slate": dict(c="20211f", r=.42, n="paint_n.png", ns=.25, size=.5, wear=.25, grime=.35, worn="55554f", wm=0.0), "deckhead": dict(c="d8d2bf", r=.5, n="cork_n.png", ns=.5, size=.35, wear=.0, grime=.4),
  "baize": dict(c="1f3a28", r=.95, n="cloth_n.jpg", ns=.6, size=.15, p="cloth_d.jpg", ps=.6, wear=0, grime=.25, sheen=.3), "canvas": dict(c="a39a80", r=.95, n="cloth_n.jpg", ns=.9, size=.12, wear=0, grime=.4), "blanket": dict(c="3d3a35", r=.98, n="cloth_n.jpg", ns=1.2, size=.3, p="cloth_d.jpg", ps=1.0, wear=0, grime=.2, sheen=.4),
  "paper": dict(c="d3c7a4", r=.9, n="cloth_n.jpg", ns=.1, size=.3, wear=0, grime=.25), "tea": dict(c="3a1c0a", r=.08, n="paint_n.png", ns=0, size=1, wear=0, grime=0),

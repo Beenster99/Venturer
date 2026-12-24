@@ -30,6 +30,9 @@ func _run() -> void:
 		gi.bake()
 		print("baked ", Time.get_ticks_msec() - t, " ms")
 	room.set_lighting(a[3].trim_suffix("-nogi"), true)
+	for door: Node3D in room.find_children("*", "Node3D", true, false):  # stand every door open, and tube 1's
+		if door.get_meta("kind", "") == "door" and (str(door.name).begins_with("Door_") or door.get_meta("control_id") == "tube_door_2"):
+			door.rotate_object_local(door.get_meta("axis"), deg_to_rad(door.get_meta("max_deg")))
 	if a.size() > 6:
 		ResourceSaver.save(gi.data, a[6])
 	for view in a[5].split(";"):

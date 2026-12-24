@@ -295,13 +295,19 @@ def _gfr(rows, cols):
     return _grid_faces(rows, cols, False)
 
 
+def tube_mouth(r=.33):
+    """After end of a torpedo tube: the ring the rear door shuts on, and the dark bore behind it."""
+    p = Part(); p.add("cream", lathe([(r*1.02, -.5), (r*1.02, -.02), (r*1.22, -.02), (r*1.22, .03), (r*.86, .035)], 48, .003)); p.add("steel", bolts(20, r*1.13, .010, .010, .03)); p.add("brass", ring(r*.86, r*.96, .02, 48, .002, .03))
+    g = lathe([(r*.85, -.5), (r*.85, .035)], 48, 0); g.n *= -1; p.add("bronze", g); p.add("dark", disc(r*.85, -.5, 40)); [p.add("bronze", box(.02, .016, .5, .003), R("z", a) @ T(r*.835, 0, -.23)) for a in (0, 90, 180, 270)]
+    for a in range(0, 360, 45): p.add("steel", box(.05, .045, .05, .005), R("z", a+22.5) @ T(r*1.17, 0, .055)); p.add("bright", bolt(.012, .012), R("z", a+22.5) @ T(r*1.17, 0, .08))
+    p.add("steel", box(.07, .30, .05, .006), T(-r*1.24, 0, .05)); return p
+
+
 def tube_door(r=.33):
-    """Rear door of a torpedo tube, facing +Z, shut and clipped."""
-    p = Part(); p.add("cream", lathe([(r*1.02, -1.2), (r*1.02, -.02), (r*1.22, -.02), (r*1.22, .03), (r*1.02, .035)], 48, .003)); p.add("steel", bolts(20, r*1.13, .010, .010, .03))
-    p.add("brass", lathe([(r*.90, .03), (r*1.02, .03), (r*1.02, .075), (r*.90, .085)], 56, .003)); p.add("cream", lathe([(r*.92, .06), (r*.90, .085)]+[(r*.88*math.cos(t), .085+.085*math.sin(t)) for t in np.linspace(.1, math.pi/2, 9)], 48, .002))
-    for a in range(0, 360, 45): p.add("steel", box(.085, .045, .035, .005), R("z", a+22.5) @ T(r*1.02, 0, .085)); p.add("bright", bolt(.012, .012), R("z", a+22.5) @ T(r*1.03, 0, .102))
-    p.add("steel", box(r*1.9, .055, .035, .006), T(0, 0, .175)); p.add("steel", box(.07, .30, .05, .006), T(-r*1.18, 0, .08)); p.add("steel", cyl(.02, .34, 14, .002, -.17), T(-r*1.18, 0, .115) @ R("x", 90)); p.put(handwheel(.20, 4, "bright", "brass"), T(r*.35, -r*.35, .19))
-    p.add("brass", lathe([(0, .19), (.055, .19), (.055, .205), (.03, .215), (0, .215)], 24, .001)); return p
+    """Rear door of a torpedo tube, facing +Z. Origin on the hinge; the tube's axis lies at x = r * 1.24."""
+    q = Part(); c = T(r*1.24, 0, 0); q.add("brass", lathe([(r*.80, .052), (r*.99, .052), (r*.99, .085), (r*.88, .095)], 56, .003), c); q.add("cream", lathe([(0, .055), (r*.80, .055), (r*.90, .075), (r*.88, .095)]+[(r*.86*math.cos(t), .095+.075*math.sin(t)) for t in np.linspace(.1, math.pi/2, 9)], 48, .002), c)
+    for a in range(0, 360, 45): q.add("steel", box(.06, .05, .03, .005), c @ R("z", a+22.5) @ T(r*.93, 0, .10))
+    q.add("steel", box(r*2.15, .055, .035, .006), T(r*1.02, 0, .185)); q.add("steel", cyl(.02, .34, 14, .002, -.17), T(0, 0, .115) @ R("x", 90)); q.add("steel", box(.05, .10, .10, .006), T(0, 0, .14)); q.put(handwheel(.20, 4, "bright", "brass"), c @ T(r*.35, -r*.35, .165)); q.add("brass", lathe([(0, .19), (.055, .19), (.055, .215), (.03, .225), (0, .225)], 24, .001), c); return q
 
 
 # ---------- things people live with ----------
@@ -368,3 +374,42 @@ def typewriter():
     for r_ in range(4):
         for i in range(10): x = -.125+i*.027+r_*.006; p.add("bright", cyl(.0085, .003, 12, .0006, .004), T(x, .080+.013*r_, .135-.024*r_) @ R("x", -78)); p.add("black", cyl(.0072, .0012, 12, .0002, .0068), T(x, .080+.013*r_, .135-.024*r_) @ R("x", -78))
     p.add("gloss", box(.15, .012, .016, .003), T(0, .074, .158)); p.add("paper", quad(.21, .24, bend=lambda x, y: -.05*(y/.12-.2)**2*(y > 0)), T(0, .30, -.135) @ R("x", -14)); p.add("bright", sweep([(-.17, .20, -.10), (-.23, .21, -.05)], .004, 6)); return p
+
+
+# ---------- machinery ----------
+def diesel(n=6, pitch=.95, w=.80, h=1.10, base=-.62):
+    """A big slow diesel along Z, one hooded box per cylinder. Local +X is the gangway side, y = 0 the deck, z from 0."""
+    p = Part(); L = n*pitch; prof = [(-w/2, .02), (w/2, .02), (w/2, h-.30)]+[(w/2-.22+.22*math.cos(a), h-.22+.22*math.sin(a)-.0) for a in np.linspace(.15, math.pi/2, 6)]+[(-w/2+.22+.22*math.cos(a), h-.22+.22*math.sin(a)) for a in np.linspace(math.pi/2, math.pi-.15, 6)]+[(-w/2, h-.30)]
+    big = [(x*1.035, .02+(y-.02)*1.025) for x, y in prof]; mid = [(x*.985, .02+(y-.02)*.985) for x, y in prof]
+    p.add("engine", extrude(mid, L, .004, True)); p.add("engine", box(w+.16, .10, L+.1, .006), T(0, -.03, L/2)); p.add("engine", box(w+.05, -base-.08, L, .010), T(0, (base-.08)/2, L/2))
+    for i in range(n+1): p.add("cream" if 0 < i < n else "engine", extrude(big, .05, .008, True), T(0, 0, min(max(i*pitch-.025, 0), L-.05)))
+    for i in range(n):
+        c = (i+.5)*pitch; q = T(w/2*.985, 0, c) @ R("y", 90)      # gangway side: crankcase door below, cylinder door above
+        for y, hh, k in ((-.33, .42, 8), (.33, .50, 10)):
+            p.add("engine", box(pitch*.74, hh, .035, .008, .05), q @ T(0, y, .015)); p.add("steel", merge([bolt(.012, .012).moved(T(a*pitch*.33, y+b*hh*.43, .034)) for a in (-1, 0, 1) for b in (-1, 1)])); p.add("bright", sweep(fillet([(-.07, y, .03), (-.07, y, .075), (.07, y, .075), (.07, y, .03)], .02), .009, 8), q)
+        p.add("steel", box(pitch*.5, .016, .05, .003), q @ T(0, .70, .03)); 
+        for dz in (-.20, .20):      # studs, valve gear and springs along the crown
+            p.add("steel", cyl(.030, .09, 14, .003), T(-.10, h-.01, c+dz) @ R("x", -90)); p.add("bright", merge([torus(.024, .0045, 14, 5).moved(T(0, 0, .09+.014*k)) for k in range(5)]), T(-.10, h-.01, c+dz) @ R("x", -90)); p.add("steel", box(.24, .035, .035, .005), T(-.02, h+.16, c+dz)); p.add("bright", cyl(.010, .30, 10, .001), T(.10, h-.14, c+dz) @ R("x", -90))
+        p.add("steel", cyl(.055, .10, 18, .004), T(0, h-.01, c) @ R("x", -90)); p.add("brass", cyl(.026, .10, 6, .002, .10), T(0, h-.01, c) @ R("x", -90)); p.add("copper", sweep(fillet([(0, h+.18, c), (0, h+.24, c), (.26, h+.22, c), (.36, h+.02, c), (.40, h-.18, c)], .06), .0085, 8)); p.put(cock(.06, "black"), T(.20, h-.02, c+.06) @ R("x", -90)); p.add("steel", merge([bolt(.016, .02).moved(T(x, h-.002, c+dz) @ R("x", -90)) for x in (-.16, .16) for dz in (-.36, .36)]))
+    p.add("steel", cyl(.018, L, 14, .002), T(-.02, h+.185, 0)); p.add("bright", cyl(.016, L+.1, 14, .002, -.05), T(w/2+.10, h-.10, 0)); [p.add("steel", box(.12, .02, .03, .003), T(w/2+.05, h-.11, z)) for z in np.arange(.3, L, pitch)]
+    p.add("copper", cyl(.022, L, 12, .002), T(w/2+.035, .62, 0)); p.add("brass", cyl(.013, L, 10, .001), T(w/2+.045, .555, 0)); p.add("bright", cyl(.022, L, 12, .002), T(w/2+.06, .06, 0)); return p
+
+
+def knife_switch(w=.07, h=.30, closed=True, poles=2, handle="black"):
+    """Open knife switch on a slate base, facing +Z: copper clips, blades and a crossbar handle."""
+    p = Part(); p.add("slate", box(w*poles+.03, h, .022, .002), T(0, 0, .011)); a = 0 if closed else 58; b = T(0, -h*.32, .055) @ R("x", a)
+    for i in range(poles):
+        x = (i-(poles-1)/2)*w
+        for y in (-h*.32, h*.24): p.add("copper", box(.030, .045, .010, .0008), T(x, y, .027)); [p.add("copper", box(.004, .036, .045, .0006), T(x+d, y, .050)) for d in (-.010, .010)]; p.add("brass", bolt(.007, .008), T(x, y+(.034 if y > 0 else -.034), .022)); p.add("copper", box(.026, .03, .004, .0005), T(x, y+(.034 if y > 0 else -.034), .022))
+        p.add("copper", box(.010, h*.62, .022, .0008), b @ T(x, h*.29, 0))
+    p.add("black", box(w*(poles-1)+.04, .018, .020, .003), b @ T(0, h*.60, .004)); p.add(handle, lathe([(0, 0), (.011, 0), (.014, .02), (.012, .075), (0, .082)], 14, .001), b @ T(0, h*.60, .012)); return p
+
+
+def main_motor(r=.60, L=1.9):
+    """Main motor along Z, its shaft on the axis, z from 0."""
+    p = Part(); p.add("engine", lathe([(.16, 0), (r*.62, 0), (r*.92, .10), (r*.97, .14), (r*.97, .34)], 48, .006)); p.add("engine", lathe([(r, .34), (r, L-.52)], 56, 0)); p.add("engine", lathe([(r*.97, L-.52), (r*.97, L-.20), (r*.90, L-.12), (r*.55, L), (.16, L)], 48, .006))
+    for z in (.32, .62, L-.80, L-.54): p.add("engine", lathe([(r, z), (r*1.06, z), (r*1.06, z+.05), (r, z+.05)], 56, .004)); 
+    for z in (.35, L-.51): p.add("steel", bolts(28, r*1.03, .011, .012, z), None or I4)
+    for a in range(0, 360, 30):     # louvred covers over the commutator
+        for z in (.24, L-.36): p.add("dark", box(.17, .002, .14, .0003), R("z", a) @ T(0, r*.972, z)); [p.add("bright", box(.17, .003, .010, .0005), R("z", a) @ T(0, r*.978, z+d)) for d in (-.06, -.03, 0, .03, .06)]
+    p.add("bright", cyl(.10, .8, 28, .003, -.8)); p.add("steel", lathe([(.10, -.42), (.27, -.42), (.27, -.36), (.27, -.30), (.10, -.30)], 32, .004)); p.add("steel", bolts(10, .21, .016, .018, -.30)); p.add("engine", box(r*1.5, .5, L*.8, .01), T(0, -r-.10, L/2)); return p
