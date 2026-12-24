@@ -206,7 +206,7 @@ An escort hears well when it creeps and hardly at all when it runs. So you are q
 # Between attacks
 
 1. Press {key:contact_log}. Send parties to the leaks. If you are making noise, *The boat* says what causes it.
-2. When it runs, use a little speed to get away from the place. When it slows down, creep.
+2. Put somebody at the hydrophone to [[station-hydrophone|count its turns]] and call them out. While it runs it can hardly hear you, and speed takes you away from the place. When it slows down, it is listening.
 3. Watch battery and air. They say how long you can go on.
 
 # When it has gone quiet
