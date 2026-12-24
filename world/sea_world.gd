@@ -10,6 +10,7 @@ var ocean := Ocean.new()
 var environment := WorldEnvironment.new()
 var camera := Camera3D.new()
 var fx := SeaFx.new()
+var tracer := Tracer.new()
 
 const IDLE_EVERY := 10          # frames, while the sea is out of sight
 
@@ -63,6 +64,8 @@ func _ready() -> void:
 	ocean.setup(quality, 1)
 	fx.amount = {"low": 0.4, "medium": 0.7, "high": 1.0, "ultra": 1.4}.get(quality, 1.0)
 	add_child(fx)
+	tracer.setup(fx)
+	add_child(tracer)
 	bed.amount = {"low": 0.35, "medium": 0.7, "high": 1.0, "ultra": 1.5}.get(_setting("graphics/detail", "high"), 1.0)
 	add_child(bed)
 	coast.amount = {"low": 0.25, "medium": 0.5, "high": 1.0, "ultra": 1.4}.get(_setting("graphics/detail", "high"), 1.0)
@@ -198,6 +201,22 @@ func play_event(event: Dictionary) -> void:
 			var at := _place(event)
 			fx.shell_splash(Vector3(at.x, _drop(at), at.y), 102.0)
 			ocean.add_boil(at.x + _origin_x, at.y + _origin_z, 6.0, 0.8, 8.0)
+		"shell_fall":      # our own shell that missed: tall and white, for the gunner to correct by
+			if not event.get("hit", false):
+				var at := _place(event)
+				var land := _ground_at(at)
+				if land > 1.0:
+					_blast_ashore(at, 0.5)
+				else:
+					fx.shell_fall(Vector3(at.x, _drop(at), at.y))
+					ocean.add_boil(at.x + _origin_x, at.y + _origin_z, 9.0, 0.9, 12.0)
+		"light_gun":
+			tracer.firing = event.get("firing", false)
+		"aircraft_shot_down":
+			var at := _place(event)
+			for p: PlaneView in _planes.values():
+				if Vector2(p.position.x, p.position.z).distance_to(at) < 400.0:
+					fx.flash(p.position, Color(1.0, 0.62, 0.3), 30.0, 90.0, 0.5)
 		"gun_hit":
 			var at := _place(event)
 			var near := _nearest_ship(at)
@@ -229,10 +248,15 @@ func play_event(event: Dictionary) -> void:
 			if event.get("by", "us") == "us":
 				var b := deg_to_rad(event.get("bearing_deg", 0.0))
 				var dir := Vector3(sin(b), 0.05, -cos(b))
-				var from := Vector3(0, 5.0, 0)
-				if _boat and _boat.model.parts.has("gun"):
-					from = _boat.transform * ((_boat.model.parts["gun"] as Node3D).position + Vector3(0, 1.2, 0))
-				fx.gun_flash(from + dir * 3.7, dir, 102.0)
+				var muzzle := _muzzle("gun")
+				if muzzle and _view == &"bridge":
+					dir = -muzzle.global_basis.z
+				fx.gun_flash(muzzle.global_position + dir * 0.4 if muzzle else Vector3(0, 5.0, 0) + dir * 3.7, dir, 102.0)
+
+
+## The end of one of our guns' barrels, "gun" or "gun_aa", or null.
+func _muzzle(part: String) -> Node3D:
+	return (_boat.model.parts[part] as Node3D).get_node_or_null("elevate/muzzle") if _boat and _boat.model.parts.has(part) else null
 
 
 # --- Reading the sim ---------------------------------------------------------
@@ -432,8 +456,21 @@ func _sync_planes(list: Array) -> void:
 			_planes[p.id] = v
 	for id: Variant in _planes.keys():
 		if not here.has(id):
-			(_planes[id] as PlaneView).queue_free()
+			var gone := _planes[id] as PlaneView
+			if gone.down():
+				_plane_in_the_sea(gone)
+			gone.leave_smoke(self)
+			gone.queue_free()
 			_planes.erase(id)
+
+
+func _plane_in_the_sea(p: PlaneView) -> void:
+	var at := Vector2(p.position.x, p.position.z)
+	if _ground_at(at) > 1.0:
+		_blast_ashore(at, 1.2)
+		return
+	fx.plane_strikes(Vector3(at.x, _drop(at), at.y))
+	ocean.add_boil(at.x + _origin_x, at.y + _origin_z, 16.0, 1.0, 40.0)
 
 
 ## objects: [{id, kind, x_m, y_m, heading_deg, seen}], kind "raft" (with people > 0), "mine", "wreckage" or "folboat" (with people and speed_kn).
@@ -648,7 +685,10 @@ func _process(delta: float) -> void:
 			hulls.append({"pos": Vector2(s.position.x, s.position.z), "yaw": s.heading, "length": s.model.length_m, "beam": s.model.beam_m, "speed_mps": s.speed})
 	for p: PlaneView in _planes.values():
 		p.step(delta, _origin_x, _origin_z, camera.position)
+		p.trail_smoke(fx)
 		p.visible = _view != &"outside" or p.seen
+	if not tracer.resting():
+		tracer.step(delta, _muzzle("gun_aa"), SimData.weapon("oerlikon_20mm" if _boat and _boat.model.top_gun_stays() else "lewis_303"), Vector2(_origin_x, _origin_z), ocean, sky.exposure)
 	for f: Node in get_children():
 		if f is Flotsam:
 			(f as Flotsam).step(delta, _origin_x, _origin_z, ocean, camera.position)

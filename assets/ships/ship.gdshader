@@ -48,7 +48,7 @@ void fragment() {
 	vec3 wp = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 to = wp - CAMERA_POSITION_WORLD;
 	float dist = length(to);
-	float px = dist * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); // metres per pixel
+	float px = dist * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y); // metres per pixel
 	vec2 baked = texture(ao_tex, UV).rg;
 	float ao = baked.r;
 	vec3 col = paint;

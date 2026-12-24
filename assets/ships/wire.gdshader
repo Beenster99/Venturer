@@ -11,7 +11,7 @@ varying float along;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float d = length(w - CAMERA_POSITION_WORLD);
-	float half_px = d / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float half_px = d / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	float want = max(radius, half_px * 1.0);
 	cover = pow(clamp(radius / want, 0.0, 1.0), 1.4);
 	VERTEX += NORMAL * (want - radius);
