@@ -1,0 +1,69 @@
+{
+  "id": "ore_steamer",
+  "name": "Ore steamer",
+  "type": "merchant",
+  "nationality": "German",
+  "ships": [
+    "Ore steamer"
+  ],
+  "in_service_from": "1925",
+  "commonness": 3,
+  "worth": 38,
+  "displacement_t": 9000,
+  "grt": 5000,
+  "length_m": 118,
+  "beam_m": 16.2,
+  "draught_m": 7.0,
+  "mast_height_m": 30,
+  "max_speed_kn": 11.5,
+  "cruise_speed_kn": 9.5,
+  "turning_radius_m": 370,
+  "acceleration_time_s": 170,
+  "noise": {
+    "base_db": 106,
+    "per_knot_db": 1.2,
+    "kind": "steam_recip",
+    "blades": 4,
+    "rpm_per_kn": 7.5
+  },
+  "sensors": {
+    "lookout": 0.55
+  },
+  "weapons": {
+    "gun": {
+      "name": "Defensive stern gun",
+      "count": 1,
+      "range_m": 6000,
+      "rate_per_min": 3,
+      "damage": 0.1
+    }
+  },
+  "toughness": 1.05,
+  "looks": "An old, straight-stemmed steamer with a tall thin funnel amidships, low in the water with ore.",
+  "sounds": "Slow steam pistons and one heavy propeller, thumping steadily.",
+  "tactics": "Plods along the coast on a steady course and zigzags when she remembers to. She turns away if alarmed, but not fast.",
+  "weak_points": [
+    "Slow: a surfaced submarine overtakes her easily",
+    "A heavy cargo takes her down quickly",
+    "Smoke shows long before she does"
+  ],
+  "sources": [
+    "A typical ship of the trade, not one named vessel"
+  ],
+  "estimated": [
+    "displacement_t",
+    "grt",
+    "length_m",
+    "beam_m",
+    "draught_m",
+    "max_speed_kn",
+    "cruise_speed_kn",
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun",
+    "commonness"
+  ]
+}

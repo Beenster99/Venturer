@@ -1,0 +1,314 @@
+{
+  "id": "off_norway",
+  "title": "Off Norway",
+  "brief": "Ore and supplies move along this coast in coastal steamers, and German heavy ships use the same water to reach Trondheim. Patrol the area, do what damage you can, and bring the boat home.",
+  "date": "1942-02-22",
+  "time": "10:15",
+  "seabed": {
+    "depth_m": 240,
+    "relief_m": 90,
+    "slope_m_per_km": 5,
+    "shoals_towards_deg": 125,
+    "least_m": 18
+  },
+  "environment": {
+    "latitude": 63.4,
+    "visibility_m": [
+      7000,
+      14000
+    ],
+    "sea_state": [
+      2.6,
+      4.2
+    ],
+    "wind_deg": [
+      200,
+      300
+    ],
+    "moon": 0.4,
+    "cloud": [
+      0.6,
+      0.95
+    ],
+    "weather": "overcast",
+    "layer_depth_m": [
+      50,
+      85
+    ]
+  },
+  "boat_id": "t_class",
+  "boat": {
+    "heading_deg": [
+      20,
+      80
+    ],
+    "battery": [
+      0.8,
+      0.92
+    ],
+    "air": 0.95,
+    "telegraph": "slow"
+  },
+  "ships": [
+    {
+      "id": "steamer",
+      "ship": "ore_steamer",
+      "bearing_deg": [
+        190,
+        240
+      ],
+      "range_m": [
+        12000,
+        16000
+      ],
+      "pass_m": [
+        -3000,
+        3000
+      ],
+      "bend_deg": [
+        -15,
+        15
+      ],
+      "speed_kn": [
+        8.5,
+        10
+      ]
+    },
+    {
+      "id": "minesweeper",
+      "ship": "m35",
+      "near": "steamer",
+      "bearing_deg": [
+        -40,
+        40
+      ],
+      "range_m": [
+        900,
+        1500
+      ],
+      "speed_kn": 10,
+      "ward": "steamer"
+    },
+    {
+      "id": "patrol",
+      "ship": "m35",
+      "bearing_deg": [
+        60,
+        180
+      ],
+      "range_m": [
+        16000,
+        24000
+      ],
+      "course_deg": [
+        20,
+        60
+      ],
+      "beat_m": [
+        14000,
+        22000
+      ],
+      "speed_kn": [
+        9,
+        12
+      ]
+    }
+  ],
+  "stakes": {
+    "items": [
+      {
+        "id": "sink",
+        "text": "Sink ships carrying ore and supplies"
+      },
+      {
+        "id": "home",
+        "text": "Bring the boat home"
+      }
+    ]
+  },
+  "traffic": [
+    {
+      "first_h": [
+        1.8,
+        3.2
+      ],
+      "every_h": [
+        3,
+        5.5
+      ],
+      "ships": [
+        {
+          "id": "coastal convoy",
+          "ship": "ore_steamer",
+          "bearing_deg": [
+            205,
+            245
+          ],
+          "range_m": [
+            25000,
+            29000
+          ],
+          "pass_m": [
+            -5000,
+            5000
+          ],
+          "bend_deg": [
+            -15,
+            15
+          ],
+          "speed_kn": [
+            8,
+            10
+          ]
+        },
+        {
+          "id": "convoy second ship",
+          "ship": "ore_steamer",
+          "near": "coastal convoy",
+          "bearing_deg": [
+            165,
+            195
+          ],
+          "range_m": [
+            900,
+            1400
+          ],
+          "speed_kn": 9,
+          "chance": 0.5
+        },
+        {
+          "id": "convoy minesweeper",
+          "ship": "m35",
+          "near": "coastal convoy",
+          "bearing_deg": [
+            -40,
+            40
+          ],
+          "range_m": [
+            900,
+            1500
+          ],
+          "ward": "coastal convoy"
+        },
+        {
+          "id": "convoy rear guard",
+          "ship": "m35",
+          "near": "coastal convoy",
+          "bearing_deg": [
+            110,
+            250
+          ],
+          "range_m": [
+            1300,
+            2000
+          ],
+          "ward": "coastal convoy",
+          "chance": 0.4
+        }
+      ]
+    },
+    {
+      "first_h": [
+        1.5,
+        6
+      ],
+      "every_h": [
+        7,
+        12
+      ],
+      "ships": [
+        {
+          "id": "heavy ship",
+          "ship": "prinz_eugen",
+          "chance": 0.65,
+          "bearing_deg": [
+            195,
+            250
+          ],
+          "range_m": [
+            25000,
+            29000
+          ],
+          "pass_m": [
+            -5000,
+            5000
+          ],
+          "bend_deg": [
+            -20,
+            20
+          ],
+          "speed_kn": [
+            17,
+            22
+          ]
+        },
+        {
+          "id": "destroyer ahead",
+          "ship": "z_1936a",
+          "near": "heavy ship",
+          "bearing_deg": [
+            -30,
+            30
+          ],
+          "range_m": [
+            1400,
+            2200
+          ],
+          "ward": "heavy ship"
+        },
+        {
+          "id": "destroyer on the beam",
+          "ship": "z_1936a",
+          "near": "heavy ship",
+          "bearing_deg": [
+            60,
+            300
+          ],
+          "range_m": [
+            1300,
+            2200
+          ],
+          "ward": "heavy ship",
+          "chance": 0.6
+        }
+      ]
+    },
+    {
+      "first_h": [
+        1,
+        5
+      ],
+      "every_h": [
+        5,
+        9
+      ],
+      "ships": [
+        {
+          "id": "U-boat",
+          "ship": "type_viic",
+          "chance": 0.5,
+          "bearing_deg": [
+            0,
+            360
+          ],
+          "range_m": [
+            25000,
+            29000
+          ],
+          "pass_m": [
+            -6000,
+            6000
+          ],
+          "bend_deg": [
+            -30,
+            30
+          ],
+          "speed_kn": [
+            10,
+            12
+          ]
+        }
+      ]
+    }
+  ]
+}

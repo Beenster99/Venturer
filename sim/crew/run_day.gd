@@ -1,21 +1,25 @@
 extends SceneTree
 ## Runs whole days with crews of two and three, and reports whether they kept up.
-##   godot --headless --script res://sim/crew/run_day.gd -- [crew=2] [seed=1] [runs=1] [hours=24] [boat=t_class] [mishaps=6]
+##   godot --headless --script res://sim/crew/run_day.gd -- [crew=2] [seed=1] [runs=1] [hours=24] [scenario=first_contact] [boat=t_class] [mishaps=6]
 ## Mishaps are small breakdowns dropped in at random, so a quiet day still has something to put right.
 
 
 func _initialize() -> void:
-	var options := {"crew": "2", "seed": "1", "runs": "1", "hours": "24", "boat": "t_class", "mishaps": "6"}
+	var options := {"scenario": "first_contact", "crew": "2", "seed": "1", "runs": "1", "hours": "24", "boat": "t_class", "mishaps": "6"}
 	for arg in OS.get_cmdline_user_args():
 		if "=" in arg:
 			options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	for i in int(options.runs):
-		_day(int(options.seed) + i, int(options.crew), float(options.hours), options.boat, int(options.mishaps))
+		_day(int(options.seed) + i, int(options.crew), float(options.hours), options.boat, int(options.mishaps), options.scenario)
 	quit()
 
 
-func _day(seed_value: int, count: int, hours: float, boat: String, mishaps: int) -> void:
-	var world := SimWorld.create("first_contact", {"seed": seed_value, "boat": boat})
+func _day(seed_value: int, count: int, hours: float, boat: String, mishaps: int, scenario: String) -> void:
+	var options := {"seed": seed_value, "boat": boat}
+	var trial := "res://sim/tests/situations/%s.json" % scenario
+	if FileAccess.file_exists(trial):
+		options.scenario_data = JSON.parse_string(FileAccess.get_file_as_string(trial))
+	var world := SimWorld.create(scenario, options)
 	for id in [1, 2, 3]:
 		world.tubes.tube(id).state = "empty"
 	var crew := SimDayCrew.new(world, count)
