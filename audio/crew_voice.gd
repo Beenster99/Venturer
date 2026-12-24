@@ -24,7 +24,7 @@ const REPORTS := {
 	"leak": "engines", "leak_stopped": "engines", "equipment_damaged": "engines", "equipment_repaired": "engines", "fire_started": "engines", "fire_out": "engines",
 	"power_lost": "engines", "power_restored": "engines", "engine_started": "engines", "engine_stopped": "engines", "engine_stifled": "engines",
 	"battery_grouped": "engines", "battery_explosion": "engines", "valve_flooding": "engines", "hatch_flooding": "engines",
-	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout", "weather": "lookout", "shore_light": "lookout", "shore_explosion": "lookout", "wireless_sent": "hydrophone", "folboat": "lookout",
+	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout", "weather": "lookout", "shore_light": "lookout", "shore_explosion": "lookout", "wireless_sent": "hydrophone", "wireless": "hydrophone", "request_received": "hydrophone", "folboat": "lookout",
 }
 const STATIONS := {"lieutenant": "periscope", "hydrophone": "hydrophone", "helm": "helm"}
 const PLACES := {"torpedo": "tube_space", "engines": "engine_room", "lookout": "bridge"}
@@ -71,6 +71,8 @@ static func who_says(event: Dictionary, surfaced: bool) -> String:
 			return "lookout" if event.get("by", "us") == "us" else "lieutenant"
 		"spotted":
 			return "hydrophone" if text.begins_with("Asdic") else "lieutenant"
+		"request_news" when text.begins_with("Smoke"):
+			return "lookout"
 		"order_ack":
 			return "engines" if event.get("command", "") == "propulsion" else "lieutenant"
 	return REPORTS.get(event.get("type", ""), "lieutenant")
@@ -123,6 +125,11 @@ static func _read_wordings() -> void:
 			_wordings[who].append([RegEx.create_from_string("^" + pattern + "$"), gaps, all[who][template]])
 
 
+## "Signal from Umber." out of a whole signal, or nothing when the text is not one.
+static func opening(text: String) -> String:
+	return text.get_slice(". ", 0) + "." if text.begins_with("Signal from ") else ""
+
+
 func report(event: Dictionary, surfaced: bool) -> void:
 	var text: String = event.get("text", "")
 	if _bank == null or text == "" or _clock - _last.get(text, -INF) < REPEAT_S:
@@ -130,7 +137,9 @@ func report(event: Dictionary, surfaced: bool) -> void:
 	var who := who_says(event, surfaced)
 	var line := wording(event, surfaced) if subtitles_follow else text
 	if _bank.compose(who, line).is_empty():
-		return
+		line = opening(line)  # A long signal is for reading. He only says whom it is from.
+		if line == "" or _bank.compose(who, line).is_empty():
+			return
 	_last[text] = _clock
 	var urgency: int = URGENCY.get(event.get("severity", "info"), 0)
 	var from: float = _clock + AFTER.get(event.type, 0.0)

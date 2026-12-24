@@ -323,7 +323,8 @@ func test_sound_fits_every_boat() -> String:
 
 ## Lines exactly as the sim writes them, one of each kind, with awkward numbers.
 const SPOKEN := {
-	"hydrophone": ["Signal sent.", "Propellers heard, bearing 007.", "Radar contact, bearing about 359.", "Contact A again, bearing 180.", "Contact H lost.", "Contact A: her propellers are speeding up.", "Contact R: her propellers are slowing down.", "Torpedo running, bearing 266!",
+	"hydrophone": ["Signal sent.", "Signal from base.", "Signal from Umber. Nothing seen here.", "Signal from Vireo. One hit. She has slowed down, but her destroyers will not let us near her again.",
+		"Signal from Tyrian. She has gone. Two hits, and we watched her sink. We were in the right place, thanks to you.", "Propellers heard, bearing 007.", "Radar contact, bearing about 359.", "Contact A again, bearing 180.", "Contact H lost.", "Contact A: her propellers are speeding up.", "Contact R: her propellers are slowing down.", "Torpedo running, bearing 266!",
 		"Radar: aircraft, about 14 miles.", "Asdic, sir. They are pinging.", "No explosion. That one missed.", "Torpedo hit!", "She's going down.",
 		"Something is scraping along the side. It sounds like a wire.", "Something heavy knocked against the hull and slid away."],
 	"lieutenant": ["Dive! Dive! Dive!", "Diving stations.", "Surface!", "Silent running.", "Bearing 045. Range 4200 yards. Course about 310.", "Bearing 300. Range 900 yards. Course about 001.",
@@ -338,7 +339,7 @@ const SPOKEN := {
 	"lookout": ["Aircraft! Bearing 090.", "Torpedo track, bearing 214!", "Mine! Floating, bearing 031.", "Ship in sight, bearing 278.", "Hit!", "She has turned away, trailing smoke!",
 		"A raft with 4 men on it. One of them is waving.", "3 men aboard. Airmen, ours, and very cold.", "Wreckage and oil, bearing 155.",
 		"The fishing boat has seen us. They are hauling in their nets in a hurry.", "The fishing boat has seen us. They are standing and looking at us.", "There's a squall coming over.",
-		"Fog coming down.", "The fog is thinning.", "It's coming on to rain.", "It's coming on to snow.", "It's clearing.", "Folboat away.", "Folboat back aboard. They have their soundings.", "Folboat back aboard. All three are back.", "Folboat back aboard. They could not get near it.",
+		"Fog coming down.", "The fog is thinning.", "It's coming on to rain.", "It's coming on to snow.", "It's clearing.", "Smoke over the anchorage, bearing 042, and more of it than there was.", "Folboat away.", "Folboat back aboard. They have their soundings.", "Folboat back aboard. All three are back.", "Folboat back aboard. They could not get near it.",
 		"A red flare low over the water, bearing 123.", "An explosion ashore, bearing 123.", "Folboat back aboard. She has 2 with her.", "Folboat back aboard. Nobody was there, and they would not stay.", "Shots ashore! Bearing 123.",
 		"A flare ashore, bearing 123.", "A light ashore, bearing 123. It is flashing the letter R.", "Her sides are dropping! She has guns behind there!"],
 }
@@ -504,4 +505,19 @@ func test_a_damaged_boat_has_her_sounds() -> String:
 		for file: String in SoundTable.SOUNDS[id].files:
 			if VoiceBank.shared() != null and SoundTable.stream(file) == null:  # Only where the licensed sounds are fetched.
 				return "no file for " + file
+	return ""
+
+
+func test_a_long_signal_is_announced_by_its_sender() -> String:
+	if VoiceBank.shared() == null:
+		return ""
+	var sender := CrewVoice.opening("Signal from Umber. A convoy was seen off the cape at dawn. Four ships.")
+	if sender != "Signal from Umber.":
+		return "announced as '%s'" % sender
+	if CrewVoice.opening("Smoke over the anchorage. More of it.") != "":
+		return "something that is no signal is cut short"
+	for group: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/campaign/flotilla.json")).classes.values():
+		for boat: String in group.names:
+			if VoiceBank.shared().compose("hydrophone", "Signal from %s." % boat).is_empty():
+				return "nobody can say %s" % boat
 	return ""

@@ -176,6 +176,20 @@ def missions():
     line(n, "They have their soundings."); line(n, "All three are back."); line(n, "They could not get near it.")
 
 
+def signals():
+    """The telegraphist reads out what comes in by wireless: from base, and from the other boats of the flotilla."""
+    n = "hydrophone"
+    flotilla = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../data/campaign/flotilla.json")))
+    for name in ["base"] + sorted(b for c in flotilla["classes"].values() for b in c["names"]):
+        line(n, f"Signal from {name}.")
+    for said in (["Attacked her.", "One hit, we think.", "She is still under way."], ["Heard you from here.", "Well done."],
+                 ["She has gone.", "Two hits, and we watched her sink.", "We were in the right place, thanks to you."],
+                 ["One hit.", "She has slowed down, but her destroyers will not let us near her again."],
+                 ["She went by out of range.", "We could do nothing."], ["Nothing seen here."]):
+        pieces(n, [(t, key(t)) for t in said])
+    bearings("lookout", ["Smoke over the anchorage,", "bearing"], ", and more of it than there was.", count=1)
+
+
 def example(template, slot, i):
     """Something to say in a gap, so that the words around it are spoken as part of a sentence."""
     if slot == "b":
@@ -286,7 +300,7 @@ def jobs():
 
 
 if __name__ == "__main__":
-    write_lines(); wordings(); tense(); second_takes(); chatter(); landings(); missions()
+    write_lines(); wordings(); tense(); second_takes(); chatter(); landings(); missions(); signals()
     out, most = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
     have = set()
     for f in glob.glob(f"{out}/*_*.json"):
