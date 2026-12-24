@@ -6,7 +6,7 @@ U = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(
 import control_room as C
 from control_room import *
 
-C.HR, C.ZF, C.AFTER_SCOPE, C.TUBES, C.EXTERNAL = 2.26, -4.2, 1.86, 4, False
+C.HR, C.ZF, C.AFTER_SCOPE, C.TUBES, C.EXTERNAL = 2.26, -4.2, 2.10, 4, False
 C.rnd = rnd = np.random.default_rng(37)
 IN = .17                       # how far each side's stations stand in from where the T-class has them
 LOW = 2.26-2.44                # how much lower the deckhead is

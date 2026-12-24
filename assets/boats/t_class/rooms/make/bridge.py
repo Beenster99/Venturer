@@ -4,19 +4,21 @@ import faces
 from furniture import *
 
 FLOOR, ZF, ZA, HALF = 5.85, -3.03, 4.37, 1.22  # deck, front, after end, half breadth
-HATCH = 1.05
+NOSE, TAIL = 1.25, 2.2                         # length of the curved ends
+HATCH, SCOPE, LADDER = 1.05, 2.32, 1.74     # the upper hatch, the after periscope, the ladder up the standards
+RIM = ([-3.03, -1.23, -.23, 1.77, 3.27, 4.37], [7.32, 7.25, 7.05, 6.60, 6.05, 5.92])      # height of the screen along the bridge
 RM = Room("bridge", ZF, ZA, seed=77, chunk=2.5, fast="--fast" in sys.argv); RM.uv = uv = faces.uv; put, solid, node, add, control = RM.put, RM.solid, RM.node, RM.add, RM.control
 P = "sea_paint"
 
 
 def outline(inset=0.0, n=22):
     """Plan of the bridge as (x, z), from the middle of the after end round by starboard and back: elliptical ends, straight sides."""
-    w, nose, tail = HALF-inset, 1.25-inset, 2.2-inset; q = np.linspace(0, math.pi/2, n)
+    w, nose, tail = HALF-inset, NOSE-inset, TAIL-inset; q = np.linspace(0, math.pi/2, n)
     star = [(w*math.sin(a), ZA-inset-tail*(1-math.cos(a))) for a in q]+[(w*math.cos(a), ZF+inset+nose-nose*math.sin(a)) for a in q]
     return star+[(-x, z) for x, z in reversed(star[1:-1])]
 
 
-def rim(z): return float(np.interp(z, [-3.03, -1.23, -.23, 1.77, 3.27, 4.37], [7.32, 7.25, 7.05, 6.60, 6.05, 5.92]))
+def rim(z): return float(np.interp(z, *RIM))
 
 
 def skin(pts, lows, highs, out, rows=6):
@@ -31,16 +33,16 @@ def skin(pts, lows, highs, out, rows=6):
 
 
 def walls():
-    o, i = outline(), outline(.045); tops = [rim(z) for _, z in o]; add(P, skin(o, [4.95]*len(o), tops, 1, 8)); add(P, skin(i, [FLOOR-.05]*len(i), [rim(z) for _, z in o], -1, 6))
+    o, i = outline(), outline(.045); tops = [rim(z) for _, z in o]; add(P, skin(o, [FLOOR-.90]*len(o), tops, 1, 8)); add(P, skin(i, [FLOOR-.05]*len(i), [rim(z) for _, z in o], -1, 6))
     cap = [(x*.983, h, z+(.02 if z < 0 else -.02)) for (x, z), h in zip(o, tops)]; add(P, sweep(cap, .034, 10, closed=True))
-    for y in (5.86, 5.02): add(P, sweep([(x, y, z) for x, z in o], section=[(-.012, -.03), (.012, -.03), (.012, .03), (-.012, .03)], closed=True, up=(0, 1, 0)))
+    for y in (FLOOR+.01, FLOOR-.83): add(P, sweep([(x, y, z) for x, z in o], section=[(-.012, -.03), (.012, -.03), (.012, .03), (-.012, .03)], closed=True, up=(0, 1, 0)))
     pts = np.array(i); step = np.linalg.norm(np.diff(np.vstack([pts, pts[:1]]), axis=0), axis=1); cum = np.concatenate([[0], np.cumsum(step)])
     for t in np.arange(.2, cum[-1], .56):       # stiffeners inside, brackets at their feet
-        k = min(int(np.searchsorted(cum, t))-1, len(pts)-1); a, b = pts[k], pts[(k+1) % len(pts)]; q = a+(b-a)*(t-cum[k])/max(step[k], 1e-6); d = np.array([-q[0], -(q[1]-np.clip(q[1], -1.78, 2.17))]); d = d/max(np.linalg.norm(d), 1e-6); h = rim(q[1])-FLOOR
+        k = min(int(np.searchsorted(cum, t))-1, len(pts)-1); a, b = pts[k], pts[(k+1) % len(pts)]; q = a+(b-a)*(t-cum[k])/max(step[k], 1e-6); d = np.array([-q[0], -(q[1]-np.clip(q[1], ZF+NOSE, ZA-TAIL))]); d = d/max(np.linalg.norm(d), 1e-6); h = rim(q[1])-FLOOR
         if h < .25: continue
         m = frame((q[0], FLOOR+h/2, q[1]), (d[0], 0, d[1])); g = Part(); g.add(P, box(.008, h-.02, .06, .001), T(0, 0, .03)); g.add(P, box(.045, h-.02, .008, .001), T(0, 0, .062)); g.add(P, extrude([(0, 0), (.13, 0), (0, .16)], .008, .001, True), T(0, -h/2, .06) @ R("y", -90)); g.add(P, merge([rivet(.007).moved(T(s*.022, y, .001)) for y in np.arange(-h/2+.08, h/2-.04, .11) for s in (-1, 1)])); put(g, m)
-    fr = sorted([(x, z) for x, z in o if z < -.92], key=lambda q: math.atan2(q[0], -(q[1]+1.33)))       # the spray deflector flares out round the front
-    def flare(k, dy): return [(x*k, rim(z)+dy, -1.33+(z+1.33)*k) for x, z in fr]
+    fr = sorted([(x, z) for x, z in o if z < ZF+2.11], key=lambda q: math.atan2(q[0], -(q[1]-ZF-1.70)))       # the spray deflector flares out round the front
+    def flare(k, dy): return [(x*k, rim(z)+dy, ZF+1.70+(z-ZF-1.70)*k) for x, z in fr]
     A, B, C = np.array(flare(1.0, -.22)), np.array(flare(1.12, -.10)), np.array(flare(1.16, .03)); g = Part()
     for U, W in ((A, B), (B, C)):
         for s in (1, -1):
@@ -61,7 +63,7 @@ def floor():
     for x in np.arange(-1.155, 1.16, .066):
         run = None
         for z in list(zs)+[99]:
-            ok = z < 90 and abs(x)+.024 < w(z) and not (abs(x) < .50 and abs(z-HATCH) < .50) and math.hypot(x, z) > .37 and math.hypot(x, z-2.32) > .37
+            ok = z < 90 and abs(x)+.024 < w(z) and not (abs(x) < .50 and abs(z-HATCH) < .50) and math.hypot(x, z) > .37 and math.hypot(x, z-SCOPE) > .37
             if ok and run is None: run = z
             if not ok and run is not None:
                 e = (z if z < 90 else zs[-1])-.04
@@ -70,7 +72,7 @@ def floor():
     for z in np.arange(ZF+.25, ZA-.1, .42):
         h = w(z)-.05
         for a, b in (((-h, h),) if abs(z-HATCH) > .5 else ((-h, -.5), (.5, h))): add("teak", box(b-a, .018, .05, .002), T((a+b)/2, FLOOR-.036, z))
-    c = Part(); c.add("teak", box(1.06, .035, .05, .004), T(0, FLOOR-.014, HATCH-.51)); c.add("teak", box(1.06, .035, .05, .004), T(0, FLOOR-.014, HATCH+.51)); [c.add("teak", box(.05, .035, 1.06, .004), T(s*.51, FLOOR-.014, HATCH)) for s in (-1, 1)]; put(c); solid((0, FLOOR-.05, .67), (2.44, .1, 7.4))
+    c = Part(); c.add("teak", box(1.06, .035, .05, .004), T(0, FLOOR-.014, HATCH-.51)); c.add("teak", box(1.06, .035, .05, .004), T(0, FLOOR-.014, HATCH+.51)); [c.add("teak", box(.05, .035, 1.06, .004), T(s*.51, FLOOR-.014, HATCH)) for s in (-1, 1)]; put(c); solid((0, FLOOR-.05, (ZF+ZA)/2), (2.44, .1, ZA-ZF))
 
 
 def hatch():
@@ -85,15 +87,15 @@ def hatch():
 
 def standards():
     up = R("x", -90)
-    for z in (0, 2.32):
+    for z in (0, SCOPE):
         r = .30; p = Part(); p.add(P, lathe([(r+.06, -.3), (r+.06, .06), (r+.05, .10), (r+.02, .28), (r, .40), (r, 2.30), (r+.035, 2.32), (r+.035, 2.50), (r-.06, 2.55), (r-.10, 2.55), (r-.10, 2.40)], 60, .004), up); [p.add(P, torus(r+.004, .012, 56, 8), T(0, y, 0) @ R("x", 90)) for y in (.75, 1.55)]; p.add("steel", bolts(16, r+.048, .010, .012, .062), up)
-        [p.add(P, merge([rivet(.008).moved(R("y", a) @ T(0, y, r)) for y in np.arange(.5, 2.25, .10)])) for a in (87, 93)]; p.add("bronze", ring(.118, .19, .05, 48, .004), T(0, 2.52, 0) @ up); put(p, T(0, FLOOR, z)); solid((0, FLOOR+1.2, z), (.56, 2.4, .56), 45); solid((0, FLOOR+1.2, z), (.56, 2.4, .56))
+        [p.add(P, merge([rivet(.008).moved(R("y", a) @ T(0, y, r)) for y in np.arange(.5, 2.25, .10)])) for a in (87, 93)]; p.add("bronze", ring(.118, .19, .05, 48, .004), T(0, 2.52, 0) @ up); put(p, T(0, FLOOR, z)); solid((0, FLOOR+1.2, z), (.48, 2.4, .48), 45); solid((0, FLOOR+1.2, z), (.48, 2.4, .48))
     # the bracket that ties them, with its rails and the web between
-    top = Part(); pts = fillet([(-.40, -.63, 0), (.40, -.63, 0), (.40, 2.87, 0), (-.40, 2.87, 0)], .36, 8, True)[:, :2]; hol = [circle(.215, 40, 0, 0, True), circle(.215, 40, 0, 2.32, True)]; top.add(P, extrude([(x, y) for x, y in pts], .05, .004, True, holes=hol), T(0, 8.17, 0) @ R("x", 90)); put(top); [add(P, sweep([(0, 7.34, a), (0, 8.10, b)], section=[(-.006, -.03), (.006, -.03), (.006, .03), (-.006, .03)], up=(1, 0, 0))) for a, b in ((.36, 1.16), (1.96, 1.16))]; [add(P, box(.06, .03, 1.62, .002), T(0, y, 1.16)) for y in (7.32, 8.10)]
+    top = Part(); pts = fillet([(-.40, -.63, 0), (.40, -.63, 0), (.40, SCOPE+.55, 0), (-.40, SCOPE+.55, 0)], .36, 8, True)[:, :2]; hol = [circle(.215, 40, 0, 0, True), circle(.215, 40, 0, SCOPE, True)]; top.add(P, extrude([(x, y) for x, y in pts], .05, .004, True, holes=hol), T(0, 8.17, 0) @ R("x", 90)); put(top); [add(P, sweep([(0, 7.34, a), (0, 8.10, b)], section=[(-.006, -.03), (.006, -.03), (.006, .03), (-.006, .03)], up=(1, 0, 0))) for a, b in ((.36, SCOPE/2), (SCOPE-.36, SCOPE/2))]; [add(P, box(.06, .03, SCOPE-.70, .002), T(0, y, SCOPE/2)) for y in (7.32, 8.10)]
     for s in (-1, 1):
-        for y in (8.45, 8.72): add("steel", sweep([(s*.38, y, -.45), (s*.38, y, 2.70)], .010 if y > 8.5 else .006, 8))
-        [add("steel", sweep([(s*.38, 8.16, z), (s*.38, 8.73, z)], .012, 8)) for z in np.linspace(-.45, 2.70, 5)]
-    put(ladder(2.24, .32, 8), frame((.17, FLOOR, 1.74), (1, 0, 0)))
+        for y in (8.45, 8.72): add("steel", sweep([(s*.38, y, -.45), (s*.38, y, SCOPE+.38)], .010 if y > 8.5 else .006, 8))
+        [add("steel", sweep([(s*.38, 8.16, z), (s*.38, 8.73, z)], .012, 8)) for z in np.linspace(-.45, SCOPE+.38, 5)]
+    put(ladder(2.24, .32, 8), frame((.17, FLOOR, LADDER), (1, 0, 0)))
 
 
 def fittings():
@@ -129,4 +131,5 @@ def fittings():
         add(P, box(.16, .03, .40, .003), T(s*1.30, 6.45, 1.67))
 
 
-walls(); floor(); hatch(); standards(); fittings(); RM.save(os.path.join(faces.HERE, "../bridge_mesh.glb"))
+if __name__ == "__main__":
+    walls(); floor(); hatch(); standards(); fittings(); RM.save(os.path.join(faces.HERE, "../bridge_mesh.glb"))
