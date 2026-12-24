@@ -26,6 +26,11 @@ var _grip_size := 0.0
 var _door := Vector3.ZERO
 var _aisle := 0.0
 var _path: Array[Vector3] = []
+var plan: DeckPlan = null       ## the boat's floor, for a man who may be sent anywhere
+var _held_up := 0.0
+var _post := {}                  ## {at, stance, work, grip}: where he belongs, once he has somewhere to go when relieved
+var _berth := Transform3D.IDENTITY
+var _off_watch := false
 var _doing := STAYING
 var _wait := 0.0
 var _glance := 0.0
@@ -142,6 +147,10 @@ func is_here() -> bool:
 
 ## Somebody has taken his place, or nobody has it any more.
 func relieve(relieved: bool, at_once := false) -> void:
+	if not _post.is_empty():
+		if relieved != _off_watch:
+			_change_watch(relieved)
+		return
 	if relieved == (_doing in [GOING, AWAY]):
 		return
 	if at_once:
@@ -166,15 +175,81 @@ func relieve(relieved: bool, at_once := false) -> void:
 		_doing = COMING
 
 
+## Gives him somewhere to be when a player has his place, so that he walks there instead of leaving the scene.
+func give_berth(berth: Transform3D, floor_plan: DeckPlan) -> void:
+	_off_watch = _doing in [GOING, AWAY]
+	plan = floor_plan
+	_post = {"at": _place, "stance": _stance, "work": _work.duplicate(), "grip": _grip, "size": _grip_size}
+	_berth = berth
+	if _doing == AWAY:
+		_doing = STAYING
+		visible = true
+		place(berth)
+		_settle(berth, "stand", [], null)
+	elif _doing != STAYING:
+		_change_watch(_off_watch)
+
+
+func _settle(at: Transform3D, stance: String, work: Array, grip: BoatControl) -> void:
+	_place = at
+	_stance = stance
+	_work = []
+	_work.assign(work)
+	_grip = grip
+
+
+func _change_watch(relieved: bool) -> void:
+	_off_watch = relieved
+	var no_work: Array[BoatControl] = []
+	go_to(_berth if relieved else _post.at, no_work)
+	if not relieved:
+		_settle(_post.at, _post.stance, _post.work, _post.grip)
+		_grip_size = _post.size
+
+
+## Walks to another place of work, by way of the open doors.
+func go_to(place: Transform3D, work: Array[BoatControl], busy := false) -> void:
+	_path = plan.path(position, place.origin)
+	if _path.is_empty():
+		return
+	_place = place
+	_stance = "stand"
+	_work = work
+	_grip_size = _wheel_size(work[0].part) if busy and not work.is_empty() else 0.0
+	_grip = work[0] if _grip_size > 0.0 else null
+	_glancing = false
+	_doing = COMING
+
+
+## A shut door ahead stops him, and he waits a moment for a player in his way.
+func _is_held_up(delta: float) -> bool:
+	if plan == null:
+		return false
+	body.crouched = plan.must_stoop(position)
+	if plan.door_ahead(position.z, _path[0].z) != null:
+		return true
+	var player := get_tree().get_first_node_in_group("local_player") as Node3D
+	var ahead := position + (_path[0] - position).normalized() * 0.5
+	if player != null and player.global_position.distance_to(ahead) < 0.45:
+		_held_up += delta
+		return _held_up < 2.5  # then he squeezes past
+	_held_up = maxf(0.0, _held_up - delta * 0.5)
+	return false
+
+
 func _walk(delta: float) -> void:
 	body.stance = "stand"
 	body.hands = [null, null]
+	if _is_held_up(delta):
+		body.speed = 0.0
+		return
 	var to := _path[0] - position
 	to.y = 0.0
 	if to.length() < 0.10:
 		_path.pop_front()
 		if _path.is_empty():
 			body.speed = 0.0
+			body.crouched = false
 			if _doing == GOING:
 				_doing = AWAY
 				visible = false
@@ -257,6 +332,11 @@ func _ready() -> void:
 	add_to_group("crew_eyes")
 
 
+## Set by the crew: nobody can see into the room he is in, so there is no need to draw or move his limbs.
+func hide_from_view(hidden: bool) -> void:
+	body.visible = not hidden
+
+
 func _process(delta: float) -> void:
 	if _doing == AWAY:
 		return
@@ -270,4 +350,5 @@ func _process(delta: float) -> void:
 	var lean := Basis(Vector3.UP, -rotation.y) * Basis(Vector3.RIGHT, -deg_to_rad(boat.get("pitch_deg", 0.0))) \
 		* Basis(Vector3.BACK, deg_to_rad(boat.get("roll_deg", 0.0))) * Basis(Vector3.UP, rotation.y)
 	body.upright = lean if body.stance == "stand" else Basis.IDENTITY
-	body.move(delta)
+	if body.visible:
+		body.move(delta)

@@ -32,7 +32,9 @@ const ALL := {
 		"step": 1.0, "read": "boat.fore_planes_deg", "live": true, "order": ["planes", "fore_deg"], "unit": "planes"},
 	"after_planes": {"station": "helm", "name": "After planes", "verb": "Work planes", "kind": "dial", "lo": -25.0, "hi": 25.0,
 		"step": 1.0, "read": "boat.after_planes_deg", "live": true, "order": ["planes", "after_deg"], "unit": "planes"},
-	"klaxon_bridge": {"like": "klaxon"},
+	"klaxon_bridge": {"station": "", "name": "Klaxon", "verb": "Dive the boat", "kind": "press", "order": ["klaxon"]},
+	"signal_lamp": {"station": "", "name": "Signal lamp", "verb": "Switch", "kind": "toggle", "read": "periscope.lamp",
+		"order": ["signal_lamp", "on"], "off": "Dark", "on": "Lit, and seen from far off"},
 	"klaxon": {"station": "helm", "name": "Klaxon", "verb": "Crash dive", "kind": "press", "order": ["crash_dive"]},
 
 	# Ballast and engineering
@@ -167,9 +169,8 @@ static func _fitting(id: String) -> Dictionary:
 		return {"station": "", "name": "Ladder", "verb": "Take hold", "kind": "ladder"}
 	if id.begins_with("lookout_") or id in ["bridge_bearing", "bridge_sight"]:
 		return {"station": "", "name": {"bridge_bearing": "Bearing sight", "bridge_sight": "Torpedo night sight"}.get(id, "Lookout's binoculars"),
-			"verb": "Look through", "kind": "glass", "fov": 9.0 if id.begins_with("lookout_") else 14.0}
-	if id == "signal_lamp":
-		return {"station": "", "name": "Signal lamp", "kind": "show"}
+			"verb": "Look through", "kind": "glass", "fov": 9.0 if id.begins_with("lookout_") else 14.0,
+			"order": ["look_out" if id.begins_with("lookout_") else "bridge_sight", "bearing_deg"]}
 	if id.begins_with("leak_"):
 		return {"station": "", "name": "Flange", "verb": "Hold to tighten", "kind": "work", "leak": id.trim_prefix("leak_").rstrip("0123456789").trim_suffix("_")}
 	if id.begins_with("extinguisher_"):
