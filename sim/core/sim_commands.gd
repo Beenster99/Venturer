@@ -180,7 +180,7 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				return no("There is no high-pressure air to blow with, and no power to drive her up.")
 			b.main_vents_open = false
 			b.rising = true
-			b.blowing = can_blow and b.weight_excess() > 6.0
+			b.blowing = can_blow and (b.weight_excess() > 6.0 or b.bottomed)
 			b.q_flood = false
 			b.auto_depth = true
 			b.depth_order = b.spec().draught_m
