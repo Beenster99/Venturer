@@ -2,9 +2,11 @@ class_name Hydrophone
 extends Node
 ## What the listener hears. It plays exactly the sim's hydrophone.sounds list: each vessel has a voice
 ## made for its machinery (see source/synth.py), at its true shaft speed, and as loud as the trained
-## bearing makes it. The boat's own rush rises with own_noise and buries everything else.
+## bearing makes it. Between two of the speeds a voice was made at, both sound together, turn for turn, so a
+## change of speed is heard as it happens. A ship's trait is laid over her voice and tells her from her
+## sisters. The boat's own rush rises with own_noise and buries everything else.
 
-## Shaft speeds each voice was made at. The nearest is used, and shifted in pitch the rest of the way.
+## Shaft speeds each voice was made at. The nearest are used, and shifted in pitch the rest of the way.
 const VOICES := {
 	"turbine": [110, 170, 260, 400],
 	"diesel": [110, 180, 290, 400],
@@ -17,14 +19,20 @@ const VOICES := {
 	"torpedo": [],
 	"pump": [],
 	"breaking_up": [],
+	"chipped": [75, 150, 300],  ## The traits. See source/traits.py.
+	"singing": [200],
 }
+## trait: [voice laid over hers, dB against her own]
+const TRAITS := {"tick": ["chipped", 8.0], "whine": ["singing", -10.0]}
+const FLUTTER_TURNS := 5.0       ## A bent shaft swells and fades once in so many turns,
+const FLUTTER_DB := [-13.0, 2.0] ## between these.
 const TRIM_DB := {"electric": -9.0, "pump": -4.0, "torpedo": 1.0}  ## Quiet machinery is quiet at any range.
 const MATCH_DEG := 14.0
 const FADE_S := 0.45
 
 var active := false: set = _set_active
 var _beds := {}      ## name: AudioStreamPlayer
-var _contacts: Array[Dictionary] = []  ## {kind, bearing, player, anchor, gain, target, rpm, seen}
+var _contacts: Array[Dictionary] = []  ## {key, kind, trait, bearing, layers, gain, target, rpm, turns, db, seen}
 var _short := {}     ## one-shot kinds: bearing and time last heard, so each is played once
 var _own := 0.0
 var _works := true
@@ -55,7 +63,7 @@ func _set_active(on: bool) -> void:
 			p.stop()
 	if not on:
 		for c in _contacts:
-			c.player.queue_free()
+			_silence(c)
 		_contacts.clear()
 
 
@@ -104,10 +112,12 @@ func update_sounds(hydrophone: Dictionary) -> void:
 		kind = voice_for(s)
 		if kind == "":
 			continue
-		var c := _find(kind, bearing)
+		var key: String = str(s.get("key", ""))
+		var c := _find(kind, bearing, key)
 		if c.is_empty():
-			c = {"kind": kind, "gain": 0.0, "anchor": -1.0, "player": null, "rpm": float(s.get("rpm", 0.0))}
+			c = {"key": key, "kind": kind, "gain": 0.0, "rpm": float(s.get("rpm", 0.0)), "turns": randf() * FLUTTER_TURNS, "db": -80.0, "layers": {}}
 			_contacts.append(c)
+		c.trait = s.get("trait", "even")
 		c.bearing = bearing
 		c.target = strength
 		c.wanted_rpm = float(s.get("rpm", 0.0))
@@ -117,12 +127,17 @@ func update_sounds(hydrophone: Dictionary) -> void:
 			c.target = 0.0
 
 
-func _find(kind: String, bearing: float) -> Dictionary:
+## The voice already sounding for this ship: by her key, or where the sim gives none, by where she was last heard.
+func _find(kind: String, bearing: float, key: String) -> Dictionary:
 	var best := {}
 	var nearest := MATCH_DEG
 	for c in _contacts:
+		if c.kind != kind or c.seen or c.key != key:
+			continue
+		if key != "":
+			return c
 		var off := absf(wrapf(c.bearing - bearing, -180.0, 180.0))
-		if c.kind == kind and not c.seen and off < nearest:
+		if off < nearest:
 			nearest = off
 			best = c
 	return best
@@ -149,33 +164,88 @@ func _process(delta: float) -> void:
 		var c := _contacts[i]
 		c.gain = move_toward(c.gain, c.target * on, delta / FADE_S)
 		if c.gain <= 0.001 and not c.seen:
-			if c.player:
-				c.player.queue_free()
+			_silence(c)
 			_contacts.remove_at(i)
 			continue
-		c.rpm = lerpf(c.rpm, c.get("wanted_rpm", c.rpm), 1.0 - exp(-delta * 1.5))
-		_voice(c)
+		c.rpm = lerpf(c.rpm, c.get("wanted_rpm", c.rpm), 1.0 - exp(-delta * 3.0))
+		_voice(c, delta)
 
 
-func _voice(c: Dictionary) -> void:
-	var want := file_for(c.kind, c.rpm)
-	# Change recording only when clearly past the halfway point, so it never flutters.
-	var stale: bool = c.anchor > 0.0 and want.anchor != c.anchor and absf(log(c.rpm / c.anchor)) > absf(log(c.rpm / want.anchor)) + 0.08
-	if c.player == null or stale:
-		var old: AudioStreamPlayer = c.player
-		var fresh := _make(SoundTable.stream(want.file, true))
-		var from := randf()
-		if old:
-			from = fmod(old.get_playback_position() / old.stream.get_length(), 1.0)
-			var fade := create_tween()
-			fade.tween_property(old, "volume_db", -60.0, 0.35)
-			fade.tween_callback(old.queue_free)
-		if fresh.stream:
-			fresh.play(from * fresh.stream.get_length())
-		c.player = fresh
-		c.anchor = want.anchor
-	c.player.pitch_scale = clampf(c.rpm / c.anchor, 0.5, 2.0) if c.anchor > 0.0 and c.rpm > 0.0 else 1.0
-	c.player.volume_db = linear_to_db(maxf(pow(c.gain, 1.35), 0.0001)) - 3.0 + TRIM_DB.get(c.kind, 0.0)
+func _voice(c: Dictionary, delta: float) -> void:
+	c.turns = fmod(c.turns + c.rpm / 60.0 * delta, FLUTTER_TURNS)
+	c.db = linear_to_db(maxf(pow(c.gain, 1.35), 0.0001)) - 3.0 + TRIM_DB.get(c.kind, 0.0)
+	var swell := 0.0
+	if c.trait == "flutter":
+		swell = lerpf(FLUTTER_DB[0], FLUTTER_DB[1], 0.5 - 0.5 * cos(TAU * c.turns / FLUTTER_TURNS))
+	_play_layer(c, c.kind, c.db + swell)
+	for t: String in TRAITS:
+		var over: String = TRAITS[t][0]
+		if c.trait == t:
+			_play_layer(c, over, c.db + TRAITS[t][1])
+		elif c.layers.has(over):
+			_drop(c.layers, over)
+
+
+## Sounds one of a contact's voices at her shaft speed, from the recordings made just below and just above it.
+func _play_layer(c: Dictionary, kind: String, db: float) -> void:
+	if not c.layers.has(kind):
+		c.layers[kind] = {}
+	var players: Dictionary = c.layers[kind]  # anchor: AudioStreamPlayer
+	var shares := blend_for(kind, c.rpm)
+	for anchor: float in shares:
+		if shares[anchor] > 0.01 and not players.has(anchor):
+			players[anchor] = _start(kind, anchor, players)
+	for anchor: float in players.keys():
+		var p: AudioStreamPlayer = players[anchor]
+		var share: float = shares.get(anchor, 0.0)
+		if share <= 0.0:
+			p.queue_free()
+			players.erase(anchor)
+			continue
+		p.pitch_scale = clampf(c.rpm / anchor, 0.3, 2.5) if anchor > 0.0 and c.rpm > 0.0 else 1.0
+		p.volume_db = db + linear_to_db(share)
+
+
+## {anchor: how loud} for this shaft speed. Two neighbours share it, and their power adds up to one.
+static func blend_for(kind: String, rpm: float) -> Dictionary:
+	var anchors: Array = VOICES.get(kind, [])
+	if anchors.is_empty():
+		return {0.0: 1.0}
+	if rpm <= anchors[0]:
+		return {float(anchors[0]): 1.0}
+	for i in range(1, anchors.size()):
+		if rpm < anchors[i]:
+			var way: float = smoothstep(0.0, 1.0, log(rpm / anchors[i - 1]) / log(float(anchors[i]) / anchors[i - 1])) * PI / 2.0
+			return {float(anchors[i - 1]): cos(way), float(anchors[i]): sin(way)}
+	return {float(anchors[-1]): 1.0}
+
+
+## A new recording joins the one already playing at the same point of the shaft's turn, so the beat goes on unbroken.
+func _start(kind: String, anchor: float, others: Dictionary) -> AudioStreamPlayer:
+	var file := "breaking_up_1" if kind == "breaking_up" else ("hydro_%s_%d" % [kind, anchor] if anchor > 0.0 else "hydro_" + kind)
+	var p := _make(SoundTable.stream(file, true))
+	if p.stream == null:
+		return p
+	var from := randf()
+	for other: float in others:
+		var beside: AudioStreamPlayer = others[other]
+		if beside.stream and anchor > 0.0:
+			var part := fmod(beside.get_playback_position() / 60.0 * other, 1.0)
+			var turns := roundf(p.stream.get_length() / 60.0 * anchor)
+			from = (floorf(from * turns) + part) / turns
+	p.play(from * p.stream.get_length())
+	return p
+
+
+static func _drop(layers: Dictionary, kind: String) -> void:
+	for p: AudioStreamPlayer in layers[kind].values():
+		p.queue_free()
+	layers.erase(kind)
+
+
+static func _silence(c: Dictionary) -> void:
+	for kind: String in c.layers.keys():
+		_drop(c.layers, kind)
 
 
 func _level(p: AudioStreamPlayer, db: float, amount: float, delta: float) -> void:
@@ -187,7 +257,7 @@ func _level(p: AudioStreamPlayer, db: float, amount: float, delta: float) -> voi
 func voices() -> Array:
 	var out := []
 	for c in _contacts:
-		if c.player:
-			out.append({"kind": c.kind, "db": c.player.volume_db, "pitch": c.player.pitch_scale, "anchor": c.anchor})
+		if c.layers.has(c.kind):
+			out.append({"key": c.key, "kind": c.kind, "trait": c.trait, "db": c.db, "rpm": c.rpm, "layers": c.layers.keys()})
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.db > b.db)
 	return out
