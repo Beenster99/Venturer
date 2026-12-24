@@ -224,6 +224,9 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
 | command | args | station |
 |---|---|---|
 | `route_set` | `points`: flat list x, y, x, y in metres, up to 24 numbers; empty clears | any |
+| `route_add` | `x`, `y` in metres: one point at the end, 12 at most | any |
+| `route_move` | `x`, `y`, `to_x`, `to_y`: the point nearest `x`, `y`, within 60 m | any |
+| `route_remove` | `x`, `y`: likewise. These three change one point only, so several players can work on the route at once | any |
 | `route_follow` | `on` (a `helm` or `rudder` order turns it off and keeps the route; speed and depth are never changed) | any |
 | `door` | `door` id, `shut` | any |
 | `breaker` | `compartment`, `on` (restores or cuts its power) | any |

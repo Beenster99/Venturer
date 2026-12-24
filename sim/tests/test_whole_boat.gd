@@ -43,6 +43,30 @@ func test_follows_a_route_and_stops_at_the_end() -> String:
 	return "" if w.route.points.is_empty() and not w.command("route_set", {"points": [1, 2, 3]}).ok else "odd list accepted"
 
 
+func test_two_players_can_change_the_route_at_once() -> String:
+	var w := _world()
+	w.command("route_set", {"points": [0, 3000, 2000, 3000]})
+	w.command("route_follow", {"on": true})
+	# One moves the second point while another adds a third and a fourth.
+	var orders := [["route_move", {"x": 2010.0, "y": 2990.0, "to_x": 2500.0, "to_y": 3500.0}], ["route_add", {"x": 4000.0, "y": 0.0}], ["route_add", {"x": 5000.0, "y": 0.0}], ["route_remove", {"x": 4000.0, "y": 0.0}]]
+	for i in orders.size():
+		if not w.command(orders[i][0], orders[i][1], 1 + i % 2).ok:
+			return "%s was refused" % orders[i][0]
+	if w.route.points != [[0.0, 3000.0], [2500.0, 3500.0], [5000.0, 0.0]] or not w.route.following:
+		return "the route became %s" % [w.route.points]
+	for order: String in ["route_move", "route_remove"]:
+		var late := w.command(order, {"x": 2000.0, "y": 3000.0}.merged({"to_x": 0.0, "to_y": 0.0} if order == "route_move" else {}), 2)
+		if late.ok or late.reason != "Somebody has moved that point.":
+			return "%s found a point that has gone" % order
+	for i in 9:
+		w.command("route_add", {"x": 100.0 * i, "y": 9000.0})
+	if w.command("route_add", {"x": 0.0, "y": 0.0}).ok or w.route.points.size() != 12:
+		return "%d points on the route" % w.route.points.size()
+	while not w.route.points.is_empty():
+		w.command("route_remove", {"x": w.route.points[0][0], "y": w.route.points[0][1]})
+	return "" if not w.route.following else "following a route that is not there"
+
+
 func test_engines_worked_by_hand_charge_and_drive() -> String:
 	var w := _world()
 	w.boat.battery = 0.4

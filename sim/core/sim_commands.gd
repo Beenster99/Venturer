@@ -49,6 +49,9 @@ const CATALOGUE := {
 	"gun": {"station": "gun", "help": "Send the gun's crew up, or bring them in.", "args": {"man": {"kind": "bool"}}},
 	"gun_target": {"station": "gun", "help": "Give the gun a target.", "args": {"contact": {"kind": "text"}, "fire": {"kind": "bool"}}},
 	"route_set": {"station": "any", "help": "Lay a route on the chart.", "args": {"points": {"kind": "list", "least": 0, "most": 24, "pairs": true}}},
+	"route_add": {"station": "any", "help": "Add a point at the end of the route.", "args": {"x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}}},
+	"route_move": {"station": "any", "help": "Move one point of the route.", "args": {"x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "to_x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "to_y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}}},
+	"route_remove": {"station": "any", "help": "Rub out one point of the route.", "args": {"x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}}},
 	"route_follow": {"station": "any", "help": "Have the helmsman steer along the route.", "args": {"on": {"kind": "bool"}}},
 	"door": {"station": "any", "help": "Shut or open a watertight door. Shut, it holds back water, smoke and fire.", "args": {"door": {"kind": "text"}, "shut": {"kind": "bool"}}},
 	"breaker": {"station": "any", "help": "Put a compartment's electric power on or off.", "args": {"compartment": {"kind": "text"}, "on": {"kind": "bool"}}},
@@ -317,6 +320,20 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			w.tubes.gun_firing = args.fire
 		"route_set":
 			w.route.set_points(args.points)
+		"route_add":
+			if w.route.points.size() >= SimRoute.MOST:
+				return no("The route is full.")
+			w.route.points.append([float(args.x), float(args.y)])
+		"route_move":
+			var moved := w.route.point_at(args.x, args.y)
+			if moved < 0:
+				return no("Somebody has moved that point.")
+			w.route.points[moved] = [float(args.to_x), float(args.to_y)]
+		"route_remove":
+			var gone := w.route.point_at(args.x, args.y)
+			if gone < 0:
+				return no("Somebody has moved that point.")
+			w.route.remove(gone)
 		"route_follow":
 			if args.on and w.route.points.is_empty():
 				return no("There is no route on the chart.")
