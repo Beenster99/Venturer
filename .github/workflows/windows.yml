@@ -16,7 +16,7 @@ jobs:
         include:
           - {name: room, args: "--quick --after=6"}
           - {name: menu, args: "--after=8"}
-          - {name: outside, args: "--quick --press=outside_view --after=20"}
+          - {name: outside, args: "--quick --press=outside_view --after=3"}
           - {name: contact_log, args: "--quick --press=contact_log --after=4"}
           - {name: pause, args: "--quick --press=menu --after=4"}
           - {name: attack_a, args: "--quick --after=2", seed: 1}
@@ -65,7 +65,7 @@ jobs:
       - name: Start the exe in a window on the software renderer
         continue-on-error: true
         run: |
-          code=0; timeout 600 build/Venturer.exe --windowed --resolution 1280x720 --rendering-driver d3d12 --audio-driver Dummy -- ${{ matrix.args }} --shot="$(pwd -W)/window.png" > window.log 2>&1 || code=$?
+          code=0; timeout 900 build/Venturer.exe --windowed --resolution 1280x720 --rendering-driver d3d12 --audio-driver Dummy -- ${{ matrix.args }} --shot="$(pwd -W)/window.png" > window.log 2>&1 || code=$?
           tail -40 window.log || true
           echo "::notice title=Window ${{ matrix.name }}::exit $code, picture $(stat -c %s window.png 2>/dev/null || echo none), $(grep -m1 -E 'D3D12|Vulkan|OpenGL' window.log)"
       - uses: actions/upload-artifact@v4
