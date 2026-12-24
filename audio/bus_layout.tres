@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusLayout" load_steps=10 format=3]
+[gd_resource type="AudioBusLayout" load_steps=12 format=3]
 
 [sub_resource type="AudioEffectCompressor" id="night"]
 threshold = -26.0
@@ -45,6 +45,14 @@ resonance = 0.5
 
 [sub_resource type="AudioEffectLowPassFilter" id="slp"]
 cutoff_hz = 20000.0
+resonance = 0.5
+
+[sub_resource type="AudioEffectLowPassFilter" id="wall_a"]
+cutoff_hz = 480.0
+resonance = 0.5
+
+[sub_resource type="AudioEffectLowPassFilter" id="wall_b"]
+cutoff_hz = 480.0
 resonance = 0.5
 
 [resource]
@@ -138,3 +146,19 @@ bus/12/mute = false
 bus/12/bypass_fx = false
 bus/12/volume_db = 0.0
 bus/12/send = &"Music"
+bus/13/name = &"ThroughEngines"
+bus/13/solo = false
+bus/13/mute = false
+bus/13/bypass_fx = false
+bus/13/volume_db = 0.0
+bus/13/send = &"HullEngines"
+bus/13/effect/0/effect = SubResource("wall_a")
+bus/13/effect/0/enabled = true
+bus/14/name = &"ThroughEffects"
+bus/14/solo = false
+bus/14/mute = false
+bus/14/bypass_fx = false
+bus/14/volume_db = 0.0
+bus/14/send = &"HullEffects"
+bus/14/effect/0/effect = SubResource("wall_b")
+bus/14/effect/0/enabled = true

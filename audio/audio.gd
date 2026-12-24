@@ -4,11 +4,13 @@ extends Node
 ##
 ##   Audio.ui("click")                    hover, click, back, confirm, page, hint, refused, warning
 ##   Audio.play("lever", position)        any sound in sound_table.gd, placed in the boat
+##   Audio.carry(position)                how a place in the boat is heard now: {db, muffled, position}
 ##
 ## Buttons make their own hover and click sounds. Give one the metadata "sound" ("back", "confirm",
 ## "page" or "none") for a different one.
 
 const POOL := 40
+const THROUGH := {&"HullEngines": &"ThroughEngines", &"HullEffects": &"ThroughEffects"}  ## Behind a shut door.
 const MENU_DB := 3.0
 const MUSIC_FLOOR_DB := -60.0
 const LAYERS: Array[String] = ["tension_1", "tension_2", "tension_3"]
@@ -20,6 +22,7 @@ const CALM_GAP := Vector2(170.0, 420.0)  ## Quiet between underway pieces.
 
 var listening := false: set = _set_listening  ## True while this player wears the headphones.
 var danger := -1          ## -1 none, 0 uncertain, 1 hunted, 2 under attack.
+var acoustics: BoatAcoustics  ## Set by boat_sound during a patrol.
 var _flat: Array[AudioStreamPlayer] = []
 var _placed: Array[AudioStreamPlayer3D] = []
 var _menu: AudioStreamPlayer
@@ -88,6 +91,15 @@ func play(id: String, at: Variant = null, db := 0.0, pitch := 1.0) -> Node:
 	player.stream = take
 	player.bus = e.bus
 	player.volume_db = e.db + db
+	if at is Vector3:
+		if e.get("outside", false):
+			at = at + (acoustics.ear if acoustics else Vector3.ZERO)
+		else:
+			var heard := carry(at)
+			at = heard.position
+			player.volume_db += heard.db
+			if heard.muffled:
+				player.bus = THROUGH.get(e.bus, e.bus)
 	player.pitch_scale = maxf(0.05, SoundTable.pitch(id) * pitch)
 	player.set_meta("id", id)
 	if at is Vector3:
@@ -95,6 +107,10 @@ func play(id: String, at: Variant = null, db := 0.0, pitch := 1.0) -> Node:
 		player.position = at
 	player.play()
 	return player
+
+
+func carry(at: Vector3) -> Dictionary:
+	return acoustics.hear(at) if acoustics else {"db": 0.0, "muffled": false, "position": at}
 
 
 ## A free player, or null when enough copies of this sound are already playing.

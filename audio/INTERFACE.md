@@ -6,6 +6,12 @@ Autoload `Audio` (`audio/audio.gd`), after `Net` and before `UI`. `audio/boat_so
 - `Audio.play("lever", position)` plays any id in `sound_table.gd` at a place in the boat. Without a position it comes from everywhere. Useful ids: `wheel`, `lever`, `switch`, `dial`, `chart`, `pencil`, `step`, `step_ladder`, `hatch`, `spanner`.
 - Already made by `boat_sound`, so do not repeat them: telegraph bell, vents and blow levers, pump, compressor and silent running switches, periscope hoist, tubes, klaxon, torpedoes, explosions, asdic, leaks and creaks.
 
+**Doors and compartments**
+- Doors and hatches are nodes named `Door_<from>_<to>` anywhere under `Interior`, standing at the doorway, with a property `openness` from 0 (shut) to 1 (open). A joint with no door node counts as shut, except messes to wardroom and engine room to motor room; the two hatches follow whether the boat is surfaced.
+- Opening and shutting sounds come from the change in `openness`. Do not play them.
+- Every placed sound, `Audio.play` included, is muffled or carried through doorways by itself. `Audio.carry(position)` gives `{db, muffled, position}` for anything you play yourself.
+- With no door nodes at all, sounds behave as in Stage 1.
+
 **ui**
 - `Audio.ui(name)`: `hover`, `click`, `back`, `confirm`, `page`, `hint`, `refused`, `warning`. Every `BaseButton` makes `hover` and `click` by itself; set metadata `sound` to `back`, `confirm`, `page` or `none` to change it. A refused command, a sim warning and a change of time multiplier are already covered.
 - `Settings` sets the volume of the buses Master, Hydrophone, Engines, Voices, Effects, Music, Interface and Voice. Audio fades only its own buses beneath them. Night mode and output device are handled here.

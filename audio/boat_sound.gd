@@ -8,10 +8,20 @@ extends Node3D
 
 ## name: [file, bus, level dB, where in the boat, metres heard at full level]
 const LOOPS := {
-	"room": ["amb_control_room", &"HullEffects", -19.0, Vector3(0, 1.8, 0), 0.0],
+	"room": ["amb_control_room", &"HullEffects", -19.0, Vector3.ZERO, 0.0],
+	"quarters": ["quarters", &"HullEffects", -20.0, Vector3.ZERO, 0.0],
+	"hollow": ["hollow", &"HullEffects", -17.0, Vector3.ZERO, 0.0],
 	"fan": ["vent_fan", &"HullEngines", -20.0, Vector3(-0.9, 2.0, -1.5), 3.0],
 	"motors": ["motors", &"HullEngines", -4.0, Vector3(0, 0.2, 19.0), 11.0],
-	"diesel": ["diesel", &"HullEngines", 2.0, Vector3(0, 0.6, 12.0), 11.0],
+	"diesel": ["diesel", &"HullEngines", 5.0, Vector3(-1.1, 0.7, 13.6), 9.0],
+	"diesel_2": ["diesel", &"HullEngines", 5.0, Vector3(1.1, 0.7, 13.8), 9.0],
+	"exhaust": ["diesel", &"HullEngines", -9.0, Vector3(0, 5.6, 9.0), 6.0],
+	"intake": ["intake", &"HullEngines", -8.0, Vector3(0, 2.1, 10.9), 3.0],
+	"switchboard": ["switchboard", &"HullEngines", -12.0, Vector3(1.2, 1.2, 21.0), 2.5],
+	"shafts": ["shafts", &"HullEngines", -6.0, Vector3(0, -0.4, 27.0), 4.0],
+	"steering": ["steering", &"HullEngines", -13.0, Vector3(0, 0.8, 30.0), 3.0],
+	"chain": ["chain_hoist", &"HullEffects", -13.0, Vector3(0.6, 1.4, -19.5), 4.0],
+	"fire": ["fire", &"HullEffects", -5.0, Vector3.ZERO, 3.5],
 	"compressor": ["compressor", &"HullEngines", -7.0, Vector3(1.0, 0.2, 17.0), 9.0],
 	"pump": ["ballast_pump", &"HullEngines", -13.0, Vector3(-0.8, -0.8, 2.5), 3.5],
 	"blow": ["air_blow", &"HullEffects", -7.0, Vector3(0.9, 0.9, 1.5), 4.0],
@@ -25,11 +35,19 @@ const LOOPS := {
 	"rain": ["rain", &"Sea", -16.0, Vector3.ZERO, 0.0],
 	"deep": ["underwater", &"Sea", -10.0, Vector3.ZERO, 0.0],
 }
-## Where each compartment is along the boat, for leaks and damage heard from the control room.
-const PLACES := {
-	"tube_space": -22.0, "torpedo_stowage": -16.0, "accommodation": -8.0, "control_room": 0.0,
-	"engine_room": 12.0, "motor_room": 19.0, "after_ends": 25.0,
+## How much of each room tone belongs to each compartment.
+const TONES := {
+	"room": {"control_room": 1.0, "wardroom": 0.5, "engine_room": 0.4, "motor_room": 0.5},
+	"quarters": {"messes": 1.0, "wardroom": 0.8, "stowage": 0.45},
+	"hollow": {"tube_space": 1.0, "conning_tower": 0.9, "stowage": 0.6, "after_ends": 0.6, "engine_room": 0.3, "motor_room": 0.3},
 }
+## Echo in each compartment: [size, damping, wet].
+const ECHO := {
+	"control_room": [0.34, 0.55, 0.13], "engine_room": [0.46, 0.35, 0.2], "motor_room": [0.42, 0.4, 0.18],
+	"tube_space": [0.44, 0.25, 0.24], "stowage": [0.42, 0.45, 0.17], "messes": [0.28, 0.85, 0.07],
+	"wardroom": [0.2, 0.9, 0.06], "after_ends": [0.38, 0.4, 0.18], "conning_tower": [0.24, 0.15, 0.27], "bridge": [0.1, 1.0, 0.0],
+}
+const SEA_INSIDE_HZ := 1300.0
 const TUBES := Vector3(0, 0.8, -20.0)
 const CLOSE_SHIP_M := 900.0    ## Within this, screws are heard through the hull with no headphones.
 const MACHINERY: Array[String] = ["turbine", "diesel", "motor_ship", "steam_recip", "steam_escort", "uboat", "cruiser", "electric"]
@@ -55,6 +73,12 @@ var _weather := ""
 var _worst_danger := -1
 var _ended := false
 var _phones: Hydrophone
+var _place_of := {}     ## loop name: where it is in the boat now
+var _acoustics := BoatAcoustics.new()
+var _heard := {}        ## loop name: smoothed loss in dB through the doors
+var _doors := {}        ## door node: how open it was
+var _rudder_wait := 0.0
+var _work_wait := 40.0
 
 
 func _ready() -> void:
@@ -67,6 +91,7 @@ func _ready() -> void:
 			placed.attenuation_filter_db = 0.0
 			placed.panning_strength = 0.7
 			placed.position = spec[3]
+			_place_of[id] = spec[3]
 			p = placed
 		else:
 			p = AudioStreamPlayer.new()
@@ -90,9 +115,15 @@ func _ready() -> void:
 	Events.station_entered.connect(func(id: StringName) -> void: if id == &"hydrophone": set_headphones(true))
 	Events.station_left.connect(func(id: StringName) -> void: if id == &"hydrophone": set_headphones(false))
 	_tone(false, true)
+	Audio.acoustics = _acoustics
+	var interior := get_parent().get_node_or_null("Interior") if get_parent() else null
+	if interior:
+		_acoustics.find_doors(interior)
 
 
 func _exit_tree() -> void:
+	Audio.acoustics = null
+	_echo("control_room", 1.0)
 	Audio.listening = false
 	Audio.stop_effects()
 	_tone(false, true)
@@ -125,8 +156,7 @@ func _tone(muffled: bool, at_once := false) -> void:
 	elif muffled:
 		inside_db = -15.0
 		cutoff = 700.0
-	var sea_cut := 20000.0 if outside and not under_water else (1400.0 if outside else 1300.0)
-	for spec: Array in [[&"HullEngines", 0, cutoff, inside_db], [&"HullEffects", 1, cutoff, inside_db], [&"Sea", 0, sea_cut if not muffled or outside else 400.0, 0.0 if not muffled or outside else -12.0]]:
+	for spec: Array in [[&"HullEngines", 0, cutoff, inside_db], [&"HullEffects", 1, cutoff, inside_db]]:
 		var bus := AudioServer.get_bus_index(spec[0])
 		var filter := AudioServer.get_bus_effect(bus, spec[1]) as AudioEffectLowPassFilter
 		if at_once:
@@ -152,12 +182,28 @@ func _on_snapshot() -> void:
 	var surfaced: bool = boat.get("surfaced", false)
 	var silent: bool = systems.get("silent_running", false)
 	var turning := clampf(rpm / 300.0, 0.0, 1.0)
-	_want.room = 0.45 if silent else 1.0
+	_acoustics.surfaced = surfaced
+	for tone: String in TONES:
+		_want[tone] = TONES[tone].get(_acoustics.room, 0.0)
+	_want.room *= 0.45 if silent else 1.0
 	_want.fan = 0.0 if silent else 0.8
 	_want.motors = 0.0 if diesel or rpm < 4.0 else lerpf(0.22, 1.0, turning) * (0.6 if silent else 1.0)
 	_pitch.motors = lerpf(0.55, 1.3, turning)
 	_want.diesel = lerpf(0.65, 1.0, turning) if diesel else 0.0
 	_pitch.diesel = lerpf(0.72, 1.18, turning)
+	_want.diesel_2 = _want.diesel
+	_pitch.diesel_2 = _pitch.diesel * 0.985
+	_engines(snap.get("machinery", {}))
+	_want.exhaust = maxf(_want.diesel, _want.diesel_2) if surfaced else 0.0
+	_pitch.exhaust = maxf(_pitch.diesel, _pitch.diesel_2) * 0.8
+	_want.intake = maxf(_want.diesel, _want.diesel_2)
+	_want.switchboard = lerpf(0.25, 1.0, turning) if not diesel or systems.get("charging", false) else 0.2
+	_want.shafts = 0.0 if rpm < 4.0 else lerpf(0.2, 1.0, turning)
+	_pitch.shafts = lerpf(0.4, 1.25, turning)
+	var rudder: float = boat.get("rudder_deg", 0.0)
+	if absf(rudder - _before.get("rudder", rudder)) > 0.05:
+		_rudder_wait = 0.4
+	_before.rudder = rudder
 	_want.compressor = 1.0 if systems.get("compressor", false) else 0.0
 	var ballast: float = systems.get("main_ballast", 1.0)
 	_want.flood = 1.0 if systems.get("main_vents_open", false) and ballast < 0.98 else (0.5 if _rising("q_tank", systems.get("q_tank", 0.0)) else 0.0)
@@ -178,6 +224,17 @@ func _on_snapshot() -> void:
 	_phones.update_sounds(snap.get("hydrophone", {}))
 	_ships(snap.get("hydrophone", {}))
 	_torpedoes()
+
+
+## Each engine by itself, once the sim tells them apart. Until then both follow the propulsion.
+func _engines(machinery: Dictionary) -> void:
+	for side: Array in [["port", "diesel"], ["starboard", "diesel_2"]]:
+		var engine: Dictionary = machinery.get(side[0], {})
+		if engine.has("diesel"):
+			var level: float = {"starting": 0.55, "running": 0.85}.get(engine.diesel, 0.0)
+			_want[side[1]] = maxf(level, _want[side[1]]) if level > 0.0 else 0.0
+			if engine.diesel == "starting":
+				_pitch[side[1]] = 0.5
 
 
 func _rising(key: String, value: float) -> bool:
@@ -203,11 +260,17 @@ func _damage(damage: Dictionary, systems: Dictionary) -> void:
 	for c: Dictionary in damage.get("compartments", []):
 		var here: float = c.get("leak_tps", 0.0)
 		leak += here
-		water = maxf(water, c.get("water", 0.0) * (1.0 if c.id == "control_room" else 0.5))
+		water = maxf(water, c.get("water", 0.0) * (1.0 if BoatAcoustics.OLD_NAMES.get(c.id, c.id) == _acoustics.room else 0.15))
 		pumping = pumping or c.get("pump", false) == true
 		if here > worst:
 			worst = here
-			_players.leak.position.z = PLACES.get(c.id, 0.0)
+			_place_of.leak = _acoustics.middle(c.id)
+	var fire := 0.0
+	for c: Dictionary in damage.get("compartments", []):
+		if c.get("fire", 0.0) > fire:
+			fire = c.fire
+			_place_of.fire = _acoustics.middle(c.id)
+	_want.fire = lerpf(0.35, 1.0, clampf(fire, 0.0, 1.0)) if fire > 0.0 else 0.0
 	_want.leak = clampf(sqrt(leak * 6.0), 0.0, 1.0)
 	_want.bilge = clampf(water * 4.0, 0.0, 1.0)
 	_want.pump = 1.0 if pumping else 0.0
@@ -232,14 +295,17 @@ func _controls(snap: Dictionary, boat: Dictionary, systems: Dictionary) -> void:
 	_want.hoist = 1.0 if moving else 0.0
 	if _changed("solved", snap.get("solution", {}).get("solved", false)) and _before.solved == true:
 		Audio.play("bell", _station("fruit_machine", Vector3(1.0, 1.3, -0.8)))
+	var loading := false
 	for tube: Dictionary in snap.get("weapons", {}).get("tubes", []):
 		var key := "tube_%s" % tube.id
 		var was: Variant = _before.get(key)
+		loading = loading or (tube.state == "loading" and tube.get("stage", "haul") == "haul")
 		if _changed(key, tube.state):
 			if tube.state == "loading":
 				Audio.play("tube_load", TUBES)
 			elif tube.state == "ready" or (tube.state == "loaded" and was == "ready"):
 				Audio.play("tube_door", TUBES)
+	_want.chain = 1.0 if loading else 0.0
 
 
 func _danger(snap: Dictionary) -> void:
@@ -290,7 +356,7 @@ func _ships(hydrophone: Dictionary) -> void:
 		var s: Dictionary = _hull_ships[id]
 		s.want = pow(1.0 - distance / CLOSE_SHIP_M, 2.0)
 		s.player.pitch_scale = clampf(voice.rpm / s.anchor, 0.5, 2.0)
-		s.player.position = _direction(rad_to_deg(atan2(offset.x, offset.y))) * 5.0 + Vector3.UP * lerpf(2.0, 7.0, s.want)
+		s.player.position = _acoustics.ear + _direction(rad_to_deg(atan2(offset.x, offset.y))) * 5.0 + Vector3.UP * lerpf(2.0, 7.0, s.want)
 
 
 ## An enemy torpedo running in: its whine swells through the plating from the side it is on.
@@ -305,7 +371,7 @@ func _torpedoes() -> void:
 		var offset := Vector2(t.x_m - boat.get("x_m", 0.0), t.y_m - boat.get("y_m", 0.0))
 		var bearing := rad_to_deg(atan2(offset.x, offset.y))
 		_incoming[id].want = pow(clampf(1.0 - offset.length() / TORPEDO_HEARD_M, 0.0, 1.0), 2.0)
-		_incoming[id].player.position = _direction(bearing) * 4.0 + Vector3.UP
+		_incoming[id].player.position = _acoustics.ear + _direction(bearing) * 4.0 + Vector3.UP
 
 
 func _torpedo_coming(bearing: float) -> void:
@@ -372,6 +438,23 @@ func _on_event(e: Dictionary) -> void:
 			_explosion(bearing, e.get("distance_m", 400.0), e.get("above_m", 0.0), e.get("shock", 0.0))
 		"torpedo_incoming":
 			_torpedo_coming(bearing)
+		"fire_started":
+			Audio.play("alarm", Vector3(-0.7, 2.0, 1.0))
+		"power_lost":
+			Audio.play("spark", _place(e))
+			Audio.play("lever", _place(e))
+		"power_restored":
+			Audio.play("lever", _place(e))
+		"engine_started":
+			Audio.play("lever", _place_of.diesel if e.get("side", "port") == "port" else _place_of.diesel_2)
+		"tube_stage":
+			match e.get("stage", ""):
+				"drain":
+					Audio.play("wheel", _acoustics.middle("tube_space"), 4.0)
+				"rig":
+					Audio.play("spanner", _acoustics.middle("stowage"))
+				"shut":
+					Audio.play("tube_door", _acoustics.middle("tube_space"))
 		"hull_creak":
 			_creak(strength)
 		"leak":
@@ -420,7 +503,8 @@ func _on_event(e: Dictionary) -> void:
 
 
 func _place(e: Dictionary) -> Vector3:
-	return Vector3(randf_range(-1.0, 1.0), randf_range(0.2, 1.8), PLACES.get(e.get("compartment", ""), 0.0))
+	var at := _acoustics.middle(e.get("compartment", "control_room"))
+	return at + Vector3(randf_range(-1.0, 1.0), randf_range(-0.6, 0.9), randf_range(-1.0, 1.0))
 
 
 func _explosion(bearing: float, distance: float, above: float, shock: float) -> void:
@@ -431,9 +515,9 @@ func _explosion(bearing: float, distance: float, above: float, shock: float) -> 
 		Audio.play("torpedo_hit", from, 4.0)
 	if shock > 0.35:
 		Audio.play("charge_near", from, lerpf(-6.0, 1.0, shock))
-		Audio.play("rattle", Vector3(randf_range(-1, 1), 1.2, randf_range(-2, 2)), lerpf(-10.0, 3.0, shock))
+		Audio.play("rattle", _near_ear(1.2), lerpf(-10.0, 3.0, shock))
 		if shock > 0.6:
-			Audio.play("glass", Vector3(randf_range(-1, 1), 1.6, randf_range(-2, 2)))
+			Audio.play("glass", _near_ear(1.6))
 		await get_tree().create_timer(randf_range(0.9, 1.8)).timeout
 		_creak(shock)
 		return
@@ -441,14 +525,18 @@ func _explosion(bearing: float, distance: float, above: float, shock: float) -> 
 	await get_tree().create_timer(clampf(distance / 1500.0, 0.0, 3.0)).timeout
 	if shock > 0.08:
 		Audio.play("charge_mid", from, lerpf(-9.0, 1.0, shock / 0.35))
-		Audio.play("rattle", Vector3(0.8, 1.4, 0.5), -16.0)
+		Audio.play("rattle", _near_ear(1.4), -16.0)
 	else:
 		Audio.play("charge_far", from, lerpf(-15.0, 0.0, clampf(1.0 - distance / 5000.0, 0.0, 1.0)))
 
 
+func _near_ear(height: float) -> Vector3:
+	return Vector3(randf_range(-1.0, 1.0), height, _acoustics.ear.z + randf_range(-2.0, 2.0))
+
+
 func _creak(strength: float) -> void:
 	var side := -1.0 if randf() < 0.5 else 1.0
-	var at := Vector3(side * 2.2, randf_range(0.5, 2.4), randf_range(-5.0, 5.0))
+	var at := Vector3(side * 2.2, randf_range(0.5, 2.4), _acoustics.ear.z + randf_range(-5.0, 5.0))
 	Audio.play("creak_big" if strength > 0.55 else "creak_small", at, lerpf(-9.0, 2.0, strength), lerpf(1.08, 0.9, strength))
 
 
@@ -476,6 +564,9 @@ func _finish(outcome: Dictionary) -> void:
 # --- Every frame ------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_listen(delta)
+	_want.steering = 1.0 if _rudder_wait > 0.0 else 0.0
+	_rudder_wait -= delta
 	for id: String in LOOPS:
 		var gain: float = move_toward(_level[id], _want[id], delta * (0.7 if _want[id] > _level[id] else 0.55))
 		_level[id] = gain
@@ -485,9 +576,18 @@ func _process(delta: float) -> void:
 				p.stop()
 			continue
 		if not p.playing:
-			p.pitch_scale = _pitch[id]
+			p.pitch_scale = _pitch[id] * (0.5 if id.begins_with("diesel") else 1.0)  # Engines turn over slowly first.
 			p.play(randf() * p.stream.get_length())
 		p.volume_db = LOOPS[id][2] + linear_to_db(gain)
+		if _place_of.has(id):
+			var heard := _acoustics.hear(_place_of[id])
+			var loss: float = move_toward(_heard.get(id, heard.db), heard.db, delta * 60.0)
+			_heard[id] = loss
+			p.volume_db += loss
+			p.position = heard.position
+			var bus: StringName = Audio.THROUGH.get(LOOPS[id][1], LOOPS[id][1]) if heard.muffled else LOOPS[id][1]
+			if p.bus != bus:
+				p.bus = bus
 		p.pitch_scale = lerpf(p.pitch_scale, _pitch[id], 1.0 - exp(-delta * 0.9))
 	for id: String in _hull_ships.keys():
 		var s: Dictionary = _hull_ships[id]
@@ -506,6 +606,45 @@ func _process(delta: float) -> void:
 	_wandering(delta)
 
 
+## Where the player stands, which doors have moved, and how much open air reaches them.
+func _listen(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	_acoustics.listen_from(camera.global_position if camera and not outside else Vector3(0, 1.6, 0))
+	for link in _acoustics.links:
+		if not is_instance_valid(link.node):
+			continue
+		var known: float = _doors.get(link.node, link.open)
+		if known < 0.05 and link.open >= 0.05:
+			Audio.play("door_open", link.at)
+		elif known >= 0.3 and link.open < 0.3:
+			Audio.play("door_shut", link.at)
+		_doors[link.node] = link.open
+	_echo(_acoustics.room, 1.0 - exp(-delta * 5.0))
+	var air := 0.0 if outside else _acoustics.open_air()
+	var cutoff := SEA_INSIDE_HZ * pow(20000.0 / SEA_INSIDE_HZ, air)
+	var db := lerpf(0.0, 7.0, air)
+	if outside:
+		cutoff = 1400.0 if under_water else 20000.0
+	elif _phones.active:
+		cutoff = 400.0
+		db = -12.0
+	var bus := AudioServer.get_bus_index(&"Sea")
+	var filter := AudioServer.get_bus_effect(bus, 0) as AudioEffectLowPassFilter
+	var ease_in := 1.0 - exp(-delta * 6.0)
+	filter.cutoff_hz = lerpf(filter.cutoff_hz, cutoff, ease_in)
+	AudioServer.set_bus_volume_db(bus, lerpf(AudioServer.get_bus_volume_db(bus), db, ease_in))
+
+
+func _echo(room: String, blend: float) -> void:
+	var reverb := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"HullEffects"), 0) as AudioEffectReverb
+	var want: Array = ECHO.get(room, ECHO.control_room)
+	if absf(reverb.wet - want[2]) < 0.002 and absf(reverb.room_size - want[0]) < 0.002:
+		return
+	reverb.room_size = lerpf(reverb.room_size, want[0], blend)
+	reverb.damping = lerpf(reverb.damping, want[1], blend)
+	reverb.wet = lerpf(reverb.wet, want[2], blend)
+
+
 ## Small sounds with no single cause: the hull settling under pressure, drips, thunder.
 func _wandering(delta: float) -> void:
 	_creak_wait -= delta * lerpf(0.0, 1.6, _stress) if _stress > 0.15 else 0.0
@@ -515,7 +654,13 @@ func _wandering(delta: float) -> void:
 	_drip_wait -= delta * (1.0 + 5.0 * _wet)
 	if _drip_wait <= 0.0:
 		_drip_wait = randf_range(3.0, 14.0)
-		Audio.play("drip", Vector3(randf_range(-1.6, 1.6), 0.1, randf_range(-3.5, 3.5)))
+		if _acoustics.room != "bridge":
+			Audio.play("drip", Vector3(_acoustics.ear.x + randf_range(-1.6, 1.6), 0.1, _acoustics.ear.z + randf_range(-3.5, 3.5)))
+	_work_wait -= delta
+	if _work_wait <= 0.0:
+		_work_wait = randf_range(35.0, 110.0)
+		if _acoustics.active and not _before.get("silent_running", false) and Audio.danger < 1:
+			Audio.play("spanner", _acoustics.middle(["engine_room", "motor_room", "tube_space"].pick_random()), -7.0)
 	if ("storm" in _weather or "thunder" in _weather) and _level.waves > 0.2:
 		_thunder_wait -= delta
 		if _thunder_wait <= 0.0:

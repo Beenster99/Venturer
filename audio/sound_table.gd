@@ -3,6 +3,7 @@ extends RefCounted
 ## Every one-shot the game can play, and how loud each is. The files themselves are all levelled alike
 ## (see source/master.py), so the mix lives here and in the loop levels in boat_sound.gd.
 ## files: numbered takes, never the same one twice running. db: level. pitch: random spread.
+## outside: its position is a direction from the listener, and doors do not matter to it.
 ## bus: where it goes. size: metres at which it plays at full level. limit: most copies at once.
 
 const LIBRARY := "res://audio/library/"
@@ -30,6 +31,8 @@ const SOUNDS := {
 	"periscope_stop": {"files": ["lever_heavy"], "db": -13.0, "scale": 0.62},
 	"headphones": {"files": ["headphones_on"], "db": -12.0},
 	"hatch": {"files": ["hatch_close"], "db": -9.0, "size": 4.0},
+	"door_open": {"files": ["door_open_1", "door_open_2"], "db": -9.0, "size": 3.0},
+	"door_shut": {"files": ["door_shut_1", "door_shut_2"], "db": -7.0, "size": 4.0},
 	"chart": {"files": ["paper_chart"], "db": -19.0},
 	"pencil": {"files": ["pencil_mark"], "db": -25.0},
 	"spanner": {"files": ["spanner_1", "spanner_2"], "db": -15.0, "pitch": 0.1, "size": 3.0},
@@ -42,16 +45,16 @@ const SOUNDS := {
 	"tube_load": {"files": ["tube_load"], "db": -10.0, "size": 9.0},
 	"tube_door": {"files": ["tube_door"], "db": -10.0, "size": 8.0},
 	"gun_fire": {"files": ["gun_fire_1"], "db": -5.0, "size": 12.0},
-	"gun_far": {"files": ["gun_far_1"], "db": -12.0, "bus": &"Sea", "size": 12.0},
-	"shell_splash": {"files": ["shell_splash"], "db": -10.0, "bus": &"Sea", "size": 10.0},
-	"torpedo_hit": {"files": ["torpedo_hit_1"], "db": -4.0, "pitch": 0.04, "size": 14.0},
-	"breaking_up": {"files": ["breaking_up_1"], "db": -12.0, "pitch": 0.08, "size": 14.0, "limit": 1},
+	"gun_far": {"outside": true, "files": ["gun_far_1"], "db": -12.0, "bus": &"Sea", "size": 12.0},
+	"shell_splash": {"outside": true, "files": ["shell_splash"], "db": -10.0, "bus": &"Sea", "size": 10.0},
+	"torpedo_hit": {"outside": true, "files": ["torpedo_hit_1"], "db": -4.0, "pitch": 0.04, "size": 14.0},
+	"breaking_up": {"outside": true, "files": ["breaking_up_1"], "db": -12.0, "pitch": 0.08, "size": 14.0, "limit": 1},
 	# The enemy above
-	"asdic": {"files": ["asdic_hull_1", "asdic_hull_2"], "db": -6.0, "pitch": 0.0, "size": 12.0},
-	"charge_splash": {"files": ["charge_splash_1", "charge_splash_2"], "db": -14.0, "pitch": 0.08, "size": 12.0, "limit": 5},
-	"charge_near": {"files": ["charge_near_1", "charge_near_2", "charge_near_3"], "db": 0.0, "pitch": 0.07, "size": 16.0, "limit": 4},
-	"charge_mid": {"files": ["charge_mid_1", "charge_mid_2"], "db": -4.0, "pitch": 0.08, "size": 16.0, "limit": 4},
-	"charge_far": {"files": ["charge_far_1", "charge_far_2"], "db": -9.0, "pitch": 0.1, "size": 16.0, "limit": 4},
+	"asdic": {"outside": true, "files": ["asdic_hull_1", "asdic_hull_2"], "db": -6.0, "pitch": 0.0, "size": 12.0},
+	"charge_splash": {"outside": true, "files": ["charge_splash_1", "charge_splash_2"], "db": -14.0, "pitch": 0.08, "size": 12.0, "limit": 5},
+	"charge_near": {"outside": true, "files": ["charge_near_1", "charge_near_2", "charge_near_3"], "db": 0.0, "pitch": 0.07, "size": 16.0, "limit": 4},
+	"charge_mid": {"outside": true, "files": ["charge_mid_1", "charge_mid_2"], "db": -4.0, "pitch": 0.08, "size": 16.0, "limit": 4},
+	"charge_far": {"outside": true, "files": ["charge_far_1", "charge_far_2"], "db": -9.0, "pitch": 0.1, "size": 16.0, "limit": 4},
 	"thunder": {"files": ["thunder_1", "thunder_2"], "db": -12.0, "pitch": 0.1, "bus": &"Sea", "size": 14.0, "limit": 2},
 	# Heard on the headphones
 	"phones_asdic": {"files": ["hydro_asdic"], "db": -9.0, "pitch": 0.0, "bus": &"Headphones", "limit": 4},

@@ -280,6 +280,122 @@ def underwater():
     return noise(n, r, band(38, 260, 1.4)) * (1 + 0.3 * noise(n, r, band(0.07, 0.3, 3))) + noise(n, r, band(500, 1500, 2)) * 0.05
 
 
+def fire():
+    """A fire in a closed steel space: a fluttering roar with cracks and spits."""
+    r = rng("fire")
+    n = SR * 12
+    flutter = 0.7 + 0.3 * noise(n, r, band(2, 9, 2))
+    x = noise(n, r, band(70, 520, 1.3)) * flutter + noise(n, r, band(1200, 5000)) * 0.1 * flutter
+    for _ in range(420):
+        at, life, f = r.integers(n), r.uniform(0.0008, 0.006), r.uniform(700, 5200)
+        m = int(life * 8 * SR)
+        x[(at + np.arange(m)) % n] += r.normal(size=m) * np.exp(-np.arange(m) / (life * SR)) * r.uniform(0.2, 1) ** 3 * 5
+    return x
+
+
+def switchboard():
+    """Main motor switchboard: a heavy electrical hum with a dry buzz riding on it."""
+    r = rng("board")
+    n = SR * 10
+    hum = sum(g * tone(n, f, r, 0) for f, g in ((100, 0.7), (200, 0.35), (300, 0.3), (500, 0.16), (700, 0.1)))
+    buzz = np.maximum(tone(n, 100, r, 0), 0) ** 8 * noise(n, r, band(1800, 5200)) * 0.35
+    return hum + buzz + noise(n, r, band(200, 900)) * 0.08
+
+
+def shafts():
+    """Right aft beside the propeller shafts: a turning rumble, glands weeping, water thrashing past."""
+    r = rng("shafts")
+    n = SR * 12
+    a, b = turns(n, 36), turns(n, 37)
+    turn = 0.6 + 0.4 * np.sin(2 * np.pi * a) * 0.6 + 0.25 * np.sin(2 * np.pi * b * 2 + 1)
+    thrash = noise(n, r, band(180, 1100, 1.4)) * (0.4 + 1.2 * beats(a, 3, 3, 0.3, r) + 0.9 * beats(b, 3, 3, 0.3, r))
+    return noise(n, r, band(38, 150, 2)) * turn + thrash * 0.45 + tone(n, 83, r) * 0.25
+
+
+def intake():
+    """Air pouring down to the diesels through the open hatch and induction."""
+    r = rng("intake")
+    n = SR * 10
+    return noise(n, r, band(220, 1500, 1.5)) * (1 + 0.18 * noise(n, r, band(3, 9, 3))) + noise(n, r, band(60, 180)) * 0.6
+
+
+def chain_hoist():
+    """Torpedo reloading: a chain purchase worked hand over hand, pawl clicking, the load creaking along."""
+    r = rng("chain")
+    n = SR * 8
+    x = noise(n, r, band(120, 500)) * 0.03
+    pulls = 8
+    for pull in range(pulls):
+        start = pull * SR + r.integers(-900, 900)
+        for link in range(11):
+            at = int(start + link * SR * 0.052 + r.integers(-250, 250))
+            size = np.sin(np.pi * (link + 0.7) / 11.5) * r.uniform(0.6, 1)
+            m = int(SR * 0.09)
+            u = np.arange(m) / SR
+            ping = sum(g * np.sin(2 * np.pi * f * r.uniform(0.96, 1.04) * u) * np.exp(-u * life) for f, g, life in ((2150, 0.6, 70), (3480, 0.45, 90), (5100, 0.25, 130)))
+            x[(at + np.arange(m)) % n] += (ping + r.normal(size=m) * np.exp(-u * 320) * 0.7) * size
+        m = int(SR * 0.16)
+        u = np.arange(m) / SR
+        pawl = np.sin(2 * np.pi * 480 * u) * np.exp(-u * 45) + r.normal(size=m) * np.exp(-u * 260)
+        x[(int(start + SR * 0.66) + np.arange(m)) % n] += pawl * 1.1
+    wet = np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(room(1.1, 11), n), n)
+    return x + wet * 0.35
+
+
+def steering():
+    """The telemotor and steering ram working: an oily hydraulic whirr."""
+    r = rng("steer")
+    n = SR * 6
+    return sum(g * tone(n, f, r, 0.003) for f, g in ((218, 0.5), (436, 0.34), (654, 0.2), (1090, 0.08))) * (1 + 0.15 * tone(n, 7, r)) + noise(n, r, band(500, 2200)) * 0.3
+
+
+def quarters():
+    """Mess decks: dead air under blankets and lockers, and a ship's clock."""
+    r = rng("mess")
+    n = SR * 16
+    x = noise(n, r, band(90, 420, 1.2)) * 0.5
+    for beat in range(32):
+        m = int(SR * 0.05)
+        u = np.arange(m) / SR
+        f = 2350 if beat % 2 else 2780
+        tick = np.sin(2 * np.pi * f * u) * np.exp(-u * 260) + r.normal(size=m) * np.exp(-u * 900) * 0.6
+        x[(int(beat * SR / 2) + np.arange(m)) % n] += tick * 0.55
+    return x
+
+
+def hollow():
+    """An empty steel tube of a room: the conning tower, and the torpedo space at rest."""
+    r = rng("hollow")
+    n = SR * 18
+    x = noise(n, r, band(60, 300, 1.2))
+    for f, width, g in ((92, 3, 0.6), (147, 4, 0.5), (238, 6, 0.3)):
+        x += noise(n, r, band(f - width, f + width, 5)) * g * (0.7 + 0.3 * noise(n, r, band(0.08, 0.4, 3)))
+    return x
+
+
+def door(name, shut):
+    """A watertight door: clips thrown, the hinge, and when it closes a heavy, dead slam on rubber."""
+    r = rng(name)
+    n = int(SR * 1.9)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+
+    def strike(at, partials, level, hiss):
+        u = np.clip(t - at, 0, None)
+        on = (t >= at) * np.clip(u / 0.0008, 0, 1)
+        body = sum(g * np.sin(2 * np.pi * f * u + r.random()) * np.exp(-u * life) for f, g, life in partials)
+        return (body + sosfilt(butter(1, (300, 5000), "band", fs=SR, output="sos"), r.normal(size=n)) * np.exp(-u * hiss)) * on * level
+
+    clip = ((640, 0.7, 28), (1130, 0.5, 34), (2240, 0.3, 50))
+    slab = ((58, 1.6, 9), (97, 1.2, 11), (171, 0.8, 14), (393, 0.35, 20))
+    swing = sosfilt(butter(2, (420, 1000), "band", fs=SR, output="sos"), r.normal(size=n))
+    if shut:
+        x += swing * np.exp(-(((t - 0.2) / 0.12) ** 2)) * 0.25 + strike(0.42, slab, 0.9, 60) + strike(0.80, clip, 0.45, 120) + strike(1.02, clip, 0.38, 120)
+    else:
+        x += strike(0.03, clip, 0.45, 120) + strike(0.24, clip, 0.4, 120) + swing * np.exp(-(((t - 0.62) / 0.16) ** 2)) * 0.4 + strike(0.95, slab, 0.28, 70)
+    return x + fftconvolve(x, room(0.9, 5))[:n] * 0.4
+
+
 def room_tone():
     """The control room at rest: ventilation, a mains hum that never quite settles, a gyro singing."""
     r = rng("room")
@@ -334,13 +450,16 @@ for kind, speeds in MANIFEST.items():
         save(f"hydro_{kind}_{rpm}", contact(kind, rpm), rms=-20)
 for name, make in (("hydro_torpedo", torpedo), ("hydro_pump", pump), ("hydro_sea", sea_bed), ("hydro_receiver", receiver), ("hydro_own", own_noise)):
     save(name, make(), rms=-20)
-for name, make in (("hull_flow", hull_flow), ("wind_sea", wind), ("rain", rain), ("underwater", underwater), ("amb_control_room", room_tone)):
+for name, make in (("hull_flow", hull_flow), ("wind_sea", wind), ("rain", rain), ("underwater", underwater), ("fire", fire), ("switchboard", switchboard), ("shafts", shafts), ("intake", intake), ("chain_hoist", chain_hoist), ("steering", steering), ("quarters", quarters), ("hollow", hollow), ("amb_control_room", room_tone)):
     save(name, make(), rms=-22)
 save("hydro_asdic", asdic("phones", 2350, 0.11, False))
 save("asdic_hull_1", asdic("hull1", 1480, 0.09, True))
 save("asdic_hull_2", asdic("hull2", 1510, 0.09, True))
 save("klaxon", klaxon())
 save("alarm_bell", alarm_bell())
+for i in (1, 2):
+    save(f"door_open_{i}", door(f"open{i}", False))
+    save(f"door_shut_{i}", door(f"shut{i}", True))
 for i in (1, 2):
     save(f"thunder_{i}", thunder(f"thunder{i}"))
 for i, f0 in enumerate((620, 840, 1100)):

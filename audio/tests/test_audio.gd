@@ -139,3 +139,73 @@ func test_incoming_torpedo_grows_louder_and_goes() -> String:
 	if levels.size() < 3 or not (levels[0] < levels[1] and levels[1] < levels[2]):
 		return "levels were %s" % [levels]
 	return "" if starboard and gone else "starboard %s, gone %s" % [starboard, gone]
+
+
+class StubDoor extends Node3D:
+	var openness := 1.0
+
+
+## A bare boat: every bulkhead with a door in it, all open.
+static func stub_boat() -> Node3D:
+	var boat := Node3D.new()
+	for spec: Array in [["tube_space_stowage", -23.2], ["stowage_messes", -15.2], ["wardroom_control_room", -4.8], ["control_room_engine_room", 10.2], ["motor_room_after_ends", 24.5]]:
+		var door := StubDoor.new()
+		door.name = "Door_" + spec[0]
+		door.position = Vector3(0, 0, spec[1])
+		boat.add_child(door)
+	for spec: Array in [["control_room_conning_tower", 2.55], ["conning_tower_bridge", 5.2]]:
+		var hatch := StubDoor.new()
+		hatch.name = "Door_" + spec[0]
+		hatch.position = Vector3(0, spec[1], 1.05)
+		boat.add_child(hatch)
+	return boat
+
+
+func test_a_shut_door_muffles_and_an_open_one_carries() -> String:
+	var boat := stub_boat()
+	var a := BoatAcoustics.new()
+	a.find_doors(boat)
+	var diesel := Vector3(1.0, 0.7, 13.6)
+	a.listen_from(Vector3(0, 1.6, 0))
+	var open := a.hear(diesel)
+	(boat.get_node("Door_control_room_engine_room") as StubDoor).openness = 0.0
+	a.listen_from(Vector3(0, 1.6, 0))
+	var shut := a.hear(diesel)
+	a.listen_from(Vector3(0, 1.6, 12.0))
+	var beside := a.hear(diesel)
+	var found := a.links.filter(func(l: Dictionary) -> bool: return l.node != null).size()
+	boat.free()
+	if found != 7:
+		return "%d of 7 doors were found" % found
+	if open.muffled or not shut.muffled or beside.muffled:
+		return "muffled: open %s, shut %s, beside %s" % [open.muffled, shut.muffled, beside.muffled]
+	if open.db - shut.db < 15.0 or beside.db != 0.0:
+		return "open %.1f, shut %.1f, beside %.1f dB" % [open.db, shut.db, beside.db]
+	return "" if open.position.z > 5.0 else "heard from %s" % open.position
+
+
+func test_open_air_needs_both_hatches() -> String:
+	var boat := stub_boat()
+	var a := BoatAcoustics.new()
+	a.find_doors(boat)
+	var levels: Array[float] = []
+	for at: Vector3 in [Vector3(0, 7, 1), Vector3(0, 3.5, 1), Vector3(0, 1.6, 0), Vector3(0, 1.6, 20)]:
+		a.listen_from(at)
+		levels.append(a.open_air())
+	(boat.get_node("Door_conning_tower_bridge") as StubDoor).openness = 0.0
+	a.listen_from(Vector3(0, 1.6, 0))
+	var sealed := a.open_air()
+	boat.free()
+	var falling := levels[0] == 1.0 and levels[1] < 1.0 and levels[2] < levels[1] and levels[3] < levels[2]
+	return "" if falling and sealed == 0.0 else "%s, sealed %.2f" % [levels, sealed]
+
+
+func test_every_compartment_knows_its_own_middle() -> String:
+	var a := BoatAcoustics.new()
+	for entry in BoatAcoustics.HULL:
+		if a.room_at(a.middle(entry[0])) != entry[0]:
+			return entry[0]
+	for id: String in ["conning_tower", "bridge"]:
+		if a.room_at(a.middle(id)) != id:
+			return id
+	return "" if a.room_at(a.middle("torpedo_stowage")) == "stowage" else "old names"
