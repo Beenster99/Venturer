@@ -147,7 +147,7 @@ func can_see(w: SimWorld, s: SimShip) -> bool:
 	if eye < 0.15:
 		return false
 	var horizon: float = 3570.0 * (sqrt(eye) + sqrt(s.spec().mast_height_m))
-	var reach := w.sight_range(15000.0, 2600.0) * (1.0 if w.boat.surfaced() else (0.95 if high_power else 0.7))
+	var reach := w.sight_range(15000.0, 3400.0) * (1.0 if w.boat.surfaced() else (0.95 if high_power else 0.7))
 	reach *= clampf(sqrt(s.length() / 100.0), 0.7, 1.35)
 	return w.distance_to(s) < minf(horizon, reach)
 

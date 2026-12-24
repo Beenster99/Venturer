@@ -30,7 +30,7 @@
     "lookout": 1.1,
     "hydrophone_db": 59,
     "self_noise_from_kn": 6,
-    "self_noise_db_per_kn": 1.5,
+    "self_noise_db_per_kn": 3.0,
     "active_range_m": 0,
     "active_max_kn": 0
   },
