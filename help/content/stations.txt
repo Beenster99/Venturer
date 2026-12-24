@@ -125,6 +125,19 @@ The hydrophone is a listening instrument that hears best in the direction it poi
 
 You can also click on the *Listening* picture to point the hydrophone there.
 
+# Count her turns
+
+What her propellers are doing tells you about a ship before her bearing does. Only the player with the headphones on can hear it, so tell the others.
+
+1. Hold the **Hydrophone wheel** with {key:interact} and turn it. The headphones go on, the all-round sweep stops, and the listener’s slate appears at the right of the screen.
+2. Turn until the sound is loudest, and let go.
+3. Stay there. After about 3 seconds the slate says what marks her propellers, such as a tick or a whine. After about 8 seconds it gives her turns a minute, and a small lamp beats in time with them.
+4. Stay longer, and it says *speeding up* or *slowing* within about 5 seconds of her doing it.
+5. Turn to the next ship. The slate keeps the last four for 25 minutes, so you can know one again by her mark.
+6. To take the headphones off, press {key:station_exit} or walk away.
+
+While you listen to one ship, nobody sweeps for the others. Start the **All-round sweep** again when you have what you need.
+
 # Read what a bearing does
 
 !figure relative : What a changing bearing tells you
