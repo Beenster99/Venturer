@@ -1,6 +1,6 @@
 # Boat interiors: sources
 
-Everything in `assets/boats/` and `assets/parts/` is modelled and drawn for this game by the scripts in the `build/` folders, except:
+Everything in `assets/boats/` and `assets/parts/` is modelled and drawn for this game by the scripts in the `make/` folders, except:
 
 | Item | Source | Licence |
 | --- | --- | --- |

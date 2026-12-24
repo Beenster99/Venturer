@@ -50,7 +50,7 @@ func _convert(node: Node3D, scene: Node, room: StaticBody3D) -> void:
 		_lamp(node, notes, scene)
 		return
 	for key: String in notes:
-		if key != "area":
+		if key != "area" and key != "body":
 			node.set_meta(key, _vec(notes[key]) if notes[key] is Array and notes[key].size() == 3 else notes[key])
 	if notes.has("area"):
 		var area := Area3D.new()
@@ -67,6 +67,21 @@ func _convert(node: Node3D, scene: Node, room: StaticBody3D) -> void:
 		shape.shape = box
 		area.add_child(shape)
 		shape.owner = scene
+	if notes.has("body"):  # a door: something solid that moves with its leaf
+		var leaf := AnimatableBody3D.new()
+		leaf.name = "Body"
+		leaf.collision_layer = 1
+		leaf.collision_mask = 0
+		leaf.sync_to_physics = false
+		leaf.position = _vec(notes.body.slice(0, 3))
+		node.add_child(leaf)
+		leaf.owner = scene
+		var bar := CollisionShape3D.new()
+		var slab := BoxShape3D.new()
+		slab.size = _vec(notes.body.slice(3, 6))
+		bar.shape = slab
+		leaf.add_child(bar)
+		bar.owner = scene
 	if not node is GeometryInstance3D:
 		return
 	# Only the light stand-ins cast shadows. A moving part that took part in the bounce light would make all of it
