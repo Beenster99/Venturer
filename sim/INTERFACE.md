@@ -93,6 +93,9 @@ then {`result`,`title`,`score`,`reasons`,`achievements` [{`text`,`points`}],`sta
 and damaged, contacts identified, contacts followed closely enough to report, and the boat brought home sound. Time counts for nothing.
 `stats` has `fired`, `hits`, `sunk_names`, `detected`, `charges` (depth charges dropped).
 
+`sea`: `objects` [{`id`,`kind` ("raft","mine","wreckage"),`bearing_deg`,`range_m`,`text`,`alongside`,`picking_up` 0..1}] that the crew has seen in the last half hour, `mines_reported` [{`points` [[x_m, y_m]],`text`}],
+`signals` [{`id`,`t`,`text`,`place` null or {`x_m`,`y_m`,`error_m`,`seen_s`,`course_deg`,`speed_kn`}}], `barometer_hpa`, `barometer_trend` ("falling","steady","rising").
+
 `crew`: `assist` {`helm`,`depth`,`trim`,`hydrophone`,`periscope`,`plot`,`tubes`,`repair`: bool}. True means sailors do that job.
 
 ## Scene state (true, for drawing and spatial sound)
@@ -101,6 +104,8 @@ and damaged, contacts identified, contacts followed closely enough to report, an
 `main_vents_open`}, `ships` [{`id`,`ship_id`,`seen`,`x_m`,`y_m`,`depth_m`,`heading_deg`,`speed_kn`,`roll_deg`,`pitch_deg`,`list_deg`,
 `sinking` 0..1,`sunk`,`burning`,`smoke`,`searchlight_deg` or null,`gun_flash_s`}], `torpedoes` [{`id`,`x_m`,`y_m`,`depth_m`,
 `heading_deg`,`wake`}] (ours and the enemy's), `charges` [{`id`,`x_m`,`y_m`,`depth_m`}] (negative depth is still in the air), `environment` (as the snapshot, plus the sun), `sun_elevation_deg`, `sun_azimuth_deg`.
+Ships also have `model`, `lit` (lamps along her whole side: hospital and neutral ships at night) and `unmasked` (a trap with her guns showing). `objects` [{`id`,`kind`,`x_m`,`y_m`,`heading_deg`,`people`,`seen`}] float on the
+surface; `mines` [{`x_m`,`y_m`,`depth_m`}] are moored ones within 500 m, given only so that they can be drawn close to under water.
 `seen` is true only while a crew member can see that ship. Interpolate between two states; ships and ids are stable for the whole engagement.
 
 ## Events
@@ -124,6 +129,11 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `hull_creak` | `strength` |
 | `leak`, `equipment_damaged`, `equipment_repaired`, `leak_stopped` | `compartment`, `equipment` |
 | `warning` | `code`: `battery_low`,`air_foul`,`too_deep`,`shallow`,`noisy`,`trim_heavy`,`trim_light`,`hp_air_low`,`periscope_exposed`,`solution_stale` |
+| `sighting` | `kind` "raft","wreckage","mine" (with `object`), "fishing" (a fishing boat has seen us) or "trap" (with `contact`); `bearing_deg`, `range_m` |
+| `wireless` | `signal` (id in `sea.signals`) |
+| `weather` | `weather` (only when somebody can see it) |
+| `wire_scrape` | (a mine's mooring wire against the hull) |
+| `picked_up` | `object`, `people`, `who` ("airmen","sailors","nobody") |
 | `spotted` | (we have good reason to think the enemy knows) |
 | `time_changed` | `multiplier`, `reason` |
 | `objective_done`, `ended` | `item` / `outcome` |
@@ -169,6 +179,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `cancel_fire` | | command |
 | `gun` | `man`: bool | gun |
 | `gun_target` | `contact`, `fire`: bool | gun |
+| `pick_up` | `object` (a raft lying alongside, `sea.objects[].alongside`, with the boat on the surface at 2.5 knots or less; takes 150 s, and moving off or diving breaks it off) | bridge |
 | `end_patrol` | (set course for home; a ship already going down counts as sunk; refused with a reason while hunted, with weapons in the water, or with a warship close) | command |
 | `assist` | `job`, `on` | any |
 | `time_vote` | `multiplier` | any |
@@ -256,6 +267,20 @@ sooner and further); `klaxon` sounds the alarm (event `klaxon`) and crash-dives;
 
 `hit_chance` is for one torpedo and `solution.salvo_chance` that at least one of a salvo hits (the tubes on order, or all that are ready, 5 s apart). They share one aim, so they mostly hit or miss
 together. Both fall when she is seen to be alarmed (`contacts[].wary`, `solution.wary`). `sim/crew/run_shots.gd` compares them with what the torpedoes do.
+
+## What else is at sea
+
+No two patrols are meant to be alike. `SimWorld.create(area, {"strays": false})` leaves all of this out, for tests that need an empty, steady sea.
+
+- **Those to let go.** `protected` in data/ships ("hospital","neutral","fishing") has a negative `worth`. Nothing prevents an attack; the score and the standing of the flotilla suffer for it. A hospital ship never reports us. A fishing boat may, some
+  minutes later, and nobody aboard can know whether she will.
+- **First looks.** Below `identity` 0.85 a contact's `description` ends "by the look of her" and can be wrong; so can `matches`. Two good looks from fairly close settle it, and `contact_identified` comes again with `corrected: true` if the crew was
+  mistaken. By ear the crew can tell an engine and a size, not a flag. A submarine trap (`disguise`) passes for a coaster until she shows her guns.
+- **Captains.** Each ship's officer has his own patience, nerve, eyes and way of taking fright. Some hunters stop their engines and wait in silence after seeming to give up.
+- **Weather.** `environment` changes slowly during a patrol, with squalls and fog banks now and then. The barometer usually moves half an hour or more before the sky does.
+- **Wireless.** Base sends to boats no deeper than about periscope depth; a deep boat gets it late. About three signals in ten are mistaken. Nothing marks which. Show `place` as a report with its time and error, never as a contact.
+- **Mines.** Real rows on wires at one depth each, from 4 to 40 m. `mines_reported` is what the chart shows: some fields are not on it, some marks are misplaced, and some have nothing under them. Under a mine the boat only scrapes its wire.
+- **Busy and quiet days.** The same area can be crowded or nearly empty.
 
 ## Classes of submarine
 

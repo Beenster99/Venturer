@@ -3,7 +3,7 @@ extends RefCounted
 
 
 func _world(options: Dictionary = {}) -> SimWorld:
-	return SimWorld.create("first_contact", {"seed": 7}.merged(options, true))
+	return SimWorld.create("first_contact", {"strays": false, "seed": 7}.merged(options, true))
 
 
 func _run(w: SimWorld, seconds: float) -> void:

@@ -4,7 +4,7 @@ extends RefCounted
 
 ## Fires one torpedo at a steady ship. `error` is how far wrong the crew's numbers are, in standard deviations.
 func _shot(seed_value: int, distance: float, angle_on_bow: float, speed: float, course_err: float, speed_err: float) -> Array:
-	var w := SimWorld.create("first_contact", {"seed": seed_value})
+	var w := SimWorld.create("first_contact", {"strays": false, "seed": seed_value})
 	w.ships.resize(1)
 	w.ships[0].route.clear()
 	w.environment.daylight = 0.0

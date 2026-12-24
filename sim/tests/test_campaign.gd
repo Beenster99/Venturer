@@ -165,7 +165,7 @@ func test_every_refit_works_at_sea() -> String:
 
 func test_radar_finds_ships_and_can_be_heard() -> String:
 	var sail := func(date: String, on: bool) -> SimWorld:
-		var w := SimWorld.create("off_norway", {"seed": 3, "date": date, "boat": "t_class", "campaign": {"fit": {"name": "Test", "refits": ["radar_291w"]}, "hull": 1.0, "equipment": {}, "leaks": {}, "torpedoes": {}, "gun_rounds": 9}})
+		var w := SimWorld.create("off_norway", {"strays": false, "seed": 3, "date": date, "boat": "t_class", "campaign": {"fit": {"name": "Test", "refits": ["radar_291w"]}, "hull": 1.0, "equipment": {}, "leaks": {}, "torpedoes": {}, "gun_rounds": 9}})
 		w.ships.clear()
 		w.traffic.clear()
 		w.environment.daylight = 0.0

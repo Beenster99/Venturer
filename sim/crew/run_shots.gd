@@ -39,7 +39,7 @@ static func tally(list: Array) -> Dictionary:
 static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted: int = 3, blind_s: float = 0.0, boat: String = "", stern: bool = false) -> Dictionary:
 	var data: Dictionary = SimData.scenario(scenario).duplicate(true)
 	data.traffic = []
-	var w := SimWorld.create(scenario, {"seed": seed_value, "scenario_data": data, "boat": boat if boat != "" else data.boat_id})
+	var w := SimWorld.create(scenario, {"strays": false, "seed": seed_value, "scenario_data": data, "boat": boat if boat != "" else data.boat_id})
 	var tubes: Array = w.tubes.tubes_facing("stern" if stern else "bow").slice(0, 4)
 	var prey: SimShip = w.ships[0]
 	for i in 5 * (200 + (seed_value * 197) % 840):  # so that her zigzag is met at every stage

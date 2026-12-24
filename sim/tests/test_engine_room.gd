@@ -6,7 +6,7 @@ func _world(battery := 0.7) -> SimWorld:
 	var data: Dictionary = SimData.scenario("first_contact").duplicate(true)
 	data.ships = []
 	data.traffic = []
-	var w := SimWorld.create("first_contact", {"seed": 3, "scenario_data": data})
+	var w := SimWorld.create("first_contact", {"strays": false, "seed": 3, "scenario_data": data})
 	w.boat.battery = battery
 	return w
 

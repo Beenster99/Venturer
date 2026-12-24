@@ -22,7 +22,7 @@ func test_the_hit_chance_is_honest() -> String:
 
 
 func test_an_alarmed_ship_lowers_the_chance() -> String:
-	var w := SimWorld.create("first_contact", {"seed": 2})
+	var w := SimWorld.create("first_contact", {"strays": false, "seed": 2})
 	w.sensors._see(w, w.ships[0], 0.5)
 	w.command("solution_target", {"contact": w.sensors.id_for(w.ships[0].id)})
 	w.fire_control.set_inputs(w, 1400.0, SimUnits.wrap360(w.boat.heading + 90.0), 11.0)

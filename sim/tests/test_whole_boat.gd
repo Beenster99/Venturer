@@ -6,7 +6,7 @@ func _world() -> SimWorld:
 	var data: Dictionary = SimData.scenario("first_contact").duplicate(true)
 	data.ships = []
 	data.traffic = []
-	return SimWorld.create("first_contact", {"seed": 3, "scenario_data": data})
+	return SimWorld.create("first_contact", {"strays": false, "seed": 3, "scenario_data": data})
 
 
 func _run(w: SimWorld, seconds: float) -> void:

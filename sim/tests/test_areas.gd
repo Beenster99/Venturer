@@ -3,7 +3,7 @@ extends RefCounted
 
 
 func _norway(options: Dictionary = {}) -> SimWorld:
-	return SimWorld.create("off_norway", {"seed": 4}.merged(options, true))
+	return SimWorld.create("off_norway", {"strays": false, "seed": 4}.merged(options, true))
 
 
 func test_every_area_builds_through_its_dates() -> String:
@@ -150,7 +150,7 @@ func test_radar_finds_a_boat_in_the_dark() -> String:
 	for date: String in ["1942-11-14", "1944-11-14"]:
 		var n := 0
 		for seed_value in range(1, 9):
-			var w := SimWorld.create("off_norway", {"seed": seed_value, "date": date})
+			var w := SimWorld.create("off_norway", {"strays": false, "seed": seed_value, "date": date})
 			w.ships.clear()
 			w.traffic.clear()
 			w.environment.moon = 0.0
@@ -166,7 +166,7 @@ func test_radar_finds_a_boat_in_the_dark() -> String:
 
 
 func test_half_a_screen_stays_with_its_convoy() -> String:
-	var w := SimWorld.create("off_lister", {"seed": 3, "date": "1944-02-10"})
+	var w := SimWorld.create("off_lister", {"strays": false, "seed": 3, "date": "1944-02-10"})
 	w.ships.clear()
 	w.traffic.clear()
 	w.boat.depth = 40.0

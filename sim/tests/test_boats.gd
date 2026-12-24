@@ -11,7 +11,7 @@ func _world(boat: String, changes := {}) -> SimWorld:
 	data.ships = []
 	data.traffic = []
 	data.merge(changes, true)
-	return SimWorld.create("first_contact", {"seed": 3, "scenario_data": data, "boat": boat})
+	return SimWorld.create("first_contact", {"strays": false, "seed": 3, "scenario_data": data, "boat": boat})
 
 
 func _run(w: SimWorld, seconds: float) -> void:
@@ -150,7 +150,7 @@ func test_every_boat_can_hit() -> String:
 
 
 func test_the_angle_belongs_to_one_end() -> String:
-	var w := SimWorld.create("first_contact", {"seed": 2, "boat": "s_class"})
+	var w := SimWorld.create("first_contact", {"strays": false, "seed": 2, "boat": "s_class"})
 	var ship: SimShip = w.ships[0]
 	ship.x = w.boat.x - sin(deg_to_rad(w.boat.heading)) * 900.0
 	ship.y = w.boat.y - cos(deg_to_rad(w.boat.heading)) * 900.0
