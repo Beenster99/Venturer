@@ -56,6 +56,8 @@ func _make() -> void:
 		add_child(training)
 	for part: Control in [names, keys, cues, control_label, prompt, subtitles, warnings, time_strip, contact_log, talking]:
 		add_child(part)
+	subtitles.clear_of = [contact_log.chip(), talking]
+	prompt.words = subtitles
 
 
 func rebuild() -> void:

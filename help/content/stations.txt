@@ -94,6 +94,27 @@ Lookouts spot a periscope more easily in a calm sea, in daylight, close by, and 
 ~ recognition firing attack
 
 
+@ station-bridge | stations | The bridge | bridge lookout sight lean casing gun lamp klaxon ladder surface outside conning tower
+Up the ladder, with the boat on the surface, is the best view there is. It is also where the enemy sees you from.
+
+# Seeing more
+
+- **Lean out.** Walk forward against the screen and you lean over it. You can then see the gun’s crew, the casing and the water alongside.
+- **Binoculars and sights.** A reading taken with the bridge sight gives the calculator the same help as one through the periscope.
+- **The sailors look too.** The lookouts report ships and aircraft whether or not a player is up there.
+
+# What is worked from here
+
+| Control | What it is for |
+| Voice pipe to the gun | [[gun|Calls up the gun’s crew, and opens fire]] |
+| Signal lamp | [[marker-light|A light that is seen from far off]] |
+| Heaving line | [[rafts|Taking men off a raft]] |
+| Folboat | [[landings|Sending the canoe ashore]] |
+| Klaxon | [[boat-depth|A crash dive]], as with the one below |
+
+~ gun boat-depth aircraft landings
+
+
 @ station-calculator | stations | Torpedo calculator | fruit machine solve solution range course speed angle
 British boats carried a calculating machine that crews called the **fruit machine**. It turns what you know about the target into the angle to fire on.
 

@@ -47,6 +47,11 @@ func _ready() -> void:
 	_chip.hide()
 
 
+## The notice in the corner about the newest contact.
+func chip() -> Control:
+	return _chip
+
+
 ## Reports from the crew, as they are made.
 func add_event(event: Dictionary) -> void:
 	var text: String = event.get("text", "")

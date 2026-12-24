@@ -298,6 +298,20 @@ func _connection() -> void:
 	UI.pop()
 
 
+## Long lines from the crew beside the notice in the corner, with a hint above them.
+func _words() -> void:
+	var hud := UI.hud
+	Net.snapshot_changed.disconnect(hud._on_snapshot)
+	hud.contact_log._chip_text.text = "B: Orsa-class torpedo boat, by the look of her, bearing 356°"
+	hud.contact_log.chip().show()
+	hud.prompt._fill("Press {key:contact_log} for the chart and the contact log, wherever you are in the boat.")
+	hud.prompt.show()
+	hud.subtitles.say("First lieutenant", "Contact A: Ankara, supply ship, by the look of her.")
+	hud.subtitles.say("First lieutenant", "Now I see her. Contact B: Orsa-class torpedo boat, by the look of her.")
+	await _shot("patrol-words")
+	Net.snapshot_changed.connect(hud._on_snapshot)
+
+
 ## Three boats across one ship's way, seen close to and far out.
 func _asked_line() -> void:
 	UI._close_all()
@@ -344,6 +358,8 @@ func _patrol() -> void:
 	while Game.state != &"PATROL":
 		await get_tree().process_frame
 	if _only.is_empty() or "patrol-hud" in _only: await _shot("patrol-hud")
+	if "patrol-words" in _only:
+		await _words()
 	# The room is slow to draw without a graphics card, and nobody is looking at it yet
 	get_tree().root.disable_3d = true
 	Net.send_command("time_vote", {"multiplier": 60})
