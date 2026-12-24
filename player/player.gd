@@ -59,6 +59,7 @@ var _phones: BoatControl = null    # the hydrophone, while its headphones are on
 
 func _ready() -> void:
 	add_to_group("local_player")
+	add_to_group("players")
 	collision_layer = 2
 	collision_mask = 1
 	floor_max_angle = deg_to_rad(50.0)

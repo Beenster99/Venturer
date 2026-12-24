@@ -5,6 +5,7 @@ extends Node3D
 
 const DELAY_S := 0.13
 const WALK_SPEED := 1.25
+const _GRIPPING: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 const TO_DOOR := 1.7
 const EYE_M := 1.62
 
@@ -32,10 +33,8 @@ var _post := {}                  ## {at, stance, work, grip}: where he belongs, 
 var _berth := Transform3D.IDENTITY
 var _off_watch := false
 var _doing := STAYING
-var _wait := 0.0
-var _glance := 0.0
-var _glancing := false
-var _look_at := Vector3.INF
+var _settled := false             # he knows what is around the place he stands at
+var manner := Manner.new()
 
 
 func _init() -> void:
@@ -48,6 +47,7 @@ func _init() -> void:
 func become_player(called: String, id: int, who: String) -> void:
 	player_name = called
 	peer_id = id
+	add_to_group("players")
 	body.dress(who)
 
 
@@ -134,11 +134,10 @@ func stand_at(at: Transform3D, stance: String, who: String, work: Array[BoatCont
 	_work = work
 	_door = door
 	_aisle = aisle
-	_glance = randf_range(2.0, 7.0)
 	place(at)
 	body.stance = stance
 	if not work.is_empty():
-		_grip_size = _wheel_size(work[0].part)
+		_grip_size = wheel_size(work[0].part)
 		if _grip_size > 0.0:
 			_grip = work[0]
 
@@ -193,6 +192,7 @@ func give_berth(berth: Transform3D, floor_plan: DeckPlan) -> void:
 
 
 func _settle(at: Transform3D, stance: String, work: Array, grip: BoatControl) -> void:
+	_settled = false
 	_place = at
 	_stance = stance
 	_work = []
@@ -217,9 +217,8 @@ func go_to(place: Transform3D, work: Array[BoatControl], busy := false) -> void:
 	_place = place
 	_stance = "stand"
 	_work = work
-	_grip_size = _wheel_size(work[0].part) if busy and not work.is_empty() else 0.0
+	_grip_size = wheel_size(work[0].part) if busy and not work.is_empty() else 0.0
 	_grip = work[0] if _grip_size > 0.0 else null
-	_glancing = false
 	_doing = COMING
 
 
@@ -240,6 +239,9 @@ func _is_held_up(delta: float) -> bool:
 
 
 func _walk(delta: float) -> void:
+	_settled = false
+	body.weight = 0.0
+	body.stoop_more = 0.0
 	body.stance = "stand"
 	body.hands = [null, null]
 	if _is_held_up(delta):
@@ -275,31 +277,25 @@ func _attend(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, _place.basis.get_euler().y, 1.0 - exp(-delta * 4.0))
 	body.speed = 0.0
 	body.sideways = 0.0
-	_glance -= delta
-	if _glance <= 0.0:
-		_glancing = not _glancing
-		_glance = randf_range(1.0, 2.6) if _glancing else randf_range(4.0, 14.0)
-		_look_at = Vector3.INF
-		if _glancing:
-			var others := get_tree().get_nodes_in_group("crew_eyes").filter(func(n: Node) -> bool: return n != self and n.visible)
-			var player := get_tree().get_first_node_in_group("local_player") as Node3D
-			if player != null and (others.is_empty() or randf() < 0.4):
-				_look_at = player.global_position + Vector3.UP * 1.6
-			elif not others.is_empty():
-				_look_at = others.pick_random().body.eyes()
-		elif _work.size() > 1:
-			_look_at = _work.pick_random().part.global_position
-	var focus := _look_at
+	if not _settled:
+		_settled = true
+		manner.settle(_place, _stance == "sit", _work, get_tree())
+	manner.attend(delta, self)
+	body.breathing = manner.breathing
+	body.stoop_more = manner.stoop
+	body.weight = manner.weight if _grip == null else 0.0
+	body.arms = manner.arms
+	var focus := manner.focus
 	if focus == Vector3.INF:
 		focus = _work[0].part.global_position + Vector3.UP * 0.25 if not _work.is_empty() else _in_front(0.0, 1.45, 2.0)
 	var way := to_local(focus) - to_local(body.eyes())
 	body.look_yaw = atan2(-way.x, -way.z)
 	if absf(body.look_yaw) > 1.9:
 		body.look_yaw = 0.0
-	body.look_pitch = atan2(way.y, Vector2(way.x, way.z).length()) * 0.8
+	body.look_pitch = clampf(atan2(way.y, Vector2(way.x, way.z).length()) * 0.8, -0.7, 0.75) - 0.22 * sin(manner.nod * PI)
 
-	body.hands = [null, null]
 	if _grip != null:
+		body.flat = _GRIPPING
 		# Both hands on the wheel; it turns in them, and they shift back when it has gone far enough.
 		var hub := _grip.part.global_position
 		var angle := pingpong(_grip.angle() + 0.5, 1.0) - 0.5
@@ -307,18 +303,24 @@ func _attend(delta: float) -> void:
 		for side in 2:
 			var out := -1.0 if side == 0 else 1.0
 			body.hands[side] = hub + (across * cos(angle) * out + Vector3.UP * sin(angle) * out) * _grip_size + Vector3.UP * 0.03
-	elif not _work.is_empty() and not _glancing and _stance != "lean":
-		_wait -= delta
-		if _wait < -4.0:
-			_wait = randf_range(3.0, 9.0)
-		if _wait < 0.0:
-			var near := _work[0].part.global_position
-			if near.distance_to(global_position + Vector3.UP * (1.0 if _stance == "sit" else 1.35)) < 0.85:
-				_reach_for(near)
+	elif _stance == "lean":
+		body.hands = [null, null]
+	else:
+		body.hands = manner.hands.duplicate()
+		body.flat = manner.flat
+
+
+## The boat is shaken by a depth charge that burst in this direction.
+func feel(shock: float, way: Vector3) -> void:
+	if peer_id != 0 or _doing == AWAY:
+		return
+	manner.feel(shock, way)
+	var push := global_basis.inverse() * -way
+	body.shake(shock * (0.45 if body.stance == "sit" else 1.0) * randf_range(0.7, 1.15), Vector2(push.x, -push.z))
 
 
 ## The radius to hold a wheel by, or 0 for anything smaller than two hands.
-static func _wheel_size(part: Node3D) -> float:
+static func wheel_size(part: Node3D) -> float:
 	var box := AABB()
 	for mesh: Node in [part] + part.find_children("*", "MeshInstance3D", true, false):
 		if mesh is MeshInstance3D:

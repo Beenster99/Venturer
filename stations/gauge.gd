@@ -14,6 +14,7 @@ var _tremor := 0.0
 
 func setup(node: Node3D) -> void:
 	_part = node
+	node.add_to_group("dials")  # sailors read them
 	_rest = node.transform
 	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # moved every drawn frame
 	_axis = (node.get_meta("axis", Vector3.BACK) as Vector3).normalized()

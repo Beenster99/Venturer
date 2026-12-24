@@ -26,6 +26,7 @@ var _sounded := 0
 
 func setup(node: Node3D) -> void:
 	part = node
+	add_to_group("fittings")
 	id = str(node.get_meta("control_id"))
 	# The diesel-electric boats have a generator switch where the T-class has a clutch.
 	entry = ControlTable.find(id.replace("engine_clutch", "generator_switch") if "enerator" in str(node.get_meta("title", "")) else id)

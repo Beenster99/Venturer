@@ -213,6 +213,12 @@ func _on_event(event: Dictionary) -> void:
 	if event.get("type") != "charge_explosion":
 		return
 	var shock: float = event.get("shock", 0.0)
+	var way := Basis(Vector3.UP, -deg_to_rad(event.get("bearing_deg", 0.0) - Net.snapshot.get("boat", {}).get("heading_deg", 0.0))) * Vector3.FORWARD
+	for post: Array in _sailors:
+		post[0].feel(shock, way)
+	if _watch != null:
+		for man in _watch.hands:
+			man.feel(shock, way)
 	for body in get_tree().get_nodes_in_group("loose"):
 		if body is RigidBody3D:
 			body.apply_central_impulse(Vector3(randf_range(-1, 1), randf_range(0.5, 1.6), randf_range(-1, 1)) * body.mass * shock * 2.5)

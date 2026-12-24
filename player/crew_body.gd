@@ -30,11 +30,17 @@ var look_yaw := 0.0            ## head turn from the body, radians, left positiv
 var look_pitch := 0.0
 var hands: Array = [null, null]  ## left and right: a point in the world to hold, or null
 var upright := Basis.IDENTITY  ## leans with the boat
+var flat: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  ## which way the thing held faces, if the hand lies flat on it
+var arms: Array = ["loose", "loose"]  ## what each arm does when it holds nothing: loose, hip, belt, folded or behind
+var weight := 0.0              ## which leg he stands on: -1 the left, 1 the right, 0 both
+var stoop_more := 0.0          ## bends towards his work, radians
+var breathing := 1.0           ## 1 is calm. Bad air and fright make it quicker and deeper
 
 var _frame: Skeleton3D
 var _bones := {}               # name -> index
 var _rest: Array[Transform3D] = []
 var _now: Array[Transform3D] = []
+var _palm: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  # eased `flat`, in the body's own directions
 var _curl_axis: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _time := randf() * 100.0
 var _step := 0.0
@@ -45,6 +51,16 @@ var _yaw := 0.0
 var _pitch := 0.0
 var _reach: Array[float] = [0.0, 0.0]
 var _held: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _weight := 0.0
+var _stoop_more := 0.0
+var _breath := 0.0
+var _depth_of_breath := 1.0
+var _flinch := 0.0             # 1 at the shock, dying away
+var _thrown := Vector2.ZERO    # how far a shock has thrown his weight, right and forward
+var _thrown_speed := Vector2.ZERO
+var _arm_was: Array = ["loose", "loose"]
+var _arm_is: Array = ["loose", "loose"]
+var _arm_mix: Array[float] = [1.0, 1.0]
 var _size := 1.0               # this man's height against a 1.8 m one
 
 
@@ -74,6 +90,19 @@ func dress(who: String) -> void:
 			mesh.set_surface_override_material(surface, _material(given.resource_name if given else "", who))
 		if mesh.name in ["Lashes", "Brows", "Eyes"]:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			continue
+		# A much coarser twin casts the shadow: every lamp near a man draws him again, on several sides, each frame.
+		var twin := mesh.duplicate() as MeshInstance3D
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		twin.lod_bias = 0.02
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh.get_parent().add_child(twin)
+
+
+## A blow to the boat: he ducks, and his weight goes with the deck. `way` is where it throws him, right and forward.
+func shake(shock: float, way: Vector2) -> void:
+	_flinch = maxf(_flinch, clampf(shock * 1.3, 0.0, 1.0))
+	_thrown_speed += way * shock * 1.6
 
 
 func move(delta: float) -> void:
@@ -92,7 +121,15 @@ func move(delta: float) -> void:
 	var walking := smoothstep(0.08, 0.5, pace)
 	var stride := clampf(0.30 + pace * 0.22, 0.28, 0.8) * _size
 	_step = fposmod(_step + delta * pace / (2.0 * stride), 1.0)
-	var breath := sin(_time * 1.55)
+	_weight = lerpf(_weight, clampf(weight, -1.0, 1.0) * (1.0 - walking), 1.0 - exp(-delta * 1.8))
+	_stoop_more = lerpf(_stoop_more, stoop_more, 1.0 - exp(-delta * 2.5))
+	_depth_of_breath = lerpf(_depth_of_breath, breathing, 1.0 - exp(-delta * 0.8))
+	_breath = fposmod(_breath + delta * 1.55 * _depth_of_breath, TAU)
+	_flinch = move_toward(_flinch, 0.0, delta * (0.35 + _flinch * 0.9))
+	_thrown_speed += (-_thrown * 38.0 - _thrown_speed * 6.5) * minf(delta, 0.05)
+	_thrown += _thrown_speed * minf(delta, 0.05)
+	var duck := smoothstep(0.0, 0.8, _flinch)
+	var breath := sin(_breath) * _depth_of_breath
 	var sway := sin(_time * 0.37) * 0.6 + sin(_time * 0.23 + 1.7) * 0.4
 
 	# The hips
@@ -106,7 +143,10 @@ func move(delta: float) -> void:
 	else:
 		hips.y -= (0.012 + 0.34 * _crouch + 0.012 * walking + absf(sin(_step * TAU)) * 0.025 * walking) * _size
 		hips.z -= 0.16 * _crouch
-		hips.x += (sway * 0.022 * (1.0 - walking)) + sin(_step * TAU) * 0.018 * walking
+		hips.x += (sway * 0.014 * (1.0 - walking)) + sin(_step * TAU) * 0.018 * walking - _weight * 0.052 - _thrown.x * 0.5
+		hips.y -= (absf(_weight) * 0.010 + duck * 0.11) * _size
+		hips.z += _thrown.y * 0.5 - duck * 0.05
+		stoop += _stoop_more + duck * 0.42
 	if leaning:
 		hips.z -= 0.10
 		stoop = -0.10
@@ -116,15 +156,16 @@ func move(delta: float) -> void:
 			var far := _held[side].distance_to(_at("upperarm" + ("_l" if side == 0 else "_r")) + hips - _at("pelvis"))
 			stoop += _reach[side] * clampf((far - 0.50) * 0.7, 0.0, 0.35)
 	var twist := sin(_step * TAU) * 0.10 * walking
-	var turn := Basis(Vector3.UP, twist) * Basis(Vector3.RIGHT, stoop * 0.25)
+	# With the weight on one leg the other hip drops, and the back curves to keep the head over the feet.
+	var turn := Basis(Vector3.UP, twist + _weight * 0.07) * Basis(Vector3.BACK, -_weight * 0.075) * Basis(Vector3.RIGHT, stoop * 0.25)
 	if sitting:
 		turn = Basis(Vector3.RIGHT, -0.08)
 	_place("pelvis", hips, turn)
 	var spine := turn
 	for bone: String in ["spine_01", "spine_02", "spine_03"]:
-		spine = Basis(Vector3.UP, -twist * 0.6 + _yaw * 0.06) * spine * Basis(Vector3.RIGHT, stoop * 0.3 + breath * 0.004) * Basis(Vector3.BACK, -sway * 0.008)
+		spine = Basis(Vector3.UP, -twist * 0.6 + _yaw * 0.06) * spine * Basis(Vector3.RIGHT, stoop * 0.3 + breath * 0.005) * Basis(Vector3.BACK, -sway * 0.006 + _weight * 0.042 + _thrown.x * 0.25)
 		_follow(bone, spine)
-	var gaze := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_pitch)
+	var gaze := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, -_pitch + duck * 0.35)
 	_follow("neck_01", spine.slerp(gaze, 0.45).orthonormalized())
 	_follow("head", spine.slerp(gaze, 0.94).orthonormalized())
 
@@ -140,6 +181,11 @@ func move(delta: float) -> void:
 		else:
 			ankle.x = out * (0.115 + 0.03 * _crouch) * _size
 			ankle.z += out * 0.03 * (1.0 - walking) + (0.12 * out * _crouch)
+			# The leg that carries nothing stands a little out and forward, with its knee bent.
+			var idle := maxf(0.0, out * _weight)
+			ankle.x += out * 0.045 * idle
+			ankle.z += 0.075 * idle
+			turn_out += out * 0.16 * idle
 			if leaning:
 				ankle.z += 0.13
 				ankle.x = out * 0.07
@@ -175,16 +221,28 @@ func move(delta: float) -> void:
 		if wanted:
 			var point: Vector3 = into_frame * (hands[side] as Vector3)
 			_held[side] = point if _reach[side] < 0.02 else _held[side].lerp(point, quick)
+			var facing: Vector3 = into_frame.basis.orthonormalized() * flat[side]
+			_palm[side] = facing if _reach[side] < 0.02 else _palm[side].lerp(facing, quick)
 		_reach[side] = move_toward(_reach[side], 1.0 if wanted else 0.0, delta * 2.6)
 		var hold := smoothstep(0.0, 1.0, _reach[side])
-		_follow("clavicle" + s, spine * Basis(Vector3.BACK, out * (0.03 * breath * 0.3 - 0.05 + 0.08 * hold)))
+		_follow("clavicle" + s, spine * Basis(Vector3.BACK, out * (0.012 * breath - 0.05 + 0.08 * hold + 0.16 * duck)))
 		var shoulder := _joint("upperarm" + s)
 		var length := _at("upperarm" + s).distance_to(_at("lowerarm" + s)) + _at("lowerarm" + s).distance_to(_at("hand" + s))
 		var swing_arm := -sin(_step * TAU + (0.0 if side == 0 else PI)) * walking
-		var wrist := shoulder + Vector3(out * 0.045, -0.975 * length, 0.055 + 0.17 * swing_arm + 0.10 * _crouch)
-		wrist.y += absf(swing_arm) * 0.03
-		var elbow := Vector3(out * 0.55, -0.1, -1.0)
-		var curl := 0.42
+		var kind: String = arms[side] if walking < 0.2 else "loose"
+		if kind != _arm_is[side] and _arm_mix[side] >= 1.0:
+			_arm_was[side] = _arm_is[side]
+			_arm_is[side] = kind
+			_arm_mix[side] = 0.0
+		_arm_mix[side] = move_toward(_arm_mix[side], 1.0, delta * 1.15)
+		var pose := _arm_at_rest(_arm_is[side], out, shoulder, spine, length)
+		if _arm_mix[side] < 1.0:
+			var before := _arm_at_rest(_arm_was[side], out, shoulder, spine, length)
+			var mix := smoothstep(0.0, 1.0, _arm_mix[side])
+			pose = [(before[0] as Vector3).lerp(pose[0], mix) + spine * Vector3(out * 0.05, 0.0, 0.05) * sin(mix * PI), (before[1] as Vector3).lerp(pose[1], mix), lerpf(before[2], pose[2], mix)]
+		var wrist: Vector3 = pose[0] + Vector3(0.0, absf(swing_arm) * 0.03, 0.17 * swing_arm + 0.10 * _crouch)
+		var elbow: Vector3 = pose[1]
+		var curl: float = pose[2]
 		if sitting:
 			wrist = _joint("calf" + s) + Vector3(out * -0.005, 0.105, -0.13)
 			elbow = Vector3(out * 1.0, -0.4, -0.5)
@@ -198,12 +256,22 @@ func move(delta: float) -> void:
 			# The wrist stops a hand's length short of what he holds.
 			var way := (_held[side] - shoulder).normalized()
 			var grip := _held[side] - way * 0.095 + Vector3(0.0, 0.015, 0.0)
+			grip = grip.lerp(_held[side] - _along(side, way) * 0.075 + _palm[side] * 0.012, _palm[side].length())
 			wrist = wrist.lerp(grip, hold) + Vector3(0.0, sin(hold * PI) * 0.05, sin(hold * PI) * 0.04)
 			elbow = elbow.lerp(Vector3(out * 0.55, -1.0, -0.25), hold)
-			curl = lerpf(curl, 0.62, hold)
+			curl = lerpf(curl, lerpf(0.62, 0.10, _palm[side].length()), hold)
 		var rest_axis := (_at("lowerarm" + s) - _at("upperarm" + s)).cross(_at("hand" + s) - _at("lowerarm" + s)).normalized()
 		_limb("upperarm" + s, "lowerarm" + s, "hand" + s, wrist, elbow, rest_axis)
 		var arm := _turned("lowerarm" + s)
+		if hold * _palm[side].length() > 0.01:
+			# Palm down on it, as far as a wrist will bend.
+			var fingers := (_at("middle_01" + s) - _at("hand" + s)).normalized()
+			var rest_hand := Basis(_curl_axis[side], fingers, _curl_axis[side].cross(fingers))
+			var along := _along(side, arm * fingers)
+			var down := -_palm[side].normalized()
+			var bent := arm.inverse() * Basis(along.cross(down), along, down) * rest_hand.inverse()
+			var turn_by := bent.orthonormalized().get_rotation_quaternion()
+			arm = arm * Basis(Quaternion.IDENTITY.slerp(turn_by, hold * _palm[side].length() * minf(1.0, 1.35 / maxf(turn_by.get_angle(), 0.01))))
 		_follow("hand" + s, arm)
 		for finger in FINGERS:
 			var bend := arm
@@ -217,6 +285,31 @@ func move(delta: float) -> void:
 		for joint in 3:
 			_follow("thumb_0%d%s" % [joint + 1, s], arm * thumb * Basis(_curl_axis[side], curl * 0.5 * joint))
 	_apply()
+
+
+## The way the fingers lie on a flat thing: on from the arm, and upwards on a wall.
+func _along(side: int, way: Vector3) -> Vector3:
+	var normal := _palm[side].normalized()
+	if normal == Vector3.ZERO:
+		return way
+	var up := Vector3.UP * (1.0 - absf(normal.y)) * 1.2
+	return (way + up).slide(normal).normalized()
+
+
+## An arm that holds nothing: [wrist, the way the elbow points, how far the fingers are bent].
+func _arm_at_rest(kind: String, out: float, shoulder: Vector3, spine: Basis, length: float) -> Array:
+	var hips := _joint("pelvis")
+	match kind:
+		"hip":
+			return [hips + spine * Vector3(out * 0.205, 0.075, 0.015) * _size, Vector3(out * 1.0, 0.1, -0.45), 0.5]
+		"belt":
+			return [hips + spine * Vector3(out * 0.155, 0.03, 0.135) * _size, Vector3(out * 1.0, -0.2, -0.6), 0.75]
+		"folded":
+			return [shoulder + spine * Vector3(-out * 0.235, -0.285 + 0.035 * out, 0.205 + 0.03 * out), Vector3(out * 0.8, -1.0, 0.15), 0.35]
+		"behind":
+			return [hips + spine * Vector3(out * 0.045, 0.03 + 0.035 * out, -0.165) * _size, Vector3(out * 1.0, -0.1, -0.5), 0.55]
+	# Hanging, but never quite straight
+	return [shoulder + Vector3(out * 0.05, -0.945 * length, 0.075), Vector3(out * 0.55, -0.1, -1.0), 0.46]
 
 
 ## Where his eyes are, in the world.
