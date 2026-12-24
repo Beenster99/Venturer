@@ -2,7 +2,7 @@ class_name JoinScreen
 extends Screen
 ## Type the host's code, see progress, and land in the lobby.
 
-const LONGEST := 1024     ## A long code is many times the usual one
+const LONGEST := 128      ## A long code has about 60 characters
 
 var _code: LineEdit
 var _go: Button
