@@ -319,3 +319,81 @@ func test_sound_fits_every_boat() -> String:
 			wrong.append("%s wardroom to control room, all doors shut: muffled %s" % [id, through.muffled])
 		boat.free()
 	return ", ".join(wrong)
+
+
+## Lines exactly as the sim writes them, one of each kind, with awkward numbers.
+const SPOKEN := {
+	"hydrophone": ["Hydrophone effect, bearing 007.", "Radar contact, bearing about 359.", "Contact A again, bearing 180.", "Contact H lost.", "Torpedo running, bearing 266!",
+		"Radar: aircraft, about 14 miles.", "Asdic, sir. They are pinging.", "No explosion. That one missed.", "Torpedo hit!", "She's going down.",
+		"Something is scraping along the side. It sounds like a wire.", "Something heavy knocked against the hull and slid away."],
+	"lieutenant": ["Dive! Dive! Dive!", "Diving stations.", "Surface!", "Silent running.", "Bearing 045. Range 4200 yards. Course about 310.", "Bearing 300. Range 900 yards. Course about 001.",
+		"Ship in sight, bearing 123.", "Contact B: Coaster, by the look of her.", "Contact C: Type VIIC U-boat.", "At the turning point. New course 090.", "At the last point of our route.",
+		"Contact D is not what we took her for (Cargo steamer). She is this: Destroyer Hermes (ZG 3).", "That is meant for us.", "She will not cross our sights now. Hold fire.",
+		"Grouped down: she cannot give full speed.", "High-pressure air is low.", "We are hit!", "Aground! Go astern to get her off.", "Casing party on deck. Stand by with a line."],
+	"helm": ["Course 045, sir.", "Dived. Depth 45 feet.", "Depth 98 feet, sir.", "Depth 121 feet, sir.", "Depth 300 feet, sir.", "Depth 212 feet, sir.", "Depth 30 feet, sir.", "Surfaced. Hatch open."],
+	"torpedo": ["No. 1 tube ready.", "No. 6 fired.", "No. 9 external, amidships tube loaded.", "No. 7 external, stern fired."],
+	"engines": ["Engine room: water coming in.", "After ends: leak stopped.", "Conning tower has lost power.", "Fire in the messes!", "Fire out in the motor room.", "Power back in the control room.",
+		"Steering gear out of action.", "Asdic and hydrophones working again.", "Port engine running.", "Starboard engine choked. No air: the induction is shut, and so is the way up to the bridge.",
+		"Engines stopped. Main motors in hand.", "Grouped up.", "The bridge hatch is open! Water is pouring down the tower.", "Battery gas has exploded under the messes!"],
+	"lookout": ["Aircraft! Bearing 090.", "Torpedo track, bearing 214!", "Mine! Floating, bearing 031.", "Ship in sight, bearing 278.", "Hit!", "She has turned away, trailing smoke!",
+		"A raft with 4 men on it. One of them is waving.", "3 men aboard. Airmen, ours, and very cold.", "Wreckage and oil, bearing 155."],
+}
+
+
+func test_the_crew_have_words_for_their_reports() -> String:
+	if not ResourceLoader.exists(VoiceBank.WHERE):
+		return ""  # Not fetched on this computer: see fetch_licensed.sh.
+	var bank: VoiceBank = load(VoiceBank.WHERE)
+	var silent := []
+	for who: String in SPOKEN:
+		for text: String in SPOKEN[who]:
+			var line := bank.speak(who, text)
+			if line == null:
+				silent.append("%s: %s" % [who, text])
+			elif line.get_length() < 0.25 or line.get_length() > 9.0:
+				silent.append("%s lasts %.1f s" % [text, line.get_length()])
+	# Every ship, tube, room and piece of equipment there is.
+	for id: String in SimData.ids("ships"):
+		if bank.compose("lieutenant", "Contact A: %s, by the look of her." % SimData.ship(id).name).is_empty():
+			silent.append(SimData.ship(id).name)
+	for id: String in SimData.ids("boats"):
+		var boat := SimData.boat(id)
+		for c: Dictionary in boat.compartments:
+			if bank.compose("engines", "%s: water coming in." % c.name).is_empty() or bank.compose("engines", "Fire out in the %s." % c.name.to_lower()).is_empty():
+				silent.append(c.name)
+		for e: Dictionary in boat.equipment:
+			if bank.compose("engines", "%s out of action." % e.name).is_empty():
+				silent.append(e.name)
+		for t: Dictionary in boat.tubes:
+			if bank.compose("torpedo", "%s fired." % t.name).is_empty():
+				silent.append(t.name)
+	for n in 360:
+		if bank.compose("helm", "Course %03d, sir." % n).is_empty() or bank.compose("lookout", "Aircraft! Bearing %03d." % n).is_empty():
+			silent.append("bearing %d" % n)
+	for n in range(10, 450):
+		if bank.compose("helm", "Depth %d feet, sir." % n).is_empty():
+			silent.append("%d feet" % n)
+	return ", ".join(silent)
+
+
+func test_an_alarm_is_said_before_smaller_news() -> String:
+	if not ResourceLoader.exists(VoiceBank.WHERE):
+		return ""
+	var crew := CrewVoice.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(crew)
+	crew.report({"type": "depth_reached", "severity": "info", "text": "Depth 100 feet, sir."}, false)
+	crew.report({"type": "tube_ready", "severity": "info", "text": "No. 1 tube ready."}, false)
+	crew._process(0.05)
+	crew.report({"type": "torpedo_incoming", "severity": "alarm", "text": "Torpedo running, bearing 090!"}, false)
+	crew.report({"type": "torpedo_incoming", "severity": "alarm", "text": "Torpedo running, bearing 090!"}, false)
+	crew.report({"type": "ended", "severity": "notice", "text": "Nobody has words for this."}, false)
+	crew._process(0.05)
+	var said := crew.said.duplicate()
+	var left := crew._queue.size()
+	for i in 300:  # What was waiting goes stale.
+		crew._clock += 0.05
+	crew._process(0.05)
+	var stale := crew._queue.size()
+	crew.free()
+	var wanted: Array[String] = ["Depth 100 feet, sir.", "Torpedo running, bearing 090!"]
+	return "" if said == wanted and left == 1 and stale == 0 else "said %s, %d waiting, then %d" % [said, left, stale]

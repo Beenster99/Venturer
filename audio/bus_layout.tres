@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusLayout" load_steps=12 format=3]
+[gd_resource type="AudioBusLayout" format=3 uid="uid://dlf5bh0v2jnpr"]
 
 [sub_resource type="AudioEffectCompressor" id="night"]
 threshold = -26.0
@@ -9,8 +9,59 @@ release_ms = 350.0
 
 [sub_resource type="AudioEffectHardLimiter" id="limit"]
 ceiling_db = -0.8
-pre_gain_db = 0.0
 release = 0.12
+
+[sub_resource type="AudioEffectReverb" id="room"]
+predelay_msec = 12.0
+room_size = 0.34
+damping = 0.55
+spread = 0.8
+hipass = 0.12
+wet = 0.13
+
+[sub_resource type="AudioEffectLowPassFilter" id="flp"]
+cutoff_hz = 20000.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="slp"]
+cutoff_hz = 20000.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="wall_a"]
+cutoff_hz = 480.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="wall_b"]
+cutoff_hz = 480.0
+
+[sub_resource type="AudioEffectReverb" id="room_v"]
+predelay_msec = 12.0
+room_size = 0.34
+damping = 0.55
+spread = 0.6
+hipass = 0.2
+wet = 0.1
+
+[sub_resource type="AudioEffectLowPassFilter" id="vlp"]
+cutoff_hz = 20000.0
+
+[sub_resource type="AudioEffectHighPassFilter" id="php"]
+cutoff_hz = 380.0
+resonance = 0.6
+
+[sub_resource type="AudioEffectLowPassFilter" id="plp"]
+cutoff_hz = 2900.0
+resonance = 0.7
+
+[sub_resource type="AudioEffectDistortion" id="pdrive"]
+mode = 3
+pre_gain = 3.0
+drive = 0.12
+post_gain = -2.0
+
+[sub_resource type="AudioEffectReverb" id="proom"]
+predelay_msec = 6.0
+room_size = 0.15
+damping = 0.8
+hipass = 0.3
+wet = 0.06
 
 [sub_resource type="AudioEffectHighPassFilter" id="hp"]
 cutoff_hz = 170.0
@@ -23,37 +74,11 @@ resonance = 0.6
 [sub_resource type="AudioEffectDistortion" id="drive"]
 mode = 3
 pre_gain = 1.0
-post_gain = -1.0
 drive = 0.08
+post_gain = -1.0
 
 [sub_resource type="AudioEffectLowPassFilter" id="elp"]
 cutoff_hz = 20000.0
-resonance = 0.5
-
-[sub_resource type="AudioEffectReverb" id="room"]
-predelay_msec = 12.0
-room_size = 0.34
-damping = 0.55
-spread = 0.8
-hipass = 0.12
-dry = 1.0
-wet = 0.13
-
-[sub_resource type="AudioEffectLowPassFilter" id="flp"]
-cutoff_hz = 20000.0
-resonance = 0.5
-
-[sub_resource type="AudioEffectLowPassFilter" id="slp"]
-cutoff_hz = 20000.0
-resonance = 0.5
-
-[sub_resource type="AudioEffectLowPassFilter" id="wall_a"]
-cutoff_hz = 480.0
-resonance = 0.5
-
-[sub_resource type="AudioEffectLowPassFilter" id="wall_b"]
-cutoff_hz = 480.0
-resonance = 0.5
 
 [resource]
 bus/0/effect/0/effect = SubResource("night")
@@ -162,3 +187,27 @@ bus/14/volume_db = 0.0
 bus/14/send = &"HullEffects"
 bus/14/effect/0/effect = SubResource("wall_b")
 bus/14/effect/0/enabled = true
+bus/15/name = &"CrewVoices"
+bus/15/solo = false
+bus/15/mute = false
+bus/15/bypass_fx = false
+bus/15/volume_db = 0.0
+bus/15/send = &"Voices"
+bus/15/effect/0/effect = SubResource("room_v")
+bus/15/effect/0/enabled = true
+bus/15/effect/1/effect = SubResource("vlp")
+bus/15/effect/1/enabled = true
+bus/16/name = &"Telephone"
+bus/16/solo = false
+bus/16/mute = false
+bus/16/bypass_fx = false
+bus/16/volume_db = 0.0
+bus/16/send = &"Voices"
+bus/16/effect/0/effect = SubResource("php")
+bus/16/effect/0/enabled = true
+bus/16/effect/1/effect = SubResource("plp")
+bus/16/effect/1/enabled = true
+bus/16/effect/2/effect = SubResource("pdrive")
+bus/16/effect/2/enabled = true
+bus/16/effect/3/effect = SubResource("proom")
+bus/16/effect/3/enabled = true

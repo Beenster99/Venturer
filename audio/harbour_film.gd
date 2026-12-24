@@ -3,7 +3,7 @@ extends Node
 ## The sound of the two harbour films: a piece of music timed to three equal shots, and the harbour
 ## around it as each shot would hear it. The boat herself is hushed until the film is over.
 
-const HUSHED: Array[StringName] = [&"HullEngines", &"HullEffects", &"Sea", &"Headphones"]
+const HUSHED: Array[StringName] = [&"HullEngines", &"HullEffects", &"Sea", &"Headphones", &"CrewVoices", &"Telephone"]
 const QUIET := -60.0
 ## Level in dB of each sound in each shot, by where the camera stands.
 const SHOTS := {

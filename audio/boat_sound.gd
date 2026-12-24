@@ -74,6 +74,7 @@ var _weather := ""
 var _worst_danger := -1
 var _ended := false
 var _phones: Hydrophone
+var _crew: CrewVoice
 var _place_of := {}     ## loop name: where it is in the boat now
 var _acoustics := BoatAcoustics.new()
 var _heard := {}        ## loop name: smoothed loss in dB through the doors
@@ -115,6 +116,10 @@ func _ready() -> void:
 	add_child(_torpedo)
 	_phones = Hydrophone.new()
 	add_child(_phones)
+	_crew = CrewVoice.new()
+	_crew.acoustics = _acoustics
+	_crew.station = _station
+	add_child(_crew)
 	Net.snapshot_changed.connect(_on_snapshot)
 	Net.sim_event.connect(_on_event)
 	Events.station_entered.connect(func(id: StringName) -> void: if id == &"hydrophone": set_headphones(true))
@@ -159,7 +164,8 @@ func _tone(muffled: bool, at_once := false) -> void:
 	elif muffled:
 		inside_db = -15.0
 		cutoff = 700.0
-	for spec: Array in [[&"HullEngines", 0, cutoff, inside_db], [&"HullEffects", 1, cutoff, inside_db]]:
+	for spec: Array in [[&"HullEngines", 0, cutoff, inside_db], [&"HullEffects", 1, cutoff, inside_db],
+			[&"CrewVoices", 1, maxf(cutoff, 1800.0), inside_db * 0.6]]:
 		var bus := AudioServer.get_bus_index(spec[0])
 		var filter := AudioServer.get_bus_effect(bus, spec[1]) as AudioEffectLowPassFilter
 		if at_once:
@@ -435,6 +441,7 @@ func _on_event(event: Dictionary) -> void:
 	for key: String in event:
 		if event[key] != null:
 			e[key] = event[key]
+	_crew.report(e, _acoustics.surfaced)
 	var bearing: float = e.get("bearing_deg", 0.0)
 	var strength: float = clampf(e.get("strength", 0.6), 0.0, 1.0)
 	match e.type:
@@ -645,13 +652,14 @@ func _listen(delta: float) -> void:
 
 
 func _echo(room: String, blend: float) -> void:
-	var reverb := AudioServer.get_bus_effect(AudioServer.get_bus_index(&"HullEffects"), 0) as AudioEffectReverb
 	var want: Array = ECHO.get(room, ECHO.control_room)
-	if absf(reverb.wet - want[2]) < 0.002 and absf(reverb.room_size - want[0]) < 0.002:
-		return
-	reverb.room_size = lerpf(reverb.room_size, want[0], blend)
-	reverb.damping = lerpf(reverb.damping, want[1], blend)
-	reverb.wet = lerpf(reverb.wet, want[2], blend)
+	for bus: StringName in [&"HullEffects", &"CrewVoices"]:
+		var reverb := AudioServer.get_bus_effect(AudioServer.get_bus_index(bus), 0) as AudioEffectReverb
+		if absf(reverb.wet - want[2]) < 0.002 and absf(reverb.room_size - want[0]) < 0.002:
+			continue
+		reverb.room_size = lerpf(reverb.room_size, want[0], blend)
+		reverb.damping = lerpf(reverb.damping, want[1], blend)
+		reverb.wet = lerpf(reverb.wet, want[2], blend)
 
 
 ## Small sounds with no single cause: the hull settling under pressure, drips, thunder.

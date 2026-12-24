@@ -28,3 +28,9 @@ Autoload `Audio` (`audio/audio.gd`), after `Net` and before `UI`. `audio/boat_so
 
 **Checking**
 - `godot --headless res://audio/tests/demo.tscn -- attack|listen|menu out.wav` records a scripted scene through the real mixer.
+
+**The crew's voices**
+- Every event with a `text` is spoken by the man whose job it is, if the bank has the words: `CrewVoice.who_says(event, surfaced)` gives `lieutenant`, `hydrophone`, `helm`, `torpedo`, `engines` or `lookout`. Use it to name the speaker in subtitles.
+- He is heard from his place, or over the telephone when doors or distance shut him out. Alarms come first; old news is dropped.
+- A changed or new line in `sim/` is silent until its words are recorded; the subtitle still shows. `test_the_crew_have_words_for_their_reports` lists the wordings there are. Tell the audio thread of new ones.
+- Volume: the `Voices` bus. The bank is `licensed/crew_voices.res`, copied by `fetch_licensed.sh`. Without it the crew are silent.
