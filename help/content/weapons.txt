@@ -58,18 +58,37 @@ A ship whose lookouts have seen something may turn at any moment. The board says
 
 {weapon:qf4_mk12.summary}
 
-- Man it on the surface. The crew needs about {weapon:qf4_mk12.man_s|time} to get to it and start firing.
-- Close to within {weapon:qf4_mk12.effective_m|distance}. Beyond that, most shells miss in any sea.
-- You carry {boat.gun.rounds} rounds.
-- Clear the deck before you dive. That costs time you may not have.
+# The idea
 
-# From the bridge
+The gun is cheap to use, quick to answer, and works only on the surface, where you can be seen and hit. Close to within {weapon:qf4_mk12.effective_m|distance}: beyond that, most shells miss in any sea. You carry {boat.gun.rounds} rounds. One shell hole in the pressure hull can stop you from diving, so never exchange fire with a warship.
 
-The voice pipe to the gun does it all. One pull calls the crew up. The next opens fire on whatever the bridge sight points nearest to, a ship or a [[shore-targets|target ashore]]. Turned back, it ceases fire, and then sends them below.
+# Have the sailors work it
 
-One shell hole in the pressure hull can stop you from diving. Never exchange fire with a warship.
+1. Surface, and go up to the bridge.
+2. Look at the **Voice pipe to the gun** and press {key:interact}. The crew comes up. They need about {weapon:qf4_mk12.man_s|time}.
+3. Point the bridge sight at the target, a ship or a [[shore-targets|place ashore]].
+4. Press the voice pipe again. They open fire on whatever the sight points nearest to.
+5. Press it once more to cease fire and send them below. Do this in good time before you dive.
+# Work the deck gun yourself
 
-~ defend run
+1. Surface, go up to the bridge, look at the gun and press {key:interact}. You are now the gunner.
+2. For quick loading, call the crew up by the voice pipe first. They load for you, more than twice as fast as you can alone. A friend can also look at the gun and hold {key:interact} to load.
+3. Put the cross on the target with the mouse. {key:zoom} is the telescope.
+4. Set the range with {key:control_increase} and {key:control_decrease}. If the plot has a range for her, it is shown there.
+5. Press {key:interact} to load, and again to fire.
+6. Watch the splash. If it falls short, add range. If it falls over, take some off. If it is wide, aim off to the other side.
+7. {key:station_exit} leaves the gun. Diving ends it too.
+
+# Work the light gun yourself
+
+It stands on the bridge, and it is meant for aircraft and small craft.
+
+1. Look at it and press {key:interact}.
+2. Aim ahead of the aircraft, at the place where it will be when the bullets arrive.
+3. From about 700 yards, hold {key:interact} for short bursts. Near misses spoil the pilot’s aim as well.
+4. When the drum is empty it is changed for you. Go on aiming meanwhile.
+
+~ shore-targets aircraft defend station-bridge
 
 
 @ depth-charges | weapons | Depth charges | charges explosion attack splash shake pattern evade

@@ -22,7 +22,7 @@ You can nearly always learn more by staying longer or going closer. Each has a p
 
 Captains who lived long changed their plans often. They also let a great many ships go by.
 
-~ station-hydrophone station-periscope hunt attack hide
+~ howto-find station-hydrophone station-periscope hunt attack hide
 
 
 @ attack | tactics | Getting into a firing position | shoot target approach ambush position fire salvo
@@ -45,7 +45,7 @@ A submerged submarine is slower than nearly everything. You do not chase a ship.
 
 Do not stay to watch. The wakes point straight back at you. Turn away, go deep and slow down. You will hear a hit from anywhere.
 
-~ firing torpedoes hide
+~ howto-approach howto-fire torpedoes hide
 
 
 @ defend | tactics | With an escort on top of you | fight back escort counter attack evade surfaced gun
@@ -59,7 +59,7 @@ An escort that has found you will keep coming back. These are things that crews 
 
 > If the escort is stopped or creeping to listen, it is a much better target than when it is charging.
 
-~ hunt depth-charges torpedoes gun
+~ howto-evade hunt depth-charges torpedoes gun
 
 
 @ run | tactics | Opening the distance | escape flee withdraw speed distance leave surface night
@@ -127,7 +127,7 @@ If the sea bed is less than {boat.test_depth_m|depth} down, and soft, you can se
 
 > Waiting costs air. Know how many hours you have before you begin.
 
-~ boat-noise hunt boat-air shallow-water
+~ howto-evade boat-noise hunt boat-air shallow-water
 
 
 @ requests | tactics | Requests from others | request mission level signal shore agents army staff ask optional landing fetch look u-boat

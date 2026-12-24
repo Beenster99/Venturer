@@ -1,107 +1,193 @@
 @ station-helm | stations | Helm and telegraphs | steer wheel course speed rudder telegraph motors
-The helm steers. The telegraphs order speed from the motor room.
+# The idea
 
-- **Course to steer.** Set a course and the helmsman turns to it. This is the easy way, and it is a good one.
-- **Steering wheel.** Turns the rudder by hand, for hard turns when charges are falling. You must straighten her up yourself.
-- **Telegraphs.** Stop, silent, slow, half and full, ahead or astern. She takes the better part of a minute to answer.
+The helm decides which way she points, and the telegraphs decide how fast she goes. She is long and heavy, so both take time: the better part of a minute to answer the telegraph, and a circle about {boat.turning_radius_submerged_m|distance} from its centre to its edge to turn round under water. The rudder needs water flowing past it. Below about one knot it does very little.
 
-She turns in a circle about {boat.turning_radius_submerged_m|distance} from its centre to its edge under water. Below about one knot the rudder does very little.
+# Steer a course
 
-~ boat-speed boat-noise station-planes
+1. Stand at the helm and look at **Course to steer**.
+2. Hold {key:interact} and move the mouse, or press {key:control_increase} and {key:control_decrease}, until it shows the course you want.
+3. Let go. The helmsman turns to it by the shorter way and holds it.
+
+# Steer by hand
+
+1. Look at the **Steering wheel** and hold {key:interact}. Move the mouse to put the rudder over, up to 30 degrees.
+2. Watch the compass. She goes on swinging after the rudder is straight, so start to bring it back a little early.
+3. Bring the rudder to zero. Until you do, she keeps turning.
+
+To give the wheel back, set *Course to steer* again.
+
+# Change speed
+
+1. Look at either **telegraph**. They work together.
+2. Press {key:control_increase} for the next order faster and {key:control_decrease} for the next one slower: stop, silent, slow, half, full, and astern below stop.
+3. Look at the speed again after half a minute. The noise and the battery change with it.
+
+> The same orders are on the sheet you open with {key:contact_log}, under *Speed* and *Course*.
+
+~ boat-speed boat-noise station-planes howto-controls
 
 
 @ station-planes | stations | Planes and depth | planes depth keeping hydroplanes angle bubble pitch
-Two pairs of planes tilt the boat, as an aircraft’s tail does. They work only while she moves.
+# The idea
 
-- **Depth to keep.** Give a depth and the planesmen take her there. Use it for most things.
-- **After planes** set the angle of the boat. Bow down to go deeper, bow up to rise.
-- **Fore planes** push the bow up or down directly. They hold a small change in depth.
+Two pairs of planes tilt the boat, as an aircraft’s tail does, and she climbs or sinks along the way she points. The after planes set her angle. The fore planes push the bow. Neither works unless she moves, and the faster she goes the more strongly they act.
 
-# At periscope depth
+# Go to a depth and stay there
 
-The waves try to lift her. Keep about 2 or 3 knots on. Slower, and the planes lose their grip. Faster, and the periscope throws up spray.
+1. Look at **Depth to keep** at the planes.
+2. Hold {key:interact} and move the mouse, or press {key:control_increase} and {key:control_decrease}, until it shows the depth.
+3. Let go. The planesmen take her there and level off by themselves.
+4. Watch the depth gauge until she is steady. If she cannot hold it, ring for a little more speed or look at the [[station-ballast|trim]].
 
-If the planes have to stay tilted to hold a steady depth, she is out of trim. See [[station-ballast|ballast and trim]].
+# Work the planes by hand
 
-~ boat-depth station-ballast
+1. Hold the **After planes** and tilt the bow down to go deeper, or up to rise. Five to ten degrees is plenty.
+2. About 20 feet before the depth you want, bring the bow back to level.
+3. Use the **Fore planes** for the last few feet.
+
+To give them back to the planesmen, set *Depth to keep* again.
+
+# Hold periscope depth
+
+The waves try to lift her. A few feet too high and she shows herself. A few feet too low and the glass goes under.
+
+1. Set {boat.periscope_depth_m|depth}, or press *Periscope depth* on the sheet on {key:contact_log}.
+2. Keep 2 or 3 knots on. Slower, and the planes lose their grip. Faster, and the periscope throws up spray.
+3. If the planes have to stay tilted to hold her there, she is out of trim.
+
+~ boat-depth station-ballast howto-dive
 
 
 @ station-ballast | stations | Ballast and trim | ballast vents blow q tank trim pump heavy light tanks
-# Main ballast
+# The idea
 
-- **Main vents open:** air escapes, water comes in, and she dives.
-- **Main blow:** high-pressure air pushes the water out, and she surfaces. Shut the vents first, or the air only bubbles away.
+Two things decide whether she floats. The **main ballast tanks** are large, and they are either full of air, when she is on the surface, or full of water, when she is dived. The **trim tanks** are small, and they balance her so that she neither sinks nor rises when she is slow. Leaks, firing torpedoes and going deep all upset that balance.
 
-# Q tank
+# The short way
 
-It holds extra weight to take her down quickly. In a crash dive the sailors flood it, and blow it once she is well under. Flooded by hand, it stays full until somebody blows it.
+Press {key:contact_log} and, under *Depth*, choose *Dive to periscope depth*, *Crash dive* or *Surface*. The sailors then do everything below. The rest of this page is for doing it yourselves.
 
-# Trim
+# Take her down by hand
 
-Small tanks along the boat balance her exactly. Leaks, firing torpedoes and going deep all change her weight. The deeper she goes, the more the sea squeezes the hull and the heavier she becomes.
+1. See that the diesels are stopped and their valves shut. The sailors do it while they have the engines.
+2. Open the **Main vents** with {key:interact}. Air escapes, water comes in, and she settles.
+3. Ring for half ahead and set a [[station-planes|depth to keep]].
+4. For a faster start, flood the **Q tank**. Blow it again as soon as she is on her way down, or she goes on sinking.
+5. Shut the main vents once she is dived. She stays down, and she is ready to blow if you need to come up.
 
-| She does this | Pump |
-| Sinks when slow | Water out |
-| Rises when slow | Water in |
-| Hangs bow down | Water aft |
-| Hangs bow up | Water forward |
+# Bring her up by hand
 
-Leave it on automatic and a sailor does it for you, using the pump whenever it is needed. Take it off automatic when you must be silent.
+1. Check that the **Main vents** are shut. Otherwise the air only bubbles away.
+2. Work the **Main blow**. High-pressure air pushes the water out. It is very loud.
+3. Stop blowing when she breaks surface, to save the air.
 
-~ boat-depth boat-air station-planes
+# Put the trim right
+
+Slow her down and watch what she does with the planes level.
+
+| She does this | Set the trim pump to |
+| Sinks when slow | Pumping out |
+| Rises when slow | Flooding in |
+| Hangs bow down | Pumping aft |
+| Hangs bow up | Pumping forward |
+
+1. Look at the **Trim pump**. Each press of {key:interact} moves it on one setting.
+2. Let it run until she hangs level at slow speed. That can take some minutes.
+3. Stop it, or set it to *Left to the sailors* and they do all this for you.
+
+> The pump can be heard. Trim her well before you go quiet, then stop it.
+
+~ boat-depth boat-air station-planes howto-dive
 
 
 @ station-hydrophone | stations | Hydrophone | listen sound bearing headphones asdic sweep
-The hydrophone hears ships far beyond sight. It hears best in the direction it points.
+# The idea
 
-1. **Sweep all the way round**, slowly. *Sweep* does it by itself.
-2. When a sound grows, **turn back and forth across it** and stop where it is loudest. That is its bearing.
-3. Stay a moment. The crew write down the bearing and start to work out what it is.
-4. Come back to it every few minutes. How the bearing *changes* tells you most.
+The hydrophone is a listening instrument that hears best in the direction it points. It finds ships far beyond sight and gives nothing away. It tells you the **direction** of a sound and what kind of engine makes it. It does not tell you how far off she is. That comes from watching how the direction changes.
+
+# Search all round
+
+1. Ask the helm for *Slow ahead* or less. Our own propellers drown out faint sounds.
+2. Look at **All-round sweep** and press {key:interact}. The hydrophone turns by itself.
+3. Open the sheet with {key:contact_log} and choose **Listening**. Each direction lights up as it is heard, brighter where the sound is louder.
+4. Turn the boat now and then. She is deaf for about {boat.hydrophone.stern_blind_deg} degrees each side of astern, and the sweep cannot find what is there.
+
+# Take a bearing
+
+1. Hold the **Hydrophone wheel** with {key:interact} and turn it towards the sound.
+2. Go back and forth across it, a little less each time, and stop where it is loudest. That is her bearing.
+3. Stay on it for half a minute. The crew write it down, give her a letter, and begin to say what she is.
+4. Move on to the next sound, and come back every few minutes.
+
+You can also click on the *Listening* picture to point the hydrophone there.
+
+# Read what a bearing does
 
 !figure relative : What a changing bearing tells you
 
-- **Bearing steady, getting louder:** she is coming straight for you.
-- **Bearing moves quickly:** she is passing close.
-- **Bearing moves slowly:** she is far off, or going nearly the same way.
+- **Steady, and getting louder:** she is coming straight for you.
+- **Moving quickly:** she is passing close.
+- **Moving slowly:** she is far off, or going nearly the same way.
 
-# When you cannot hear
+In the picture of the last ten minutes, a line straight down is a steady bearing, and a line that leans is a ship crossing.
 
-Your own propellers drown out faint sounds, so ask the helm for slow speed. There is a blind space astern, about {boat.hydrophone.stern_blind_deg} degrees to each side. Turn the boat now and then to listen there.
-
-~ recognition boat-noise station-chart
+~ recognition boat-noise howto-find situation
 
 
 @ station-periscope | stations | Periscopes | periscope look observe reading range angle bow raise mast feather
+# The idea
+
+The periscope answers what the ear cannot: what she is, how far off, and which way she is heading. The price is that somebody may see it. A lookout spots it more easily in a calm sea, in daylight, close by, and when it moves fast. So you decide what to look at first, look briefly, and talk about it with the glass down.
+
 You have two. The **search periscope** lets in more light and shows more sky. The **attack periscope** has a thin head that is much harder to see.
 
-# A good look
+# Take a look
 
-1. Slow to 3 knots or less.
-2. Point it along the bearing *before* you raise it.
-3. Raise it, put the crosswire on her, and take a reading.
-4. Lower it. Ten seconds is plenty.
-5. Now talk about what you saw.
+1. Come to {boat.periscope_depth_m|depth} and slow to 3 knots or less.
+2. Step up to the **Periscope handles** and press {key:interact}. You are at the eyepiece, with the bearing round the edge.
+3. Turn to the bearing of the sound with the mouse *before* you raise it.
+4. {key:control_increase} raises it. {key:control_decrease} lowers it.
+5. Put the crosswire on her and press {key:interact} to **take a reading**. {key:zoom} changes between low and high power.
+6. Lower it. Ten seconds is plenty. {key:station_exit} steps back from the eyepiece.
 
-Each reading gives bearing, range and which way she is heading. A second one a few minutes later gives her speed.
+# Look all round
+
+Do this before you surface, and before you settle down to one ship.
+
+1. Choose low power and raise it.
+2. Turn right round once without stopping. Look for the ship you did *not* expect.
+3. Look up for aircraft, then lower it.
+
+# Get a course and a speed
+
+One reading gives bearing, range and the angle on the bow, which is how much of her side you can see. Take a second three or four minutes later. The crew then know her course and speed, and the calculator can use them.
 
 !figure angle : The angle on the bow: how much of her side you can see
 
-# Being seen
+> At night, set the **Lighting** in the control room to red some minutes before you look, so that your eyes are used to the dark.
 
-Lookouts spot a periscope more easily in a calm sea, in daylight, close by, and when it moves fast. Take a quick look round the whole horizon first, for the ship you did *not* expect.
-
-~ recognition firing attack
+~ recognition firing howto-approach
 
 
 @ station-bridge | stations | The bridge | bridge lookout sight lean casing gun lamp klaxon ladder surface outside conning tower
-Up the ladder, with the boat on the surface, is the best view there is. It is also where the enemy sees you from.
+# The idea
 
-# Seeing more
+With the boat on the surface, the bridge is the best view there is, and the place to work the guns, the lamp and the boat’s side. It is also where the enemy sees you from, and everybody up here has to get below before she can dive.
 
-- **Lean out.** Walk forward against the screen and you lean over it. You can then see the gun’s crew, the casing and the water alongside.
-- **Binoculars and sights.** {key:station_exit} brings you back from any of them. A reading taken with the bridge sight gives the calculator the same help as one through the periscope.
-- **The sailors look too.** The lookouts report ships and aircraft whether or not a player is up there.
+# Go up and look
+
+1. Surface, and climb the ladder in the control room with {key:interact}.
+2. Walk forward against the screen to **lean out**. You then see the gun’s crew, the casing and the water alongside.
+3. Look at the **binoculars** or a sight and press {key:interact} to use it. {key:zoom} zooms.
+4. {key:station_exit} brings you back from any of them.
+
+The lookouts report ships and aircraft whether or not a player is up here.
+
+# Take a reading from the bridge
+
+1. Take the **bridge sight** with {key:interact}.
+2. Put its mark on the ship and press {key:interact} again. The calculator gets the same help from it as from a look through the periscope.
 
 # What is worked from here
 
@@ -112,26 +198,39 @@ Up the ladder, with the boat on the surface, is the best view there is. It is al
 | Folboat | [[landings|Sending the canoe ashore]] |
 | Klaxon | [[boat-depth|A crash dive]], as with the one below |
 
+# Leave in a hurry
+
+Press the **Klaxon**. The lookouts go below, you come down with them, and she dives. Have a look at the upper hatch as you pass: water comes in if it is still open.
+
 ~ gun boat-depth aircraft landings
 
 
 @ station-calculator | stations | Torpedo calculator | fruit machine solve solution range course speed angle
-British boats carried a calculating machine that crews called the **fruit machine**. It turns what you know about the target into the angle to fire on.
+# The idea
 
-1. **Choose the target** by taking a reading of her through the periscope, or with the sight on the bridge. The ship you marked last is the one on the calculator.
-2. **Set from the plot** copies in the crew’s best estimate of range, course and speed.
-3. **Correct it** if you know better. Trust a fresh periscope reading over an old sound bearing.
-4. **Work out the angle.** The answer holds for this moment. It gets worse as time passes and as she turns.
+A torpedo takes a minute or more to arrive, so you fire at the place where she will be. British boats carried a calculating machine for this that crews called the **fruit machine**. You give it her range, course and speed, and it gives back one answer: the angle to fire on. The answer is only as good as the figures, and it is right only for this moment.
 
-The dial shows how good the figures are. When it is poor, the usual cause is speed. Take one more reading.
+# Work out an angle
 
-~ firing station-periscope station-torpedo
+1. **Choose the target.** [[station-periscope|Take a reading]] of her through the periscope or the bridge sight. The ship you marked last is the one on the calculator.
+2. Press {key:interact} on the **Plot repeater**. It copies in the crew’s best range, course and speed.
+3. **Correct what you know better.** Hold *Target range*, *Target course* or *Target speed* with {key:interact} and turn it. Trust a fresh look over an old sound bearing.
+4. Press {key:interact} on the **Fruit machine**. It works out the angle, and the torpedo board opens with the answer.
+5. Read how good it is. When it is poor, the usual cause is her speed. Take one more reading and work it out again.
+
+> Work it out again whenever she turns, and after every new reading.
+
+~ firing station-periscope station-torpedo howto-fire
 
 
 @ station-chart | stations | Chart table | map navigation position plot course contacts depth soundings
-The chart always knows where you are. The navigator sees to that. Lean over the table to read it, or press {key:contact_log} anywhere in the boat, even at the periscope. It is the same chart for everyone, with the contact log beside it.
+# The idea
 
-Our own torpedoes are drawn on it while they run, from the course and speed they were set for. The faint line shows how far they can still go. A star is where one was heard to hit.
+The chart is where everything the crew knows comes together: where you are, how deep the water is, and where each ship was last seen or heard. The navigator keeps your position, so it is always right. The marks for other ships are guesses, and they get better as you learn more.
+
+Lean over the table to read it, or press {key:contact_log} anywhere in the boat, even at the periscope. It is the same chart for everyone. The pages beside it are explained under [[situation|the situation sheet]].
+
+# Read the marks
 
 - **Tinted water is shoal.** The darkest tint is under 100 feet. Untinted water is deeper than you were tested for.
 - **A long wedge** is a sound: you know the direction and not the distance.
@@ -139,30 +238,49 @@ Our own torpedoes are drawn on it while they run, from the course and speed they
 - **The dashed line ahead of you** is where you will be in ten minutes.
 - **A red broken outline** is where [[mines|mines]] have been reported.
 - **A cross in a ring** is a ship that somebody else reported. See [[signals|signals from base]].
+- **A line that grows from your bow** is one of our own torpedoes, drawn from the course and speed it was set for. The faint part shows how far it can still go. A star is where one was heard to hit.
 
-# Laying a route
+# Lay a route and follow it
 
-Click on the sea to lay a point, and again to add the next. Drag a point to move it, and right-click to remove it. With a controller, move the cross, add with {key:interact} and remove with {key:decline}. Everyone in the crew sees the same route and can change it at any time, two of you at once if need be.
+1. Open the **Route** page beside the chart.
+2. Click on the sea to lay a point, and again to add the next. Drag a point to move it, and right-click to remove it. With a controller, move the cross, add with {key:interact} and remove with {key:decline}.
+3. Choose a speed, and whether you travel dived or surfaced. The page works out the course, distance and time of each leg, the battery or fuel it takes, what would be left, and the least water you would cross.
+4. If too little would be left, choose a slower speed or a shorter way and read it again.
+5. Press **Follow this route**. The helmsman steers from point to point.
+6. Order the speed and the depth yourself. The route never changes them.
 
-Choose a speed, and whether you travel dived or surfaced. For each leg the chart then works out:
+Everyone sees the same route and can change it at any time. Any helm order takes the wheel back, and the route stays on the chart.
 
-- the course and the distance
-- when you would arrive
-- the battery it takes when dived, or the fuel when surfaced
+# Measure an approach
 
-Below that is what would be left at the end, and the least water you would cross. The sums are for the speed you chose there. They do not change the engines or the depth.
+1. Find the ship’s mark and the line that shows which way she is going.
+2. Lay a point ahead of her on that line, or to one side of it.
+3. Compare the time the Route page gives you with the time she needs to get there. If she is there first, only a turn on her part will bring her nearer.
 
-**Follow this route** has the helmsman steer from point to point. Any helm order takes the wheel back, and the route stays on the chart.
-
-# Planning an approach
-
-Look along the line she is steering. Pick a place ahead of her, 1,000 to 2,000 yards to one side. If you cannot get there before she does, only a turn on her part will bring her nearer.
-
-~ attack shallow-water station-hydrophone
+~ howto-approach shallow-water situation
 
 
 @ station-engines | stations | Engines and main motors | diesel clutch motor charge battery shaft switchboard propulsion hand steering
-She has two shafts. How they are driven depends on her class.
+# The idea
+
+She has two ways to move. The **diesels** are strong and can charge the battery, but they need air, so they run only on the surface. The **electric motors** need no air and are quiet, but they live off the battery. She has two shafts, one each side, and how they are driven depends on her class.
+
+# Change over from the control room
+
+1. Look at **Main propulsion** and press {key:interact} to move it on: *motors*, *main engines*, *main engines, charging*.
+2. The sailors do the rest on both sides. It takes a moment to start an engine.
+
+To charge, she must be on the surface. The situation sheet has a *Charge* button for the same order.
+
+# Start and charge by hand, one side at a time
+
+1. On the surface, open the **Air induction** and that side’s **Exhaust valve**.
+2. Start the **Diesel engine**.
+3. In a T or S class boat, put in the **Engine clutch**.
+4. Set the **Main motor** to *Charge*.
+5. Do the other side, or leave it driving the boat.
+
+Before you dive, stop the engines, take out the clutches, shut all three valves, and set the motors to *Drive*.
 
 # T and S class: engines on the shafts
 
@@ -211,30 +329,36 @@ If the power gear fails, the rudder and after planes can be worked by hand from 
 
 
 @ station-torpedo | stations | Torpedo tubes and firing | fire tubes load ready bow cap salvo depth setting
-# Making ready
+# The idea
 
-1. Pick the tubes. Each must say *loaded*.
-2. Set the running depth.
-3. Open the bow caps. This takes about {boat.tube_ready_s|time} and makes a small noise. Do it early.
+A tube is a pipe with a door at each end. The torpedo waits inside, dry, behind the outer door, the *bow cap*. To fire, the tube has to be flooded and the cap open, which takes about {boat.tube_ready_s|time} and makes a small noise. So making ready is done early, and firing is then a matter of a second.
 
-# Firing
+# Make ready
 
-- **Fire on the angle** waits until the target reaches the angle, then fires by itself. You can cancel.
-- **Fire now** sends them at once.
+1. Open the torpedo board. The **Fruit machine** opens it, and so does the *The boat* page of the sheet on {key:contact_log}.
+2. Set the **running depth**. It should be less than the target draws, or the torpedo passes under her.
+3. Press **Make ready** beside each tube you mean to use. Each must say *loaded* first.
+4. Wait until they say *ready*.
+
+# Fire
+
+1. Set the **Salvo** to the number of torpedoes. One press moves it on.
+2. [[station-calculator|Work out the angle]] from fresh figures.
+3. Hold your course. The angle is measured from your own bow.
+4. Press {key:interact} on the **Firing order** to *fire on the angle*. It waits until she reaches the angle, then fires by itself. Use it again to hold fire.
+5. Or pull the **Firing lever** to fire at once.
 
 The S class has one tube that fires astern. When the target lies behind her, the angle is worked out for that tube, and the board says so.
 
-She loses weight at the bow as each torpedo leaves. The sailors flood tanks to make up for it, and the planes need watching for a few seconds.
+She loses weight at the bow as each torpedo leaves. The sailors flood tanks to make up for it, and her depth needs watching for a few seconds.
 
-# Loading again
+# Load again
 
 Spares go into the inside tubes only. Each takes about {boat.reload_time_s|time}, with the boat nearly level and silent routine off.
 
-1. **Drain** the tube, with its bow cap shut.
-2. **Rig** the loading gear and line the torpedo up.
-3. **Haul** it in. It weighs about a ton and a half, so this is the longest part.
-4. **Shut** the rear door.
+1. Press **Load** beside an empty tube on the board. The sailors do the rest.
+2. To go faster, go forward and hold {key:interact} on the **Tube drain**, then the **Loading tackle**, then the **Tube door**, in the order the work goes: drain, rig, haul, shut.
 
-The sailors do this by themselves while their help with the tubes is on. Lend a hand and it goes faster. If you switch their help off, a tube loads only while a player works at it.
+If you switch off the sailors’ help with the tubes, a tube loads only while a player works at it.
 
-~ torpedoes firing station-calculator
+~ torpedoes firing howto-fire station-calculator
