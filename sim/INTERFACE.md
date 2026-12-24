@@ -104,7 +104,7 @@ and damaged, contacts identified, contacts followed closely enough to report, an
 `main_vents_open`}, `ships` [{`id`,`ship_id`,`seen`,`x_m`,`y_m`,`depth_m`,`heading_deg`,`speed_kn`,`roll_deg`,`pitch_deg`,`list_deg`,
 `sinking` 0..1,`sunk`,`burning`,`smoke`,`searchlight_deg` or null,`gun_flash_s`}], `torpedoes` [{`id`,`x_m`,`y_m`,`depth_m`,
 `heading_deg`,`wake`}] (ours and the enemy's), `charges` [{`id`,`x_m`,`y_m`,`depth_m`}] (negative depth is still in the air), `environment` (as the snapshot, plus the sun), `sun_elevation_deg`, `sun_azimuth_deg`.
-Ships also have `model`, `lit` (lamps along her whole side: hospital and neutral ships at night) and `unmasked` (a trap with her guns showing). `objects` [{`id`,`kind`,`x_m`,`y_m`,`heading_deg`,`people`,`seen`}] float on the
+Ships also have `model`, `lit` (lamps along her whole side: hospital and neutral ships at night) and `guns_out` (a trap whose covers are down). `objects` [{`id`,`kind`,`x_m`,`y_m`,`heading_deg`,`people`,`seen`}] float on the
 surface; `mines` [{`x_m`,`y_m`,`depth_m`}] are moored ones within 500 m, given only so that they can be drawn close to under water.
 `seen` is true only while a crew member can see that ship. Interpolate between two states; ships and ids are stable for the whole engagement.
 
