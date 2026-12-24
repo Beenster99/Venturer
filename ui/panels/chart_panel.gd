@@ -191,7 +191,8 @@ func _totals(s: Dictionary, here: Vector2) -> Array:
 		["Battery at the end", "%d%%" % roundi(last.battery_left * 100.0) if last.battery_left > 0.0 else "Runs out on the way"]]
 	if _mode == "motor":
 		out.append(["Air at the end", "%d%%" % roundi(last.air_left * 100.0) if last.air_left > 0.0 else "Runs out on the way"])
-	out.append(["Least water on the way", Units.depth(RoutePlan.shallowest(_sheet.terrain(), here, _points))])
+	var least := RoutePlan.shallowest(_sheet.terrain(), here, _points)
+	out.append(["Least water on the way", Units.depth(least) if least > 0.0 else "None. It crosses land"])
 	return out
 
 
@@ -337,6 +338,9 @@ class Sheet extends Control:
 	var _sea: ImageTexture
 	var _sea_key := ""
 	var _sea_rect := Rect2()
+	var _job := -1                         ## The survey being worked out, as a worker task
+	var _made: Dictionary = {}
+	var _shore := PackedVector2Array()     ## The shoreline as pairs of points, metres east and north
 
 	func scale_px() -> float:
 		return minf(size.x, size.y) * 0.5 / panel.span()
@@ -355,28 +359,81 @@ class Sheet extends Control:
 			_terrain = SimTerrain.create(Game.session.get("scenario_id", "first_contact"), int(Game.session.get("seed", 0)))
 		return _terrain
 
+	## Working out a coast takes a fifth of a second, so it is done off to one side while the old picture stays up.
 	func _shade_sea() -> void:
-		terrain()
 		var reach := size / scale_px()
 		var step := panel.span() * 0.25
 		var home := (panel.centre() / step).round() * step
 		var key := "%s|%s|%s" % [home, reach, VTheme.colour("paper")]
-		if key == _sea_key:
+		if key == _sea_key or _job >= 0:
 			return
 		_sea_key = key
-		_sea_rect = Rect2(home - reach * 0.7, reach * 1.4)
-		var n := Vector2i(150, maxi(2, int(150.0 * reach.y / reach.x)))
-		var image := Image.create(n.x, n.y, false, Image.FORMAT_RGBA8)
+		var ground := terrain()
+		var area := Rect2(home - reach * 0.7, reach * 1.4)
+		# Rocks and inlets are small, so a chart with a coast is sampled more finely
+		var wide := 320 if ground.has_coast() else 150
+		var n := Vector2i(wide, maxi(2, int(wide * reach.y / reach.x)))
 		var deep: float = Library.boat(HandbookPages.boat_id()).test_depth_m
 		var blue := VTheme.colour("info").darkened(0.2)
+		var land := VTheme.colour("ink_soft").lerp(VTheme.colour("brass"), 0.35)
+		_job = WorkerThreadPool.add_task(func() -> void: _made = _survey(ground, area, n, deep, blue, land))
+		set_process(true)
+
+	func _process(_delta: float) -> void:
+		if _job >= 0 and WorkerThreadPool.is_task_completed(_job):
+			WorkerThreadPool.wait_for_task_completion(_job)
+			_job = -1
+			_sea = ImageTexture.create_from_image(_made.image)
+			_shore = _made.shore
+			_sea_rect = _made.area
+			queue_redraw()
+
+	func _exit_tree() -> void:
+		if _job >= 0:
+			WorkerThreadPool.wait_for_task_completion(_job)
+			_job = -1
+
+	static func _survey(ground: SimTerrain, area: Rect2, n: Vector2i, deep: float, blue: Color, land: Color) -> Dictionary:
+		var image := Image.create(n.x, n.y, false, Image.FORMAT_RGBA8)
+		var levels := PackedFloat32Array()     ## Above the sea is positive
+		levels.resize(n.x * n.y)
 		for y in n.y:
 			for x in n.x:
-				var at := Vector2(_sea_rect.position.x + _sea_rect.size.x * (x + 0.5) / n.x, _sea_rect.end.y - _sea_rect.size.y * (y + 0.5) / n.y)
-				var depth := _terrain.depth_m(at.x, at.y)
+				var at := Vector2(area.position.x + area.size.x * (x + 0.5) / n.x, area.end.y - area.size.y * (y + 0.5) / n.y)
+				var depth := ground.depth_m(at.x, at.y)
+				if ground.has_coast() and depth <= 0.0:
+					var high := ground.land_m(at.x, at.y)
+					levels[y * n.x + x] = maxf(high, 0.1)
+					image.set_pixel(x, y, Color(land, 0.42 if high < 150.0 else (0.52 if high < 500.0 else 0.62)))
+					continue
+				levels[y * n.x + x] = -depth
 				# Printed charts tint shoal water, where a submarine cannot hide.
-				var tint := 0.62 if depth < 30.0 else (0.40 if depth < 60.0 else (0.20 if depth < deep else 0.0))
-				image.set_pixel(x, y, Color(blue, tint))
-		_sea = ImageTexture.create_from_image(image)
+				image.set_pixel(x, y, Color(blue, 0.62 if depth < 30.0 else (0.40 if depth < 60.0 else (0.20 if depth < deep else 0.0))))
+		return {"image": image, "area": area, "shore": _trace(levels, n, area) if ground.has_coast() else PackedVector2Array()}
+
+	## The line where the ground meets the sea, found square by square between the sampled points.
+	static func _trace(levels: PackedFloat32Array, n: Vector2i, area: Rect2) -> PackedVector2Array:
+		var out := PackedVector2Array()
+		var cell := Vector2(area.size.x / n.x, area.size.y / n.y)
+		var origin := Vector2(area.position.x + cell.x * 0.5, area.end.y - cell.y * 0.5)
+		for y in n.y - 1:
+			for x in n.x - 1:
+				var i := y * n.x + x
+				var ring := [levels[i], levels[i + 1], levels[i + n.x + 1], levels[i + n.x]]
+				var spots := [Vector2(x, y), Vector2(x + 1, y), Vector2(x + 1, y + 1), Vector2(x, y + 1)]
+				var cuts: Array[Vector2] = []
+				for side in 4:
+					var one: float = ring[side]
+					var two: float = ring[(side + 1) % 4]
+					if (one > 0.0) != (two > 0.0):
+						# Land climbs steeply and the sea bed gently, so only the last few metres count
+						var share := clampf(inverse_lerp(clampf(one, -8.0, 8.0), clampf(two, -8.0, 8.0), 0.0), 0.05, 0.95)
+						var at: Vector2 = (spots[side] as Vector2).lerp(spots[(side + 1) % 4], share)
+						cuts.append(origin + Vector2(at.x * cell.x, -at.y * cell.y))
+				for pair in floori(cuts.size() / 2.0):
+					out.append(cuts[pair * 2])
+					out.append(cuts[pair * 2 + 1])
+		return out
 
 	func _draw() -> void:
 		if size.x < 10.0:
@@ -389,7 +446,12 @@ class Sheet extends Control:
 		var fs := VTheme.size(17)
 		_shade_sea()
 		var a := to_px(Vector2(_sea_rect.position.x, _sea_rect.end.y))
-		draw_texture_rect(_sea, Rect2(a, _sea_rect.size * scale_px()), false)
+		if _sea:
+			draw_texture_rect(_sea, Rect2(a, _sea_rect.size * scale_px()), false)
+		if not _shore.is_empty():
+			draw_set_transform(size * 0.5 - Vector2(panel.centre().x, -panel.centre().y) * scale_px(), 0.0, Vector2(scale_px(), -scale_px()))
+			draw_multiline(_shore, Color(ink, 0.75), 1.6 / scale_px())
+			draw_set_transform(Vector2.ZERO)
 		# Soundings on a grid that keeps its place as the chart moves
 		var gap := panel.span() / 3.0
 		var from := (to_sea(Vector2(0, size.y)) / gap).floor()
@@ -400,7 +462,8 @@ class Sheet extends Control:
 				if gx == int(from.x):
 					draw_line(to_px(Vector2(from.x * gap, gy * gap)), to_px(Vector2(to.x * gap, gy * gap)), Color(soft, 0.13), 1.0)
 				var at := Vector2(gx + 0.5, gy + 0.5) * gap
-				draw_string(book, to_px(at), Units.depth(_terrain.depth_m(at.x, at.y)).get_slice(" ", 0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, Color(soft, 0.65))
+				if _terrain.depth_m(at.x, at.y) > 0.0:
+					draw_string(book, to_px(at), Units.depth(_terrain.depth_m(at.x, at.y)).get_slice(" ", 0), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 2, Color(soft, 0.65))
 		var s: Dictionary = Net.snapshot
 		var boat: Dictionary = s.get("boat", {})
 		var here := Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))

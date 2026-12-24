@@ -153,6 +153,8 @@ static func warning(id: String, s: Dictionary) -> Dictionary:
 			return {"title": "Below tested depth", "detail": "%s, and tested to %s. Leaks become likely." % [Units.depth(boat.get("depth_m", 0.0)), Units.depth(boat.get("test_depth_m", 91.0))], "kind": "danger", "page": "boat-depth"}
 		"shallow":
 			return {"title": "Bottom is close", "detail": "%s of water under the keel. Come up, or turn for deeper water." % Units.depth(maxf(boat.get("under_keel_m", 0.0), 0.0)), "kind": "caution", "page": "shallow-water"}
+		"shoal_ahead":
+			return {"title": "Shoal water ahead", "detail": "The chart shows less water than we need, within a mile on this course.", "kind": "caution", "page": "shallow-water"}
 		"noisy":
 			var causes: Array = s.get("noise", {}).get("causes", [])
 			var cause := String(causes[0].text).trim_suffix(".") + "." if not causes.is_empty() else "Slow down, or stop machinery."
