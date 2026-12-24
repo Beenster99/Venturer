@@ -16,6 +16,7 @@ const REACH := 1.9
 const CLIMB_SPEED := 0.85
 const STEP_UP := 0.28
 const LEAN_REACH := 0.32
+const RAIL_REACH := Vector3(0.0, 0.16, -0.80)
 const PIXELS_PER_STEP := 11.0
 const PIXELS_PER_CLICK := 55.0
 const POSE_EVERY := 1.0 / 15.0
@@ -33,6 +34,8 @@ var _eye := STAND_EYE
 var _crouched := false
 var _leaning := 0.0
 var _lean := 0.0
+var _over := 0.0               ## how far out over the bridge screen, 0 to 1
+var _pushed_s := 0.0
 var _tilt := Basis.IDENTITY
 var _shock := Vector3.ZERO
 var _shock_speed := Vector3.ZERO
@@ -557,6 +560,7 @@ func _move_camera(delta: float) -> void:
 	_bob_size = lerpf(_bob_size, clampf(speed / WALK_SPEED, 0.0, 1.0), minf(1.0, delta * 8.0))
 	var bob := Vector3(cos(_bob) * 0.008, sin(_bob * 2.0) * 0.012, 0.0) * _bob_size * float(_setting("accessibility/head_bob", true))
 	_lean_over(delta)
+	_look_over_the_side(delta)
 
 	if mode != Mode.WALK or _busy():
 		_zoomed = false
@@ -577,7 +581,7 @@ func _move_camera(delta: float) -> void:
 	_step_ease *= exp(-delta * 9.0)
 	var feet := get_global_transform_interpolated().origin + Vector3.UP * _step_ease
 	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, -_lean * 0.5)
-	var aside := Basis(Vector3.UP, yaw) * Vector3(_lean, -absf(_lean) * 0.18, 0.0)
+	var aside := Basis(Vector3.UP, yaw) * Vector3(_lean, -absf(_lean) * 0.18, 0.0) + Basis(Vector3.UP, yaw) * RAIL_REACH * _over
 	var jolt := Basis.from_euler(Vector3(_shock.y, _shock.x * 0.6, _shock.z) * motion)
 	camera.global_transform = Transform3D(tilt * look * jolt, feet + tilt * (Vector3.UP * _eye + aside + look * bob) + _shock * 0.25 * motion)
 	if mode in [Mode.PERISCOPE, Mode.OUTSIDE]:
@@ -609,6 +613,23 @@ func _lean_over(delta: float) -> void:
 		if not hit.is_empty():
 			wish = signf(wish) * maxf(0.0, from.distance_to(hit.position) - 0.15)
 	_lean = lerpf(_lean, wish, 1.0 - exp(-delta * 9.0))
+
+
+## Walking on against the screen of the open bridge leans him out over it, to see the gun's crew, the casing and the
+## water alongside.
+func _look_over_the_side(delta: float) -> void:
+	var pushing: bool = mode == Mode.WALK and not _busy() and not _climbing and not _crouched and is_on_floor() \
+		and global_position.y > stations.upper_hatch and Input.is_action_pressed("move_forward") \
+		and Vector2(velocity.x, velocity.z).length() < 0.3
+	if pushing and _over < 0.05:
+		var ahead := -Basis(Vector3.UP, yaw).z
+		var space := get_world_3d().direct_space_state
+		var waist := global_position + Vector3.UP * 0.9
+		var head := global_position + Vector3.UP * (STAND_EYE + RAIL_REACH.y)
+		pushing = not space.intersect_ray(PhysicsRayQueryParameters3D.create(waist, waist + ahead * 0.8, 1)).is_empty() \
+			and space.intersect_ray(PhysicsRayQueryParameters3D.create(head, head + ahead * 1.0, 1)).is_empty()
+	_pushed_s = _pushed_s + delta if pushing else 0.0
+	_over = lerpf(_over, 1.0 if _pushed_s > 0.3 else 0.0, 1.0 - exp(-delta * 5.0))
 
 
 func _on_event(event: Dictionary) -> void:

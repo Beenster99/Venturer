@@ -135,3 +135,28 @@ func test_walking() -> String:
 
 func test_doors() -> String:
 	return ""
+
+
+func test_leaning_over_the_bridge_screen() -> String:
+	await _open()
+	var keep := func() -> void:
+		Net.snapshot.damage.doors.conning_tower_bridge = false
+		Net.snapshot.boat.surfaced = true
+		Net.snapshot.boat.depth_m = 4.9
+	keep.call()
+	Net.snapshot_changed.connect(keep)
+	var problems := []
+	player.place(Transform3D(Basis.IDENTITY, Vector3(0.75, stations.bridge_deck + 0.05, -1.0)))
+	player.yaw = 0.0
+	await _wait(0.5)
+	Input.action_press("move_forward")
+	await _wait(3.0)
+	if player._over < 0.8:
+		problems.append("walking on against the screen does not lean him out over it (%.2f, at %s)" % [player._over, player.global_position])
+	Input.action_release("move_forward")
+	await _wait(1.5)
+	if player._over > 0.1:
+		problems.append("he stays hanging over the screen")
+	Net.snapshot_changed.disconnect(keep)
+	await _close()
+	return "; ".join(problems)
