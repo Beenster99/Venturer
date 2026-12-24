@@ -135,7 +135,25 @@ func run_seconds() -> float:
 var last_run_s := 120.0
 
 
+## For one torpedo fired now.
 func hit_chance(w: SimWorld) -> float:
+	return _chance(w, 0.0)
+
+
+## That at least one of several hits. They share one aim, so they mostly hit or miss together; firing them apart widens the net.
+func salvo_chance(w: SimWorld, count: int, interval: float) -> float:
+	var spread := (count - 1) * interval * speed * SimUnits.KN_TO_MPS * absf(sin(deg_to_rad(course - w.boat.heading)))
+	return _chance(w, spread)
+
+
+## How likely she is to be still on this course when they arrive. Measured with run_shots.gd.
+func _holds_on(w: SimWorld, run: float, c: Dictionary) -> float:
+	if c.get("wary", false) or w.advice.level in ["hunted", "under_attack"]:
+		return clampf(1.25 - run / 1500.0, 0.25, 0.9)
+	return 1.0 - 0.1 * smoothstep(400.0, 900.0, run)
+
+
+func _chance(w: SimWorld, spread: float) -> float:
 	if input_at < 0.0:
 		return 0.0
 	var kind := SimData.weapon(w.boat.spec().torpedo)
@@ -158,7 +176,9 @@ func hit_chance(w: SimWorld) -> float:
 		course_part += speed * SimUnits.KN_TO_MPS * absf(cos(track)) * deg_to_rad(course_err) * drift
 	var miss := sqrt(speed_part * speed_part + course_part * course_part + aim_part * aim_part)
 	var width := size * absf(sin(track)) + 12.0
-	return clampf(SimUnits.erf(width * 0.5 / (1.41421 * miss)) * (1.0 - kind.failure_chance), 0.0, 0.95)
+	var works: float = 1.0 - kind.failure_chance if spread <= 0.0 else 1.0
+	var holds := _holds_on(w, run, c)
+	return clampf(SimUnits.erf((width + spread) * 0.5 / (1.41421 * miss)) * works * (holds if spread <= 0.0 else sqrt(holds)), 0.0, 0.95)
 
 
 func order_fire(w: SimWorld, tubes: Array, interval: float, on_angle: bool) -> void:
@@ -196,7 +216,7 @@ func snapshot(w: SimWorld) -> Dictionary:
 		"age_s": w.clock.time_s() - input_at if has else 0.0, "solved": solved, "director_angle_deg": angle, "target_rel_deg": target_rel(w) if has else 0.0,
 		"time_to_fire_s": wait if wait >= 0.0 else null, "torpedo_run_m": run, "torpedo_run_s": last_run_s,
 		"track_angle_deg": absf(SimUnits.wrap180(course - w.boat.heading)) if has else 0.0, "quality": clampf(1.0 - range_err * 0.6 - course_err / 90.0 - speed_err / 8.0, 0.0, 1.0) if has else 0.0,
-		"hit_chance": chance, "stale": stale(w), "fire_order": {"tubes": order.tubes.duplicate(), "interval_s": order.interval_s} if not order.is_empty() else null,
+		"hit_chance": chance, "salvo_chance": salvo_chance(w, order.tubes.size() if not order.is_empty() else clampi(w.tubes.ready_tubes().size(), 1, 6), 5.0) if has else 0.0, "wary": w.sensors.contact(target).get("wary", false) if has else false, "stale": stale(w), "fire_order": {"tubes": order.tubes.duplicate(), "interval_s": order.interval_s} if not order.is_empty() else null,
 		"advice": _advice(w, has, run, wait, chance)}
 
 
@@ -217,6 +237,11 @@ func _advice(w: SimWorld, has: bool, run: float, wait: float, chance: float) -> 
 		return "This answer is out of date. Work it out again."
 	if wait < 0.0:
 		return "She will not cross our sights. Turn towards her track, then work it out again."
+	if w.sensors.contact(target).get("wary", false) and run > 900.0:
+		return "She is alarmed and altering course. Torpedoes from this far will probably miss."
+	var age := w.clock.time_s() - input_at
+	if age > 40.0 and not watched(w):
+		return "The last look at her was %d seconds ago. She may have altered course since." % (roundi(age / 10.0) * 10)
 	if chance < 0.15:
 		return "A long shot. Closer would be better."
 	return "Good set-up. Fire as she crosses the angle."

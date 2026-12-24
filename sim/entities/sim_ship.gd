@@ -330,7 +330,9 @@ func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
 		# Turning away at full speed loses the submarine, and nobody hurries back into torpedoes.
 		sigma = maxf(sigma, 320.0)
 		wary_until = w.clock.time_s() + 480.0
-	w.alarm_everyone(t.from_x, t.from_y, 500.0, 8000.0)
+	# The others learn of it by flag, lamp or siren, which takes a little while.
+	w.enemy_has_us(self, "torpedo")
+	w.signals.append({"at_s": w.clock.time_s() + w.rng.randf_range(25.0, 60.0), "from": id, "x": t.from_x, "y": t.from_y, "error_m": 500.0})
 
 
 # --- decisions --------------------------------------------------------------
