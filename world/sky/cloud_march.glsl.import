@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bvew8tm8kjhkf"
+path="res://.godot/imported/cloud_march.glsl-1ad1679c68c0f523ed25a6aa24461822.res"
+
+[deps]
+
+source_file="res://world/sky/cloud_march.glsl"
+dest_files=["res://.godot/imported/cloud_march.glsl-1ad1679c68c0f523ed25a6aa24461822.res"]
+
+[params]
+

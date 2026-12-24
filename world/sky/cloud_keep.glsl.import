@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://eqgbe8lqxhre"
+path="res://.godot/imported/cloud_keep.glsl-108815212fd3abacdfc81c9bf3b12354.res"
+
+[deps]
+
+source_file="res://world/sky/cloud_keep.glsl"
+dest_files=["res://.godot/imported/cloud_keep.glsl-108815212fd3abacdfc81c9bf3b12354.res"]
+
+[params]
+

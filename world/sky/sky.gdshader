@@ -5,11 +5,11 @@ render_mode use_half_res_pass;
 uniform sampler2D lut : filter_linear, repeat_enable, hint_default_black;
 uniform sampler2D pano : filter_linear_mipmap, repeat_enable, hint_default_black;
 uniform sampler3D shape_tex : filter_linear_mipmap, repeat_enable;
-uniform sampler3D detail_tex : filter_linear_mipmap, repeat_enable;
 // One small float image instead of plain uniforms: changing a uniform would redraw the engine's own reflection map.
 uniform sampler2D live : filter_nearest, repeat_disable, hint_default_black;
 uniform sampler2D stars : filter_linear_mipmap_anisotropic, repeat_enable, hint_default_black;
-uniform int cloud_steps = 40;
+// The low clouds as the camera sees them, kept from frame to frame by CloudView. Its camera is in live, 13 to 15.
+uniform sampler2D clouds : filter_linear, repeat_disable, hint_default_black;
 
 vec4 v(int i) { return texelFetch(live, ivec2(i, 0), 0); }
 
@@ -56,8 +56,7 @@ void sky() {
 		vec3 up = vec3(dir.x, max(dir.y, 0.0), dir.z);
 		if (AT_HALF_RES_PASS) {
 			float jitter = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
-			vec4 c = march_clouds(shape_tex, detail_tex, up, light_dir.xyz, v(2).rgb, v(3).rgb, v(4).rgb,
-				v(7).xy, cloud.x, cloud.y, cloud.z, cloud_steps, jitter);
+			vec4 c = high_cloud(shape_tex, up, light_dir.xyz, v(2).rgb, v(3).rgb, v(7).xy, cloud.x);
 			COLOR = c.rgb + aurora(shape_tex, up, v(7).z, v(7).w, jitter) * c.a;
 			ALPHA = c.a;
 		} else {
@@ -80,6 +79,13 @@ void sky() {
 				base += st * star.x * smoothstep(0.0, 0.35, up.y);
 			}
 			vec4 c = HALF_RES_COLOR;
+			vec3 right = v(13).xyz; vec3 over = v(14).xyz; vec3 back = v(15).xyz;
+			float ahead = -dot(up, back);
+			if (ahead > 0.0) {
+				vec2 at = vec2(dot(up, right) / v(13).w, -dot(up, over) / v(14).w) / ahead;
+				vec4 low = textureLod(clouds, clamp(at * 0.5 + 0.5, 0.0, 1.0), 0.0);
+				c = vec4(v(2).rgb * low.r + v(3).rgb * low.g + v(4).rgb * low.b + c.rgb * low.a, c.a * low.a);
+			}
 			// Sun and moon discs.
 			vec3 disc = v(10).rgb * smoothstep(0.0049, 0.0044, length(cross(dir, sun.xyz))) * step(0.0, dot(dir, sun.xyz)) * 1.0;
 			disc += v(10).rgb * 0.0016 * pow(max(dot(dir, sun.xyz), 0.0), 900.0);

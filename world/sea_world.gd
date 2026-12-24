@@ -613,7 +613,7 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("sea_origin_b", Vector4(fposmod(_origin_x, l.z * 34.0), fposmod(_origin_z, l.z * 34.0), _wind_dir.x, _wind_dir.y))
 	_lightning(delta)
 	sky.eye_depth = maxf(-camera.position.y, 0.0)
-	sky.step(delta)
+	sky.step(delta, camera)
 	bed.step(_origin_x, _origin_z, camera.position, _heading, _boat.model.length_m * 0.5 if _boat else 1.0, -_depth)
 	deep.step(Vector2(_origin_x, _origin_z), camera.position.y)
 	coast.step(_origin_x, _origin_z)

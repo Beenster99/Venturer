@@ -183,15 +183,16 @@ vec3 aurora(sampler3D shape, vec3 dir, float strength, float time, float jitter)
 	return sum * strength * place * 0.0013;
 }
 
-// rgb = light from the cloud, a = how much sky shows through
-vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, vec3 light_col, vec3 amb_top, vec3 amb_low,
+// The heaped and layered clouds, before any light is put on them: how much they take of the sun's light, of the light
+// from above and of the light from below, and how much sky shows through.
+vec4 march_low_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir,
 		vec2 drift, float cover, float kind, float top, int steps, float jitter) {
-	vec4 high = high_cloud(shape, dir, light_dir, light_col, amb_top, drift, cover);
-	if (cover < 0.01 || dir.y < 0.012) return high;
+	const vec4 nothing = vec4(0.0, 0.0, 0.0, 1.0);
+	if (cover < 0.01 || dir.y < 0.012) return nothing;
 	float r0 = R_GROUND;
 	float t0 = ray_sphere_far(r0, dir.y, R_GROUND + CLOUD_BASE - 95.0);      // the lowest foot of any cloud
 	float t1 = ray_sphere_far(r0, dir.y, R_GROUND + top);
-	if (t0 > 60000.0) return high;
+	if (t0 > 60000.0) return nothing;
 	t1 = min(t1, t0 + 14000.0);
 	float dt = (t1 - t0) / float(steps) * 0.7;
 	float c = dot(dir, light_dir);
@@ -262,11 +263,12 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			}
 			// Three softer copies of the same light stand in for light bouncing inside the cloud.
 			float powder = 1.0 - 0.75 * exp(-(d * 2.0 + to_sun * 1.6));
-			vec3 lit = light_col * (exp(-to_sun) * phase * powder + 0.42 * exp(-to_sun * 0.30) * 0.10 + 0.34 * exp(-to_sun * 0.07) * 0.055) * mix(4.2, 3.6, kind);
+			float lit = (exp(-to_sun) * phase * powder + 0.42 * exp(-to_sun * 0.30) * 0.10 + 0.34 * exp(-to_sun * 0.07) * 0.055) * mix(4.2, 3.6, kind);
 			float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
-			vec3 amb = mix(amb_low, amb_top, 0.25 + 0.75 * h) * mix(0.55 + 0.45 * h, 0.42 + 0.58 * h, kind);
+			float up = 0.25 + 0.75 * h;
+			float amb = mix(0.55 + 0.45 * h, 0.42 + 0.58 * h, kind);
 			float step_t = exp(-sigma * fine);
-			sum += trans * (1.0 - step_t) * (lit + amb);
+			sum += trans * (1.0 - step_t) * vec3(lit, amb * up, amb * (1.0 - up));
 			trans *= step_t;
 			if (trans < 0.01) { trans = 0.0; break; }
 		} else {
@@ -276,5 +278,13 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 		}
 		t += fine;
 	}
-	return vec4(sum + high.rgb * trans, trans * high.a);
+	return vec4(sum, trans);
+}
+
+// rgb = light from the cloud, a = how much sky shows through
+vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, vec3 light_col, vec3 amb_top, vec3 amb_low,
+		vec2 drift, float cover, float kind, float top, int steps, float jitter) {
+	vec4 high = high_cloud(shape, dir, light_dir, light_col, amb_top, drift, cover);
+	vec4 low = march_low_clouds(shape, detail, dir, light_dir, drift, cover, kind, top, steps, jitter);
+	return vec4(light_col * low.r + amb_top * low.g + amb_low * low.b + high.rgb * low.a, low.a * high.a);
 }
