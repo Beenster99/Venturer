@@ -67,6 +67,11 @@ func test_ladder() -> String:
 		if not seen:
 			problems.append(id + " cannot be pointed at from the bridge")
 	problems.append_array(await _sweep_with_glasses())
+	player._take_ladder()
+	await _wait(0.5)
+	if not player._climbing:
+		problems.append("let go of the ladder on the bridge before climbing down")
+	await _hold_until("move_forward", func() -> bool: return not player._climbing)
 	Net.snapshot_changed.disconnect(up)
 	await _wait(0.6)
 	if player.global_position.y > stations.bridge_deck - 1.0 or not player._climbing:
