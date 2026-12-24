@@ -1327,6 +1327,8 @@ func _ask_load(progress: float, label: String) -> void:
 	var seat := _sender()
 	if seat.is_empty() or not _spend(seat) or not is_finite(progress):
 		return
+	if seat.load_progress >= 1.0:
+		return  # a late report from the loading screen must not undo "ready"
 	seat.load_progress = clampf(progress, 0.0, 1.0)
 	seat.load_label = label.left(80)
 	_push_roster()

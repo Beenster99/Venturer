@@ -146,6 +146,8 @@ func _use() -> void:
 			match focused.entry.kind:
 				"press", "toggle":
 					focused.tap()
+					if focused.entry.has("panel"):
+						_open_surface(focused)
 				"dial", "detent":
 					held = focused
 					_hold_time = 0.0

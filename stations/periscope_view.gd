@@ -53,7 +53,7 @@ func swap_power() -> void:
 
 
 func mark() -> void:
-	Net.send_command("observe")
+	ControlTable.mark(Net.snapshot)
 
 
 func raise(which: String) -> void:
