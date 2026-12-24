@@ -111,12 +111,12 @@ class Relay:
 
 
 class Player:
-    def __init__(self, session, name, tiny=False):
+    def __init__(self, session, name, tiny=False, extra=()):
         self.dir, self.name, self.n = session.dir, name, 0
         self.log = open(self.dir / f"{name}.log", "w")
         self.proc = subprocess.Popen(["godot", "--headless", "--path", str(ROOT), "--max-fps", "60", "--script",
             "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={name}", f"--player-name={name}",
-            f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + ["--tiny-world"] * tiny, stdout=self.log, stderr=self.log)
+            f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + ["--tiny-world"] * tiny + list(extra), stdout=self.log, stderr=self.log)
         self.wait(lambda m: m.get("up"))
     def said(self):
         path = self.dir / f"{self.name}.out"
@@ -314,6 +314,31 @@ def test_slow_loading(s):
     h.state("in_patrol", 40); a.state("in_patrol")
     assert h.report()["roster"][1]["connected"]
     assert not [m for m in a.said() if m.get("state") == "reconnecting"]
+
+
+ATTACK_SEED = int(os.environ.get("ATTACK_SEED", "7"))
+
+
+def test_attack(s):
+    """Two friends find, mark and torpedo a ship through the real stations, then slip away."""
+    s.players = [Player(s, n, extra=["--whole-game"]) for n in ("Ann", "Bob")]
+    h, b = s.players
+    h.order(do="situation", name="good_shot", seed=ATTACK_SEED)
+    h.call("host_session", {})
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1)
+    b.call("join_session", s.code)
+    h.until(lambda r: len(r["roster"]) == 2)
+    for p in s.players: p.call("set_ready", True)
+    h.call("start_patrol", {"seed": ATTACK_SEED})
+    for p in s.players: p.state("in_patrol", 40)
+    for p, job in ((h, "helm"), (b, "attack")): p.order(do="hands", job=job)
+    for p in s.players: p.order(do="speed", rate=5)
+    for p in (b, h):
+        done = p.wait(lambda m: "finished" in m, 300)
+        assert done["problem"] == "", [m["step"] for q in s.players for m in q.said() if "step" in m][-30:] + [done]
+    boat = h.report()["snapshot"]["boat"]
+    assert boat["alive"]
 
 
 def run(name, test):
