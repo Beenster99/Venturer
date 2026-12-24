@@ -1,7 +1,7 @@
 extends RefCounted
 ## The men at the deck gun: they come up when it is manned, swing it onto the target, and all go below again.
 
-var tree: SceneTree
+var tree := Engine.get_main_loop() as SceneTree
 
 
 func test_the_guns_crew_comes_up_and_goes_below() -> String:
