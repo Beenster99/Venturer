@@ -63,6 +63,12 @@ func update(snapshot: Dictionary, station: StringName) -> void:
 			UI.sound("hint")
 
 
+## The text measures its height at whatever width it had before, so a new hint can first ask for far too much room.
+func _process(_delta: float) -> void:
+	if visible and size.y > get_combined_minimum_size().y + 1.0:
+		reset_size()
+
+
 func _fill(text: String) -> void:
 	var keyed := RegEx.create_from_string("\\{key:([a-z_]+)\\}")
 	var out := text
@@ -70,9 +76,10 @@ func _fill(text: String) -> void:
 		out = out.replace(found.get_string(), "[b][color=#%s]%s[/color][/b]" % [VTheme.colour("brass").to_html(false), Settings.key_name(found.get_string(1))])
 	if _text.text == out:
 		return
-	_text.text = out
 	var width := VTheme.font("sans_bold").get_string_size(Library.fill_keys(text), HORIZONTAL_ALIGNMENT_LEFT, -1, VTheme.size(23)).x
 	_text.custom_minimum_size.x = minf(width + 10, 780)
+	_text.size.x = _text.custom_minimum_size.x
+	_text.text = out
 	reset_size.call_deferred()
 
 
