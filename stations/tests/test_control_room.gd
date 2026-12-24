@@ -7,7 +7,7 @@ var _probe := PhysicsShapeQueryParameters3D.new()
 
 
 func _room() -> Node3D:
-	return load("res://assets/boats/t_class/control_room.tscn").instantiate()
+	return load("res://assets/boats/%s/control_room.tscn" % boat).instantiate()
 
 
 func _fits(at: Vector3) -> bool:

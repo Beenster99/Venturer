@@ -14,9 +14,6 @@ const STAND_HEIGHT := 1.74
 const CROUCH_HEIGHT := 1.18
 const REACH := 1.9
 const CLIMB_SPEED := 0.85
-const LOWER_HATCH := 2.47       # heights of the two hatches, and of the bridge deck above them
-const UPPER_HATCH := 5.75
-const BRIDGE_DECK := 5.85
 const STEP_UP := 0.28
 const LEAN_REACH := 0.32
 const PIXELS_PER_STEP := 11.0
@@ -296,7 +293,7 @@ func _claim(control: BoatControl) -> void:
 func _take_ladder() -> void:
 	if _climbing:
 		return
-	if global_position.y > UPPER_HATCH - 0.5 and not _hatch_open("conning_tower_bridge"):
+	if global_position.y > stations.upper_hatch - 0.5 and not _hatch_open("conning_tower_bridge"):
 		Net.command_refused.emit("ladder", "The hatch is shut.")
 		return
 	_climbing = true
@@ -319,12 +316,12 @@ func _climb(delta: float) -> void:
 	var before := feet.y
 	feet.y += way * CLIMB_SPEED * delta
 	var head := STAND_HEIGHT + 0.04
-	if before + head <= LOWER_HATCH + 0.01 and not _hatch_open("control_room_conning_tower"):
-		feet.y = minf(feet.y, LOWER_HATCH - head)
-	elif before >= LOWER_HATCH and not _hatch_open("control_room_conning_tower"):
-		feet.y = maxf(feet.y, LOWER_HATCH + 0.12)
-	if before + head <= UPPER_HATCH + 0.01 and not _hatch_open("conning_tower_bridge"):
-		feet.y = minf(feet.y, UPPER_HATCH - head)
+	if before + head <= stations.lower_hatch + 0.01 and not _hatch_open("control_room_conning_tower"):
+		feet.y = minf(feet.y, stations.lower_hatch - head)
+	elif before >= stations.lower_hatch and not _hatch_open("control_room_conning_tower"):
+		feet.y = maxf(feet.y, stations.lower_hatch + 0.12)
+	if before + head <= stations.upper_hatch + 0.01 and not _hatch_open("conning_tower_bridge"):
+		feet.y = minf(feet.y, stations.upper_hatch - head)
 	var ease := 1.0 - exp(-delta * 7.0)
 	feet.x = lerpf(feet.x, rung.x, ease)
 	feet.z = lerpf(feet.z, rung.z, ease)
@@ -333,7 +330,7 @@ func _climb(delta: float) -> void:
 	if _step_wait <= 0.0:
 		_step_wait = 0.56
 		_sound("step", feet)
-	if feet.y >= BRIDGE_DECK:
+	if feet.y >= stations.bridge_deck:
 		var out := stations._interior.find_child("Climb_bridge", true, false) as Node3D
 		feet = out.global_position + Vector3.UP * 0.02
 		_climbing = false
@@ -350,14 +347,14 @@ func _clear_the_bridge() -> void:
 		return
 	if mode != Mode.WALK:
 		leave_station()
-	global_position = stations.markers.ladder.global_position + Vector3.UP * 3.0
+	global_position = stations.markers.ladder.global_position + Vector3.UP * (stations.lower_hatch + 0.5)
 	_climbing = true
 	reset_physics_interpolation()
 	Net.notice.emit("The boat is diving. You came down with the lookouts%s" % (", and the upper hatch is still open!" if _hatch_open("conning_tower_bridge") else "."))
 
 
 func _physics_process(delta: float) -> void:
-	if global_position.y > UPPER_HATCH - STAND_HEIGHT:
+	if global_position.y > stations.upper_hatch - STAND_HEIGHT:
 		_clear_the_bridge()
 	if _climbing:
 		_climb(delta)
@@ -518,7 +515,7 @@ func _move_camera(delta: float) -> void:
 	camera.global_transform = Transform3D(tilt * look * jolt, feet + tilt * (Vector3.UP * _eye + aside + look * bob) + _shock * 0.25 * motion)
 	if mode in [Mode.PERISCOPE, Mode.OUTSIDE]:
 		return
-	if feet.y + _eye > BridgeView.HEAD_OUT_M:
+	if feet.y + _eye > stations.bridge.head_out_m:
 		# The sea world rolls the bridge itself, so the head keeps upright with the deck.
 		stations.bridge.look(Transform3D(look * jolt, feet + Vector3.UP * _eye + aside + look * bob), _fov)
 	else:

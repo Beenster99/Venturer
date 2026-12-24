@@ -8,6 +8,9 @@ var markers := {}              ## "helm" -> Marker3D, from Stn_helm
 var periscope: Node            ## PeriscopeView
 var outside: Node              ## OutsideView
 var bridge: BridgeView
+var lower_hatch := 2.47         ## heights of the two hatches, and of the bridge deck above them
+var upper_hatch := 5.75
+var bridge_deck := 5.85
 var _interior: Node3D
 
 
@@ -34,7 +37,11 @@ func _rig_ladder() -> void:
 	if foot == null:
 		return
 	markers["ladder"] = foot
-	for part: Array in [["ladder_control_room", 1.7, 1.6], ["ladder_conning_tower", 4.4, 1.6], ["ladder_bridge", 5.95, 0.3]]:
+	lower_hatch = _interior.get_node("Rooms").towers[0].floor
+	bridge_deck = (_interior.find_child("Climb_bridge", true, false) as Node3D).global_position.y
+	upper_hatch = bridge_deck - 0.1
+	bridge.head_out_m = bridge_deck + 0.2
+	for part: Array in [["ladder_control_room", 1.7, 1.6], ["ladder_conning_tower", (lower_hatch + upper_hatch) / 2.0 + 0.3, 1.6], ["ladder_bridge", bridge_deck + 0.1, 0.3]]:
 		var rungs := Node3D.new()
 		rungs.name = part[0]
 		rungs.set_meta("control_id", part[0])

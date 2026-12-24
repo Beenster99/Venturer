@@ -3,7 +3,7 @@ extends "res://stations/tests/test_stations.gd"
 
 
 func _room() -> Node3D:
-	return load("res://assets/boats/t_class/interior.tscn").instantiate()
+	return load("res://assets/boats/%s/interior.tscn" % boat).instantiate()
 
 
 func test_hands_go_where_they_are_needed() -> String:
@@ -19,7 +19,7 @@ func test_hands_go_where_they_are_needed() -> String:
 				problems.append("two men stand in one place: %s and %s" % [bill._home[i].id, bill._home[j].id])
 	if bill.plan.cells.size() > 6000:
 		problems.append("the plan of the deck runs outside the boat: %d squares" % bill.plan.cells.size())
-	var ids := ["extinguisher_messes", "leak_stowage_1", "leak_after_ends_1", "leak_motor_room_1", "tube_door_1", "tube_door_6"]
+	var ids := ["extinguisher_messes", "leak_stowage_1", "leak_after_ends_1", "leak_motor_room_1", "tube_door_1", "tube_door_6" if boat == "t_class" else "tube_door_4"]
 	for id: String in ids:
 		if bill.plan.place_by(stations.controls[id].part.global_position, [] as Array[Vector3]) == Vector3.INF:
 			problems.append("nowhere to stand at " + id)
@@ -67,12 +67,16 @@ func test_hands_go_where_they_are_needed() -> String:
 	# With the mess cut off by shut doors, a man aft stays aft.
 	Net.send_command("door", {"door": "motor_room_after_ends", "shut": true})
 	await _wait(3.0)
-	if bill.plan.way_is_open(20.0, 28.0) or not bill.plan.way_is_open(12.0, 20.0):
+	var bulkhead := 0.0
+	for c: Dictionary in stations._interior.get_node("Rooms").compartments:
+		if c.name == "motor_room":
+			bulkhead = c.z
+	if bill.plan.way_is_open(bulkhead - 3.0, bulkhead + 2.0) or not bill.plan.way_is_open(bulkhead - 6.0, bulkhead - 3.0):
 		problems.append("the plan does not know which doors are shut")
 	var aft: CrewFigure = bill.hands[-1]
-	aft.go_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 15.0)), [] as Array[BoatControl])
+	aft.go_to(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, bulkhead - 6.0)), [] as Array[BoatControl])
 	await _wait(30.0)
-	if aft.position.z < 24.5:
+	if aft.position.z < bulkhead:
 		problems.append("walked through a shut door to %.1f" % aft.position.z)
 	Engine.time_scale = 1.0
 	await _close()

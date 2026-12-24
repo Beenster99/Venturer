@@ -10,7 +10,8 @@ const WATCHES := [["diesel_port", "stoker"], ["diesel_starboard", "stoker"], ["m
 const MENDING := {"tubes": "tube_door_4", "fore_planes": "leak_stowage_1", "battery": "leak_messes_2", "hydrophone": "battery_vent",
 	"diesels": "diesel_port", "motors": "motor_starboard", "steering": "steering_change", "after_planes": "after_planes_hand"}
 ## Where men from the control room go when a player relieves them, by the nearest fitting.
-const OFF_WATCH := ["leak_control_room_2", "telephone_control_room", "leak_wardroom_1", "leak_wardroom_2", "leak_control_room_1", "leak_messes_2"]
+const OFF_WATCH := ["leak_control_room_2", "telephone_control_room", "leak_wardroom_1", "leak_wardroom_2", "leak_control_room_1", "leak_messes_2",
+	"extinguisher_messes", "telephone_messes", "leak_stowage_2", "extinguisher_stowage"]
 const LOOK_AGAIN_S := 1.0
 
 var plan := DeckPlan.new()
@@ -52,15 +53,18 @@ func board(stations: Node, starts: Array[Vector3]) -> void:
 func find_berths(men: Array) -> void:
 	var taken: Array[Vector3] = []
 	taken.assign(_spots.values())
-	for i in men.size():
-		var id: String = OFF_WATCH[i % OFF_WATCH.size()]
-		if not _stations.controls.has(id):
-			continue
-		var at := plan.place_by(_stations.controls[id].part.global_position, taken)
-		if at != Vector3.INF:
-			taken.append(at)
-			# He stands with his back to the hull, looking across the boat.
-			men[i].give_berth(Transform3D(Basis(Vector3.UP, PI / 2.0 if at.x > 0.0 else -PI / 2.0), at), plan)
+	var left: Array[Vector3] = []
+	for id: String in OFF_WATCH:
+		if _stations.controls.has(id):
+			var at := plan.place_by(_stations.controls[id].part.global_position, taken)
+			if at != Vector3.INF:
+				taken.append(at)
+				left.append(at)
+	if left.size() < men.size():
+		push_warning("Only %d of %d men have somewhere to go off watch" % [left.size(), men.size()])
+	for i in mini(men.size(), left.size()):
+		# He stands with his back to the hull, looking across the boat.
+		men[i].give_berth(Transform3D(Basis(Vector3.UP, PI / 2.0 if left[i].x > 0.0 else -PI / 2.0), left[i]), plan)
 
 
 func _facing(at: Vector3, id: String) -> Transform3D:
