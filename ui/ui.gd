@@ -27,6 +27,7 @@ var _picture: ColorRect
 var _vision: ColorRect
 var _fps: Label
 var _quiet := false
+var _load_told_at := -1000
 var _mouse_before := Input.MOUSE_MODE_VISIBLE
 var _sound_node: Node
 
@@ -88,7 +89,11 @@ func begin_loading(info: Dictionary) -> void:
 func set_loading(ratio: float, label: String) -> void:
 	if _loading:
 		_loading.set_progress(ratio, label)
-	crew.set_load_progress(ratio, label)
+	# Loading calls this every frame. The host ignores a machine that sends too much, and would then miss its "ready".
+	var now := Time.get_ticks_msec()
+	if now - _load_told_at >= 250:
+		_load_told_at = now
+		crew.set_load_progress(ratio, label)
 
 
 func finish_loading() -> void:
