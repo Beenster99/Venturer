@@ -3,6 +3,8 @@ extends SimObject
 ## A surface ship and the officers aboard it. They act only on what they have seen or heard:
 ## `datum` is where they believe the submarine is, and `sigma` how unsure they are.
 
+const LOST_AFTER_S := 300.0   ## without a sign of us for this long, she has lost us
+
 var id := ""
 var spec_id := ""
 var side := "enemy"
@@ -57,6 +59,8 @@ var creeping := false
 var patience_factor := 1.0
 var rest_until := -1.0       ## has given up; a faint sound will not bring her back before then
 var hunt_since := -1.0       ## when this hunt began
+var times_lost := 0          ## how often she has had us and lost us again
+var hunt_zeal := 1.0         ## how much of her usual time she gives to this hunt
 var wary_until := -1.0       ## shot at: keeps her distance until then
 
 var loiter := false         ## fishing: goes nowhere in particular
@@ -257,6 +261,7 @@ func _look(w: SimWorld) -> void:
 		chance = maxf(chance, 0.05 * clampf(1.2 - distance / reach, 0.0, 1.0))
 	if chance > 0.0 and w.rng.randf() < chance:
 		last_visual = w.clock.time_s()
+		times_lost = 0  # seeing is believing
 		alarm(w, boat.x, boat.y, accuracy)
 		_sighted(w)
 		w.enemy_has_us(self, "sight")
@@ -299,11 +304,33 @@ func _listen_for_boat(w: SimWorld) -> void:
 				depth_guess = clampf(boat.depth * 0.8 + w.rng.randfn(0.0, 24.0), 15.0, 110.0)
 
 
+## A sign of us. If it is the first for a good while, she had lost us, and wonders whether this one is real.
+func _touch(w: SimWorld) -> void:
+	if hunting() and w.clock.time_s() - last_contact > LOST_AFTER_S:
+		times_lost += 1
+	last_contact = w.clock.time_s()
+
+
+## Every time she loses us she believes a little less in finding us again.
+func _zeal() -> float:
+	return pow(0.6, mini(times_lost, 4))
+
+
+## Has had enough: goes back to her work, and a faint sound will not bring her round for some time.
+func _give_up(w: SimWorld) -> void:
+	times_lost += 1
+	rest_until = w.clock.time_s() + 1200.0
+	sigma = -1.0
+	alert = 0.35
+	alarmed_at = -1.0
+	_enter(w, "steady")
+
+
 ## A sound bearing or echo, folded into what they already believe.
 func _fix(w: SimWorld, error_m: float, course_sense: float) -> void:
 	heard_now = true
 	heard_us = true
-	last_contact = w.clock.time_s()
+	_touch(w)
 	alert = 1.0
 	var mx := w.boat.x + w.rng.randfn(0.0, error_m)
 	var my := w.boat.y + w.rng.randfn(0.0, error_m)
@@ -333,7 +360,7 @@ func _tell_partners(w: SimWorld, error_m: float) -> void:
 		if s == self or not s.is_escort() or s.sunk or not s.hunting() or Vector2(s.x - x, s.y - y).length() > 3500.0:
 			continue
 		var passed := error_m * 1.5 + 60.0
-		s.last_contact = w.clock.time_s()
+		s._touch(w)
 		if s.sigma < 0.0 or s.sigma > passed:
 			s.datum_x = datum_x
 			s.datum_y = datum_y
@@ -476,6 +503,7 @@ func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
 		comb = t.heading
 	heading_order = comb
 	speed_order = _spec.max_speed_kn
+	times_lost = 0
 	alarm(w, t.from_x, t.from_y, 350.0)
 	_enter(w, "dodge", 60.0 if is_escort() else 45.0)
 	if is_escort():
@@ -553,34 +581,27 @@ func _command_escort(w: SimWorld) -> void:
 	var guarding := charge_of != null and not charge_of.sunk
 	# Whoever is left behind by a great ship to keep a submarine down takes their time over it.
 	var hurried: bool = guarding and charge_of.spec().type != "warship"
-	var patience: float = hunt.patience_s * patience_factor * (0.55 if hurried else 1.0) * (1.0 if charges > 0 else 0.4) * temper.patience
+	var patience: float = hunt.patience_s * 0.6 * _zeal() * patience_factor * (0.55 if hurried else 1.0) * (1.0 if charges > 0 else 0.4) * temper.patience
 	if state == "wait":
 		speed_order = 0.0
 		if _elapsed(w) > state_for:
-			rest_until = t + 1200.0
-			sigma = -1.0
-			alert = 0.35
-			alarmed_at = -1.0
-			_enter(w, "steady")
+			_give_up(w)
 		return
 	if not hunting() and state != "dodge":
 		hunt_since = -1.0
 	elif hunt_since < 0.0:
 		hunt_since = t
-	var longest: float = hunt.patience_s * patience_factor * (1.1 if hurried else 2.3) * temper.patience
+		hunt_zeal = _zeal()
+	var longest: float = hunt.patience_s * hunt_zeal * patience_factor * (1.1 if hurried else 2.3) * temper.patience
 	if charges <= 0:
 		longest = minf(longest, 420.0 if hurried else 1500.0)
 	if hunting() and not state in ["attack", "wait"] and ((t - last_contact > patience and state != "investigate") or t - hunt_since > longest):
 		if temper.guile > 0.62 and not guarding and sigma >= 0.0 and heard_us:
 			# He makes a show of leaving, or simply stops, and listens in the dark for somebody to come up.
 			heard_us = false
-			_enter(w, "wait", 1100.0 + 1900.0 * temper.guile)
+			_enter(w, "wait", 700.0 + 1000.0 * temper.guile)
 			return
-		rest_until = t + 1200.0
-		sigma = -1.0
-		alert = 0.35
-		alarmed_at = -1.0
-		_enter(w, "steady")
+		_give_up(w)
 	if hunting() and not state in ["attack", "open_out"] and _enough_hunting(w, guarding):
 		# Half a convoy's screen hunts, and nowhere more than two together: the rest have ships to guard and a beat to keep.
 		rest_until = t + 600.0

@@ -226,3 +226,51 @@ func test_a_warship_close_by_keeps_real_time() -> String:
 	w.sensors.contacts.append({"id": "Z", "ship": "x", "status": "tracked", "last_s": w.clock.time_s(), "x": w.boat.x + 3500.0, "y": w.boat.y, "course": 0.0, "course_err": 10.0, "identity": 0.9, "last_sight_s": 1.0})
 	w._limit_time()
 	return "" if w.clock.max_multiplier == 1 else "x%d beside a destroyer" % w.clock.max_multiplier
+
+
+func test_a_boat_lying_low_may_wait_faster_until_the_next_ping() -> String:
+	var w := _world()
+	w.ships.clear()
+	w.sensors.contacts.clear()
+	w.air.setup(w, {})
+	w._add_ship({"id": "x", "ship": "z_1936a", "bearing_deg": 90.0, "range_m": 3500.0})
+	w.sensors.contacts.append({"id": "Z", "ship": "x", "status": "tracked", "last_s": w.clock.time_s(), "x": w.boat.x + 3500.0, "y": w.boat.y, "course": 0.0, "course_err": 10.0, "identity": 0.9, "last_sight_s": 1.0})
+	w.boat.depth = 70.0
+	w.boat.noise_db = 90.0
+	w.advice.level = "hunted"
+	w.advice.last_hunt_s = w.clock.time_s() - 100.0
+	w._limit_time()
+	if w.clock.max_multiplier != 5:
+		return "x%d while hidden" % w.clock.max_multiplier
+	w.boat.noise_db = 118.0
+	w._limit_time()
+	if w.clock.max_multiplier != 1:
+		return "x%d while noisy" % w.clock.max_multiplier
+	w.boat.noise_db = 90.0
+	w._limit_time()
+	w.clock.vote(1, 5)
+	w.last_ping_s = w.clock.time_s()
+	w._limit_time()
+	return "" if w.clock.multiplier == 1 else "a ping did not bring back real time"
+
+
+## An escort that has lost us several times gives each new hunt less, until she sees us with her own eyes.
+func test_a_hunter_who_keeps_losing_us_tires_of_it() -> String:
+	var w := _world()
+	var s := SimShip.new()
+	s.setup("x", "z_1936a")
+	s.state = "listen"
+	s.last_contact = w.clock.time_s()
+	var fresh := s._zeal()
+	w.clock.tick_count += 5 * 60
+	s._touch(w)
+	if s._zeal() != fresh:
+		return "a minute's silence put her off"
+	w.clock.tick_count += 5 * 400
+	s._touch(w)
+	var once := s._zeal()
+	s._give_up(w)
+	if not (s._zeal() < once and once < fresh) or s.hunting():
+		return "%.2f, %.2f, %.2f" % [fresh, once, s._zeal()]
+	s.dodge_torpedo(w, {"heading": 0.0, "from_x": 0.0, "from_y": 0.0})
+	return "" if s._zeal() == fresh else "a torpedo did not wake her up"
