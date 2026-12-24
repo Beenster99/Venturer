@@ -6,7 +6,7 @@ extends Control
 
 const REPORTS := ["contact_new", "contact_lost", "contact_regained", "contact_identified", "contact_sunk", "torpedo_fired", "torpedo_hit",
 	"torpedo_missed", "torpedo_incoming", "spotted", "leak", "surfaced", "dived", "aircraft_sighted", "aircraft_echo", "aircraft_driven_off",
-	"propeller_change", "sighting", "wireless", "weather", "wire_scrape", "picked_up"]
+	"propeller_change", "sighting", "wireless", "weather", "wire_scrape", "picked_up", "request_received", "request_news", "shore_light", "folboat"]
 const BEHAVIOUR := {"zigzag": "Contact %s is zigzagging.", "closing": "Contact %s is getting closer.", "opening": "Contact %s is drawing away.",
 	"stopped": "Contact %s has stopped or nearly stopped.", "attacking": "Contact %s is running in towards us.", "steady": "Contact %s is holding a steady course."}
 const KEPT := 60
@@ -100,12 +100,16 @@ static func write(body: VBoxContainer, seen: Dictionary) -> void:
 		return
 	body.add_child(_rule())
 	for i in range(entries.size() - 1, maxi(entries.size() - 1 - SHOWN, -1), -1):
-		var at := Kit.label(entries[i][0], "Typed")
-		at.custom_minimum_size.x = 74
-		at.size_flags_vertical = SIZE_SHRINK_BEGIN
-		var words := Kit.label(entries[i][1], "Typed", true)
-		words.size_flags_horizontal = SIZE_EXPAND_FILL
-		body.add_child(Kit.row(6, [at, words]))
+		body.add_child(line(entries[i]))
+
+
+static func line(entry: Array) -> Control:
+	var at := Kit.label(entry[0], "Typed")
+	at.custom_minimum_size.x = 74
+	at.size_flags_vertical = SIZE_SHRINK_BEGIN
+	var words := Kit.label(entry[1], "Typed", true)
+	words.size_flags_horizontal = SIZE_EXPAND_FILL
+	return Kit.row(6, [at, words])
 
 
 static func _rule() -> HSeparator:

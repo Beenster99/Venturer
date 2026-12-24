@@ -3,6 +3,8 @@ extends Control
 ## The handbook: an open book over the game. Sections, search and bookmarks on the left leaf, the
 ## page on the right. It opens on the page that fits what the player is doing.
 
+const LEFT_LEAF := 556.0        ## As far as the fold in the paper
+
 var _left: VBoxContainer
 var _right: VBoxContainer
 var _scroll: ScrollContainer
@@ -55,8 +57,7 @@ func _build() -> void:
 	_left = Kit.column(1)
 	left.add_child(Kit.scroll(Kit.margin(_left, 0, 6, 12, 10)))
 	var left_leaf := Kit.margin(left, 40, 36, 34, 30)
-	left_leaf.size_flags_horizontal = SIZE_EXPAND_FILL
-	left_leaf.size_flags_stretch_ratio = 0.335
+	left_leaf.custom_minimum_size.x = LEFT_LEAF
 	leaves.add_child(left_leaf)
 
 	var right := Kit.column(10)
@@ -67,7 +68,6 @@ func _build() -> void:
 	right.add_child(_scroll)
 	var right_leaf := Kit.margin(right, 56, 30, 26, 26)
 	right_leaf.size_flags_horizontal = SIZE_EXPAND_FILL
-	right_leaf.size_flags_stretch_ratio = 0.665
 	leaves.add_child(right_leaf)
 
 	_hints = FooterHints.new()
@@ -323,7 +323,9 @@ func _add_block(block: String) -> void:
 		note.add_child(_text(block.replace("\n> ", " ").substr(2)))
 		_right.add_child(note)
 	elif block.begins_with("~ "):
-		var see := Kit.row(8)
+		var see := HFlowContainer.new()
+		see.add_theme_constant_override("h_separation", 8)
+		see.add_theme_constant_override("v_separation", 8)
 		var l := Kit.label("See also", "PaperNote")
 		l.size_flags_vertical = SIZE_SHRINK_CENTER
 		see.add_child(l)

@@ -90,7 +90,7 @@ func _fill(damage: Dictionary, rooms: Array) -> void:
 	for room: Dictionary in rooms:
 		if room.id == _room:
 			_fill_room(left, room, damage, rooms)
-	_fill_list(right, damage, rooms)
+	_fill_list(right, damage)
 	_body.add_child(Kit.margin(Kit.row(48, [left, right]), 0, 8, 0, 0))
 
 
@@ -144,10 +144,20 @@ func _fill_room(into: Control, room: Dictionary, damage: Dictionary, rooms: Arra
 
 
 ## Everything wrong anywhere, so that nothing is missed while looking at one compartment.
-func _fill_list(into: Control, damage: Dictionary, rooms: Array) -> void:
+func _fill_list(into: Control, damage: Dictionary) -> void:
 	into.add_child(Kit.label("Reports from the boat", "PaperSubheading"))
-	var quiet := true
-	for room: Dictionary in rooms:
+	var found := troubles(damage)
+	for text in found:
+		into.add_child(Kit.label(text, "PaperBody", true))
+	if found.is_empty():
+		into.add_child(Kit.label("All compartments are dry, and everything works.", "PaperBody", true))
+	else:
+		into.add_child(Kit.label("Repairs and pumps make noise. Repairs are slower under silent routine and in smoke.", "PaperNote", true))
+
+
+static func troubles(damage: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	for room: Dictionary in damage.get("compartments", []):
 		var words := PackedStringArray()
 		if _state(room) != "Dry": words.append(_state(room))
 		if not room.get("power", true): words.append("No power")
@@ -155,12 +165,8 @@ func _fill_list(into: Control, damage: Dictionary, rooms: Array) -> void:
 			if e.compartment == room.id and e.condition < NOTHING_WRONG:
 				words.append("%s %s" % [e.name, "damaged" if e.works else "out of action"])
 		if not words.is_empty():
-			quiet = false
-			into.add_child(Kit.label("%s: %s." % [room.name, ", ".join(words).to_lower()], "PaperBody", true))
-	if quiet:
-		into.add_child(Kit.label("All compartments are dry, and everything works.", "PaperBody", true))
-	else:
-		into.add_child(Kit.label("Repairs and pumps make noise. Repairs are slower under silent routine and in smoke.", "PaperNote", true))
+			out.append("%s: %s." % [room.name, ", ".join(words).to_lower()])
+	return out
 
 
 static func _state(room: Dictionary) -> String:

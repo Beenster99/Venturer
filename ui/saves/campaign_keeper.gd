@@ -70,6 +70,8 @@ func open(about: Dictionary) -> bool:
 	if about.get("at_sea", false):
 		UI.keeper.resuming = about.id
 		options = about.options.duplicate()
+		options.resume_log = about.get("log", [])
+		options.resume_track = about.get("track", {})
 		options.resume_title = "%s, %s" % [about.date_text, Units.clock(about.hour)]
 	_gather(options)
 	return true
@@ -221,6 +223,9 @@ static func news_text(event: Dictionary, seen: Dictionary) -> String:
 		"repairs_done": return "The repairs are finished."
 		"delivery": return "Torpedoes have been delivered."
 		"enemy_change": return event.get("text", "")
+		"request_received":
+			var asked: Array = seen.get("requests", []).filter(func(r: Dictionary) -> bool: return r.id == event.get("request", event.get("id")))
+			return "A request has come in about %s." % in_words(area_name(seen, asked[0].area)) if not asked.is_empty() else "A request has come in."
 		"war_over": return "The war in Europe is over."
 	return ""
 

@@ -51,6 +51,7 @@ const CONTROLS := {
 	"battery_vent": ["Battery ventilation", USE, "Clears gas from the battery while it charges", "station-engines"],
 	"lighting": ["Lighting", TURN, "White, or red so that eyes stay used to the dark", "station-periscope"],
 	"handbook": ["Handbook", USE, "", "contents"],
+	"folboat": ["Folboat", USE, "Launches the canoe from the casing, with the boat on the surface", "landings"],
 	"heaving_line": ["Heaving line", USE, "Takes the men off a raft lying alongside", "rafts"],
 	"klaxon": ["Diving klaxon", USE, "Crash dive: everyone below, vents open, full ahead", "boat-depth"],
 }

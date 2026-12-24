@@ -54,8 +54,13 @@ func _ready() -> void:
 	_sheet.mouse_exited.connect(func() -> void: _cursor = null)
 	line.add_child(Kit.fill(_sheet))
 	_side = Kit.column(8)
-	var heads := Kit.row(10)
-	for one: Array in [["contacts", "Contact log"], ["route", "Our boat and route"]]:
+	var heads := HFlowContainer.new()
+	heads.add_theme_constant_override("h_separation", 10)
+	heads.add_theme_constant_override("v_separation", 8)
+	var pages := [["contacts", "Contact log"], ["route", "Our boat and route"], ["requests", "Requests"]]
+	if _page == "recap":
+		pages.push_front(["recap", "Where we are"])
+	for one: Array in pages:
 		var tab := Kit.button(one[1], "PaperButton", _turn_to.bind(one[0]))
 		tab.name = "Page_" + one[0]
 		tab.toggle_mode = true
@@ -64,6 +69,7 @@ func _ready() -> void:
 	var holder := Kit.margin(Kit.column(14, [heads, Kit.scroll(Kit.fill(Kit.margin(_side, 0, 0, 16, 0)))]), 26, 22, 10, 18)
 	holder.custom_minimum_size.x = 610
 	line.add_child(holder)
+	(_tabs["requests"] as Button).visible = not Requests.at_sea(Net.snapshot).is_empty()
 	_turn_to(_page)
 	home = _sheet
 	UI.quiet_focus.call_deferred(_sheet)
@@ -112,6 +118,24 @@ func update(s: Dictionary) -> void:
 
 
 func _fill_side(s: Dictionary) -> void:
+	if _page == "recap":
+		if _signature == "":      # As it was on coming aboard; the other pages keep up with the patrol
+			_signature = "recap"
+			Kit.clear(_side)
+			Recap.write(_side, Recap.page(s))
+		return
+	(_tabs["requests"] as Button).visible = not Requests.at_sea(s).is_empty()
+	if _page == "requests":
+		var asked := Requests.page(s)
+		var canoe := Requests.folboat(s)
+		var now := JSON.stringify([asked, canoe])
+		if now != _signature:
+			_signature = now
+			keep_focus(func() -> void:
+				Kit.clear(_side)
+				if canoe != "": _side.add_child(Kit.label(canoe, "PaperBody", true))
+				Requests.write(_side, asked))
+		return
 	if _page == "contacts":
 		var seen := ContactLog.page(s)
 		var shown := JSON.stringify([seen, ContactLog.entries.back() if not ContactLog.entries.is_empty() else []])
@@ -524,6 +548,7 @@ class Sheet extends Control:
 		var here := Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
 		_draw_patrol_area(soft, book, fs)
 		_draw_reports(s, here, red, ink, book, font, fs)
+		TrackPlate.line_on(self, to_px, Color(ink, 0.6), fs - 2, panel.span() <= 8000.0)
 		_draw_route(here, s.get("route", {}).get("following", false), red, font, fs)
 		for c: Dictionary in s.get("contacts", []):
 			_draw_contact(c, here, red if c.get("behaviour", "") == "attacking" else ink, font, fs)
@@ -585,6 +610,19 @@ class Sheet extends Control:
 				if cos(t) < 0.0: words_at.y = -10.0      # Clear of the line
 				draw_line(at, at + Vector2(sin(t), -cos(t)) * 34.0, Color(ink, faint), 1.8, true)
 			draw_string(book, at + words_at, "Reported, %s ago" % Units.duration(snappedf(age, 300.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, faint))
+		# A place somebody has asked about: a square, so that it is never taken for a ship, in a ring as wide as the doubt
+		for request: Dictionary in Requests.at_sea(s):
+			if request.get("place") == null:
+				continue
+			var at := to_px(Vector2(request.place.x_m, request.place.y_m))
+			var done: bool = request.get("result") != null and str(request.result) != ""
+			var tint := Color(ink, 0.45 if done else 0.95)
+			var ring: float = request.place.get("error_m", 0.0) * scale_px()
+			if ring > 14.0:
+				for i in 24:
+					draw_arc(at, ring, TAU * i / 24.0, TAU * (i + 0.5) / 24.0, 5, Color(tint, 0.6), 1.5, true)
+			draw_rect(Rect2(at - Vector2(7, 7), Vector2(14, 14)), tint, false, 2.0, true)
+			draw_string(book, at + Vector2(14, -8), Requests.name_on_chart(request), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
 		for thing: Dictionary in sea.get("objects", []):
 			var bearing := deg_to_rad(thing.bearing_deg)
 			var at := to_px(here + Vector2(sin(bearing), cos(bearing)) * float(thing.range_m))

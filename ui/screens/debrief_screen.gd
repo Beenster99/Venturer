@@ -47,8 +47,22 @@ func build() -> void:
 			if report.id == check.id:
 				page.add_child(Kit.margin(Kit.column(2, [Kit.label("%s, %s" % [report.source, Units.date(report.dated)], "PaperNote", true), Kit.label(report.text, "Typed", true),
 					Kit.label("It was so." if check.checked == "borne_out" else "We did not see it.", "TypedStrong", true)]), 0, 0, 0, 8))
+	var asked: Array = _told.get("requests", []).filter(func(r: Dictionary) -> bool: return r.get("result") != null and str(r.result) != "")
+	if not asked.is_empty():
+		page.add_child(PortOfficeScreen._heading("What we were asked to do"))
+	for request: Dictionary in asked:
+		page.add_child(Kit.label(str(request.result), "Typed", true))
 	page.add_child(PortOfficeScreen._heading("The flotilla"))
 	page.add_child(PortOfficeScreen._fact("What they think of us", seen.standing.text))
+	# The sheet is as long as what is written on it, up to the height of the window
+	var fit := func() -> void:
+		var room := size.y - 64.0 - 110.0
+		var spare := room - (frame.get_combined_minimum_size().y + page.get_combined_minimum_size().y + 136.0)
+		sheet.offset_top = 64.0 + maxf(spare, 0.0) * 0.4
+		sheet.offset_bottom = -110.0 - maxf(spare, 0.0) * 0.6
+	page.minimum_size_changed.connect(fit)
+	resized.connect(fit)
+	fit.call_deferred()
 	_go = Kit.button("File it", "PaperButton", UI.pop)
 	_go.size_flags_horizontal = SIZE_SHRINK_END
 	frame.add_child(_go)

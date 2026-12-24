@@ -17,6 +17,8 @@ var port: Dictionary = {}        ## {name, lon, lat} where the boat lies, if tha
 var pointing: Dictionary = {}    ## Area id to the names of friends looking at it
 var covered := 0.0               ## Width at the right that something else lies over
 
+var small := false                ## A little one beside other things: closer in, with fewer names
+
 static var _land: ArrayMesh
 static var _shore: ArrayMesh
 static var _inner_sea: ArrayMesh      ## Seas closed off by the drawing, such as the Black Sea
@@ -34,15 +36,21 @@ func _init() -> void:
 	_chart = Library.chart("europe")
 
 
+## One area, for looking at and not for choosing.
+func show_only(area: Dictionary) -> void:
+	for old: Button in _pins.values():
+		old.queue_free()
+	_pins.clear()
+	areas = [] if area.is_empty() else [area]
+	_add_pins(false)
+	picked = area.get("id", "")
+	_aim(true)
+
+
 func _ready() -> void:
 	if _land == null:
 		_make_meshes()
-	for area: Dictionary in areas:
-		var pin := Kit.button(area.title, "Slot", func() -> void: chosen.emit(area.id))
-		pin.name = "Area_" + area.id
-		pin.toggle_mode = true
-		add_child(pin)
-		_pins[area.id] = pin
+	_add_pins(true)
 	resized.connect(_aim.bind(true))
 	Net.desk_changed.connect(func(key: String, _value: Variant) -> void:
 		if key.begins_with(POINT): _see_pointing())
@@ -51,8 +59,25 @@ func _ready() -> void:
 	_aim(true)
 
 
+func _add_pins(live: bool) -> void:
+	for area: Dictionary in areas:
+		var pin := Kit.button(area.title, "Slot", func() -> void: chosen.emit(area.id))
+		pin.name = "Area_" + area.id
+		pin.toggle_mode = true
+		add_child(pin)
+		_pins[area.id] = pin
+		if not live:
+			pin.focus_mode = FOCUS_NONE
+			pin.mouse_filter = MOUSE_FILTER_IGNORE
+
+
 func pin(id: String) -> Control:
 	return _pins.get(id)
+
+
+func show_port(at: Dictionary, at_once := false) -> void:
+	port = at
+	_aim(at_once)
 
 
 func show_area(id: String, at_once := false) -> void:
@@ -109,8 +134,11 @@ func _aim(at_once: bool) -> void:
 	_to_zoom = minf((size.x - covered) / (b.x - a.x), size.y / (b.y - a.y))
 	for area: Dictionary in areas:
 		if area.id == picked:
-			_to_middle = _to_middle.lerp(place(area.lon, area.lat), 0.78)
-			_to_zoom *= 2.1
+			_to_middle = _to_middle.lerp(place(area.lon, area.lat), 0.96 if small else 0.78)
+			_to_zoom *= 4.2 if small else 2.1
+	if areas.is_empty() and not port.is_empty():
+		_to_middle = _to_middle.lerp(place(port.lon, port.lat), 0.8)
+		_to_zoom *= 1.7
 	if at_once or Settings.get_value("accessibility/camera_motion") < 0.05:
 		_middle = _to_middle
 		_zoom = _to_zoom
@@ -134,7 +162,7 @@ func _lay_pins() -> void:
 		if _pins.has(area.id):
 			var button: Button = _pins[area.id]
 			var at := to_px(place(area.lon, area.lat)) + Vector2(30, -button.size.y * 0.5)
-			button.position = at.clamp(Vector2(34, 8), (size - button.size - Vector2(covered + 12, 90)).max(Vector2(34, 8)))
+			button.position = at.clamp(Vector2(34, 8), (size - button.size - Vector2(covered + 12, 12 if small else 90)).max(Vector2(34, 8)))
 			if button.position.distance_to(at) > 1.0:
 				away.append(button)
 	# Those that would lie over one another stack, up from the bottom edge or down from the top
@@ -225,9 +253,10 @@ func _draw() -> void:
 	draw_rect(Rect2(end.x - 1, 0, maxf(size.x - end.x + 1, 0), size.y), LAND)
 	var italic := VTheme.font("book_italic")
 	for sea: Array in _chart.get("seas", []):
+		if small: break
 		draw_string(italic, to_px(place(sea[0], sea[1])), sea[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.6))
 	for town: Array in _chart.get("places", []):
-		if town[2] == port.get("name", ""):
+		if small or town[2] == port.get("name", ""):
 			continue
 		var at := to_px(place(town[0], town[1]))
 		draw_circle(at, 2.5, ink)

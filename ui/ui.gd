@@ -18,6 +18,7 @@ var station_view := ""             ## "periscope", "outside" or nothing, as the 
 var tuner: GraphicsTuner
 var _patrol_began := 0
 var crew: CrewLink
+var last_session: LastSession     ## Knows when the game did not close properly
 var keeper: PatrolKeeper           ## Saves the patrol
 var campaign: CampaignKeeper
 var panel: BoardPanel
@@ -77,6 +78,8 @@ func _ready() -> void:
 	crew.page_shared.connect(_on_page_shared)
 	tuner = GraphicsTuner.new()
 	add_child(tuner)
+	last_session = LastSession.new()
+	add_child(last_session)
 	_on_setting("graphics/brightness", null)
 	_on_setting("accessibility/colour_mode", null)
 
@@ -139,6 +142,12 @@ func enter_patrol() -> void:
 	keeper.patrol_begun()
 	hud.enter()
 	_set_mouse_for_play()
+	var clock: Dictionary = Net.snapshot.get("clock", {})
+	if crew.options().get("resume_title", "") != "":
+		ContactLog.entries = crew.options().get("resume_log", []).duplicate(true)
+		PatrolTrack.from_save(crew.options().get("resume_track", {}))
+	if clock.get("time_s", 0.0) > Recap.LEAST_AT_SEA_S and hud.training == null:
+		toggle_map("recap")
 	# Only for those who sail with her: not on carrying on a saved patrol, nor on joining one already at sea
 	var area := Library.data("scenarios", Game.session.get("scenario_id", ""))
 	if PortScreen.wanted(area.get("area", {}).get("theatre", "")) and not area.get("training", false) and Net.snapshot.get("clock", {}).get("time_s", 0.0) < 5.0:
@@ -296,11 +305,11 @@ func open_panel(id: String, page := "route") -> void:
 
 
 ## The shared chart and the contact log, from anywhere in the boat. The player stands still meanwhile.
-func toggle_map() -> void:
+func toggle_map(page := "contacts") -> void:
 	if panel is ChartPanel:
 		close_panel()
 		return
-	open_panel("chart", "contacts")
+	open_panel("chart", page)
 	_map_open = true
 	HintPrompt.learned("log")
 

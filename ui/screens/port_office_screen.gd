@@ -100,20 +100,26 @@ func _fill_boat(seen: Dictionary) -> void:
 		_name.text_submitted.connect(func(_t: String) -> void: _rename())
 		var give := _action("Change her name", _rename, "Rename")
 		_page.add_child(Kit.row(12, [Kit.label("HM Submarine", "PaperBody"), _name, give]))
-	_page.add_child(_heading("Condition"))
-	_page.add_child(_fact("Hull", CampaignKeeper.condition_words(boat.hull)))
+	# Her condition on the left, and the boat herself on the right
+	var state := Kit.column(10)
+	state.size_flags_horizontal = SIZE_EXPAND_FILL
+	state.add_child(_heading("Condition"))
+	state.add_child(_fact("Hull", CampaignKeeper.condition_words(boat.hull)))
 	var leaks := PackedStringArray()
 	for id: String in boat.leaks: leaks.append(id.replace("_", " "))
-	_page.add_child(_fact("Leaks", _sentence(", ".join(leaks)) if not leaks.is_empty() else "None"))
+	state.add_child(_fact("Leaks", _sentence(", ".join(leaks)) if not leaks.is_empty() else "None"))
 	var worn: Array = boat.equipment.filter(func(e: Dictionary) -> bool: return e.condition <= 0.97)
 	for part: Dictionary in worn:
-		_page.add_child(_fact(part.name, CampaignKeeper.condition_words(part.condition)))
+		state.add_child(_fact(part.name, CampaignKeeper.condition_words(part.condition)))
 	if worn.size() < boat.equipment.size():
-		_page.add_child(_fact("Everything else" if not worn.is_empty() else "Equipment", "Sound"))
+		state.add_child(_fact("Everything else" if not worn.is_empty() else "Equipment", "Sound"))
 	if boat.ready_on != null:
-		_page.add_child(_fact("In dock until", Units.date(boat.ready_on)))
+		state.add_child(_fact("In dock until", Units.date(boat.ready_on)))
 	elif int(boat.repair_days) > 0:
-		_page.add_child(_fact("To mend it all", "%s in port. She can sail before then as she is." % CampaignKeeper.days(int(boat.repair_days))))
+		state.add_child(_fact("To mend it all", "%s in port. She can sail before then as she is." % CampaignKeeper.days(int(boat.repair_days))))
+	var plate := RecognitionPlate.new(boat.class_id)
+	plate.custom_minimum_size = Vector2(560, 210)
+	_page.add_child(Kit.row(40, [state, plate]))
 	_page.add_child(_heading("Torpedoes and shells"))
 	_page.add_child(Kit.label("Unless you change them, she is filled before each patrol with the best there is in store.", "PaperNote", true))
 	for outside: bool in [false, true]:

@@ -59,7 +59,9 @@ func _slip(about: Dictionary, index: int) -> Control:
 		where = "%s, %s" % [about.date_text, "on patrol from %s." % about.port if about.at_sea else "in port at %s." % about.port]
 	words.add_child(Kit.label(where, "Typed", true))
 	words.add_child(Kit.label("%s, with %s. Saved %s." % [about.boat, names_in_words(about.crew), _when(about.saved_at)], "PaperNote", true))
-	var go := Kit.button("Carry on", "PaperButton", _carry_on.bind(about))
+	if about.get("state", "") != "" and about.get("at_sea", true):
+		words.add_child(Kit.label(about.state, "PaperBody", true))
+	var go := Kit.button("Carry on", "PaperButton", carry_on.bind(about))
 	go.name = "CarryOn%d" % index
 	var drop := Kit.button("Delete", "PaperButton", func() -> void:
 		UI.confirm("Delete this campaign?" if about.get("campaign", false) else "Delete this patrol?", "%s, %s. It cannot be brought back." % [about.title, about.date_text], "Delete", "Keep", func() -> void:
@@ -71,7 +73,7 @@ func _slip(about: Dictionary, index: int) -> Control:
 	return col
 
 
-func _carry_on(about: Dictionary) -> void:
+static func carry_on(about: Dictionary) -> void:
 	if not PatrolStore.readable(about.id):
 		UI.notice("This patrol was saved by a different version of the game, or its file is damaged, so it cannot be opened.", "caution")
 		return
