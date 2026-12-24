@@ -11,6 +11,8 @@ var _close: ShaderMaterial
 var _detail: CoastDetail
 var amount := 1.0                 ## how much stands on the land near by, 0.25 on low to 1.4 on ultra
 var _patch: Node3D
+var _laid := {}                   # what the fine stretch was made from
+var _clear: Array[Vector3] = []   # x, z and how far trees keep off
 var _patch_at := INF              # how far along the coast the fine stretch lies
 var _next := {}                   # the stretch being worked out
 var _job := -1
@@ -28,6 +30,8 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	_patch = null
 	_hamlet = null
 	_patch_at = INF
+	_laid = {}
+	_clear.clear()
 	if shape == null:
 		return
 	var m := ShaderMaterial.new()
@@ -96,6 +100,10 @@ static func knit(points: PackedVector3Array, cols: int, rows: int) -> ArrayMesh:
 	return mesh
 
 
+func snow_line() -> float:
+	return _shape.snow_line if _shape else 5000.0
+
+
 ## Height of the land or the water's edge at a place in the patrol area, east and north; 0 with no coast.
 func ground(x_m: float, y_m: float) -> float:
 	return maxf(_detail.height(x_m, y_m), 0.0) if _shape else 0.0
@@ -111,7 +119,57 @@ func shore_at(along: float, from: float) -> float:
 	return INF
 
 
+## Buildings the patrol is after: [{x_m, y_m, heading_deg, kind}]. Trees and villages keep clear of them and some stand on levelled ground.
+func make_room(targets: Array) -> void:
+	_clear.clear()
+	var pads: Array[Vector4] = []
+	var sizes: Array[Vector4] = []
+	for t: Dictionary in targets.slice(0, 6):
+		var kind := String(t.get("kind", ""))
+		_clear.append(Vector3(t.x_m, -float(t.y_m), ShoreTarget.REACH.get(kind, 40.0)))
+		if ShoreTarget.LEVEL.has(kind):
+			var half: Vector2 = ShoreTarget.LEVEL[kind]
+			var h := deg_to_rad(float(t.get("heading_deg", 0.0)))
+			pads.append(Vector4(t.x_m, -float(t.y_m), ground(t.x_m, t.y_m), 18.0))
+			sizes.append(Vector4(half.x, half.y, sin(h), -cos(h)))
+		if ShoreTarget.BANKS.has(kind):
+			var bank: Vector3 = ShoreTarget.BANKS[kind]
+			var h := deg_to_rad(float(t.get("heading_deg", 0.0)))
+			for e: float in [-1.0, 1.0]:
+				var mid := Vector2(t.x_m, -float(t.y_m)) + Vector2(cos(h), sin(h)) * e * (bank.x + bank.y)
+				pads.append(Vector4(mid.x, mid.y, ground(t.x_m, t.y_m) + bank.z, 46.0))
+				sizes.append(Vector4(5.0, bank.y, sin(h), -cos(h)))
+				_clear.append(Vector3(mid.x, mid.y, bank.y))
+	pads.resize(mini(pads.size(), 8))
+	while pads.size() < 8:
+		pads.append(Vector4.ZERO)
+		sizes.append(Vector4.ZERO)
+	for m: ShaderMaterial in [_far, _close]:
+		if m:
+			m.set_shader_parameter("pads", pads)
+			m.set_shader_parameter("pad_size", sizes)
+	if not _laid.is_empty():
+		_lay(_laid)
+
+
+## An explosion ashore lights the hillside for a moment. at: east, up, south in the patrol area.
+func light_up(at: Vector3, size: float) -> void:
+	var t := create_tween()
+	t.tween_method(func(k: float) -> void:
+		for m: ShaderMaterial in [_far, _close]:
+			if m:
+				m.set_shader_parameter("blast", Vector4(at.x, at.y, at.z, k)), 0.55 * size, 0.0, 1.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+
+
+func _free_at(p: Vector3, room: float) -> bool:
+	for c in _clear:
+		if Vector2(p.x - c.x, p.z - c.y).length_squared() < pow(c.z + room, 2.0):
+			return false
+	return true
+
+
 func _lay(out: Dictionary) -> void:
+	_laid = out
 	if _patch:
 		_patch.queue_free()
 		_patch = null
@@ -134,12 +192,23 @@ func _lay(out: Dictionary) -> void:
 		trees.material_override.set_shader_parameter("tree_tex", preload("res://world/coast/trees.png"))
 		trees.material_override.set_shader_parameter("face_tex", preload("res://world/coast/trees_n.png"))
 		trees.material_override.set_shader_parameter("winter", 1.0 - smoothstep(300.0, 480.0, _shape.snow_line))
-		_fill(trees.multimesh, out.trees, out.kinds)
+		var stand: Array[Transform3D] = out.trees
+		var kinds: PackedColorArray = out.kinds
+		if not _clear.is_empty():
+			stand = []
+			kinds = PackedColorArray()
+			for i in out.trees.size():
+				if _free_at((out.trees[i] as Transform3D).origin, 0.0):
+					stand.append(out.trees[i])
+					kinds.append(out.kinds[i])
+		_fill(trees.multimesh, stand, kinds)
 	for thing: CoastDetail.Thing in out.things:
 		var houses := _many(CoastDetail.model(thing), "house")
 		var at: Array[Transform3D] = []
 		var paint := PackedColorArray()
 		for h: Array in out.things[thing]:
+			if not _free_at((h[0] as Transform3D).origin, 12.0):
+				continue
 			at.append(h[0])
 			paint.append(h[1])
 		_fill(houses.multimesh, at, paint)

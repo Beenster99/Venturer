@@ -12,15 +12,28 @@ uniform vec4 lie = vec4(0.0);     // the ways along the shore and inland, east a
 uniform float mean_line = 0.0;    // metres inland of zero where the mean shoreline lies
 uniform float fine = 0.0;
 uniform vec4 farms[6];            // houses near by: x, z, how far their fields reach
+uniform vec4 pads[8];             // ground dug or heaped level: x, z, height (0 for none), how far it slopes off across
+uniform vec4 pad_size[8];         // half its depth and length, then the way out to sea, east and south
+uniform vec4 blast = vec4(0.0);   // an explosion lighting the hill: where, how bright
 varying vec3 w;
 varying vec3 place;
 varying vec3 n;
+varying float dug;
 
 void vertex() {
 	place = VERTEX;
-	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	w.y -= earth_drop(w.xz);
 	n = NORMAL;
+	dug = 0.0;
+	for (int i = 0; i < 8; i++) {
+		if (pads[i].z <= 0.0 || VERTEX.y < 1.5) continue;
+		vec2 q = VERTEX.xz - pads[i].xy;
+		vec2 at = abs(vec2(dot(q, pad_size[i].zw), dot(q, vec2(-pad_size[i].w, pad_size[i].z)))) - pad_size[i].xy;
+		float level = 1.0 - smoothstep(0.0, 1.0, length(max(at, 0.0) / vec2(pads[i].w, 18.0)));
+		place.y = mix(place.y, pads[i].z, level);
+		dug = max(dug, level);
+	}
+	w = (MODEL_MATRIX * vec4(place, 1.0)).xyz;
+	w.y -= earth_drop(w.xz);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
 }
 
@@ -49,6 +62,10 @@ void fragment() {
 	if (CAMERA_POSITION_WORLD.y < -0.15 && w.y < 0.5) discard;
 	float dist = length(w);
 	vec3 nn = normalize(n);
+	if (dug > 0.01) {      // moved earth: the way it faces now, not the way the hill did
+		vec3 f = normalize(cross(dFdx(w), dFdy(w)));
+		nn = normalize(mix(nn, f.y < 0.0 ? -f : f, smoothstep(0.01, 0.1, dug)));
+	}
 	float slope = nn.y;
 	// Rock is looked up on the upright planes, everything that lies on the ground from above.
 	vec2 side = abs(nn.xz) + 0.001;
@@ -135,6 +152,11 @@ void fragment() {
 	vec3 sun = sea_sun_col.rgb * clamp(dot(face, sea_sun_dir.xyz), 0.0, 1.0) * smoothstep(-0.05, 0.12, dot(nn, sea_sun_dir.xyz));
 	vec3 light = sky_ambient(face) * min(hollow, 1.0) + sun;
 	vec3 lit = col * light;
+	if (blast.w > 0.0) {
+		vec3 to = blast.xyz - place;
+		float far = length(to);
+		lit += col * vec3(1.0, 0.50, 0.20) * blast.w * (0.15 + 0.85 * max(dot(face, to / max(far, 0.1)), 0.0)) / (1.0 + far * far / 900.0);
+	}
 	vec3 ray = w - CAMERA_POSITION_WORLD;
 	vec3 look = normalize(ray);
 	if (wet > 0.0) lit += wet * (1.0 - beach * 0.6) * (sky_light(reflect(look, face), 4.0) * 0.05 + sea_sun_col.rgb * pow(max(dot(reflect(look, face), sea_sun_dir.xyz), 0.0), 60.0) * 0.8);

@@ -159,6 +159,16 @@ func torpedo_hit(at: Vector3) -> void:
 	burst("smoke", at + Vector3(0, 6, 0), {"count": 26, "life": 6.0, "speed": [16.0, 40.0], "spread": 42.0, "gravity": Vector3(0, -9.81, 0), "size": [1.0, 1.4], "color": Color(0.02, 0.02, 0.02, 1.0), "hold": 0.9, "spin": 200.0})
 
 
+## A charge or a heavy shell going off ashore: a flash, thrown earth and stones, then dust and black smoke. size 1 is a demolition charge.
+func shore_blast(at: Vector3, size: float) -> void:
+	flash(at + Vector3(0, 5, 0), Color(1.0, 0.62, 0.3), 70.0 * size, 220.0 * size, 0.7)
+	burst("fire", at, {"count": 30, "life": 1.3, "speed": [6.0 * size, 24.0 * size], "spread": 70.0, "drag": [6.0, 10.0], "gravity": Vector3(0, 3, 0), "size": [4.0 * size, 13.0 * size], "color": Color(0.05, 0.04, 0.035, 0.9), "radius": 3.0 * size})
+	burst("smoke", at, {"count": 60, "life": 3.6, "speed": [14.0 * sqrt(size), 34.0 * sqrt(size)], "spread": 24.0, "gravity": Vector3(0, -9.81, 0), "drag": [0.4, 1.2], "size": [2.0 * size, 7.0 * size], "color": Color(0.085, 0.066, 0.045, 0.95), "radius": 2.5 * size, "hold": 0.6})
+	burst("smoke", at + Vector3(0, 4, 0), {"count": 60, "life": 20.0, "speed": [4.0, 18.0 * sqrt(size)], "spread": 46.0, "drag": [1.2, 2.4], "gravity": wind * 0.10 + Vector3(0, 0.4, 0),
+		"size": [7.0 * size, 38.0 * size], "color": Color(0.10, 0.088, 0.072, 0.85), "color_end": Color(0.26, 0.24, 0.21, 0.2), "radius": 5.0 * size, "burst": 0.75}, 0.1)
+	burst("smoke", at, {"count": 26, "life": 5.0, "speed": [12.0, 34.0], "spread": 50.0, "gravity": Vector3(0, -9.81, 0), "size": [0.7, 1.3], "color": Color(0.04, 0.035, 0.03, 1.0), "hold": 0.9, "spin": 200.0})
+
+
 func depth_charge(at: Vector3, depth: float) -> void:
 	var strength := clampf(1.0 - depth / 140.0, 0.12, 1.0)
 	burst("water", at, {"count": 60, "life": 1.6, "speed": [2.0, 9.0 * strength + 2.0], "spread": 80.0, "gravity": Vector3(0, -9.8, 0), "size": [3.0, 9.0], "color": Color(0.95, 0.97, 1.0, 0.7), "box": Vector3(13, 0.5, 13), "spin": 0.0})
