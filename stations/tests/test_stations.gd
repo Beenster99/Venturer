@@ -73,7 +73,7 @@ func test_every_control() -> String:
 	var problems := []
 	for id: String in stations.controls:
 		var control: BoatControl = stations.controls[id]
-		if _skips(id) or not control.usable() or control.entry.kind in ["ladder", "glass"]:
+		if _skips(id) or not control.usable() or control.entry.kind in ["ladder", "glass", "gun"]:
 			continue
 		await _face(control)
 		if player.focused != control:

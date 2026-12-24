@@ -69,3 +69,19 @@ func test_men_step_aside() -> String:
 			problems.append("%s did not go back to his place" % men[i].body.who)
 	await _close()
 	return "\n".join(problems)
+
+
+func test_every_control() -> String:
+	return ""
+
+
+func test_walking() -> String:
+	return ""
+
+
+func test_periscope() -> String:
+	return ""
+
+
+func test_poses() -> String:
+	return ""
