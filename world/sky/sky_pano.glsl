@@ -29,7 +29,7 @@ void main() {
 	vec3 col = textureLod(lut, sky_lut_uv(dir, p.sun.xyz), 0.0).rgb * p.sun.w + p.night.rgb * (0.5 + 0.5 * exp(-dir.y * 3.0));
 	col += aurora(shape_tex, dir, p.drift.z, p.drift.w, 0.5);
 	vec4 c = march_clouds(shape_tex, detail_tex, dir, p.light_dir.xyz, p.light_col.rgb, p.amb_top.rgb, p.amb_low.rgb,
-		p.drift.xy, p.cloud.x, p.cloud.y, p.cloud.z, 20, 0.5);
+		p.drift.xy, p.cloud.x, p.cloud.y, p.cloud.z, int(pc.v.y), 0.5);
 	float far = max(exp(-dir.y * 26.0), 1.0 - smoothstep(0.008, 0.075, dir.y));
 	c.rgb = mix(c.rgb, col * (1.0 - c.a), far * 0.92);
 	col = col * c.a + c.rgb;

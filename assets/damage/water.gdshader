@@ -9,6 +9,8 @@ uniform vec4 falls[6];          // where water comes down: x, z, how hard, unuse
 uniform vec3 waders[4];         // people moving through it: x, z, how hard
 uniform float dripping = 0.0;
 uniform float wide = 2.6;
+uniform int walk = 22;          // steps taken along a reflected ray; fewer on Low and Medium
+uniform float stretch = 1.17;   // and how much longer each is than the last
 
 varying vec3 at;
 
@@ -24,8 +26,9 @@ float ripples(vec2 p) {
 	for (int i = 0; i < 6; i++) {
 		if (falls[i].z <= 0.0) continue;
 		float d = length(p - falls[i].xy);
+		if (d > 5.0) continue;
 		h += sin(d * 24.0 - t * 15.0) * 0.010 * falls[i].z * exp(-d * 1.1) * smoothstep(0.0, 0.1, d);
-		h += (textureLod(noise_tex, p * 1.7 + t * vec2(0.5, -0.4), 2.0).r - 0.5) * 0.08 * falls[i].z * exp(-d * d * 7.0);
+		if (d < 1.0) h += (textureLod(noise_tex, p * 1.7 + t * vec2(0.5, -0.4), 2.0).r - 0.5) * 0.08 * falls[i].z * exp(-d * d * 7.0);
 	}
 	for (int i = 0; i < 4; i++) {
 		if (waders[i].z <= 0.0) continue;
@@ -47,6 +50,12 @@ vec3 seen_at(vec2 uv, mat4 inv) {
 	float d = texture(depth_tex, uv).r;
 	vec4 v = inv * vec4(uv * 2.0 - 1.0, d, 1.0);
 	return v.xyz / v.w;
+}
+
+// How far off the picture is there, as a view-space z.
+float depth_at(vec2 uv, mat4 inv) {
+	float d = textureLod(depth_tex, uv, 0.0).r;
+	return inv[3][2] / (inv[2][3] * d + inv[3][3]);
 }
 
 void fragment() {
@@ -84,14 +93,14 @@ void fragment() {
 		vec3 p = VERTEX + ray * step_m * (0.7 + 0.6 * fract(52.9829 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584)))));
 		vec2 last = SCREEN_UV;
 		float sure = 0.0;
-		for (int i = 0; i < 22; i++) {
+		for (int i = 0; i < walk; i++) {
 			vec4 s = PROJECTION_MATRIX * vec4(p, 1.0);
 			vec2 uv = s.xy / s.w * 0.5 + 0.5;
 			if (s.w <= 0.0 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) break;
 			last = uv;
-			float gap = seen_at(uv, INV_PROJECTION_MATRIX).z - p.z;
+			float gap = depth_at(uv, INV_PROJECTION_MATRIX) - p.z;
 			if (gap > 0.0) { sure = gap < step_m * 2.5 + 0.12 ? 1.0 : 0.35; break; }
-			step_m *= 1.17;
+			step_m *= stretch;
 			p += ray * step_m;
 		}
 		if (sure == 0.0) sure = 0.5;
@@ -107,11 +116,13 @@ void fragment() {
 	float foam = 0.0;
 	for (int i = 0; i < 6; i++) if (falls[i].z > 0.0) {
 		vec2 o = at.xz - falls[i].xy;
+		if (dot(o, o) > 1.0) continue;
 		float bubbles = texture(noise_tex, at.xz * 2.1 + normalize(o + 0.001) * -TIME * 0.35).r * 0.5 + texture(noise_tex, at.zx * 5.3 + TIME * 0.21).a * 0.6;
 		foam += falls[i].z * exp(-dot(o, o) * 7.0) * smoothstep(0.42, 0.75, bubbles);
 	}
 	for (int i = 0; i < 4; i++) if (waders[i].z > 0.0) {
 		vec2 o = at.xz - waders[i].xy;
+		if (dot(o, o) > 0.6) continue;
 		foam += waders[i].z * 0.7 * exp(-dot(o, o) * 14.0) * smoothstep(0.45, 0.8, texture(noise_tex, at.xz * 2.7 + TIME * 0.11).r * 0.6 + texture(noise_tex, at.zx * 5.1 - TIME * 0.17).a * 0.5);
 	}
 	float steep = clamp((abs(joins.x) * (1.0 - smoothstep(0.0, joins.z, at.z - pool.z)) + abs(joins.y) * (1.0 - smoothstep(0.0, joins.w, pool.w - at.z))) * 3.0 - 0.1, 0.0, 1.0);

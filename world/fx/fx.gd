@@ -98,7 +98,10 @@ func emitter(kind: String, o: Dictionary) -> GPUParticles3D:
 	p.draw_pass_1 = _quad
 	p.material_override = _material(kind)
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.visibility_aabb = AABB(Vector3(-400, -60, -400), Vector3(800, 400, 800))
+	# A close box round where it can drift lets the engine rest it while it is out of sight.
+	var life := p.lifetime
+	var reach := minf(400.0, 6.0 + big * 1.3 + (float(speed[1]) + 12.0) * life + 0.5 * m.gravity.length() * life * life)
+	p.visibility_aabb = AABB(Vector3(-reach, -minf(reach, 60.0), -reach), Vector3(reach * 2.0, minf(reach, 60.0) + reach, reach * 2.0))
 	p.emitting = not p.one_shot
 	return p
 

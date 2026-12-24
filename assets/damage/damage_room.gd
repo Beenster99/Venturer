@@ -43,6 +43,7 @@ static var _drop_mat: StandardMaterial3D
 static var _mist_mat: StandardMaterial3D
 static var _spark_mat: StandardMaterial3D
 static var _tube: ArrayMesh
+static var _simple := false       ## Low and Medium: water in the air is lit at its corners only
 
 
 func setup(id: String, where: Dictionary) -> void:
@@ -183,6 +184,18 @@ func _step_water() -> void:
 		node.rotation = Vector3(sin(_time * 1.3 + f.beat) * 0.10 * free - tilt.y, f.beat * 4.0 + sin(_time * 0.09 + f.beat) * 1.5 * free, sin(_time * 1.1 + f.beat * 3.0) * 0.12 * free + tilt.x)
 
 
+## The room mirrored in the water is most of what a flood costs to draw, so the lower qualities look for it in fewer, longer steps.
+func _choose_mirror() -> void:
+	var quality := _quality()
+	_pool.set_shader_parameter("walk", {"low": 7, "medium": 11}.get(quality, 22))
+	_pool.set_shader_parameter("stretch", {"low": 1.75, "medium": 1.42}.get(quality, 1.17))
+
+
+static func _quality() -> String:
+	var settings := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Settings")
+	return settings.call("get_value", "graphics/water") if settings else "high"
+
+
 func _make_water() -> void:
 	var plane := PlaneMesh.new()
 	var wide := 0.75 if spot.has("tower") else 2.7
@@ -193,6 +206,12 @@ func _make_water() -> void:
 	_pool.shader = preload("res://assets/damage/water.gdshader")
 	_pool.set_shader_parameter("noise_tex", NOISE)
 	_pool.set_shader_parameter("wide", wide)
+	var settings := get_node_or_null("/root/Settings")
+	if settings:
+		settings.connect("changed", func(key: String, _to: Variant) -> void:
+			if key == "graphics/water":
+				_choose_mirror())
+	_choose_mirror()
 	_water = MeshInstance3D.new()
 	# The surface is worked out in the room's own measure, so the mesh is moved there once and for all.
 	var st := SurfaceTool.new()
@@ -289,7 +308,7 @@ func _make_jet(s: Dictionary) -> Dictionary:
 	_ready_materials()
 	var j := {"spot": s, "on": 0.0, "above": true, "lands": s.end, "wide": 1.0}
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://assets/damage/jet.gdshader")
+	mat.shader = preload("res://assets/damage/jet_plain.gdshader") if _simple else preload("res://assets/damage/jet.gdshader")
 	mat.set_shader_parameter("noise_tex", NOISE)
 	mat.set_shader_parameter("way", s.way * DamageSpots.JET_SPEED)
 	mat.set_shader_parameter("thick", 0.17 if s.way.y < -0.99 else 0.0065)
@@ -309,6 +328,8 @@ func _make_jet(s: Dictionary) -> Dictionary:
 		rod.position = s.at
 		rod.custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
 		rod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if _simple:
+			rod.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		j.rod.add_child(rod)
 	var way: Vector3 = s.way
 	j.drops = _spray(110, 0.42, way, 15.0, Vector2(4.0, 8.0), _drop_mat, Vector2(0.004, 0.034), 0.006)
@@ -330,6 +351,8 @@ func _spray(amount: int, life: float, way: Vector3, spread: float, speed: Vector
 	p.transform_align = GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	p.visibility_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _simple:
+		p.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	var m := ParticleProcessMaterial.new()
 	m.direction = way
 	m.spread = spread
@@ -593,8 +616,10 @@ func _flake_material() -> StandardMaterial3D:
 
 
 static func _ready_materials() -> void:
-	if _tube:
+	var simple := _quality() in ["low", "medium"]
+	if _tube and simple == _simple:
 		return
+	_simple = simple
 	var disc := GradientTexture2D.new()
 	disc.fill = GradientTexture2D.FILL_RADIAL
 	disc.fill_from = Vector2(0.5, 0.5)
@@ -612,6 +637,10 @@ static func _ready_materials() -> void:
 	_drop_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 	_drop_mat.roughness = 0.5
 	_drop_mat.backlight_enabled = true
+	if _simple:
+		_drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		_drop_mat.disable_ambient_light = true
+		_drop_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	_drop_mat.backlight = Color(0.5, 0.5, 0.5)
 	_mist_mat = _drop_mat.duplicate()
 	_mist_mat.albedo_color = Color(0.80, 0.81, 0.79, 0.10)

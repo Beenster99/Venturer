@@ -112,7 +112,7 @@ func work_out(out: Dictionary) -> void:
 			var a := (i * wide) - HALF
 			var p := shape.place(along + a, line[i] + offs[j])
 			points[j * cols + i] = Vector3(p.x, maxf(height(p.x, p.y, fade_in * (1.0 - smoothstep(HALF - 500.0, HALF - 40.0, absf(a)))), -12.0), -p.y)
-	out.mesh = Coast.knit(points, cols, rows)
+	out.meshes = Coast.knit(points, cols, rows, 6)
 	out.line = line
 	_settle(out)
 	_plant(out, points, cols, rows)
@@ -122,7 +122,7 @@ func work_out(out: Dictionary) -> void:
 
 func _plant(out: Dictionary, points: PackedVector3Array, cols: int, rows: int) -> void:
 	var rng := RandomNumberGenerator.new()
-	var most := int(22000 * amount)
+	var most := int(22000 * amount * (0.6 if amount < 0.4 else 1.0))
 	var spots: Array[Transform3D] = []
 	var kinds := PackedColorArray()
 	var farms: Array[Vector4] = out.farms

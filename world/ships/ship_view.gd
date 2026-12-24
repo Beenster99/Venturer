@@ -11,6 +11,8 @@ var heading := 0.0    # radians
 var speed := 0.0      # metres a second
 var trail := FoamTrail.new()
 
+static var sharp := 900.0      ## pixels to a radian in the view, so that things too small to be seen are not worked on
+
 var _from := {}
 var _to := {}
 var _blend := 1.0
@@ -25,6 +27,8 @@ var _hurt: Array[GPUParticles3D] = []     # places that smoke since they were hi
 var _pitch := 0.0
 var _roll := 0.0
 var _heave := 0.0
+var _ride := Vector3.ZERO      # what the waves ask of her: heave, pitch, roll
+var _ride_t := 0.0
 var _flash_seen := 0.0
 var _lamps := 0.0
 var _bared := 0.0          # a decoy's guns: 0 hidden, 1 uncovered
@@ -126,15 +130,20 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 	# A hull averages the water along its length, so big ships move less.
 	var l := model.length_m * 0.36
 	var b := model.beam_m * 0.5
-	var bow := ocean.height_at(rel + fwd * l)
-	var stern := ocean.height_at(rel - fwd * l)
-	var mid := ocean.height_at(rel)
-	var star := ocean.height_at(rel + side * b)
-	var port := ocean.height_at(rel - side * b)
+	var px := sharp / maxf(Vector2(eye.x, eye.z).distance_to(rel), 1.0)      # how many pixels a metre of her fills
+	_ride_t -= delta
+	if _ride_t <= 0.0:
+		_ride_t = 0.0 if px > 4.0 else (0.08 if px > 1.0 else 0.2)
+		var bow := ocean.height_at(rel + fwd * l)
+		var stern := ocean.height_at(rel - fwd * l)
+		var mid := ocean.height_at(rel)
+		var star := ocean.height_at(rel + side * b)
+		var port := ocean.height_at(rel - side * b)
+		_ride = Vector3((bow + stern + mid * 2.0) * 0.25, atan2(bow - stern, 2.0 * l) * 0.8, atan2(port - star, 2.0 * b) * 0.55)
 	var ease := 1.0 - exp(-delta * 60.0 / maxf(model.length_m, 30.0))
-	_heave = lerpf(_heave, (bow + stern + mid * 2.0) * 0.25, ease)
-	_pitch = lerpf(_pitch, atan2(bow - stern, 2.0 * l) * 0.8, ease)
-	_roll = lerpf(_roll, atan2(port - star, 2.0 * b) * 0.55, ease * 1.3)
+	_heave = lerpf(_heave, _ride.x, ease)
+	_pitch = lerpf(_pitch, _ride.y, ease)
+	_roll = lerpf(_roll, _ride.z, ease * 1.3)
 	var drop := (Vector2(eye.x, eye.z) - rel).length_squared() / (2.0 * 7400000.0)
 	position = Vector3(rel.x, _heave * (1.0 - sinking) * awash - drop - _under, rel.y)
 	rotation = Vector3(_pitch * awash + deg_to_rad(_to.get("pitch_deg", 0.0)), -heading, -(_roll * awash + deg_to_rad(float(_to.get("roll_deg", 0.0)) + float(_to.get("list_deg", 0.0)))))
@@ -142,8 +151,10 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 	var afloat := sinking < 0.6 and not sunk and not (_diver and _under > 5.0)
 	_funnel.emitting = afloat and not _diver and float(_to.get("smoke", 0.4)) > 0.02
 	_funnel.amount_ratio = clampf(0.3 + float(_to.get("smoke", 0.4)) * 0.7, 0.05, 1.0) if not _to.get("anchored", false) else 0.07
+	_funnel.amount_ratio *= clampf(px / 0.12, 0.25, 1.0)
+	trail.every = 0.05 if px > 3.0 else (0.2 if px > 0.7 else 0.8)
 	_ride_to_anchor(bool(_to.get("anchored", false)) and afloat)
-	var bow_power := clampf((speed - 2.5) / 9.0, 0.0, 1.0)
+	var bow_power := clampf((speed - 2.5) / 9.0, 0.0, 1.0) * smoothstep(0.12, 0.9, px)      # a puff is some two metres across
 	for s in _spray:
 		s.emitting = bow_power > 0.03 and afloat and not (_diver and _under > 1.5)
 		s.amount_ratio = clampf(bow_power, 0.05, 1.0)
