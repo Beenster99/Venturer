@@ -77,6 +77,7 @@ var _phones: Hydrophone
 var _crew: CrewVoice
 var _chatter: CrewChatter
 var _guns: GunSound
+var _tubes: TubeWork
 var _place_of := {}     ## loop name: where it is in the boat now
 var _acoustics := BoatAcoustics.new()
 var _heard := {}        ## loop name: smoothed loss in dB through the doors
@@ -124,6 +125,8 @@ func _ready() -> void:
 	add_child(_crew)
 	_guns = GunSound.new(_acoustics)
 	add_child(_guns)
+	_tubes = TubeWork.new(_acoustics, interior)
+	add_child(_tubes)
 	_chatter = CrewChatter.new()
 	_chatter.crew = _crew
 	_chatter.acoustics = _acoustics
@@ -322,9 +325,10 @@ func _controls(snap: Dictionary, boat: Dictionary, systems: Dictionary) -> void:
 		if _changed(key, tube.state):
 			if tube.state == "loading":
 				Audio.play("tube_load", _acoustics.middle("tube_space"))
-			elif tube.state == "ready" or (tube.state == "loaded" and was == "ready"):
+			elif tube.state == "ready" or (tube.state == "loaded" and was in ["ready", "service"]):
 				Audio.play("tube_door", _acoustics.middle("tube_space"))
 	_want.chain = 1.0 if loading else 0.0
+	_tubes.update(snap.get("weapons", {}).get("tubes", []))
 
 
 func _danger(snap: Dictionary) -> void:
@@ -494,6 +498,8 @@ func _on_event(event: Dictionary) -> void:
 			var tubes := _acoustics.middle("tube_space")
 			Audio.play("torpedo_fire", tubes, maxf(0.0, -Audio.carry(tubes).db - FIRING_LOSS_DB))
 			_run_torpedo()
+		"torpedo_checked":
+			_tubes.checked(str(e.get("tube", "")), e.get("found"))
 		"tube_loaded":
 			Audio.play("tube_door", _acoustics.middle("tube_space"))
 		"torpedo_hit":

@@ -499,7 +499,7 @@ func test_talk_suits_the_moment_and_gives_way() -> String:
 
 
 func test_a_damaged_boat_has_her_sounds() -> String:
-	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch", "paddle", "rifle_far", "shell_ashore", "explosion_ashore", "morse_key", "deck_gun", "deck_gun_below", "breech", "oerlikon_last", "vickers_last"]:
+	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch", "paddle", "rifle_far", "shell_ashore", "explosion_ashore", "morse_key", "deck_gun", "deck_gun_below", "breech", "oerlikon_last", "vickers_last", "part_seats"]:
 		if not SoundTable.SOUNDS.has(id):
 			return id
 		for file: String in SoundTable.SOUNDS[id].files:
@@ -608,3 +608,42 @@ func test_a_change_of_speed_is_heard_without_a_step() -> String:
 	var after: float = _run(h, state, 1.0)[0].rpm
 	h.free()
 	return "" if after > 315.0 else "a second after she worked up to 330 turns she still beats at %.0f" % after
+
+
+func test_torpedo_upkeep_sounds_only_while_hands_are_at_it() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var boat := stub_boat()
+	tree.root.add_child(boat)
+	var where := BoatAcoustics.new()
+	where.find_doors(boat)
+	where.listen_from(where.middle("tube_space"))
+	var work := TubeWork.new(where, boat)
+	tree.root.add_child(work)
+	var problems := []
+	var db := {}
+	var tube := {"id": "3", "state": "service", "stage": "draw", "hands": 1}
+	for stage: String in ["draw", "check", "home"]:
+		tube.stage = stage
+		tube.hands = 1
+		work.update([{"id": "1", "state": "loaded"}, tube])
+		if work._work.size() != 1 or not work._work["3"].player.playing:
+			problems.append(stage + " is silent")
+			continue
+		db[stage] = work._work["3"].player.volume_db
+		work._process(2.0)
+		var players: Array = [work._work["3"].player, work._work["3"].over]
+		tube.hands = 0
+		work.update([tube])
+		await tree.create_timer(0.15).timeout
+		if players.any(func(p: Variant) -> bool: return is_instance_valid(p) and p.playing):
+			problems.append(stage + " goes on with nobody at it")
+	if db.get("draw", 0.0) - db.get("check", 0.0) < 15.0:
+		problems.append("the check is as loud as the tackle: %s" % [db])
+	tube.erase("hands")
+	tube.erase("stage")
+	work.update([tube])
+	if not work._work.is_empty():
+		problems.append("a tube with no stage sounds")
+	work.free()
+	boat.free()
+	return "; ".join(problems)
