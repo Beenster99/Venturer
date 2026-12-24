@@ -11,6 +11,8 @@ const DUTIES := [
 ]
 
 var _bill: VBoxContainer
+var _orders: VBoxContainer
+var _orders_for := ""
 var _code: Label
 var _go: Button
 var _note: Label
@@ -26,6 +28,7 @@ func _init() -> void:
 
 
 func build() -> void:
+	_orders_for = ""
 	add_child(wash(0.86, false))
 	var frame := Kit.row(56)
 	Kit.full_rect(frame)
@@ -49,10 +52,8 @@ func build() -> void:
 	rule.theme_type_variation = "PaperLine"
 	page.add_child(rule)
 	page.add_child(Kit.spacer(false, Vector2(0, 10)))
-	var scenario := Library.scenario(UI.crew.options().get("scenario_id", "first_contact"))
-	var boat := Library.boat(UI.crew.options().get("boat_id", "t_class"))
-	page.add_child(Kit.label("Orders for %s, %s" % [boat.display_name, scenario.date_text], "TypedStrong", true))
-	page.add_child(Kit.label(scenario.orders.replace("\n\n", "\n"), "Typed", true))
+	_orders = Kit.column(10)
+	page.add_child(_orders)
 	sheet.add_child(Kit.scroll(page))
 	frame.add_child(sheet)
 
@@ -71,6 +72,30 @@ func build() -> void:
 
 func first_focus() -> Control:
 	return _go
+
+
+## Where the crew is bound. The host can change it on the sea map, and everyone can look at it.
+func _fill_orders() -> void:
+	var options := UI.crew.options()
+	var signature := JSON.stringify([options.get("scenario_id"), options.get("date"), options.get("boat_id"), options.get("resume_title"), UI.crew.is_host()])
+	if signature == _orders_for:
+		return
+	_orders_for = signature
+	Kit.clear(_orders)
+	var scenario := Library.scenario(options.get("scenario_id", "first_contact"), options.get("date", ""))
+	var boat := Library.boat(options.get("boat_id", "t_class"))
+	var resuming: String = options.get("resume_title", "")
+	_orders.add_child(Kit.label("%s, %s" % [scenario.title, scenario.date_text], "PaperSubheading", true))
+	if resuming != "":
+		_orders.add_child(Kit.label("Carrying on a saved patrol: %s" % resuming, "PaperBody", true))
+	else:
+		_orders.add_child(Kit.label("Orders for " + boat.display_name, "TypedStrong", true))
+	_orders.add_child(Kit.label(scenario.orders.replace("\n\n", "\n"), "Typed", true))
+	if resuming == "" and Library.areas().size() > 0:
+		var map := Kit.button("Choose where to patrol" if UI.crew.is_host() else "Look at the sea map", "PaperButton", func() -> void: UI.push(AreaScreen.new()))
+		map.name = "SeaMap"
+		map.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		_orders.add_child(map)
 
 
 func _build_side() -> void:
@@ -103,6 +128,9 @@ func _build_side() -> void:
 	col.add_child(Kit.label("How this patrol is set", "Subheading"))
 	col.add_child(Kit.spacer(false, Vector2(0, 10)))
 	for key: String in ["gameplay/difficulty", "gameplay/crew_help", "gameplay/navigation_aids", "gameplay/firing_aids", "gameplay/max_time_rate", "multiplayer/join_policy"]:
+		# A saved patrol keeps the difficulty it began with
+		if key == "gameplay/difficulty" and UI.crew.options().get("resume_title", "") != "":
+			continue
 		var row := SettingRow.new(SettingsSchema.row(key))
 		row.compact = true
 		col.add_child(row)
@@ -133,6 +161,7 @@ func _refresh() -> void:
 		var again := _bill.find_child(focus_name, true, false)
 		if again:
 			UI.quiet_focus(again)
+	_fill_orders()
 	var code := UI.crew.code()
 	_code.text = code if code != "" else "Getting a code"
 	_code.theme_type_variation = "Display" if code != "" else "Subheading"
@@ -250,7 +279,13 @@ func _press_go() -> void:
 		UI.sound("stamp")
 		_go.disabled = true
 		var options := UI.crew.options()
-		UI.start_requested.emit({"scenario_id": options.get("scenario_id", "first_contact"), "boat_id": options.get("boat_id", "t_class"),
+		if UI.keeper.resuming != "":
+			var resume := {"scenario_id": options.scenario_id, "resume": PatrolStore.read(UI.keeper.resuming)}
+			for key: String in ["boat_id", "date", "difficulty"]:
+				if options.has(key): resume[key] = options[key]
+			UI.start_requested.emit(resume)
+			return
+		UI.start_requested.emit({"scenario_id": options.get("scenario_id", "first_contact"), "boat_id": options.get("boat_id", "t_class"), "date": options.get("date", ""),
 			"difficulty": Settings.get_value("gameplay/difficulty")})
 	else:
 		UI.crew.set_ready(not UI.crew.me().get("ready", false))
@@ -259,6 +294,7 @@ func _press_go() -> void:
 
 func on_back() -> bool:
 	var leave := func() -> void:
+		UI.keeper.resuming = ""
 		UI.crew.leave()
 		UI.pop()
 	if UI.crew.roster().size() > 1:

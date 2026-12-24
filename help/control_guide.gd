@@ -43,12 +43,80 @@ const CONTROLS := {
 	"compressor": ["Air compressor", USE, "Refills the high-pressure air. Loud", "boat-air"],
 	"damage_board": ["Damage board", USE, "Send repair parties and start pumps", "boat-damage"],
 	"chart_table": ["Chart table", USE, "Your position, contacts and the sea bed", "station-chart"],
+	"battery_group": ["Battery grouper", USE, "Joins the two batteries for speed, or splits them to last longer", "station-engines"],
+	"battery_vent": ["Battery ventilation", USE, "Clears gas from the battery while it charges", "station-engines"],
+	"lighting": ["Lighting", TURN, "White, or red so that eyes stay used to the dark", "station-periscope"],
 	"handbook": ["Handbook", USE, "", "contents"],
 	"klaxon": ["Diving klaxon", USE, "Crash dive: everyone below, vents open, full ahead", "boat-depth"],
 }
 
 
+## Fittings that come in numbers, by the start of their id. The longest match has to come first.
+const FITTINGS := {
+	"tube_door": ["Tube door", USE, "Opens the tube from inside, for loading", "station-torpedo"],
+	"tube_drain": ["Tube drain", USE, "Empties the sea from a tube after firing", "station-torpedo"],
+	"reload_tackle": ["Loading tackle", USE, "Hauls a spare torpedo into an empty tube. It can be heard", "station-torpedo"],
+	"diesel_throttle": ["Diesel throttle", TURN, "Sets how fast the engine runs", "station-engines"],
+	"diesel_": ["Diesel engine", USE, "Starts or stops the engine. It needs the surface", "station-engines"],
+	"engine_clutch": ["Engine clutch", USE, "Joins the diesel to its shaft and motor", "station-engines"],
+	"induction": ["Air induction", USE, "Lets in air for the diesels. Shut under water", "station-engines"],
+	"exhaust_": ["Exhaust valve", USE, "Lets the engine’s smoke out. Shut under water", "station-engines"],
+	"motor_": ["Main motor", TURN, "Drives the shaft, or charges the battery", "station-engines"],
+	"main_breaker": ["Main breaker", USE, "Puts the electric power on or off", "station-engines"],
+	"door_": ["Watertight door", USE, "Shut, it holds back water, smoke and fire", "boat-damage"],
+	"leak_": ["Leak", USE, "Plug it with wedges and timber", "boat-damage"],
+	"extinguisher_": ["Fire extinguisher", USE, "Puts out a fire while it is still small", "boat-fire"],
+	"telephone_": ["Telephone", USE, "Speaks to the other compartments", "contents"],
+}
+
+## The place each control belongs to, for hints, the training trip and the handbook. Rooms go by their fittings.
+const PLACES := {
+	"helm": ["helm_wheel", "course_order", "telegraph_port", "telegraph_starboard"],
+	"planes": ["fore_planes", "after_planes", "depth_order", "klaxon"],
+	"ballast": ["main_vents", "blow_main", "q_tank", "trim_pump", "compressor", "silent_running", "propulsion", "lighting"],
+	"hydrophone": ["hydrophone_train", "hydrophone_sweep"],
+	"chart": ["chart_table"],
+	"periscope": ["periscope", "periscope_attack", "periscope_train", "periscope_mark", "periscope_train_attack", "periscope_mark_attack"],
+	"fruit_machine": ["solution_range", "solution_course", "solution_speed", "solution_plot", "solve"],
+	"torpedo": ["torpedo_depth", "salvo_size", "fire", "fire_now", "tubes_external", "tube_1", "tube_2", "tube_3", "tube_4", "tube_5", "tube_6"],
+	"damage": ["damage_board"],
+	"tube_space": ["tube_door_", "tube_drain_"],
+	"stowage": ["reload_tackle"],
+	"engine_room": ["diesel_", "engine_clutch", "induction", "exhaust_"],
+	"motor_room": ["motor_", "main_breaker", "battery_group"],
+	"after_ends": ["hand_steering", "hand_planes"],
+}
+
+
+static func place_of(control_id: String) -> String:
+	for place: String in PLACES:
+		for id: String in PLACES[place]:
+			if control_id == id or id.ends_with("_") and control_id.begins_with(id):
+				return place
+	for place: String in ["engine_room", "motor_room", "after_ends"]:
+		for id: String in PLACES[place]:
+			if control_id.begins_with(id):
+				return place
+	return ""
+
+
+## Whether this boat has working controls for a place.
+static func is_fitted(tree: SceneTree, place: String) -> bool:
+	var stations := tree.get_first_node_in_group("stations")
+	if stations == null:
+		return false
+	for id: String in stations.controls:
+		if place_of(id) == place and stations.controls[id].usable():
+			return true
+	return false
+
+
 static func info(control_id: String, title: String) -> Dictionary:
+	for start: String in FITTINGS:
+		if control_id.begins_with(start):
+			var f: Array = FITTINGS[start]
+			var side := " (port)" if control_id.ends_with("_port") else (" (starboard)" if control_id.ends_with("_starboard") else "")
+			return {"name": title if title != "" else f[0] + side, "uses": f[1], "detail": f[2], "page": f[3]}
 	if control_id.begins_with("tube_"):
 		return {"name": title if title != "" else "Tube " + control_id.trim_prefix("tube_"), "uses": USE, "detail": "Opens the bow cap, ready to fire", "page": "torpedoes"}
 	if CONTROLS.has(control_id):

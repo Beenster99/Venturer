@@ -24,6 +24,26 @@ You never have to do sums, either. The chart keeps your position, and the torped
 ~ judging crew time station-chart
 
 
+@ where-and-when | start | Where to go, and stopping for the night | patrol area map season weather intelligence save resume continue later training trip
+# Choosing the water
+
+In the lobby, the host opens the sea map and picks an area and a month. Everyone can look at it. The page shows the weather and hours of daylight to expect, and what has been reported there.
+
+Reports are only as good as their source. Each one says who sent it, how old it is, and whether it was seen, probable or unconfirmed. Ships move, and nobody promises that they are still there.
+
+# Stopping partway
+
+The host’s computer saves the patrol every few minutes, and again when the host leaves. The host can also save it from the in-game menu.
+
+To carry on, the host chooses *Continue* in the main menu, picks the patrol and gives the crew code to the others. A patrol that has ended, at home or at the bottom of the sea, is no longer in the list.
+
+# The training trip
+
+*Training trip* in the main menu is a quiet day in the Firth of Clyde, with a target ship to practise on and no enemy. Go to any station and its work is explained there. Leave whenever you like.
+
+~ first-patrol crew daylight
+
+
 @ crew | start | Working together | crew players team co-op roles sailors talk voice stations two three
 Anyone can work any station, and you can change places whenever you like. A good crew keeps talking, because each station knows something the others need.
 

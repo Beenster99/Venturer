@@ -10,9 +10,11 @@ var prompt: HintPrompt
 var contact_log: ContactLog
 var subtitles: Subtitles
 var cues: SoundCues
-var station: StringName = &""
+var training: TrainingCard      ## Only on the training trip
+var station: StringName = &""   ## The place whose controls the player last looked at, such as "periscope" or "chart"
 var view := ""
 var _active := false
+var _looked_at := 0
 
 
 func _init() -> void:
@@ -27,11 +29,11 @@ func _ready() -> void:
 	Net.snapshot_changed.connect(_on_snapshot)
 	Net.sim_event.connect(_on_event)
 	if Net.has_signal("command_result"):
-		Net.connect("command_result", func(_n: String, ok: bool, reason: String) -> void: if not ok: _refused(reason))
+		Net.connect("command_result", func(order: String, ok: bool, reason: String) -> void:
+			if not ok: _refused(reason)
+			elif _active: prompt.learn_from({"type": "order_ack", "command": order}))
 	elif Net.has_signal("command_refused"):
 		Net.connect("command_refused", func(_n: String, reason: String) -> void: _refused(reason))
-	Events.station_entered.connect(func(id: StringName) -> void: station = id)
-	Events.station_left.connect(func(_id: StringName) -> void: station = &"")
 	Events.control_focused.connect(_on_control_focused)
 
 
@@ -43,6 +45,9 @@ func _make() -> void:
 	subtitles = Subtitles.new()
 	cues = SoundCues.new()
 	control_label = ControlLabel.new()
+	training = TrainingCard.new() if Library.data("scenarios", Game.session.get("scenario_id", "")).get("training", false) else null
+	if training:
+		add_child(training)
 	for part: Control in [cues, control_label, prompt, subtitles, warnings, time_strip, contact_log]:
 		add_child(part)
 
@@ -57,6 +62,8 @@ func rebuild() -> void:
 
 func enter() -> void:
 	ContactLog.start()
+	TrainingCard.start()
+	station = &""
 	_active = true
 	rebuild()
 	Kit.appear(self, 0.8)
@@ -74,7 +81,10 @@ func _on_snapshot() -> void:
 		return
 	time_strip.update(Net.snapshot)
 	warnings.update(Net.snapshot)
-	prompt.update(Net.snapshot, station)
+	if training:
+		training.update(Net.snapshot, station, view)
+	else:
+		prompt.update(Net.snapshot, station)
 	contact_log.update(Net.snapshot)
 	if UI.panel:
 		UI.panel.update(Net.snapshot)
@@ -88,6 +98,7 @@ func _on_event(event: Dictionary) -> void:
 	cues.add_event(event)
 	prompt.learn_from(event)
 	if event.type == "ended":
+		UI.keeper.patrol_over()
 		await get_tree().create_timer(4.0).timeout
 		if _active and not UI.top() is ReportScreen:
 			UI.push(ReportScreen.new(event.get("outcome", {})))
@@ -103,10 +114,20 @@ func _on_control_focused(control_id: String, title: String) -> void:
 		control_label.clear()
 	else:
 		control_label.show_info(ControlGuide.info(control_id, title))
+		_look_at_place(ControlGuide.place_of(control_id))
+
+
+## Looking away for a moment keeps the place. Looking at nothing for a while means the player has moved on.
+func _look_at_place(place: String) -> void:
+	if place != "":
+		station = StringName(place)
+		_looked_at = Time.get_ticks_msec()
 
 
 func _process(delta: float) -> void:
 	# The boat stays in view behind the in-game menu, but the display would only compete with it.
+	if _active and view == "" and UI.panel == null and control_label.page() == "" and Time.get_ticks_msec() - _looked_at > 9000:
+		station = &""
 	if _active:
 		modulate.a = move_toward(modulate.a, 0.0 if UI.is_blocking() else 1.0, delta * 5.0)
 

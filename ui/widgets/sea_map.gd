@@ -1,0 +1,191 @@
+class_name SeaMap
+extends Control
+## The seas the boat can be sent to, drawn as an engraved chart. Moves smoothly to whatever it is asked to show.
+
+signal chosen(area_id: String)
+
+const WHOLE := Rect2(-15.0, 31.0, 50.0, 39.0)     ## West, south, width and height, in degrees
+
+const SEA := Color("0d1a20")
+const LAND := Color("26302c")
+
+var areas: Array = []            ## [{id, title, lon, lat}]
+var picked := ""
+var covered := 0.0               ## Width at the right that something else lies over
+
+static var _land: ArrayMesh
+static var _shore: ArrayMesh
+static var _inner_sea: ArrayMesh      ## Seas closed off by the drawing, such as the Black Sea
+
+var _chart: Dictionary = {}
+var _middle := Vector2.ZERO       ## What is in the centre now, in map units
+var _zoom := 1.0                  ## Pixels for one map unit
+var _to_middle := Vector2.ZERO
+var _to_zoom := 1.0
+var _pins: Dictionary = {}        ## Area id to its Button
+
+
+func _init() -> void:
+	clip_contents = true
+	_chart = Library.chart("europe")
+
+
+func _ready() -> void:
+	if _land == null:
+		_make_meshes()
+	for area: Dictionary in areas:
+		var pin := Kit.button(area.title, "Slot", func() -> void: chosen.emit(area.id))
+		pin.name = "Area_" + area.id
+		pin.toggle_mode = true
+		add_child(pin)
+		_pins[area.id] = pin
+	resized.connect(_aim.bind(true))
+	_aim(true)
+
+
+func pin(id: String) -> Control:
+	return _pins.get(id)
+
+
+func show_area(id: String, at_once := false) -> void:
+	picked = id
+	for other: String in _pins:
+		(_pins[other] as Button).set_pressed_no_signal(other == id)
+	_aim(at_once)
+
+
+## Longitude and latitude to map units: degrees, stretched to the north as on a sailor's chart.
+static func place(lon: float, lat: float) -> Vector2:
+	return Vector2(lon, -rad_to_deg(log(tan(PI * 0.25 + deg_to_rad(lat) * 0.5))))
+
+
+func to_px(at: Vector2) -> Vector2:
+	return _open_middle() + (at - _middle) * _zoom
+
+
+func _open_middle() -> Vector2:
+	return Vector2(size.x - covered, size.y) * 0.5
+
+
+func _aim(at_once: bool) -> void:
+	var a := place(WHOLE.position.x, WHOLE.end.y)
+	var b := place(WHOLE.end.x, WHOLE.position.y)
+	_to_middle = (a + b) * 0.5
+	_to_zoom = minf((size.x - covered) / (b.x - a.x), size.y / (b.y - a.y))
+	for area: Dictionary in areas:
+		if area.id == picked:
+			_to_middle = _to_middle.lerp(place(area.lon, area.lat), 0.78)
+			_to_zoom *= 2.1
+	if at_once or Settings.get_value("accessibility/camera_motion") < 0.05:
+		_middle = _to_middle
+		_zoom = _to_zoom
+	_lay_pins()
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _middle.distance_to(_to_middle) * _zoom < 0.4 and absf(_zoom - _to_zoom) < 0.01:
+		return
+	var step := 1.0 - exp(-delta * 4.5)
+	_middle = _middle.lerp(_to_middle, step)
+	_zoom = lerpf(_zoom, _to_zoom, step)
+	_lay_pins()
+	queue_redraw()
+
+
+func _lay_pins() -> void:
+	for area: Dictionary in areas:
+		if _pins.has(area.id):
+			var button: Button = _pins[area.id]
+			var at := to_px(place(area.lon, area.lat)) + Vector2(30, -button.size.y * 0.5)
+			button.position = at.clamp(Vector2(8, 8), (size - button.size - Vector2(covered + 12, 90)).max(Vector2(8, 8)))
+
+
+func _make_meshes() -> void:
+	var corners := PackedVector2Array()
+	var waters := PackedVector2Array()
+	var lines := PackedVector2Array()
+	var tints := PackedColorArray()
+	var edge := _edge()
+	var inside := edge.grow(-0.01)
+	for coast: Array in _chart.get("land", []):
+		var points := PackedVector2Array()
+		for p: Array in coast:
+			points.append(place(p[0], p[1]))
+		# Growing by a hair cleans up points that touch, which would stop the shape being filled
+		for piece in Geometry2D.offset_polygon(points, 0.003):
+			var into := waters if Geometry2D.is_polygon_clockwise(piece) else corners
+			for corner in Geometry2D.triangulate_polygon(piece):
+				into.append(piece[corner])
+		# The shore, then lines along it that fade out to sea, as engravers drew them
+		for ring in 4:
+			for shore in (Geometry2D.offset_polygon(points, 0.16 * ring, Geometry2D.JOIN_ROUND) if ring > 0 else [points]):
+				for i in shore.size():
+					var next := shore[(i + 1) % shore.size()]
+					if ring == 0 and _on_edge(shore[i], next) or ring > 0 and not inside.has_point(shore[i]):
+						continue
+					lines.append(shore[i])
+					lines.append(next)
+					var tint := Color(1, 1, 1, 0.75 if ring == 0 else 0.34 - 0.08 * ring)
+					tints.append(tint)
+					tints.append(tint)
+	_land = _mesh(Mesh.PRIMITIVE_TRIANGLES, corners, PackedColorArray())
+	_inner_sea = _mesh(Mesh.PRIMITIVE_TRIANGLES, waters, PackedColorArray())
+	_shore = _mesh(Mesh.PRIMITIVE_LINES, lines, tints)
+
+
+## What the coastline data covers, in map units.
+func _edge() -> Rect2:
+	var b: Array = _chart.bounds
+	var corner := place(b[0], b[3])
+	return Rect2(corner, place(b[2], b[1]) - corner)
+
+
+## The data is cut off along its edge. That cut is not a shore.
+func _on_edge(a: Vector2, b: Vector2) -> bool:
+	var edge := _edge()
+	return absf(a.y - b.y) < 0.001 and absf(a.y - edge.end.y) < 0.05 or absf(a.x - b.x) < 0.001 and absf(a.x - edge.end.x) < 0.05
+
+
+static func _mesh(kind: Mesh.PrimitiveType, points: PackedVector2Array, tints: PackedColorArray) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	if not tints.is_empty():
+		arrays[Mesh.ARRAY_COLOR] = tints
+	var mesh := ArrayMesh.new()
+	if not points.is_empty():
+		mesh.add_surface_from_arrays(kind, arrays)
+	return mesh
+
+
+func _draw() -> void:
+	var ink := VTheme.colour("info", 0.6)
+	draw_rect(Rect2(Vector2.ZERO, size), SEA)
+	for lon in range(-40, 60, 5):
+		var x := to_px(place(lon, 50)).x
+		draw_line(Vector2(x, 0), Vector2(x, size.y), Color(ink, 0.13), 1.0)
+	for lat in range(25, 80, 5):
+		var y := to_px(place(0, lat)).y
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(ink, 0.13), 1.0)
+	draw_set_transform(_open_middle() - _middle * _zoom, 0.0, Vector2(_zoom, _zoom))
+	draw_mesh(_land, null, Transform2D.IDENTITY, LAND)
+	draw_mesh(_inner_sea, null, Transform2D.IDENTITY, SEA)
+	draw_mesh(_shore, null, Transform2D.IDENTITY, Color(ink, 1.0))
+	draw_set_transform(Vector2.ZERO)
+	# Africa and Asia go on beyond the data
+	var end := to_px(_edge().end)
+	draw_rect(Rect2(0, end.y - 1, size.x, maxf(size.y - end.y + 1, 0)), LAND)
+	draw_rect(Rect2(end.x - 1, 0, maxf(size.x - end.x + 1, 0), size.y), LAND)
+	var italic := VTheme.font("book_italic")
+	for sea: Array in _chart.get("seas", []):
+		draw_string(italic, to_px(place(sea[0], sea[1])), sea[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.6))
+	for town: Array in _chart.get("places", []):
+		var at := to_px(place(town[0], town[1]))
+		draw_circle(at, 2.5, ink)
+		draw_string(italic, at + Vector2(8, 5), town[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, VTheme.colour("bone", 0.6))
+	for area: Dictionary in areas:
+		var at := to_px(place(area.lon, area.lat))
+		var here: bool = area.id == picked
+		draw_circle(at, 17.0, VTheme.colour("brass", 0.16 if here else 0.06))
+		draw_arc(at, 17.0, 0, TAU, 40, VTheme.colour("brass", 1.0 if here else 0.6), 3.0 if here else 1.6, true)

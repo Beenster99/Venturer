@@ -29,9 +29,11 @@ func build() -> void:
 	_items.offset_right = 640
 	_items.alignment = BoxContainer.ALIGNMENT_END
 	add_child(_items)
-	if Game.has_method("has_saved_patrol") and Game.has_saved_patrol():
-		_add("Continue", func() -> void: Game.continue_patrol())
+	if PatrolStore.has_any() and Net.has_method("save_patrol"):
+		_add("Continue", func() -> void: UI.push(SavesScreen.new()))
 	_add("Start a patrol", _host)
+	if Library.data_ids("scenarios").has("training"):
+		_add("Training trip", _train)
 	_add("Join a crew", func() -> void: UI.push(JoinScreen.new()))
 	_add("Submarines", func() -> void: UI.push(SubmarinesScreen.new()))
 	_add("Handbook", func() -> void: UI.open_handbook("contents"))
@@ -68,8 +70,16 @@ func on_back() -> bool:
 
 
 func _host() -> void:
+	UI.keeper.resuming = ""
 	UI.crew.host({"solo": false, "boat_id": "t_class", "scenario_id": "first_contact"})
 	UI.push(LobbyScreen.new())
+
+
+## A quiet day in home waters, alone and at once. Friends are not needed to learn the boat.
+func _train() -> void:
+	UI.keeper.resuming = ""
+	UI.crew.host({"solo": true, "boat_id": "t_class", "scenario_id": "training"})
+	UI.start_requested.emit({"scenario_id": "training", "boat_id": "t_class", "date": Library.data("scenarios", "training").get("date", ""), "difficulty": "calm"})
 
 
 func _quit() -> void:

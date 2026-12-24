@@ -19,7 +19,7 @@ func _init() -> void:
 
 
 func build() -> void:
-	var scenario := Library.scenario(info.get("scenario_id", "first_contact"))
+	var scenario := Library.scenario(info.get("scenario_id", "first_contact"), info.get("date", ""))
 	var boat := Library.boat(info.get("boat_id", "t_class"))
 	var dark := ColorRect.new()
 	dark.color = VTheme.colour("night")

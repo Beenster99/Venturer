@@ -26,13 +26,14 @@ func build() -> void:
 	_add("Handbook", func() -> void: UI.open_handbook())
 	_add("Settings", func() -> void: UI.push(SettingsScreen.new()))
 	_pause = _add("Pause the patrol", _toggle_pause)
-	if Game.has_method("save_patrol") and UI.crew.is_host():
+	if UI.keeper.can_save():
 		_add("Save the patrol", func() -> void:
-			Game.save_patrol()
-			UI.notice("Patrol saved."))
-	if SimCommands.CATALOGUE.has("end_patrol"):
+			if UI.keeper.save(): UI.notice("Patrol saved.")
+			else: UI.notice("The patrol could not be saved. Check that the disk has room.", "caution"))
+	var training: bool = Library.data("scenarios", Game.session.get("scenario_id", "")).get("training", false)
+	if SimCommands.CATALOGUE.has("end_patrol") and not training:
 		_add("Set course for home", _go_home)
-	_add("Leave the patrol", _leave)
+	_add("End the training trip" if training else "Leave the patrol", _leave)
 	_pause_note = Kit.label("", "Quiet", true)
 	_pause_note.custom_minimum_size.x = 460
 	_list.add_child(Kit.margin(_pause_note, 35, 18, 0, 0))
@@ -110,11 +111,17 @@ func _go_home() -> void:
 
 
 func _leave() -> void:
-	var alone := UI.crew.is_alone()
-	var body := "The patrol ends and is not saved."
-	if not alone:
-		body = "You are the host, so the patrol ends for everyone." if UI.crew.is_host() else "A sailor takes your station. You can come back with the same code."
-	UI.confirm("Leave the patrol?", body, "Leave", "Stay aboard", func() -> void: UI.leave_requested.emit())
+	if Library.data("scenarios", Game.session.get("scenario_id", "")).get("training", false):
+		UI.confirm("End the training trip?", "You can come back to it whenever you like.", "End the trip", "Stay aboard", func() -> void: UI.leave_requested.emit())
+		return
+	var body := "The patrol is saved. Choose Continue in the main menu to carry on."
+	if not UI.keeper.can_save():
+		body = "Nothing is saved."
+	if not UI.crew.is_alone():
+		body = "You are the host, so everyone goes back to the main menu. " + body if UI.crew.is_host() else "A sailor takes your station. You can come back with the same code."
+	UI.confirm("Leave the patrol?", body, "Leave", "Stay aboard", func() -> void:
+		UI.keeper.save_on_leaving()
+		UI.leave_requested.emit())
 
 
 func _fill_crew() -> void:

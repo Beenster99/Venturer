@@ -15,6 +15,7 @@ var hud: Hud
 var handbook: Handbook
 var in_patrol := false
 var crew: CrewLink
+var keeper: PatrolKeeper           ## Saves the patrol
 var panel: BoardPanel
 
 var _root := Control.new()        ## Screens
@@ -40,6 +41,8 @@ func _ready() -> void:
 	_add_picture_layers()
 	crew = CrewLink.new()
 	add_child(crew)
+	keeper = PatrolKeeper.new()
+	add_child(keeper)
 	for part: Control in [_panel_root, _hud_root, _root, _over_root]:
 		Kit.full_rect(part)
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,11 +103,13 @@ func enter_patrol() -> void:
 	in_patrol = true
 	_close_all()
 	_loading = null
+	keeper.patrol_begun()
 	hud.enter()
 	_set_mouse_for_play()
 
 
 func leave_patrol() -> void:
+	keeper.patrol_left()
 	in_patrol = false
 	close_panel()
 	hud.leave()

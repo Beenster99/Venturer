@@ -63,11 +63,17 @@ static func clock(hour: float) -> String:
 	return "%d:%02d %s" % [12 if h % 12 == 0 else h % 12, minutes % 60, "am" if h < 12 else "pm"]
 
 
+const MONTHS := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+
 static func date(iso: String) -> String:
 	var parts := iso.split("-")
 	if parts.size() != 3: return iso
-	var months := ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-	return "%d %s %s" % [int(parts[2]), months[int(parts[1]) - 1], parts[0]]
+	return "%d %s %s" % [int(parts[2]), MONTHS[int(parts[1]) - 1], parts[0]]
+
+
+static func month(iso: String) -> String:
+	return "%s %s" % [MONTHS[int(iso.get_slice("-", 1)) - 1], iso.get_slice("-", 0)]
 
 
 static func thousands(n: int) -> String:

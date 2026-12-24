@@ -36,11 +36,41 @@ static func boat(id: String) -> Dictionary:
 	return out
 
 
-static func scenario(id: String) -> Dictionary:
-	var out: Dictionary = (_json(CONTENT + "scenarios.json") as Dictionary).get(id, {}).duplicate()
-	if out.is_empty():
+## Words for a patrol area. Its place, dates and rules come from the simulation's data.
+static func scenario(id: String, date := "") -> Dictionary:
+	var source := data("scenarios", id)
+	var out: Dictionary = {"title": source.get("title", "Patrol"), "summary": source.get("brief", ""), "orders": source.get("brief", ""), "chart": "sicily_channel", "intelligence": []}
+	out.merge((_json(CONTENT + "scenarios.json") as Dictionary).get(id, {}), true)
+	out.id = id
+	out.date = date if date != "" else source.get("date", "1942-09-14")
+	out.date_text = Units.date(out.date)
+	return out
+
+
+## Every area the boat can be sent to: [{id, title, lon, lat, theatre, months}]. months holds one date in each month
+## when the ships found there really served there.
+static func areas() -> Array:
+	var out: Array = []
+	for id in data_ids("scenarios"):
 		var source := data("scenarios", id)
-		out = {"title": source.get("title", "Patrol"), "summary": source.get("brief", ""), "orders": source.get("brief", ""), "date_text": "", "chart": "sicily_channel"}
+		if source.has("area") and not source.get("training", false):
+			var dates: Array = source.get("dates", [source.date, source.date])
+			out.append({"id": id, "title": scenario(id).title, "lon": source.area.lon, "lat": source.area.lat, "theatre": source.area.get("theatre", ""),
+				"months": _months(dates[0], dates[1])})
+	return out
+
+
+static func _months(first: String, last: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var year := int(first.get_slice("-", 0))
+	var month := int(first.get_slice("-", 1))
+	while "%04d-%02d" % [year, month] <= last.left(7):
+		var date := "%04d-%02d-14" % [year, month]
+		out.append(first if date < first else (last if date > last else date))
+		month += 1
+		if month > 12:
+			month = 1
+			year += 1
 	return out
 
 
@@ -55,7 +85,7 @@ static func tips() -> Array:
 static func station_name(id: String) -> String:
 	return {"": "Anywhere", "helm": "Helm", "planes": "Diving planes", "ballast": "Ballast and trim", "hydrophone": "Hydrophone",
 		"periscope": "Periscope", "fruit_machine": "Torpedo calculator", "chart": "Chart table", "torpedo": "Torpedo control",
-		"motor_room": "Motor room", "gun": "Deck gun", "damage": "Damage control", "command": "Command"}.get(id, id.capitalize())
+		"motor_room": "Motor room", "engine_room": "Engine room", "tube_space": "Tube space", "stowage": "Torpedo stowage", "after_ends": "After ends", "gun": "Deck gun", "damage": "Damage control", "command": "Command"}.get(id, id.capitalize())
 
 
 static func ping_words(ms: float) -> String:
@@ -73,6 +103,19 @@ static func fill_keys(text: String) -> String:
 		out = out.left(at) + Settings.key_name(out.substr(at + 5, end - at - 5)) + out.substr(end + 1)
 		at = out.find("{key:")
 	return out
+
+
+## Replace {depth:metres} with the depth in the player's units.
+static func fill_figures(text: String) -> String:
+	var out := text
+	for found in RegEx.create_from_string("\\{depth:([0-9.]+)\\}").search_all(text):
+		out = out.replace(found.get_string(), Units.depth(float(found.get_string(1))))
+	return out
+
+
+## What the training trip explains at each station, and the order the list shows them in.
+static func training() -> Dictionary:
+	return _json(CONTENT + "training.json")
 
 
 ## [{title, lines}] built from the CREDITS.md in each area.

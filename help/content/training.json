@@ -1,0 +1,64 @@
+{
+"order": ["helm", "planes", "ballast", "chart", "hydrophone", "periscope", "fruit_machine", "torpedo", "damage", "tube_space", "stowage", "engine_room", "motor_room", "after_ends"],
+"helm": {"about": "The boat turns slowly and takes a while to gather way or lose it. Sailors do the work here until you do.",
+ "try": [
+  {"text": "Set a course. The helmsman steers it for you.", "done": ["order:helm"]},
+  {"text": "Take the wheel and steer by hand.", "done": ["order:rudder"]},
+  {"text": "Ring for a different speed on the telegraph.", "done": ["order:telegraph"]}]},
+"planes": {"about": "The planes tilt the boat, and her own speed carries her up or down. When she is very slow they have little effect.",
+ "try": [
+  {"text": "Set a depth. The planesmen take her there and hold it.", "done": ["order:depth"]},
+  {"text": "Work the planes by hand and watch the angle of the boat.", "done": ["order:planes"]},
+  {"text": "Take her below {depth:18}.", "done": ["deeper:18"]}]},
+"ballast": {"about": "Main tanks hold her up on the surface. Trim is the fine balance that lets her hang in the water almost without moving.",
+ "try": [
+  {"text": "Open the main vents to dive, or blow the tanks to surface.", "done": ["order:main_vents", "order:blow_main", "order:crash_dive"]},
+  {"text": "Pump a little water in or out and watch the trim.", "done": ["order:trim_pump"]},
+  {"text": "Order silent routine and see what the noise gauge does.", "done": ["order:silent_running"]}]},
+"chart": {"about": "The chart shows where we are, what is known of other ships, and how sure the crew is of each.",
+ "try": [
+  {"text": "Lean over the chart.", "done": ["panel:chart"]},
+  {"text": "Click the sea to lay a route. Each leg shows its time and what it takes from the battery.", "done": ["order:route_set"]},
+  {"text": "Have the helmsman follow the route.", "done": ["order:route_follow"]}]},
+"hydrophone": {"about": "Ships are heard long before they are seen. Our own noise hides theirs, so slow is better for listening.",
+ "try": [
+  {"text": "Turn the hydrophone by hand and stop where a sound is loudest.", "done": ["order:hydrophone_train"]},
+  {"text": "Start the all-round sweep, so that the operator keeps listening.", "done": ["order:hydrophone_sweep"]},
+  {"text": "Find the target ship by her propellers.", "done": ["contact"]}]},
+"periscope": {"about": "The periscope works at {depth:12.2} or less. The head can be seen, more easily in a calm sea, and it leaves a wake above 5 knots.",
+ "try": [
+  {"text": "Raise a periscope and look through it.", "done": ["view:periscope"]},
+  {"text": "Turn right round to search the sea.", "done": ["order:periscope_train"]},
+  {"text": "Put the crosswire on the target ship and take a reading.", "done": ["order:observe"]},
+  {"text": "Lower it again.", "done": ["lowered"]}]},
+"fruit_machine": {"about": "Sailors call this the fruit machine. Tell it how far off a ship is, where she is heading and how fast, and it finds the angle to fire on.",
+ "try": [
+  {"text": "Set range, course or speed by hand.", "done": ["order:solution_set"]},
+  {"text": "Copy in what the plot has worked out.", "done": ["order:solution_from_plot"]},
+  {"text": "Work out the angle.", "done": ["order:solve"]}]},
+"torpedo": {"about": "The practice torpedoes float at the end of their run and do no harm. The report says whether they passed under the ship.",
+ "try": [
+  {"text": "Make a tube ready. Its bow cap opens.", "done": ["order:tube_ready"]},
+  {"text": "Fire a practice torpedo, on the angle or at once.", "done": ["order:fire", "order:fire_on_angle"]},
+  {"text": "Wait for the end of the run and hear the result.", "done": ["event:torpedo_hit", "event:torpedo_missed"]}]},
+"damage": {"about": "Nothing is broken today. In trouble this board shows water, fire, power and doors for the whole boat, and sends the repair parties.",
+ "try": [
+  {"text": "Study the damage board.", "done": ["panel:damage"]},
+  {"text": "Shut a watertight door from the board, then open it again.", "done": ["order:door"]}]},
+"tube_space": {"about": "Six torpedo tubes open out through the bow. Each has a door inside and a cap outside, and only one of them may be open at a time.",
+ "try": [
+  {"text": "Look over a tube door and its drain.", "done": ["look:tube_door", "look:tube_drain"]}]},
+"stowage": {"about": "The spare torpedoes live here, among the hammocks. Loading one is slow, heavy work, and it can be heard.",
+ "try": [
+  {"text": "Load a torpedo once a tube is empty.", "done": ["order:tube_load"]}]},
+"engine_room": {"about": "Two diesels drive her on the surface. They need air, so they stop when she dives.",
+ "try": [
+  {"text": "Start or stop a diesel while we are on the surface.", "done": ["order:diesel", "order:propulsion"]},
+  {"text": "Work an engine clutch, which joins the diesel to its shaft.", "done": ["order:engine_clutch"]}]},
+"motor_room": {"about": "The electric motors drive her under water. Turned by the diesels, the same motors charge the battery.",
+ "try": [
+  {"text": "Set a motor to drive the shaft or to charge.", "done": ["order:main_motor"]}]},
+"after_ends": {"about": "If the power gear fails, the rudder and after planes can be worked from here by hand.",
+ "try": [
+  {"text": "Take the hand gear.", "done": ["order:hand_gear"]}]}
+}

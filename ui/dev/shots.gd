@@ -73,9 +73,48 @@ func _ready() -> void:
 		UI._close_all()
 		UI.push(ReportScreen.new({"result": "victory", "title": "Target sunk and clear away", "reasons": ["The target was sunk.", "We got away."], "achievements": [{"text": "Brought a damaged boat home", "points": 12}], "stats": {"fired": 4, "sunk": ["target"], "detected": 1}, "time_s": 5400}))
 		await _shot("report")
+	for id: String in ["first_contact", "north_of_crete", "off_norway"]:
+		if _want("area-" + id):
+			UI._close_all()
+			if not Net.is_host(): UI.crew.host({"solo": true})
+			UI.push(AreaScreen.new())
+			(UI.top() as AreaScreen)._choose(id)
+			await get_tree().create_timer(2.0).timeout
+			await _shot("area-" + id)
+	if _want("saves"):
+		UI._close_all()
+		for about: Array in [["Off Trondheim", "14 March 1942", 13.5, 9400.0, ["Harper", "Ellis", "Rowan"], 4000], ["Off Tripoli", "2 September 1942", 21.2, 30200.0, ["Harper"], 200000]]:
+			PatrolStore.write({"state": {}}, {"id": "shot%d" % about[5], "title": about[0], "date_text": about[1], "hour": about[2], "elapsed_s": about[3],
+				"saved_at": Time.get_unix_time_from_system() - about[5], "boat": "HM Submarine Tamarisk", "crew": PackedStringArray(about[4]), "options": {}})
+		UI.push(SavesScreen.new())
+		await _shot("saves")
+		for id in ["shot4000", "shot200000"]:
+			PatrolStore.remove(id)
+	if _want("training"):
+		await _training()
 	if _want("patrol-hud"):
 		await _patrol()
 	get_tree().quit()
+
+
+func _training() -> void:
+	UI._close_all()
+	Net.leave()
+	Net.host_game(true)
+	Game.start_patrol({"scenario_id": "training"})
+	while Game.state != &"PATROL":
+		await get_tree().process_frame
+	await get_tree().create_timer(1.0).timeout
+	await _shot("training")
+	Net.send_command("helm", {"heading_deg": 90.0})
+	Net.send_command("telegraph", {"order": "half"})
+	Events.control_focused.emit("course_order", "")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("training-helm")
+	UI.open_panel("chart")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("training-chart")
+	UI.close_panel()
 
 
 ## Plays the real first patrol quickly to a contact, and pictures the display and the boards over it.
