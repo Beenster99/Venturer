@@ -163,6 +163,25 @@ func test_planes_wheels_and_boat_agree() -> String:
 	return "; ".join(problems)
 
 
+## The same wheels and needles in every other boat.
+func test_every_class_has_her_planes_the_right_way_round() -> String:
+	var problems := []
+	for its_class: String in ["t_class", "s_class", "u_class", "v_class"]:
+		var inside: Node = load("res://assets/boats/%s/interior.tscn" % its_class).instantiate()
+		var found := 0
+		for node in inside.find_children("*", "Node3D", true, false):
+			var reads := str(node.get_meta("gauge", node.get_meta("control_id", "")))
+			if reads.trim_prefix("boat.").trim_suffix("_deg") not in ["fore_planes", "after_planes", "after_planes_hand"]:
+				continue
+			found += 1
+			if node.get_meta("max_deg") > node.get_meta("min_deg") or node.has_meta("gauge") and node.get_meta("rises", "") != "right":
+				problems.append("%s: %s goes the wrong way for rise" % [its_class, node.name])
+		inside.free()
+		if found != 6:
+			problems.append("%s has %d planes wheels and needles, not 6" % [its_class, found])
+	return "; ".join(problems)
+
+
 func test_all_telegraphs_agree() -> String:
 	await _open()
 	var problems := []
