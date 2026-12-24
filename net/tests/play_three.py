@@ -2,19 +2,22 @@
 On the way the second player's connection fails for a while, and the third player's game is killed and started again.
 Not part of the usual checks: it takes about ten minutes. After limit seconds a patrol is ended where it stands.
 
-    python3 net/tests/play_three.py [kind=landing] [seed=3] [speed=4] [limit=300]
+    python3 net/tests/play_three.py [kind=landing] [seed=3] [speed=3] [limit=300]
 """
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_online as R
 
-o = dict(kind="landing", seed="3", speed="4", limit="300"); o.update(a.split("=", 1) for a in sys.argv[1:])
+o = dict(kind="landing", seed="3", speed="3", limit="300"); o.update(a.split("=", 1) for a in sys.argv[1:])
 s = R.Session(); T = time.time(); seen = {}; problems = []; JOBS = dict(Ann="errand_helm", Bob="errand_bridge", Cat="errand_third")
 
 
 def say(*a): print(f"[{time.time() - T:4.0f}s]", *a, flush=True)
 def wrong(*a): problems.append(" ".join(map(str, a))); say("WRONG", *a)
 def memory(p): return int(next(l for l in open(f"/proc/{p.proc.pid}/status") if l.startswith("VmRSS")).split()[1]) // 1024
+
+
+def home(r): return r["options"]["campaign"]["state"] == "in_port" and len(r["options"]["campaign"]["log"]) == patrol
 
 
 def follow():
@@ -92,9 +95,9 @@ try:
             say("--- time is up, so they set course for home")
             for i in range(60):
                 h.call("send_command", "end_patrol", {}); time.sleep(2)
-                if h.report()["options"].get("campaign_debrief"): break
+                if home(h.report()): break
             else: wrong("they could not go home")
-        r = h.until(lambda r: r["options"].get("campaign_debrief"))["options"]["campaign_debrief"]
+        r = h.until(home)["options"]["campaign_debrief"]
         say("DEBRIEF", json.dumps(r)[:900])
         for p in crew: p.order(do="speed", rate=1.0)
         h.call("return_to_lobby")

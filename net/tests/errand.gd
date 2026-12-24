@@ -44,11 +44,12 @@ func play() -> String:
 	if job not in ["errand_helm", "errand_third"]:
 		await _prepare()
 	var known := {}
+	var last_time: Variant = Net.get_options().get("campaign_debrief")  # an earlier patrol's stays until the next is told
 	while _failed == "":
 		if Net.snapshot.get("boat", {}).is_empty() or not Net.snapshot.boat.alive:
 			_failed = "the boat was lost"
 			break
-		if Net.get_state() != "in_patrol" or Net.get_options().get("campaign_debrief") != null:
+		if Net.get_state() != "in_patrol" or Net.get_options().get("campaign_debrief") != last_time:
 			break
 		for r: Dictionary in Net.snapshot.requests.list:
 			for fact: String in r.facts:
