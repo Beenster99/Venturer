@@ -467,8 +467,12 @@ func _keep_off_shore(w: SimWorld) -> void:
 	var ahead := 60.0 + speed * 8.0
 	if w.chart_depth(x + sin(deg_to_rad(heading)) * ahead, y + cos(deg_to_rad(heading)) * ahead) - depth < 5.0:
 		# Too near to turn in time: engines astern, and she is worked round on the spot.
-		speed = maxf(minf(speed, 1.0), speed * 0.88)
+		# The way to the deepest water does not change its mind, so she can't swing to and fro until she is ashore.
+		speed = maxf(minf(speed, 1.0), speed * 0.88) if w.chart_depth(x, y) - depth > 7.0 else 0.0
+		heading_order = _deepest_way(w)
+		speed_order = 5.0
 		heading = SimUnits.wrap360(heading + clampf(SimUnits.wrap180(heading_order - heading), -3.0, 3.0))
+		return
 	var best := heading_order
 	var most := -1.0
 	for off: float in [0.0, 20.0, -20.0, 45.0, -45.0, 75.0, -75.0, 110.0, -110.0, 160.0, -160.0]:
@@ -490,6 +494,20 @@ func _keep_off_shore(w: SimWorld) -> void:
 	# Shoals all round: the way with the most water, and slowly.
 	heading_order = best
 	speed_order = minf(speed_order, 5.0)
+
+
+func _deepest_way(w: SimWorld) -> float:
+	var best := heading
+	var most := -INF
+	for i in 16:
+		var way := deg_to_rad(i * 22.5)
+		var water := 0.0
+		for out: float in [80.0, 200.0, 400.0, 800.0]:
+			water += minf(w.chart_depth(x + sin(way) * out, y + cos(way) * out), 60.0)
+		if water > most:
+			most = water
+			best = i * 22.5
+	return best
 
 
 func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
