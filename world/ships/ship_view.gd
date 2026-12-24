@@ -37,13 +37,18 @@ var _rest := {}
 ## Where smoke leaves the funnel, by ship: metres from amidships (aft positive) and height.
 const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2), "hermes": Vector3(0, 15.4, -7.4),
 	"m35": Vector3(0, 11.4, -6.2), "prinz_eugen": Vector3(0, 24.4, -7.5), "ore_steamer": Vector3(0, 20.3, 2.0),
-	"z_1936a": Vector3(0, 15.5, -12.7), "gabbiano": Vector3(0, 9.7, 2.3), "karlsruhe": Vector3(0, 20.3, -28.8), "trawler": Vector3(0, 9.4, 4.4)}
+	"z_1936a": Vector3(0, 15.5, -12.7), "gabbiano": Vector3(0, 9.7, 2.3), "karlsruhe": Vector3(0, 20.3, -28.8), "trawler": Vector3(0, 9.4, 4.4),
+	"admiral_hipper": Vector3(0, 24.4, -7.5), "koeln": Vector3(0, 20.3, -28.8), "uj_corvette": Vector3(0, 9.7, 2.3), "cargo_steamer": Vector3(0, 20.3, 2.0)}
 
 
 func setup(ship: Dictionary, fx: SeaFx) -> void:
 	id = ship.id
 	_fx = fx
-	var path := "res://assets/ships/%s.tscn" % ship.ship_id
+	var kind: String = ship.ship_id
+	var path := "res://assets/ships/%s.tscn" % kind
+	if not ResourceLoader.exists(path) and ship.get("model", "") != "":      # a sister ship, drawn as another
+		kind = ship.model
+		path = "res://assets/ships/%s.tscn" % kind
 	if not ResourceLoader.exists(path):
 		push_warning("No model for " + String(ship.ship_id))
 		path = "res://assets/ships/ankara.tscn"
@@ -54,7 +59,7 @@ func setup(ship: Dictionary, fx: SeaFx) -> void:
 	trail.start_width = model.beam_m * 0.75
 	trail.end_width = model.beam_m * 2.6
 	_funnel = fx.funnel_smoke(ship.ship_id == "ankara", clampf(model.length_m / 100.0, 0.8, 2.0))
-	_funnel.position = FUNNEL.get(ship.ship_id, Vector3(0, 12, 0))
+	_funnel.position = FUNNEL.get(kind, Vector3(0, 12, 0))
 	add_child(_funnel)
 	for s: float in [-1.0, 1.0]:
 		var e := fx.bow_spray(model.beam_m)
