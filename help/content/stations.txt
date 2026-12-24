@@ -397,10 +397,10 @@ A few torpedoes hide a weakness: a gyro that sticks, a depth gear or a pistol th
 
 1. Go forward to the **rear door** of a loaded tube and hold {key:interact}.
 2. Keep holding. The torpedo is drawn back, which is loud, then checked, which is quiet, then run home, which is loud again. Alone it takes about 75 seconds.
-3. Let go at any moment, and the work and the noise stop. Hold again to go on. So listen for the word from the hydrophone.
-4. Look at the door. What you found is chalked on it.
+3. Let go at any moment, and the work and the noise stop. So listen for the word from the hydrophone. You or anybody else can go on with it later. If nobody touches it for 2 minutes, and nobody is hunting you, the sailors run it home.
+4. Look at the door again. What you found is noted at the rear door, and a chalked *OK* marks a torpedo that has been checked.
 5. Tell the others which tubes are good. The boards do not show it.
 
-Until the torpedo is home again the boards say *Drawn back*, and that tube cannot fire.
+Until the torpedo is home again the boards say *Drawn back*, and that tube cannot be made ready or fired.
 
 ~ torpedoes firing howto-fire station-calculator
