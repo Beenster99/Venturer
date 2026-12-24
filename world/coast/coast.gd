@@ -1,13 +1,13 @@
 class_name Coast
 extends Node3D
-## A mountainous coast far off across the water: Norway as a submarine sees it. Shapes come from CoastShape,
+## A mountainous coast far off across the water: Norway or Crete as a submarine sees them. Shapes come from CoastShape,
 ## so the land is always in the same place on every machine.
 
 var _shape: CoastShape
 
 
-## Builds the land once, while loading. Coordinates are the patrol area's own, metres east and north.
-func build(shape: CoastShape) -> void:
+## Builds the land once, while loading. dry = 1 for the bare brown hills of the Mediterranean. Coordinates are the patrol area's own, metres east and north.
+func build(shape: CoastShape, dry := 0.0) -> void:
 	_shape = shape
 	for c in get_children():
 		c.queue_free()
@@ -17,6 +17,7 @@ func build(shape: CoastShape) -> void:
 	m.shader = load("res://world/coast/coast.gdshader")
 	m.set_shader_parameter("noise_tex", load("res://world/sky/cloud_shape.res"))
 	m.set_shader_parameter("snow_line", shape.snow_line)
+	m.set_shader_parameter("dry", dry)
 	# The skerries and shore finely, the mountains behind them more coarsely.
 	_strip(-4200.0, 2000.0, 41, 190.0, 34000.0, m)
 	_strip(1500.0, 14500.0, 40, 330.0, 52000.0, m)

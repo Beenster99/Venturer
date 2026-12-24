@@ -3,9 +3,9 @@ extends Node3D
 ## Our own boat from outside. She sits at the middle of the world and shows what the sim says she is doing.
 
 ## Where the interior's zero point (control room deck plates, at the search periscope) lies in the exterior's frame.
-const INSIDE := {"t_class": Vector3(0, -1.5, -0.37)}
+const INSIDE := {"t_class": Vector3(0, -1.5, -0.37), "u_class": Vector3(0, -1.45, 1.45), "v_class": Vector3(0, -1.9, 1.8), "s_class": Vector3(0, -1.73, 1.05)}
 ## The middle of the bridge deck in the interior's frame. She is about 2.4 m wide there; the front of the bridge is 1.5 m ahead of this point.
-const BRIDGE_DECK := {"t_class": Vector3(0, 5.85, -1.53)}
+const BRIDGE_DECK := {"t_class": Vector3(0, 5.85, -1.53), "u_class": Vector3(0, 4.95, -0.6), "v_class": Vector3(0, 5.5, -0.65), "s_class": Vector3(0, 5.93, -0.8)}
 
 var model: ShipModel
 var trail := FoamTrail.new()
