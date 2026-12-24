@@ -307,6 +307,9 @@ Show the text, the facts and the result as they stand, and no advice.
 - A patrol outside a campaign has a request of its own about half the time. `SimWorld.create(area, {"requests": []})` leaves them out.
 - `scene_state()`: `shore_lights` [{`id`,`x_m`,`y_m`,`letter`,`since_s`}] lit now, `anchorage` null or {`x_m`,`y_m`}, ships have `anchored`, and the folboat in `objects` has `speed_kn`.
 
+For testing, in port: `debug_level` {`level` 0..1, `any_date` optional} sets standing and every skill, rests the crew, and with `any_date` opens boats and refits before their time. `debug_request` {`kind`, `area` optional} has the staff
+ask for that at once. Both mark the campaign `debugged`. `standing` also has `level` 1..`levels` and `next_at` (the standing the next level needs, null at the top). For a single patrol, `SimWorld.create(area, {"requests": [{"id": "Q1", "kind": kind, "level": 1..5}]})`.
+
 In port `campaign.snapshot().requests` is [{`id`,`kind`,`area`,`dated`,`source`,`text`,`window` [from, to],`passed`,`aboard`,`people`,`result`}], newest first. Command `embark` {`request`} takes the people for a landing aboard and `disembark`
 puts them back ashore; the other kinds need no order. The debrief has `requests` [{`id`,`result`}]. Event `request_received` {`request`,`area`}.
 

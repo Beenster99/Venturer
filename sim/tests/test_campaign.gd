@@ -251,3 +251,24 @@ func test_a_ship_going_down_counts_when_we_leave() -> String:
 		if not w.command("end_patrol").ok or w.outcome.result != "victory" or w.outcome.stats.sunk != ["prey"]:
 			return "%s: %s" % [hurt, w.outcome]
 	return ""
+
+
+## The debug menu can make a new crew the best there is, and the log says that it was done.
+func test_the_level_can_be_set_for_testing() -> String:
+	var c := _campaign({"date": "1940-08-01"})
+	if c.snapshot().debugged or c.snapshot().standing.level != 1:
+		return "a new campaign starts at level %s" % c.snapshot().standing.level
+	if not c.command("debug_level", {"level": 1.0}).ok:
+		return "refused"
+	var view := c.snapshot()
+	if not view.debugged or view.standing.level != view.standing.levels or view.standing.next_at != null or c.crew.values().min() < 1.0:
+		return "%s %s" % [view.standing, c.crew]
+	if view.boats.any(func(b: Dictionary) -> bool: return "more to show" in b.reason):
+		return "a boat is still kept from them"
+	c.command("debug_level", {"level": 1.0, "any_date": true})
+	if c.snapshot().boats.any(func(b: Dictionary) -> bool: return b.state == "not_yet") or c.snapshot().refits.any(func(r: Dictionary) -> bool: return not r.available):
+		return "something is still not to be had"
+	if not SimCampaign.from_save(c.save_state()).debugged:
+		return "forgotten when saved"
+	c.command("debug_level", {"level": 0.0})
+	return "" if c.level() == 1 and not c.command("debug_level", {"level": 2.0}).ok else "cannot be put back"
