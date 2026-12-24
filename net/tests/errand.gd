@@ -16,6 +16,7 @@ var _clock := 0.0              ## the player's own time, in seconds since the pa
 var _idle_from := 0.0
 var _busy_s := 0.0
 var _idle := []                ## [from, to, doing] of every long wait
+var _astern_until := -100.0
 var _rates := {}               ## the player's seconds at each speed of the ship's clock
 var _orders := {}
 var _read := 0.0
@@ -132,9 +133,13 @@ func _process(delta: float) -> void:
 		for i in range(_said_lines, _skipper.crew.log_lines.size()):
 			_say("skipper: " + str(_skipper.crew.log_lines[i]))
 		_said_lines = _skipper.crew.log_lines.size()
+		_get_her_off()
 		_orders = {"wants": {}, "attacking": _skipper.crew.attacking, "rate": _pace_wanted(), "stage": _skipper.crew.stage + ", " + _skipper.crew.aim}
 		for name: String in _skipper.wants:
 			_orders.wants[name] = _skipper.wants[name].args
+		if _clock < _astern_until:
+			_orders.wants["telegraph"] = {"order": "slow_astern"}
+			_orders.rate = 1
 	if _skipper != null and _clock >= _told:
 		_told = _clock + 60.0
 		_say(_log())
@@ -151,6 +156,14 @@ func _process(delta: float) -> void:
 		var found: Variant = JSON.parse_string(FileAccess.get_file_as_string(share))
 		if found is Dictionary:
 			_orders = found
+
+
+## She lies on the shoal and does not move for all that is ordered: a few minutes astern.
+func _get_her_off() -> void:
+	var b: Dictionary = Net.snapshot.boat
+	if _clock > _astern_until + 60.0 and float(b.get("under_keel_m", 9.0)) < 0.3 and absf(b.speed_kn) < 0.2 and b.telegraph not in ["stop", "slow_astern"]:
+		_astern_until = _clock + 200.0
+		_say("aground, going astern")
 
 
 ## How fast sensible players would let the clock run.
