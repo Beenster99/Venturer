@@ -245,3 +245,27 @@ func test_a_bomb_falls_from_the_aircraft_to_its_mark() -> String:
 		wrong = "the bomb misses its own splash"
 	sea.queue_free()
 	return wrong
+
+
+func test_a_harbour_film_takes_her_out_and_brings_her_home() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	for place: String in Port.PLACES:
+		for home: bool in [false, true]:
+			var port := Port.new()
+			tree.root.add_child(port)
+			port.set_process(false)
+			var ended := [0]
+			port.finished.connect(func() -> void: ended[0] += 1)
+			port.begin(place, "t_class", home)
+			var berth := port._way(Port.LENGTH_S if home else 0.0)
+			var away := port._way(0.0 if home else Port.LENGTH_S)
+			port.skip()
+			port.skip()
+			port.queue_free()
+			if berth.length() > 0.01:
+				return "%s: she does not lie still at her berth" % place
+			if (away.x < 0.0) != home or absf(away.x) < 30.0:
+				return "%s: she is only %.0f m off" % [place, away.x]
+			if ended[0] != 1:
+				return "%s: the film ended %d times" % [place, ended[0]]
+	return ""
