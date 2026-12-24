@@ -281,9 +281,9 @@ func move(delta: float) -> void:
 
 ## The way the fingers lie on a flat thing: on from the arm, and upwards on a wall.
 func _along(side: int, way: Vector3) -> Vector3:
-	var normal := _palm[side].normalized()
-	if normal == Vector3.ZERO:
+	if _palm[side].length() < 0.01:
 		return way
+	var normal := _palm[side].normalized()
 	var up := Vector3.UP * (1.0 - absf(normal.y)) * 1.2
 	return (way + up).slide(normal).normalized()
 
