@@ -329,7 +329,7 @@ const SPOKEN := {
 	"lieutenant": ["Dive! Dive! Dive!", "Diving stations.", "Surface!", "Silent running.", "Bearing 045. Range 4200 yards. Course about 310.", "Bearing 300. Range 900 yards. Course about 001.",
 		"Ship in sight, bearing 123.", "Contact B: Coaster, by the look of her.", "Contact C: Type VIIC U-boat.", "At the turning point. New course 090.", "At the last point of our route.",
 		"Contact D is not what we took her for (Cargo steamer). She is this: Destroyer Hermes (ZG 3).", "That is meant for us.", "She will not cross our sights now. Hold fire.",
-		"Grouped down: she cannot give full speed.", "High-pressure air is low.", "We are hit!", "Aground! Go astern to get her off.", "Casing party on deck. Stand by with a line."],
+		"Grouped down: she cannot give full speed.", "High-pressure air is low.", "We are hit!", "Aground! Go astern to get her off.", "Casing party on deck. Stand by with a line.", "Casing party on deck. Folboat up."],
 	"helm": ["Course 045, sir.", "Dived. Depth 45 feet.", "Depth 98 feet, sir.", "Depth 121 feet, sir.", "Depth 300 feet, sir.", "Depth 212 feet, sir.", "Depth 30 feet, sir.", "Surfaced. Hatch open."],
 	"torpedo": ["No. 1 tube ready.", "No. 6 fired.", "No. 9 external, amidships tube loaded.", "No. 7 external, stern fired."],
 	"engines": ["Engine room: water coming in.", "After ends: leak stopped.", "Conning tower has lost power.", "Fire in the messes!", "Fire out in the motor room.", "Power back in the control room.",
@@ -338,7 +338,8 @@ const SPOKEN := {
 	"lookout": ["Aircraft! Bearing 090.", "Torpedo track, bearing 214!", "Mine! Floating, bearing 031.", "Ship in sight, bearing 278.", "Hit!", "She has turned away, trailing smoke!",
 		"A raft with 4 men on it. One of them is waving.", "3 men aboard. Airmen, ours, and very cold.", "Wreckage and oil, bearing 155.",
 		"The fishing boat has seen us. They are hauling in their nets in a hurry.", "The fishing boat has seen us. They are standing and looking at us.", "There's a squall coming over.",
-		"Fog coming down.", "The fog is thinning.", "It's coming on to rain.", "It's coming on to snow.", "It's clearing.", "Her sides are dropping! She has guns behind there!"],
+		"Fog coming down.", "The fog is thinning.", "It's coming on to rain.", "It's coming on to snow.", "It's clearing.", "Folboat away.", "Folboat back aboard. She has 2 with her.", "Folboat back aboard. Nobody was there, and they would not stay.", "Shots ashore! Bearing 123.",
+		"A flare ashore, bearing 123.", "A light ashore, bearing 123. It is flashing the letter R.", "Her sides are dropping! She has guns behind there!"],
 }
 
 
@@ -493,7 +494,7 @@ func test_talk_suits_the_moment_and_gives_way() -> String:
 
 
 func test_a_damaged_boat_has_her_sounds() -> String:
-	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch"]:
+	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch", "paddle", "rifle_far"]:
 		if not SoundTable.SOUNDS.has(id):
 			return id
 		for file: String in SoundTable.SOUNDS[id].files:

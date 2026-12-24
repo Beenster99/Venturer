@@ -24,7 +24,7 @@ const REPORTS := {
 	"leak": "engines", "leak_stopped": "engines", "equipment_damaged": "engines", "equipment_repaired": "engines", "fire_started": "engines", "fire_out": "engines",
 	"power_lost": "engines", "power_restored": "engines", "engine_started": "engines", "engine_stopped": "engines", "engine_stifled": "engines",
 	"battery_grouped": "engines", "battery_explosion": "engines", "valve_flooding": "engines", "hatch_flooding": "engines",
-	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout", "weather": "lookout",
+	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout", "weather": "lookout", "shore_light": "lookout", "folboat": "lookout",
 }
 const STATIONS := {"lieutenant": "periscope", "hydrophone": "hydrophone", "helm": "helm"}
 const PLACES := {"torpedo": "tube_space", "engines": "engine_room", "lookout": "bridge"}

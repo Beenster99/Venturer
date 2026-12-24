@@ -51,6 +51,8 @@ const SOUNDS := {
 	"tube_door": {"files": ["tube_door"], "db": -10.0, "size": 8.0},
 	"gun_fire": {"files": ["gun_fire_1"], "db": -5.0, "size": 12.0},
 	"gun_far": {"outside": true, "files": ["gun_far_1"], "db": -12.0, "bus": &"Sea", "size": 12.0},
+	"rifle_far": {"outside": true, "files": ["rifle_far_1", "rifle_far_2", "rifle_far_3"], "db": -17.0, "bus": &"Sea", "size": 12.0, "limit": 2},
+	"paddle": {"files": ["paddle_1", "paddle_2", "paddle_3"], "db": -19.0, "bus": &"Sea", "pitch": 0.08, "size": 3.0},
 	"shell_splash": {"outside": true, "files": ["shell_splash"], "db": -10.0, "bus": &"Sea", "size": 10.0},
 	"torpedo_hit": {"outside": true, "files": ["torpedo_hit_1"], "db": -4.0, "pitch": 0.04, "size": 14.0},
 	"breaking_up": {"outside": true, "files": ["breaking_up_1"], "db": -12.0, "pitch": 0.08, "size": 14.0, "limit": 1},
