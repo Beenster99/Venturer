@@ -126,7 +126,7 @@ def telegraph(px, name, seed=8):
 
 
 def arcscale(px, seed=9):
-    """The curved plane-angle scale above each planes wheel. 120 degree sector, RISE to DIVE, 25 degrees each way. Full disc picture, only the band is used."""
+    """The curved plane-angle scale above each planes wheel. 120 degree sector, DIVE on the left to RISE on the right, 25 degrees each way. Full disc picture, only the band is used."""
     s = px*SS; c = s/2; im = Image.new("RGB", (s, s), (150, 146, 134)); d = ImageDraw.Draw(im); R = c*.98; fg = (16, 15, 14)
     for v in range(-30, 31):
         m = v*2.0
@@ -134,7 +134,7 @@ def arcscale(px, seed=9):
         if v % 5 == 0:
             t = Image.new("L", (int(R*.1), int(R*.07)), 0); ImageDraw.Draw(t).text((t.width/2, t.height/2), str(abs(v)), font=font("Cabin", R*.05, 700), fill=255, anchor="mm")
             t = t.rotate(-m, expand=True, resample=Image.BICUBIC); x, y = pol(c, R*.915, m); im.paste(Image.new("RGB", t.size, fg), (int(x-t.width/2), int(y-t.height/2)), t)
-    for m, w, col in ((-37, "RISE", (20, 60, 90)), (37, "DIVE", (130, 24, 16))):
+    for m, w, col in ((-37, "DIVE", (130, 24, 16)), (37, "RISE", (20, 60, 90))):
         t = Image.new("L", (int(R*.24), int(R*.07)), 0); ImageDraw.Draw(t).text((t.width/2, t.height/2), w, font=font("Cabin", R*.055, 700), fill=255, anchor="mm")
         t = t.rotate(-m, expand=True, resample=Image.BICUBIC); x, y = pol(c, R*.865, m); im.paste(Image.new("RGB", t.size, col), (int(x-t.width/2), int(y-t.height/2)), t)
     return _age(im, seed, 1.4).resize((px, px), Image.LANCZOS)

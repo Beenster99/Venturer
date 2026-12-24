@@ -2,7 +2,7 @@
 panel's rows of small wheels between polished grab rails, and the box of tube orders. Her length is scaled from her sister class's side view and the
 places of the other stations are estimates. Run: python3 control_room.py [--fast]"""
 import os, sys
-V = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [V, os.path.join(V, "../../t_class/make")]
+V = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [V, os.path.join(V, "../../t_class/make"), os.path.join(V, "../../../parts/make")]
 import importlib.util
 import v_faces as VF
 spec = importlib.util.spec_from_file_location("t_control_room", os.path.join(V, "../../t_class/make/control_room.py")); C = importlib.util.module_from_spec(spec); spec.loader.exec_module(C)
