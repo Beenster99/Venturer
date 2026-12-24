@@ -3,7 +3,7 @@ extends SimObject
 ## What else is in the water: rafts, wreckage, drifting mines and moored minefields. A minefield is a real row of
 ## mines on wires. The chart shows only what has been reported, and reports can be wrong.
 
-const FIND := {"raft": [2600.0, 500.0], "wreckage": [1800.0, 300.0], "mine": [650.0, 60.0]}   ## seen from the bridge by day and by night
+const FIND := {"raft": [2600.0, 500.0], "wreckage": [1800.0, 300.0], "mine": [650.0, 60.0], "folboat": [2000.0, 420.0]}   ## seen from the bridge by day and by night
 const NEAR_M := 700.0
 const ALONGSIDE_M := 90.0
 const HAUL_S := 150.0
@@ -78,6 +78,19 @@ func _mark(rng: RandomNumberGenerator, middle: Vector2, shore: float, wrong_m: f
 	reported.append({"points": points, "text": ["Mines reported here. Position doubtful.", "Minelayer seen at work here some weeks ago.", "Mined area, from a captured chart."][rng.randi() % 3]})
 
 
+## Our own folding canoe, on its way to a beach and back.
+func float_canoe(w: SimWorld, people: int) -> void:
+	objects.append({"id": "F%d" % next_id, "kind": "folboat", "x": w.boat.x, "y": w.boat.y, "heading": w.boat.heading, "people": people, "who": "folboat", "seen_s": w.clock.time_s(), "told_near": true, "speed": 0.0})
+	next_id += 1
+
+
+func canoe() -> Dictionary:
+	for o: Dictionary in objects:
+		if o.kind == "folboat":
+			return o
+	return {}
+
+
 func object(id: String) -> Dictionary:
 	for o: Dictionary in objects:
 		if o.id == id:
@@ -89,8 +102,9 @@ func step_second(w: SimWorld) -> void:
 	var drift := deg_to_rad(w.environment.wind_deg + 180.0)
 	var pace: float = w.environment.wind_kn * 0.012 * SimUnits.KN_TO_MPS
 	for o: Dictionary in objects:
-		o.x += sin(drift) * pace
-		o.y += cos(drift) * pace
+		if o.kind != "folboat":  # they paddle
+			o.x += sin(drift) * pace
+			o.y += cos(drift) * pace
 		_look(w, o)
 	_touch_mines(w)
 	if picking != "":
@@ -115,7 +129,7 @@ func _look(w: SimWorld, o: Dictionary) -> void:
 	var first: bool = o.seen_s < 0.0
 	o.seen_s = w.clock.time_s()
 	if first:
-		var said: String = {"raft": "Something small in the water, bearing %03d.", "wreckage": "Wreckage and oil, bearing %03d.", "mine": "Mine! Floating, bearing %03d."}[o.kind]
+		var said: String = {"raft": "Something small in the water, bearing %03d.", "wreckage": "Wreckage and oil, bearing %03d.", "mine": "Mine! Floating, bearing %03d.", "folboat": "Folboat in sight, bearing %03d."}[o.kind]
 		w.raise("sighting", "alarm" if o.kind == "mine" else "notice", said % (roundi(bearing) % 360), {"kind": o.kind, "object": o.id, "bearing_deg": bearing, "range_m": gap})
 	elif o.kind == "raft" and not o.told_near and gap < minf(NEAR_M, reach):
 		o.told_near = true
@@ -125,6 +139,7 @@ func _look(w: SimWorld, o: Dictionary) -> void:
 func _words(o: Dictionary, _gap: float) -> String:
 	match o.kind:
 		"mine": return "A mine, awash."
+		"folboat": return "Our folboat."
 		"wreckage": return "Planks, a hatch cover and oil. Whatever it was went down some days ago."
 	if not o.told_near:
 		return "Something small in the water. Too far to make out."
@@ -135,7 +150,7 @@ func _words(o: Dictionary, _gap: float) -> String:
 
 func pick_up(w: SimWorld, id: String) -> String:
 	var o := object(id)
-	if o.is_empty() or o.kind != "raft" or o.seen_s < 0.0:
+	if o.is_empty() or not o.kind in ["raft", "folboat"] or o.seen_s < 0.0:
 		return "There is nothing there to pick up."
 	if not w.boat.surfaced():
 		return "Surface first."
@@ -160,6 +175,9 @@ func _haul_in(w: SimWorld) -> void:
 		return
 	picking = ""
 	objects.erase(o)
+	if o.kind == "folboat":
+		w.requests.canoe_aboard(w)
+		return
 	if o.people == 0:
 		w.raise("picked_up", "notice", "Nobody. Only a water breaker and a torn blanket.", {"object": o.id, "people": 0, "who": o.who})
 		return
@@ -224,7 +242,7 @@ func seen_view(w: SimWorld) -> Array:
 
 
 func scene(w: SimWorld) -> Array:
-	return objects.map(func(o: Dictionary) -> Dictionary: return {"id": o.id, "kind": o.kind, "x_m": o.x, "y_m": o.y, "heading_deg": o.heading, "people": o.people, "seen": w.clock.time_s() - o.seen_s < 10.0})
+	return objects.map(func(o: Dictionary) -> Dictionary: return {"id": o.id, "kind": o.kind, "x_m": o.x, "y_m": o.y, "heading_deg": o.heading, "people": o.people, "speed_kn": o.get("speed", 0.0) / SimUnits.KN_TO_MPS, "seen": w.clock.time_s() - o.seen_s < 10.0})
 
 
 ## Moored mines near enough to matter to somebody drawing the sea.

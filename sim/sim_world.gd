@@ -7,7 +7,7 @@ signal event_raised(event: Dictionary)
 const MAX_TICKS_PER_CALL := 90
 const SKILL := {"calm": 0.65, "normal": 0.85, "hard": 1.1}
 const SECTIONS := ["clock", "boat", "systems", "noise", "damage", "weapons", "hydrophone", "periscope", "contacts", "solution",
-	"environment", "aircraft", "threat", "evidence", "warnings", "objective", "crew", "route", "machinery", "sea"]
+	"environment", "aircraft", "threat", "evidence", "warnings", "objective", "crew", "route", "machinery", "sea", "requests"]
 
 var scenario_id := ""
 var seed_value := 0
@@ -43,6 +43,7 @@ var advice := SimAdvice.new()
 var weather := SimWeather.new()
 var flotsam := SimFlotsam.new()
 var wireless := SimWireless.new()
+var requests := SimRequests.new()
 var ships: Array = []
 var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
@@ -53,7 +54,7 @@ var training := false         ## an exercise in home waters: practice torpedoes,
 const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
 
 const SAVE_FORMAT := 3        ## raise it whenever an older save would no longer make sense
-const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "ordnance", "air", "sensors", "fire_control", "advice", "weather", "flotsam", "wireless"]
+const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "ordnance", "air", "sensors", "fire_control", "advice", "weather", "flotsam", "wireless", "requests"]
 
 
 static func scenario_ids() -> PackedStringArray:
@@ -86,6 +87,8 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		var strays := SimTraffic.strays(data, scenario, date, seed_value)
 		data.ships.append_array(strays.ships)
 		data.traffic.append_array(strays.traffic)
+	# What the staff asks comes with the campaign. A single patrol may have a request of its own.
+	var asked: Array = options.get("requests", options.campaign.get("requests", []) if options.has("campaign") else (SimRequests.for_patrol(data, seed_value, date) if lively else []))
 	theatre = data.get("area", {}).get("theatre", "")
 	enemy_skill = SKILL.get(difficulty, 0.85) * data.get("skill", 1.0)
 	stakes = data.stakes.duplicate(true)
@@ -143,7 +146,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		if s.has("chance") and rng.randf() >= s.chance or s.has("near") and ship(s.near) == null:
 			continue  # not every patrol meets the same traffic
 		_add_ship(s)
-	for sailing in data.get("traffic", []) + carried.get("sailings", []):
+	for sailing in data.get("traffic", []) + carried.get("sailings", []) + SimRequests.sailings(asked, data):
 		traffic.append({"ships": sailing.ships.duplicate(true), "every_h": sailing.every_h, "next_s": _pick(sailing.first_h) * 3600.0, "count": 0})
 	air.setup(self, data.get("aircraft", {}))
 	rooms.setup(boat)
@@ -153,6 +156,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	weather.setup(self, month_climate if lively else {})
 	flotsam.setup(self, data, SimData.record("sea", "encounters").sea if lively else {})
 	wireless.setup(self, lively)
+	requests.setup(self, data, asked)
 
 
 ## The state she sailed in, from the campaign.
@@ -226,6 +230,14 @@ func _add_ship(s: Dictionary) -> void:
 	var out := _pick(s.range_m)
 	ship_object.x = (from.x if from != null else centre.x) + sin(rad) * out
 	ship_object.y = (from.y if from != null else centre.y) + cos(rad) * out
+	if terrain.has_coast() and not s.get("anchored", false):
+		# Nobody starts ashore: whoever would is as far out as the water needs.
+		var seaward := deg_to_rad(terrain.coast().bearing_deg + 180.0)
+		for i in 60:
+			if terrain.depth_m(ship_object.x, ship_object.y) > 15.0:
+				break
+			ship_object.x += sin(seaward) * 400.0
+			ship_object.y += cos(seaward) * 400.0
 	var course: float
 	if from != null and not s.has("course_deg") and not s.has("aim_off_deg") and not s.has("pass_m"):
 		course = from.base_course
@@ -260,6 +272,7 @@ func _add_ship(s: Dictionary) -> void:
 	if s.has("charges"):
 		ship_object.charges = int(s.charges)
 	ship_object.loiter = s.get("loiter", false)
+	ship_object.anchored = s.get("anchored", false)
 	var people := RandomNumberGenerator.new()
 	people.seed = hash([seed_value, ship_object.id])
 	ship_object.man(people, theatre)
@@ -351,6 +364,7 @@ func _second() -> void:
 		_sailors_load()
 	flotsam.step_second(self)
 	wireless.step_second(self)
+	requests.step_second(self)
 	_deliver_signals()
 	_sail_on_time()
 	advice.step_second(self)
@@ -464,6 +478,7 @@ func _achievements() -> Array:
 			list.append({"text": "Damaged: %s" % s.spec().name, "points": worth * 0.35})
 	for r: Dictionary in flotsam.rescued:
 		list.append({"text": "Picked up %d %s" % [r.people, r.who if r.who == "airmen" else "enemy sailors"], "points": 10.0 if r.who == "airmen" else 4.0})
+	list.append_array(requests.achievements())
 	var known := 0
 	var followed := 0
 	for c in sensors.contacts:
@@ -587,10 +602,10 @@ func raise(type: String, severity: String, text: String, extra: Dictionary) -> v
 		last_ping_s = clock.time_s()
 	elif type == "charge_explosion":
 		last_blast_s = clock.time_s()
-	elif type in ["contact_new", "contact_regained", "torpedo_incoming", "sighting", "wire_scrape"] or (type == "waypoint_reached" and extra.last):
+	elif type in ["contact_new", "contact_regained", "torpedo_incoming", "sighting", "wire_scrape", "shore_light", "request_received"] or (type == "folboat" and extra.state in ["away", "lost"]) or (type == "waypoint_reached" and extra.last):
 		if clock.multiplier > 1:
 			clock.drop()
-			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": {"torpedo_incoming": "Torpedo", "waypoint_reached": "End of our route", "sighting": "Something in sight", "wire_scrape": "A noise against the hull"}.get(type, "New contact")})
+			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": {"torpedo_incoming": "Torpedo", "waypoint_reached": "End of our route", "sighting": "Something in sight", "wire_scrape": "A noise against the hull", "shore_light": "A light ashore", "request_received": "A signal", "folboat": "The folboat"}.get(type, "New contact")})
 			next_event += 1
 	event_raised.emit(e)
 
@@ -627,6 +642,7 @@ func snapshot(sections: Array = SECTIONS) -> Dictionary:
 			"objective": view.objective = _objective_view()
 			"sea": view.sea = {"objects": flotsam.seen_view(self), "mines_reported": flotsam.reported.duplicate(true), "signals": wireless.snapshot(),
 				"barometer_hpa": snappedf(weather.glass, 0.1), "barometer_trend": weather.tendency()}
+			"requests": view.requests = requests.snapshot()
 			"crew": view.crew = {"assist": assist.duplicate()}
 	return view
 
@@ -698,7 +714,7 @@ func scene_state() -> Dictionary:
 			"roll_deg": sin(t * 0.7 + s.length()) * sea * 1.3 + s.list_deg, "pitch_deg": sin(t * 0.5 + s.length()) * sea * 0.4, "list_deg": s.list_deg,
 			"sinking": s.sinking, "sunk": s.sunk, "burning": s.burning, "smoke": clampf(s.speed / s.spec().max_speed_kn, 0.05, 1.0), "seen": seen,
 			"searchlight_deg": SimUnits.bearing(s.datum_x - s.x, s.datum_y - s.y) if s.is_escort() and s.hunting() and environment.daylight < 0.1 and t - s.last_visual < 60.0 else null,
-			"gun_flash_s": s.gun_flash_s, "lit": s.spec().get("lit", false) and environment.daylight < 0.5 and not s.sunk, "guns_out": s.unmasked})
+			"gun_flash_s": s.gun_flash_s, "lit": s.spec().get("lit", false) and environment.daylight < 0.5 and not s.sunk, "guns_out": s.unmasked, "anchored": s.anchored})
 	var runs: Array = []
 	for r in ordnance.torpedoes:
 		runs.append({"id": r.id, "x_m": r.x, "y_m": r.y, "depth_m": r.depth, "heading_deg": r.heading, "wake": SimData.weapon(r.kind).wake})
@@ -711,7 +727,7 @@ func scene_state() -> Dictionary:
 	return {"t": t, "scenario_id": scenario_id, "seed": seed_value, "boat": {"class_id": boat.spec_id, "refits": boat.fit.get("refits", []).duplicate(), "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
 			"speed_kn": boat.speed, "telegraph": boat.telegraph, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes, "rudder_deg": boat.rudder,
 			"periscope": sensors.scope, "periscope_height": sensors.scope_height, "periscope_bearing_deg": sensors.scope_bearing, "blowing": boat.blowing, "main_vents_open": boat.main_vents_open},
-		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "objects": flotsam.scene(self), "mines": flotsam.scene_mines(self), "environment": env,
+		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "objects": flotsam.scene(self), "mines": flotsam.scene_mines(self), "shore_lights": requests.lights(self), "anchorage": requests.anchorage, "environment": env,
 		"sun_elevation_deg": environment.sun_elevation_deg, "sun_azimuth_deg": environment.sun_azimuth_deg}
 
 
@@ -733,6 +749,9 @@ func save_state() -> Dictionary:
 static func from_save(save: Dictionary) -> SimWorld:
 	if save.get("format", 0) != SAVE_FORMAT or not save.has_all(["world", "parts", "ships", "rng", "rng_seed"]):
 		return null
+	if not (save.world is Dictionary and save.parts is Dictionary and save.ships is Array) or not SimData.ids("boats").has(save.parts.get("boat", {}).get("spec_id", "")) \
+			or not save.ships.all(func(s: Variant) -> bool: return s is Dictionary and SimData.ids("ships").has(s.get("spec_id", ""))):
+		return null  # from a version that knew other ships
 	var world := SimWorld.new()
 	world.from_state(save.world)
 	for part in _PARTS:

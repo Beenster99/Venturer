@@ -96,6 +96,9 @@ and damaged, contacts identified, contacts followed closely enough to report, an
 `sea`: `objects` [{`id`,`kind` ("raft","mine","wreckage"),`bearing_deg`,`range_m`,`text`,`alongside`,`picking_up` 0..1}] that the crew has seen in the last half hour, `mines_reported` [{`points` [[x_m, y_m]],`text`}],
 `signals` [{`id`,`t`,`text`,`place` null or {`x_m`,`y_m`,`error_m`,`seen_s`,`course_deg`,`speed_kn`}}], `barometer_hpa`, `barometer_trend` ("falling","steady","rising").
 
+`requests`: `list` [{`id`,`kind` ("landing","fetch","look","uboat"),`text`,`received_s`,`place` null or {`x_m`,`y_m`,`error_m`},`letter` null or "R",`facts` [sentences],`result` null or a sentence}],
+`party` null or {`request`,`people`} aboard and waiting to be landed, `folboat` ("aboard","getting ready","away"), `ready` 0..1. See "Requests".
+
 `crew`: `assist` {`helm`,`depth`,`trim`,`hydrophone`,`periscope`,`plot`,`tubes`,`repair`: bool}. True means sailors do that job.
 
 ## Scene state (true, for drawing and spatial sound)
@@ -130,9 +133,12 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `hull_creak` | `strength` |
 | `leak`, `equipment_damaged`, `equipment_repaired`, `leak_stopped` | `compartment`, `equipment` |
 | `warning` | `code`: `battery_low`,`air_foul`,`too_deep`,`shallow`,`noisy`,`trim_heavy`,`trim_light`,`hp_air_low`,`periscope_exposed`,`solution_stale` |
-| `sighting` | `kind` "raft","wreckage","mine" (with `object`), "fishing" (a fishing boat has seen us) or "trap" (with `contact`); `bearing_deg`, `range_m` |
+| `sighting` | `kind` "raft","wreckage","mine" (with `object`), "folboat" (ours, coming back), "flare" (somebody ashore has seen us; no object), "fishing" (a fishing boat has seen us) or "trap" (with `contact`); `bearing_deg`, `range_m` |
 | `wireless` | `signal` (id in `sea.signals`) |
 | `weather` | `weather` (only when somebody can see it) |
+| `request_received`, `request_news` | `request`: a signal that asks for something; something established or finished about one |
+| `shore_light` | `request`, `bearing_deg`, `letter`: what the light on the beach is flashing, which may not be the letter agreed |
+| `folboat` | `request`, `state` "away","lost","aboard" |
 | `wire_scrape` | (a mine's mooring wire against the hull) |
 | `picked_up` | `object`, `people`, `who` ("airmen","sailors","nobody") |
 | `spotted` | (we have good reason to think the enemy knows) |
@@ -181,6 +187,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `gun` | `man`: bool | gun |
 | `gun_target` | `contact`, `fire`: bool | gun |
 | `pick_up` | `object` (a raft lying alongside, `sea.objects[].alongside`, with the boat on the surface at 2.5 knots or less; takes 150 s, and moving off or diving breaks it off) | bridge |
+| `folboat_launch` | `request` (a landing or a fetch; on the surface, at 1.5 knots or less, within 5,000 m, sea state 3.5 or less; takes 240 s) | bridge |
 | `end_patrol` | (set course for home; a ship already going down counts as sunk; refused with a reason while hunted, with weapons in the water, or with a warship close) | command |
 | `assist` | `job`, `on` | any |
 | `time_vote` | `multiplier` | any |
@@ -286,6 +293,23 @@ No two patrols are meant to be alike. `SimWorld.create(area, {"strays": false})`
 - **Mines.** Real rows on wires at one depth each, from 4 to 40 m. `mines_reported` is what the chart shows: some fields are not on it, some marks are misplaced, and some have nothing under them. Under a mine the boat only scrapes its wire.
 - **Busy and quiet days.** The same area can be crowded or nearly empty.
 
+## Requests
+
+What the staff would like done if the crew cares to. A request is a signal somebody sent. It is never accepted, refused or failed, ignoring one costs nothing, and it can be done half, differently or not at all.
+Show the text, the facts and the result as they stand, and no advice.
+
+- **landing**: put the `party` aboard ashore by night. **fetch**: bring people off. Friends on the beach flash `letter` for five minutes in every fifteen, all night. Sometimes nobody is there, and sometimes the enemy is,
+  with the wrong letter or, now and then, the right one. `folboat_launch` sends the folding canoe in at about 3 knots; it stays ten minutes and paddles back to where it was launched, or to the boat if it can see her (about 700 m on a
+  dark night, 3,000 m with `signal_lamp`). It is in `sea.objects` as `kind` "folboat", and `pick_up` takes it back aboard. It waits an hour and a half for a boat that has gone. How it went is only known when it is back.
+- **look**: an anchorage nobody has a photograph of. The ships there are real, with `anchored` in the scene, and can be attacked. What is made out goes into `facts`.
+- **uboat**: one expected on passage. About three in four are really coming.
+- Nobody is sent to land where there are fewer than four hours of darkness. A sentry ashore may see a boat on the surface close in, and then fires a flare and tells every ship.
+- A patrol outside a campaign has a request of its own about half the time. `SimWorld.create(area, {"requests": []})` leaves them out.
+- `scene_state()`: `shore_lights` [{`id`,`x_m`,`y_m`,`letter`,`since_s`}] lit now, `anchorage` null or {`x_m`,`y_m`}, ships have `anchored`, and the folboat in `objects` has `speed_kn`.
+
+In port `campaign.snapshot().requests` is [{`id`,`kind`,`area`,`dated`,`source`,`text`,`window` [from, to],`passed`,`aboard`,`people`,`result`}], newest first. Command `embark` {`request`} takes the people for a landing aboard and `disembark`
+puts them back ashore; the other kinds need no order. The debrief has `requests` [{`id`,`result`}]. Event `request_received` {`request`,`area`}.
+
 ## Classes of submarine
 
 `data/boats`: `t_class`, `s_class` (from 1942), `u_class`, `v_class` (from 1943). All have the same nine compartments. In the S class the bulkhead is between messes and wardroom, and the wardroom is
@@ -383,7 +407,7 @@ snapshot section `aircraft`: those in sight now, [{`id`,`type`,`bearing_deg`,`ra
 
 ## Saving
 
-`save_state()` carries `format`. `from_save` returns null for a save it cannot read; say so to the player.
+`save_state()` carries `format`. `from_save` returns null for a save it cannot read; say so to the player. Saves of released versions are kept in `sim/tests/saves` and must go on opening; each release adds its own.
 
 ## Sailors at empty stations
 
@@ -414,3 +438,5 @@ The situations in `sim/tests/situations` exist only for these tests and are not 
 ```
 godot --headless --script res://sim/crew/run_day.gd -- crew=2 seed=1 scenario=north_of_crete hours=24 mishaps=6
 ```
+
+`run_requests.gd` has a crew try what the staff asks, `run_soak.gd` gives any order at any time for hours on end and looks for anything impossible, and `run_cost.gd` measures one step of the rules.
