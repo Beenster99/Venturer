@@ -312,7 +312,7 @@ func _words() -> void:
 	Net.snapshot_changed.disconnect(hud._on_snapshot)
 	hud.contact_log._chip_text.text = "B: Orsa-class torpedo boat, by the look of her, bearing 356°"
 	hud.contact_log.chip().show()
-	hud.prompt._fill("Press {key:contact_log} for the state of the boat, the chart and the common orders, wherever you are in the boat.")
+	hud.prompt._fill("Press {key:contact_log} for the chart, the state of the boat and the jobs waiting aboard, wherever you are in the boat.")
 	hud.prompt.show()
 	hud.subtitles.say("First lieutenant", "Contact A: Ankara, supply ship, by the look of her.")
 	hud.subtitles.say("First lieutenant", "Now I see her. Contact B: Orsa-class torpedo boat, by the look of her.")
@@ -347,7 +347,7 @@ func _tab() -> void:
 	UI._close_all()
 	Net.leave()
 	Net.host_game(true)
-	Game.start_patrol({"seed": 3})
+	Game.start_patrol({"seed": 3, "difficulty": "calm" if "tab-calm" in _only else "normal"})
 	while Game.state != &"PATROL":
 		await get_tree().process_frame
 	get_tree().root.disable_3d = true
@@ -367,6 +367,7 @@ func _tab() -> void:
 	print("contacts ", Net.snapshot.contacts.size(), " time ", Net.snapshot.clock.time_s)
 	UI.toggle_map()
 	await _shot("tab-situation")
+	await _shot("tab-calm")
 	(UI.panel as ChartPanel).show_picture("listening")
 	await get_tree().create_timer(1.0).timeout
 	await _shot("tab-listening")

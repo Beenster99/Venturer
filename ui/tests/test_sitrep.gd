@@ -25,7 +25,7 @@ func test_every_button_works() -> String:
 				world.boat.equipment.diesels.condition = 0.6
 				world.ordnance.launch(world, 1)
 				for i in 20: world.tick()
-			var page := Sitrep.page(world.snapshot())
+			var page := {"jobs": Sitrep.jobs(world.snapshot()), "orders": Sitrep.orders(world.snapshot())}
 			if hurt and page.jobs.is_empty(): return "a hurt boat has jobs waiting"
 			var before := world.boat.depth
 			for order: Array in _all(page):
@@ -36,10 +36,45 @@ func test_every_button_works() -> String:
 
 func test_no_button_chooses_for_the_crew() -> String:
 	var world := SimWorld.create("first_contact", {"seed": 3})
-	for order: Array in _all(Sitrep.page(world.snapshot())):
+	for order: Array in _all({"jobs": Sitrep.jobs(world.snapshot()), "orders": Sitrep.orders(world.snapshot())}):
 		if order[0] in ["fire", "gun", "gun_target", "gun_trigger", "solve", "tube_ready", "report_contact", "set_course_home"]:
 			return "%s is for the crew to decide at its station" % order[0]
 	return ""
+
+
+## The buttons for the common orders belong to a calm patrol alone. The jobs aboard are told on every one.
+func test_orders_only_when_calm() -> String:
+	var world := SimWorld.create("first_contact", {"seed": 3, "strays": false})
+	world.boat.compartments.wardroom.merge({"power": false}, true)
+	var before := Game.session
+	var wrong := ""
+	for difficulty: String in ["calm", "normal", "hard", ""]:
+		Game.session = {} if difficulty == "" else {"difficulty": difficulty}
+		var page := Sitrep.page(world.snapshot())
+		var body := VBoxContainer.new()
+		Sitrep.write(body, page, func(_c: String, _a: Dictionary) -> void: pass)
+		var shown := body.find_child("Give_Stop", true, false) != null
+		if shown != (difficulty == "calm"): wrong = "orders on %s: %s" % [difficulty, shown]
+		if page.jobs.is_empty() or body.find_child("Job_*", true, false) == null: wrong = "no jobs on %s" % difficulty
+		body.free()
+	Game.session = before
+	return wrong
+
+
+## With the buttons gone, the dial and the vents have to do as the handbook says.
+func test_dive_and_surface_from_the_stations() -> String:
+	var world := SimWorld.create("first_contact", {"seed": 3, "strays": false})
+	world.command("surface")
+	for i in 3000:      # No longer than it takes: there are ships about that would shell her
+		world.tick()
+		if world.boat.surfaced(): break
+	if not world.boat.surfaced(): return "she starts on the surface"
+	world.command("main_vents", {"open": true})
+	world.command("telegraph", {"order": "half"})
+	var answer := world.command("depth", {"depth_m": 12.2})
+	if not answer.get("ok", false): return str(answer)
+	for i in 1200: world.tick()
+	return "" if absf(world.boat.depth - 12.2) < 2.0 else "she is at %.1f m" % world.boat.depth
 
 
 func test_a_whole_boat_has_no_jobs() -> String:

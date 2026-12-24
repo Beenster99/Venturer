@@ -13,7 +13,12 @@ const WARNED := ["shallow", "shoal_ahead", "noisy", "periscope_exposed"]     ## 
 
 
 static func page(s: Dictionary) -> Dictionary:
-	return {"going_on": going_on(s), "jobs": jobs(s), "orders": orders(s)}
+	return {"going_on": going_on(s), "jobs": jobs(s), "orders": orders(s) if gives_orders() else []}
+
+
+## The order buttons spare the crew the walk to the station, so only a calm patrol has them. The host's choice holds for all.
+static func gives_orders() -> bool:
+	return Game.session.get("difficulty", "normal") == "calm"
 
 
 # --- What is going on ---------------------------------------------------------------------------
@@ -188,6 +193,8 @@ static func write(body: VBoxContainer, seen: Dictionary, give: Callable) -> void
 		body.add_child(line)
 	if seen.jobs.size() > MOST_JOBS:
 		body.add_child(Kit.label("And %d more, on the damage board." % (seen.jobs.size() - MOST_JOBS), "PaperNote", true))
+	if seen.orders.is_empty():
+		return
 	_heading(body, "Orders", 10)
 	for group: Array in seen.orders:
 		var title := Kit.label(group[0], "PaperNote")

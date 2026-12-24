@@ -5,7 +5,7 @@ The patrol lasts as long as you like. When you have done enough and nobody is hu
 
 # The first ten minutes
 
-1. **Look at the chart.** Press {key:contact_log} anywhere in the boat, or go to the table in the control room. [[situation|This sheet]] shows where you are, how the boat is, everything the crew knows about other ships, and buttons for the common orders.
+1. **Look at the chart.** Press {key:contact_log} anywhere in the boat, or go to the table in the control room. [[situation|This sheet]] shows where you are, how the boat is, what needs doing aboard, and everything the crew knows about other ships.
 2. **Listen.** Someone sits at the hydrophone and turns it slowly all the way round. You will hear a ship long before you can see her.
 3. **Come to periscope depth**, {boat.periscope_depth_m|depth}, and slow down. Take a short look along the bearing of the sound.
 4. **Work out where she is going.** Two or three readings a few minutes apart give her range, course and speed.
