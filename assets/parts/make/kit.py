@@ -408,3 +408,4 @@ def write_glb(path, nodes, ao=None):
     with open(path, "wb") as fh:
         fh.write(struct.pack("<III", 0x46546C67, 2, 28+len(j)+len(buf))); fh.write(struct.pack("<II", len(j), 0x4E4F534A)); fh.write(j)
         fh.write(struct.pack("<II", len(buf), 0x004E4942)); fh.write(buf)
+    if any(nd.name.startswith("Shadow_") for nd in nodes): import lighten; lighten.lighten(path)

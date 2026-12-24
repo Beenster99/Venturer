@@ -28,6 +28,10 @@ var _waiting: Array[Node3D] = []      # lamps of a room just come into view, lit
 
 
 func _ready() -> void:
+	# Equal places in the shadow map, enough for every lamp aboard. With a few large ones the lamps took them from
+	# each other over and over, and drew their shadows afresh each time though nothing had moved.
+	for quarter in 4:
+		get_viewport().set_positional_shadow_atlas_quadrant_subdiv(quarter, Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_16)
 	for room: Node3D in get_children():
 		_rooms[str(room.name)] = room
 		var bit := 1 << (FIRST_ROOM_LAYER + _rooms.size() - 1)
