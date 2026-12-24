@@ -28,7 +28,7 @@ func test_the_weather_moves_and_the_glass_goes_first() -> String:
 	var changed := 0
 	var warned := 0
 	var turns := 0
-	for seed_value in range(1, 13):
+	for seed_value in range(1, 31):
 		var w := SimWorld.create("off_norway", {"seed": seed_value, "date": "1941-11-05"})
 		w.ships.clear()
 		w.traffic.clear()
@@ -50,9 +50,9 @@ func test_the_weather_moves_and_the_glass_goes_first() -> String:
 				turns += 1
 				warned += int(w.weather.tendency() == ("falling" if w.weather.to.sea_state > w.weather.from.sea_state else "rising"))
 		changed += int(most - least > 0.5 or absf(w.environment.sea_state - start) > 0.5)
-	if changed < 8:
-		return "the sea changed in only %d of 12 patrols" % changed
-	return "" if turns > 5 and warned >= turns * 0.6 else "the glass gave warning of %d of %d changes" % [warned, turns]
+	if changed < 20:
+		return "the sea changed in only %d of 30 patrols" % changed
+	return "" if turns > 9 and warned >= turns * 0.6 else "the glass gave warning of %d of %d changes" % [warned, turns]
 
 
 func test_exercise_weather_stays_put() -> String:

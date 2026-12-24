@@ -63,12 +63,12 @@ static func _from_period(then: Dictionary, p: Dictionary) -> void:
 static func uneven(then: Dictionary, date: String, seed_value: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, date, "traffic"])
-	var slack := rng.randf_range(0.9, 2.2)
+	var slack := rng.randf_range(0.6, 1.6)
 	for sailing: Dictionary in then.traffic:
 		for key: String in ["first_h", "every_h"]:
 			sailing[key] = sailing[key].map(func(h: float) -> float: return h * slack) if sailing[key] is Array else sailing[key] * slack
 	for s: Dictionary in then.ships:
-		if s.has("pass_m") and not s.has("near") and rng.randf() > 0.45:
+		if s.has("pass_m") and not s.has("near") and rng.randf() > 0.6:
 			s.chance = 0.0
 
 

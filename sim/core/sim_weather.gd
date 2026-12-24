@@ -15,7 +15,7 @@ var starts_s := INF
 var ends_s := INF
 var glass := 1015.0
 var glass_to := 1015.0
-var glass_before := 1015.0   ## an hour ago or so, for the tendency
+var glass_before := 1015.0   ## what it has stood at over the last hour or two, for the tendency
 var patch := {}              ## a squall or fog bank going over: {kind, from_s, to_s}
 var settled := {}            ## the weather under the patch
 
@@ -70,7 +70,7 @@ func step_second(w: SimWorld) -> void:
 		return
 	var t := w.clock.time_s()
 	glass = move_toward(glass, glass_to, 5.0 * 4.0 / 3600.0)
-	glass_before = lerpf(glass_before, glass, 5.0 / 2700.0)
+	glass_before = lerpf(glass_before, glass, 5.0 / 5400.0)
 	if t >= starts_s:
 		var part := smoothstep(starts_s, ends_s, t)
 		for key: String in to:
