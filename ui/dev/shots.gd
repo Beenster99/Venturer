@@ -113,6 +113,8 @@ func _ready() -> void:
 			await _coast(id)
 	if "asked-at-sea" in _only:
 		await _asked_at_sea()
+	if "asked-line" in _only:
+		await _asked_line()
 	if _want("patrol-hud"):
 		await _patrol()
 	get_tree().quit()
@@ -207,6 +209,13 @@ func _debug_menu() -> void:
 		UI.push(PortOfficeScreen.new(page))
 		await _shot("debug-" + page)
 		UI.pop()
+	UI.push(PortOfficeScreen.new("boats"))
+	for press: String in ["Wish", "Wish_line", "Wish"]:
+		var wish := UI.top().find_child(press, true, false) as Button
+		print(press, " ", wish != null)
+		if wish: wish.pressed.emit()
+	await _shot("debug-wish")
+	UI.pop()
 	UI.push(ChartRoomScreen.new())
 	var ask := UI.top().find_child("Ask_look", true, false) as Button
 	print("ask ", ask)
@@ -261,6 +270,28 @@ func _asked_at_sea() -> void:
 	await get_tree().create_timer(4.0).timeout
 	await _shot("asked-at-sea")
 	UI.close_panel()
+
+
+## Three boats across one ship's way, seen close to and far out.
+func _asked_line() -> void:
+	UI._close_all()
+	Net.leave()
+	Net.host_game(true)
+	Game.start_patrol({"scenario_id": "off_norway", "seed": 11, "campaign_options": {"requests": [{"id": "Q1", "kind": "line", "level": 5}]}})
+	while Game.state != &"PATROL":
+		await get_tree().process_frame
+	get_tree().root.disable_3d = true
+	await get_tree().create_timer(2.0).timeout
+	print("line ", Requests.at_sea(Net.snapshot))
+	UI.open_panel("chart", "requests")
+	await get_tree().create_timer(3.0).timeout
+	await _shot("asked-line")
+	for step in 3:
+		(UI.panel as ChartPanel)._zoom_by(1)
+	await get_tree().create_timer(3.0).timeout
+	await _shot("asked-line-far")
+	UI.close_panel()
+	get_tree().root.disable_3d = false
 
 
 ## The chart of an area with a coast.

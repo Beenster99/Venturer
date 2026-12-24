@@ -150,8 +150,17 @@ A request is a signal, and nothing more. It stays in the log and on the chart wh
 | Something ashore for the gun | [[shore-targets|Shelling the shore]] |
 | A certain ship, or a U-boat | One ship out of all that pass. [[uboat-hunt|Meeting a U-boat]] |
 | News of a great ship, or one at anchor | [[great-ships|Great ships]] |
+| To lie in wait with other boats | [[patrol-line|Three boats across one ship’s way]] |
+
+One request can lead to another. A beach that was surveyed may be landed on weeks later, and in a campaign the coast is the same each time, so what you noted about it still holds.
+
+# As the flotilla’s opinion rises
 
 A crew the flotilla thinks well of is asked for harder things. The easier requests go on coming as well.
+
+!facts levels
+
+In port, the flotilla’s page says what work you have asked for. You can change it there or leave it open. It is a wish, and it may be days before anything comes of it.
 
 ~ landings reconnaissance uboat-hunt signals
 
@@ -250,7 +259,29 @@ She is fast, often over 25 knots, and has destroyers round her. A boat has usual
 
 A great ship in a fjord or a bay lies still. Round her are narrow water, shoals, patrols and people listening. Getting in, seeing her and getting out are three separate things, and a crew may stop after any of them.
 
-~ requests judging ship-tirpitz ship-scharnhorst trident-prinz-eugen
+~ requests patrol-line judging ship-tirpitz ship-scharnhorst trident-prinz-eugen
+
+
+@ patrol-line | tactics | Lying in wait with other boats | patrol line friends other submarines umber signal wait great ship across report wolf pack
+One boat can watch only a few miles of sea. When a great ship was expected to pass, the staff sometimes laid several submarines across her way, each with her own stretch.
+
+# The others
+
+The chart marks the other boats by name, in the places they were given. A submarine that has been dived for a day may be some miles from where she believes she is, so a mark is a rough guide. The three boats are far apart and will not see one another.
+
+Another boat may send a signal about what she has seen. It is in the [[signals|signal log]] with her name in front. She saw it in a hurry, through her own periscope, and can be wrong about the course, the speed or even the ship.
+
+# Report and attack
+
+A signal sent when the ship is sighted lets the other boats move, and tells the enemy that a submarine is there. A signal sent after an attack costs you less surprise, and gives the others less time. Boats in the war did both.
+
+# She may not come
+
+- She may pass further out, beyond any of the three boats.
+- She may turn back, or pass in the night or in thick weather.
+- A great ship lying at anchor may raise steam and leave while you are on the way to her.
+
+~ requests great-ships signals judging
 
 
 @ uboat-hunt | tactics | Meeting a U-boat | u-boat uboat submarine hunt surfaced dived snorkel ambush

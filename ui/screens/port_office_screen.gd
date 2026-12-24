@@ -12,6 +12,7 @@ var _tabs: HBoxContainer
 var _page: VBoxContainer
 var _scroll: ScrollContainer
 var _name: LineEdit
+var _wishing := false     ## The kinds of work are written out
 
 
 func _init(page := "boat") -> void:
@@ -206,6 +207,8 @@ func _refit_button(refit: Dictionary, command: String, text: String, seen: Dicti
 func _fill_boats(seen: Dictionary) -> void:
 	_page.add_child(Kit.label("Boats of the flotilla", "PaperHeading"))
 	_page.add_child(standing_line(seen.standing))
+	if seen.has("volunteered"):
+		_add_wish(seen)
 	for boat: Dictionary in seen.boats:
 		var words := Kit.column(3)
 		words.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -223,6 +226,36 @@ func _fill_boats(seen: Dictionary) -> void:
 					UI.campaign.order("take_boat", {"boat": boat.id})), "Take_" + boat.id)
 			line.add_child(take)
 		_page.add_child(_ruled(line))
+
+
+## What work the crew has told the staff it would like. One line, and a plain list only when somebody wants to change it.
+func _add_wish(seen: Dictionary) -> void:
+	var now: String = str(seen.volunteered) if seen.volunteered != null else ""
+	var line := _fact("Work we have asked for", Requests.TITLES.get(now, now.capitalize()) if now != "" else "Nothing in particular") as HBoxContainer
+	if UI.crew.is_host():
+		line.add_child(_action("Put the list away" if _wishing else "Change", func() -> void:
+			_wishing = not _wishing
+			_fill(), "Wish"))
+	_page.add_child(line)
+	if not _wishing or not UI.crew.is_host():
+		return
+	var list := Kit.column(0, [Kit.label("The staff notes it, and it may be days before anything comes of it.", "PaperNote", true)])
+	var kinds: Array = seen.get("work", []).filter(func(w: Dictionary) -> bool: return w.open and w.here).map(func(w: Dictionary) -> String: return w.id)
+	for kind: String in [""] + kinds:
+		var one := Kit.button(Requests.TITLES.get(kind, kind.capitalize()) if kind != "" else "Nothing in particular", "PaperItem", _wish_for.bind(kind))
+		one.name = "Wish_" + kind
+		one.toggle_mode = true
+		one.set_pressed_no_signal(kind == now)
+		one.size_flags_horizontal = SIZE_SHRINK_BEGIN
+		list.add_child(one)
+	_page.add_child(Kit.margin(list, 268, 0, 0, 0))
+
+
+func _wish_for(kind: String) -> void:
+	_wishing = false
+	if not UI.campaign.order("volunteer", {"kind": kind}):
+		_fill()
+	UI.quiet_focus(_page.find_child("Wish", true, false) as Control)
 
 
 # --- The crew and the log -----------------------------------------------------------------------
