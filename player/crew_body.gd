@@ -3,23 +3,11 @@ extends Node3D
 ## A sailor's body: which figure, what he wears, and how he stands, walks, sits and reaches. Faces -Z, feet at the origin.
 ## Set the wishes below, then call move() each frame.
 
-const FOLDER := "res://player/figures/"
-const FIGURES := {
-	"captain": {"skin": "middleage_caucasian_male", "suit": "jersey_white", "hair": "short04", "brows": "eyebrow004", "eyes": "blue", "tint": Color(0.17, 0.12, 0.085)},
-	"signalman": {"skin": "young_caucasian_male", "suit": "working_dress", "hair": "short04", "brows": "eyebrow002", "eyes": "brown", "tint": Color(0.10, 0.07, 0.05)},
-	"coxswain": {"skin": "old_caucasian_male", "suit": "jersey_navy", "hair": "short02", "brows": "eyebrow001", "eyes": "grey", "tint": Color(0.26, 0.23, 0.20)},
-	"stoker": {"skin": "young_caucasian_male2", "suit": "working_dress", "hair": "short04", "brows": "eyebrow003", "eyes": "green", "tint": Color(0.24, 0.12, 0.05)},
-	"seaman": {"skin": "young_caucasian_male", "suit": "jersey_white", "hair": "short02", "brows": "eyebrow003", "eyes": "blue", "tint": Color(0.36, 0.25, 0.13)},
-	"lieutenant": {"skin": "young_caucasian_male2", "suit": "jersey_navy", "hair": "short04", "brows": "eyebrow002", "eyes": "grey", "tint": Color(0.13, 0.09, 0.06)},
-	"telegraphist": {"skin": "young_caucasian_male2", "suit": "working_dress", "hair": "short04", "brows": "eyebrow001", "eyes": "blue", "tint": Color(0.30, 0.21, 0.12)},
-	"torpedoman": {"skin": "middleage_caucasian_male", "suit": "working_dress", "hair": "short02", "brows": "eyebrow004", "eyes": "brown", "tint": Color(0.12, 0.085, 0.06)},
-	"fireman": {"skin": "middleage_caucasian_male", "suit": "jersey_navy", "hair": "short04", "brows": "eyebrow001", "eyes": "green", "tint": Color(0.20, 0.13, 0.08)},
-}
-const PLAYERS: Array[String] = ["captain", "lieutenant", "signalman"]
-const SAILORS: Array[String] = ["coxswain", "seaman", "stoker", "torpedoman", "telegraphist", "fireman"]
+const FAR_M := 4.0   ## beyond this the short hair at the edge of a haircut is not worth drawing
+const BEARD_FAR_M := 9.0
 const FINGERS: Array[String] = ["index", "middle", "ring", "pinky"]
 
-static var _materials := {}
+var who := ""                 ## one of CrewLooks.LOOKS
 
 # Wishes
 var stance := "stand"          ## stand, sit or lean
@@ -64,10 +52,11 @@ var _arm_mix: Array[float] = [1.0, 1.0]
 var _size := 1.0               # this man's height against a 1.8 m one
 
 
-func dress(who: String) -> void:
+func dress(called: String) -> void:
+	who = called
 	for child in get_children():
 		child.queue_free()
-	var figure: Node3D = (load(FOLDER + who + ".glb") as PackedScene).instantiate()
+	var figure: Node3D = (load(CrewLooks.FOLDER + who + ".glb") as PackedScene).instantiate()
 	figure.rotation.y = PI
 	add_child(figure)
 	_frame = figure.find_children("*", "Skeleton3D", true, false)[0]
@@ -87,8 +76,11 @@ func dress(who: String) -> void:
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 		for surface in mesh.mesh.get_surface_count():
 			var given := mesh.mesh.surface_get_material(surface)
-			mesh.set_surface_override_material(surface, _material(given.resource_name if given else "", who))
-		if mesh.name in ["Lashes", "Brows", "Eyes"]:
+			mesh.set_surface_override_material(surface, CrewLooks.material(given.resource_name if given else "", who))
+		if mesh.name == "Fuzz":
+			mesh.visibility_range_end = BEARD_FAR_M if CrewLooks.LOOKS[who].stubble > 1.0 else FAR_M
+			mesh.visibility_range_end_margin = 0.4
+		if mesh.name in ["Lashes", "Brows", "Eyes", "Fuzz"]:
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			continue
 		# A much coarser twin casts the shadow: every lamp near a man draws him again, on several sides, each frame.
@@ -379,66 +371,3 @@ func _apply() -> void:
 		_frame.set_bone_pose_rotation(i, held.basis.get_rotation_quaternion())
 		if _frame.get_bone_name(i) == "pelvis":
 			_frame.set_bone_pose_position(i, held.origin)
-
-
-static func _texture(file: String) -> Texture2D:
-	return load(FOLDER + "textures/" + file)
-
-
-static func _material(part: String, who: String) -> Material:
-	var key := part + who
-	if _materials.has(key):
-		return _materials[key]
-	var look: Dictionary = FIGURES[who]
-	var m := StandardMaterial3D.new()
-	_materials[key] = m
-	m.metallic_specular = 0.35
-	match part:
-		"skin":
-			m.albedo_texture = _texture("skin_%s.jpg" % look.skin)
-			m.albedo_color = Color(0.90, 0.86, 0.84)   # months without much sun
-			m.roughness = 0.52
-			m.metallic_specular = 0.42
-			m.subsurf_scatter_enabled = true
-			m.subsurf_scatter_strength = 0.22
-			m.subsurf_scatter_skin_mode = true
-		"suit":
-			m.albedo_texture = _texture(look.suit + ".jpg")
-			m.normal_enabled = true
-			m.normal_texture = _texture("jersey_normal.png" if look.suit.begins_with("jersey") else "working_dress_normal.png")
-			m.roughness = 0.93
-			m.metallic_specular = 0.2
-			m.rim_enabled = true
-			m.rim = 0.18
-			m.rim_tint = 0.8
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		"shoes":
-			m.albedo_texture = _texture("shoes.jpg")
-			m.albedo_color = Color(0.16, 0.14, 0.13)
-			m.roughness = 0.5
-		"hair", "brows", "lashes":
-			var file: String = "eyelashes.png" if part == "lashes" else (look.brows + ".png" if part == "brows" else "hair_%s.png" % look.hair)
-			m.albedo_texture = _texture(file)
-			m.albedo_color = Color(0.05, 0.04, 0.035) if part == "lashes" else (look.tint * 1.5 if part == "hair" else look.tint)
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS if part == "hair" else BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.roughness = 0.75
-			m.metallic_specular = 0.12
-		"eyes":
-			m.albedo_texture = _texture("eye_%s.jpg" % look.eyes)
-			m.roughness = 0.08
-			m.metallic_specular = 0.6
-		"cap_top":
-			m.albedo_color = Color(0.70, 0.68, 0.62)
-			m.roughness = 0.95
-		"cap_band":
-			m.albedo_color = Color(0.018, 0.02, 0.028)
-			m.roughness = 0.95
-		"cap_peak":
-			m.albedo_color = Color(0.012, 0.012, 0.014)
-			m.roughness = 0.22
-		"cap_badge":
-			m.albedo_color = Color(0.72, 0.53, 0.22)
-			m.metallic = 1.0
-			m.roughness = 0.38
-	return m

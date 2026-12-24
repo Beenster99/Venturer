@@ -1,10 +1,10 @@
-"""Paints the crew's clothes and faces from MakeHuman's CC0 textures. Writes ../textures.
+"""Paints the crew's clothes, skin and hair from MakeHuman's CC0 textures. Writes ../textures.
 
-    python3 paint_crew.py <makehuman_system_assets folder>      (after build_crew.py, which records where beards grow)
+    python3 paint_crew.py <makehuman_system_assets folder> [job ...]
 """
 import glob, os, sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 A = os.path.abspath(sys.argv[1]); OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "textures"))
 os.makedirs(OUT, exist_ok=True)
@@ -81,39 +81,58 @@ def working_dress():
     save("working_dress_normal.png", load("clothes/male_casualsuit01/male_casualsuit01_normal.png"))
 
 
+def tile(noise, *sizes):
+    """Noise that repeats without a seam, holding only features between the two sizes, in points. 0 to 1."""
+    n = noise.shape[0]; f = np.fft.fftfreq(n)[:, None] ** 2 + np.fft.fftfreq(n)[None] ** 2
+    fine, coarse = sizes; out = np.fft.ifft2(np.fft.fft2(noise) * (np.exp(-f * 2 * (np.pi * fine) ** 2) - np.exp(-f * 2 * (np.pi * coarse) ** 2))).real
+    out = (out - out.mean()) / out.std(); return np.clip(out / 5 + .5, 0, 1).astype(np.float32)
+
+
 def faces():
-    for skin, growth in (("middleage_caucasian_male", .75), ("old_caucasian_male", 1.0), ("young_caucasian_male", .35), ("young_caucasian_male2", .6)):
+    """Bare skin only. Stubble, sweat and dirt are added in the game, differently for each man: see ../shaders/skin.gdshader."""
+    for skin in ("middleage_caucasian_male", "old_caucasian_male", "young_caucasian_male", "young_caucasian_male2"):
         art = [f for f in glob.glob(os.path.join(A, "skins", skin, "*diffuse*"))][0]
         face = np.asarray(Image.open(art).convert("RGB").resize((N, N), Image.LANCZOS), np.float32) / 255
-        quads = np.load("/tmp/skin_%s.npz" % skin)["tri"]
-        p = quads[..., 2:]; top = p[..., 2].max()
-        nose = p[(np.abs(p[..., 0]) < .012) & (p[..., 2] > top - .17) & (p[..., 2] < top - .09)]
-        tip = nose[nose[:, 1].argmin()]                                  # the most forward point of the face
-        mask = Image.new("L", (N, N)); draw = ImageDraw.Draw(mask)
-        for q in quads:
-            c = q[:, 2:].mean(0); below = tip[2] - c[2]; back = c[1] - tip[1]; side = abs(c[0])
-            jaw = 1 if (.008 < below < .125 and back < .105 and not (below < .055 and side > .030 + .55 * max(0, below - .012) and back < .06 and side < .052)) else 0
-            burns = 1 if (-.045 < below <= .06 and side > .058 and .055 < back < .098) else 0
-            if jaw or burns: draw.polygon([(u * N, (1 - v) * N) for u, v in q[:, :2]], fill=255)
-        grow = np.asarray(mask.resize((N // 4, N // 4)).filter(ImageFilter.GaussianBlur(5)).resize((N, N), Image.BICUBIC), np.float32) / 255
-        red = face[..., 0] - face[..., 1]; lips = np.clip((red - np.median(red[grow > .5]) - .07) * 14, 0, 1)
-        hairs = np.asarray(Image.fromarray((rng.random((N, N)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.8)), np.float32) / 255
-        hairs = np.clip((hairs - .47) * 9, 0, 1)
-        beard = (grow * (1 - lips) * growth * (.35 + .65 * hairs))[..., None]
-        out = face * (1 - beard * np.array([.50, .47, .42]))
-        out *= 1 - .12 * np.clip(clouds(120) * 1.8 - 1, 0, 1)[..., None]  # a day or two without much washing
         clothed = (x < .60 * N) & (y > .19 * N) & (y < .80 * N)           # never seen, so not worth carrying
-        out = np.where(clothed[..., None], np.median(face.reshape(-1, 3)[::97], axis=0), out)
+        out = np.where(clothed[..., None], np.median(face.reshape(-1, 3)[::97], axis=0), face)
         save("skin_%s.jpg" % skin, out)
+        # Creases and folds stand out as they are painted: darker is deeper.
+        depth = lum(out); fold = np.clip(depth - wide(depth, 40), -.12, .12) * 10
+        n = normal_from(np.asarray(Image.fromarray(((fold + 1.2) / 2.4 * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)), np.float32) / 255 * 2.4, 1.0) * .5 + .5
+        Image.fromarray((n * 255 + .5).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, "skin_%s_normal.png" % skin))
+
+
+def skin_detail():
+    """About five centimetres of skin close up. Red and green: the lie of the surface. Blue: cut hairs. Alpha: slow blotches."""
+    n = 512; raw = lambda: rng.standard_normal((n, n))
+    pits = np.clip(tile(raw(), 1.6, 5) - .56, 0, 1) * 7                     # pores
+    web = np.abs(tile(raw(), 3.5, 9) - .5) * 2.2                           # the fine net of lines between them
+    normal = normal_from(-pits * 1.1 + np.clip(web, 0, .35) * 1.6 + tile(raw(), 6, 18) * .8, 1.0) * .5 + .5
+    hairs = np.clip((tile(raw(), 1.0, 3) - .56) * 9, 0, 1)
+    out = np.dstack([normal[..., 0], normal[..., 1], hairs, np.clip(tile(raw(), 22, 80) * 1.6 - .3, 0, 1)])
+    Image.fromarray((out * 255 + .5).astype(np.uint8), "RGBA").save(os.path.join(OUT, "skin_detail.png"))
+    # Tufts for beards and cropped heads. Red: locks of two or three millimetres. Green: single hairs.
+    out = np.dstack([tile(raw(), 5, 16), tile(raw(), 1.1, 4), tile(raw(), 30, 90)])
+    Image.fromarray((out * 255 + .5).astype(np.uint8)).save(os.path.join(OUT, "tufts.png"))
+
+
+def ribbon():
+    """The black ribbon of a rating's cap, once round. In wartime it gave no boat's name."""
+    big = Image.new("RGB", (4096, 256), (7, 7, 9)); draw = ImageDraw.Draw(big)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf", 128)
+    text = "H.M. SUBMARINES"; wide_ = sum(draw.textlength(c, font=font) + 16 for c in text); at = 2048 - wide_ / 2
+    for c in text:
+        draw.text((at, 128), c, font=font, fill=(186, 140, 58), anchor="lm"); at += draw.textlength(c, font=font) + 16
+    big.resize((2048, 128), Image.LANCZOS).save(os.path.join(OUT, "cap_ribbon.png"))
 
 
 def small_things():
-    for hair in ("short02", "short04"):
+    for hair in ("short01", "short02", "short04"):
         a = load("hair/%s/%s_diffuse.png" % (hair, hair), "RGBA", 1024)
         g = lum(a[..., :3]); a[..., :3] = (g / max(.01, np.percentile(g[a[..., 3] > .5], 70)))[..., None] * .55   # tinted in the game
         save("hair_%s.png" % hair, a)
         Image.open(os.path.join(A, "hair", hair, hair + "_normal.png")).convert("RGB").resize((1024, 1024)).save(os.path.join(OUT, "hair_%s_normal.png" % hair)) if os.path.exists(os.path.join(A, "hair", hair, hair + "_normal.png")) else None
-    for folder in sorted(glob.glob(os.path.join(A, "eyebrows", "eyebrow00[1-4]"))):
+    for folder in sorted(glob.glob(os.path.join(A, "eyebrows", "eyebrow0*"))):
         Image.open(glob.glob(folder + "/*.png")[0]).convert("RGBA").resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, os.path.basename(folder) + ".png"))
     Image.open(glob.glob(os.path.join(A, "eyelashes", "eyelashes01", "*.png"))[0]).convert("RGBA").resize((512, 512), Image.LANCZOS).save(os.path.join(OUT, "eyelashes.png"))
     for eye in ("brown", "blue", "grey", "green"):
@@ -122,4 +141,6 @@ def small_things():
     Image.open(glob.glob(os.path.join(A, "clothes", "shoes03", "*diffuse*"))[0]).convert("RGB").resize((1024, 1024), Image.LANCZOS).save(os.path.join(OUT, "shoes.jpg"), quality=88)
 
 
-for job in (jersey_and_trousers, working_dress, faces, small_things): job()
+JOBS = (jersey_and_trousers, working_dress, faces, skin_detail, ribbon, small_things)
+for job in JOBS:
+    if not sys.argv[2:] or job.__name__ in sys.argv[2:]: job()

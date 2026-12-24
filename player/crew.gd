@@ -86,7 +86,7 @@ func _post_sailors(interior: Node3D) -> void:
 		var stance: String = orders[i][0].get_meta("pose", "sit" if orders[i][0].get_meta("eye_height", 1.62) < 1.4 else "stand")
 		var sailor := CrewFigure.new()
 		add_child(sailor)
-		sailor.stand_at(at, stance, CrewBody.SAILORS[i % CrewBody.SAILORS.size()], orders[i][2], way_out, _spawns[0].origin.x)
+		sailor.stand_at(at, stance, CrewLooks.SAILORS[i % CrewLooks.SAILORS.size()], orders[i][2], way_out, _spawns[0].origin.x)
 		_sailors.append([sailor, orders[i][1]])
 
 
@@ -124,7 +124,7 @@ func _refresh() -> void:
 		if not _friends.has(seat.peer_id):
 			var figure := CrewFigure.new()
 			add_child(figure)
-			figure.become_player(seat.name, seat.peer_id, CrewBody.PLAYERS[i % CrewBody.PLAYERS.size()])
+			figure.become_player(seat.name, seat.peer_id, CrewLooks.PLAYERS[i % CrewLooks.PLAYERS.size()])
 			figure.place(_spawns[i % _spawns.size()])
 			_friends[seat.peer_id] = figure
 		(_friends[seat.peer_id] as CrewFigure).player_name = seat.name
