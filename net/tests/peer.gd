@@ -116,9 +116,11 @@ func obey(order: Dictionary) -> void:
 			say({"finished": order.job, "problem": await hands.play()})
 		"ui":  # what a press in the menus does: "campaign.order", "top._press_go"
 			var ui := root.get_node("UI")
-			var part: String = order.call.get_slice(".", 0)
-			var on: Object = ui if part == "ui" else ui.call("top") if part == "top" else ui.get(part)
-			say({"ui": order.call, "answer": on.callv(order.call.get_slice(".", 1), order.get("args", []))})
+			var way: PackedStringArray = order.call.split(".")
+			var on: Object = ui
+			for part in way.slice(0, -1):
+				on = ui if part == "ui" else ui.call("top") if part == "top" else on.get(part)
+			say({"ui": order.call, "answer": on.callv(way[-1], order.get("args", []))})
 		"sink":
 			net.get_world().call("_finish", "lost", "The boat was lost", ["The hull gave way."])
 		"saves":

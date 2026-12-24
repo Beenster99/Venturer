@@ -483,6 +483,65 @@ def test_lost_boat(s):
     assert b.report()["options"]["boat_id"] == ready[0]["class_id"]
 
 
+def sail(h, crew):
+    """Everybody is ready, the host puts to sea, and all have the boat of the campaign around them."""
+    for p in crew:
+        if p is not h: p.call("set_ready", True)
+    h.until(lambda r: all(x["ready"] or x["is_host"] for x in r["roster"]))
+    marks = [p.mark() for p in crew]
+    h.ui("top._press_go")
+    for p, m in zip(crew, marks): p.state("in_patrol", 90, m)
+    boat = h.report()["options"]["campaign"]["boat"]
+    for p in crew:
+        r = p.until(lambda r: r["snapshot"].get("weapons") and r["scene"].get("boat"))
+        assert r["options"]["boat_id"] == boat["class_id"], (p.name, r["options"]["boat_id"], boat["class_id"])
+        assert len(r["snapshot"]["weapons"]["tubes"]) == {"t_class": 10, "u_class": 4, "s_class": 7}[boat["class_id"]] or boat["refits"], len(r["snapshot"]["weapons"]["tubes"])
+        assert sorted(r["scene"]["boat"].get("refits", [])) == sorted(boat["refits"]), (p.name, r["scene"]["boat"].get("refits"), boat["refits"])
+
+
+def test_long_campaign(s):
+    """Four patrols one after another with a friend: a refit, two changes of boat, and the game closed at sea in the middle."""
+    h, b = whole_game(s, "Ann", "Bob")
+    h.ui("campaign.begin", {"seed": 9, "difficulty": "normal", "date": "1942-07-01"})
+    h.ui("campaign._engine.set", "standing", 20.0)  # as well thought of as after some good patrols
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1); b.call("join_session", s.code); b.state("lobby")
+    port = lambda: h.report()["options"]["campaign"]
+
+    def back(): go_home(h, (h, b)); [p.ui("ui.pop") for p in (h, b)]
+
+    sail(h, (h, b)); back()
+    # A refit: she goes into dock, cannot sail, and comes out changed.
+    refit = next(x for x in port()["refits"] if x["available"] and not x["fitted"])
+    assert h.ui("campaign.order", "refit", {"refit": refit["id"]})
+    assert port()["boat"]["ready_on"], "she is not in dock"
+    assert h.ui("campaign.order", "wait", {"days": min(60, refit["days"] + 1)})
+    b.until(lambda r: refit["id"] in r["options"]["campaign"]["boat"]["refits"] and r["options"]["campaign"]["boat"]["ready_on"] is None)
+    sail(h, (h, b)); back()
+    # Over to the U-class, and the game is closed at sea.
+    change = lambda kind: h.ui("campaign.order", "take_boat", {"boat": next(x["id"] for x in port()["boats"] if x["class_id"] == kind and x["state"] == "ready")})
+    assert change("u_class")
+    sail(h, (h, b))
+    h.until(lambda r: r["snapshot"]["clock"]["time_s"] > 5)
+    kept = h.report(); assert h.ui("keeper.save")
+    h.proc.kill(); h.proc.wait(); (s.dir / "Ann.out").unlink(); (s.dir / "Ann.in").unlink()
+    b.state("reconnecting", 30); m = b.mark(); b.call("leave_session"); b.state("offline", 20, m)
+    h, = whole_game(s, "Ann")
+    h.order(do="saves"); about = h.wait(lambda m: "saves" in m)["saves"][0]
+    assert h.ui("campaign.open", about)
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1); m = b.mark(); b.call("join_session", s.code); b.state("lobby", 40, m)
+    sail(h, (h, b))
+    assert h.report()["snapshot"]["clock"]["time_s"] >= kept["snapshot"]["clock"]["time_s"] - 1
+    back()
+    assert change("s_class"), port()["boats"]
+    sail(h, (h, b)); back()
+    for p in (h, b):
+        log = p.report()["options"]["campaign"]["log"]
+        assert [x["class_id"] for x in log] == ["t_class", "t_class", "u_class", "s_class"], log
+        assert [x["number"] for x in log] == [1, 2, 3, 4], log
+
+
 def run(name, test):
     s = Session()
     start = time.time()
