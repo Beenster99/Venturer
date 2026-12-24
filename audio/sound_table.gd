@@ -40,6 +40,11 @@ const SOUNDS := {
 	"alarm": {"files": ["alarm_bell"], "db": -11.0, "pitch": 0.0, "size": 6.0, "limit": 1},
 	"step": {"files": ["step_plate_1", "step_plate_2", "step_plate_3"], "db": -23.0, "pitch": 0.09, "limit": 8},
 	"step_ladder": {"files": ["step_ladder"], "db": -20.0, "pitch": 0.09, "limit": 4},
+	# A damaged boat
+	"step_water": {"files": ["step_water_1", "step_water_2", "step_water_3"], "db": -19.0, "pitch": 0.1, "limit": 8},
+	"cough": {"files": ["cough_1", "cough_2", "cough_3", "cough_4"], "db": -14.0, "pitch": 0.06, "limit": 3},
+	"extinguisher": {"files": ["extinguisher"], "db": -10.0, "pitch": 0.04, "size": 3.0, "limit": 3},
+	"lamp_switch": {"files": ["switch_1"], "db": -22.0, "scale": 1.35, "size": 1.5},
 	# Weapons
 	"torpedo_fire": {"files": ["torpedo_fire_1", "torpedo_fire_2"], "db": -4.0, "size": 14.0},
 	"tube_load": {"files": ["tube_load"], "db": -10.0, "size": 9.0},

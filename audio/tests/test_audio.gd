@@ -490,3 +490,13 @@ func test_talk_suits_the_moment_and_gives_way() -> String:
 	talk.free()
 	var wanted: Array[String] = ["calm", "hunted", "after"]
 	return "" if moods == wanted and spoke and hushed and waited else "%s, spoke %s, hushed %s, waited %s" % [moods, spoke, hushed, waited]
+
+
+func test_a_damaged_boat_has_her_sounds() -> String:
+	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch"]:
+		if not SoundTable.SOUNDS.has(id):
+			return id
+		for file: String in SoundTable.SOUNDS[id].files:
+			if VoiceBank.shared() != null and SoundTable.stream(file) == null:  # Only where the licensed sounds are fetched.
+				return "no file for " + file
+	return ""
