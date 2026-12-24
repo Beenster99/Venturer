@@ -27,8 +27,6 @@ func _ready() -> void:
 			w.set_coast(CoastShape.new(s.coast, 7))
 			if s.has("scene"):
 				w.apply_scene(s.scene)      # lights and huts stand on the land
-		for ev: Dictionary in s.get("events", []):
-			w.call("play_event", ev)
 		if s.has("bridge"):
 			var b: Dictionary = s.bridge
 			w.set_view("bridge")
@@ -61,6 +59,8 @@ func _ready() -> void:
 			w.apply_scene(s.scene)
 			w._process(0.25)
 		w._process(0.01)
+		for ev: Dictionary in s.get("events", []):
+			w.call("play_event", ev)
 		w.bed.finish(w.camera.position)
 		w.ocean.time = s.get("t", 100.0)
 		Engine.time_scale = s.get("rush", 1.0)

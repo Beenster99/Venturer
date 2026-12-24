@@ -472,3 +472,24 @@ func test_shore_targets_stand_burn_and_fall() -> String:
 		why = "a target stays when the rules drop it"
 	w.queue_free()
 	return why
+
+
+func test_a_gun_action_leaves_its_marks() -> String:
+	var w: Node = load("res://world/sea_world.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(w)
+	var ship := {"id": "c", "ship_id": "coaster", "seen": true, "x_m": 500.0, "y_m": 0.0, "heading_deg": 10.0, "speed_kn": 9.0}
+	w.apply_scene({"boat": {"class_id": "t_class", "x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 4.5, "speed_kn": 8.0}, "environment": {"weather": "fair"}, "ships": [ship]})
+	w._process(0.1)
+	var why := ""
+	w.play_event({"type": "gun_fired", "by": "us", "bearing_deg": 90.0})
+	for i in 5:
+		w.play_event({"type": "gun_hit", "by": "us", "bearing_deg": 90.0, "range_m": 500.0})
+	w.play_event({"type": "gun_hit", "by": "enemy", "bearing_deg": 0.0, "range_m": 5.0})
+	w._process(0.1)
+	var view: ShipView = w._ships["c"]
+	if view._hurt.size() != 3:
+		why = "she smokes from %d places" % view._hurt.size()
+	if view.model._way < 4.0:
+		why = "no bow wave at nine knots"
+	w.queue_free()
+	return why

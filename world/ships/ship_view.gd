@@ -21,6 +21,7 @@ var _spray: Array[GPUParticles3D] = []
 var _fire: Node3D
 var _light: SpotLight3D
 var _beam: MeshInstance3D
+var _hurt: Array[GPUParticles3D] = []     # places that smoke since they were hit, the oldest first
 var _pitch := 0.0
 var _roll := 0.0
 var _heave := 0.0
@@ -69,8 +70,8 @@ func setup(ship: Dictionary, fx: SeaFx) -> void:
 	_funnel.position = FUNNEL.get(kind, Vector3(0, 12, 0))
 	add_child(_funnel)
 	for s: float in [-1.0, 1.0]:
-		var e := fx.bow_spray(model.beam_m)
-		e.position = Vector3(s * model.beam_m * 0.16, 0.6, -model.length_m * 0.47)
+		var e := fx.bow_spray(model.beam_m, s)
+		e.position = Vector3(s * model.beam_m * 0.20, 0.5, -model.length_m * 0.5 + model.beam_m * 0.6)
 		add_child(e)
 		_spray.append(e)
 	_diver = model.parts.has("periscope_fwd")
@@ -147,6 +148,7 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 		s.emitting = bow_power > 0.03 and afloat and not (_diver and _under > 1.5)
 		s.amount_ratio = clampf(bow_power, 0.05, 1.0)
 	trail.lay(x - fwd.x * model.length_m * 0.48, z - fwd.y * model.length_m * 0.48, clampf(speed / 7.0, 0.0, 1.0) * (clampf(1.0 - _under / 5.0, 0.0, 1.0) if _diver else 1.0) if afloat else 0.0)
+	model.make_way(speed if afloat and not (_diver and _under > 1.5) else 0.0)
 	_turn_screws(delta)
 	if _diver:
 		_dive(delta, ocean, fwd, sunk or sinking > 0.02)
@@ -380,6 +382,21 @@ func _gun() -> void:
 		if fired < 3:
 			_fx.gun_flash(gun.global_position + dir * 5.4 + Vector3(0, 0.9, 0), dir + Vector3(0, 0.12, 0), 100.0)
 		fired += 1
+
+
+## One of our shells strikes her, on the side that faces us.
+func struck() -> void:
+	var to_us := Vector2(-position.x, -position.z).normalized()
+	var starboard := signf(to_us.dot(Vector2(cos(heading), sin(heading))))
+	var long := randf_range(-0.36, 0.40)
+	var place := Vector3(starboard * model.beam_m * 0.46 * (1.0 - absf(long) * 0.9), randf_range(1.5, 3.0 + model.length_m * 0.035), long * model.length_m)
+	_fx.shell_hit(transform * place, Vector3(to_us.x, 0.3, to_us.y))
+	var s := _fx.smoulder()
+	s.position = place * Vector3(0.8, 1.0, 1.0)
+	add_child(s)
+	_hurt.append(s)
+	if _hurt.size() > 3:
+		(_hurt.pop_front() as GPUParticles3D).queue_free()
 
 
 func leave() -> void:

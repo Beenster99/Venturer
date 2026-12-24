@@ -25,6 +25,8 @@ uniform float burn = 0.0;             // how brightly this shines itself: lamps 
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float dissolve = 0.0;
+uniform float wash = 0.0;             // metres a second through the water, for the foam that climbs her side
+uniform float half_len = 45.0;
 uniform float growth = 0.0;           // weed, silt and shells on a wreck
 
 const float LAMPLIGHT = 0.03;
@@ -126,6 +128,22 @@ void fragment() {
 		float lies = smoothstep(0.55, 0.8, on.y + (small - 0.5) * 0.3) * smoothstep(1.0 - snow, 1.12 - snow, mid * 0.6 + big * 0.4 + 0.2);
 		col = mix(col, vec3(0.74, 0.78, 0.83), lies);
 		r = mix(r, 0.9, lies);
+	}
+	// The bow wave climbs her side, falls away and rises again a wavelength further aft.
+	float foam = 0.0;
+	if (wash > 0.4 && op.y < 5.0 && op.y > -3.0) {
+		float aft = op.z + half_len;
+		float crest = 1.3 * min(wash, 14.0);
+		float high = 0.036 * min(wash * wash, 150.0);
+		float swell = cos(aft * 9.81 / max(wash * wash, 4.0)) * exp(-aft / (half_len * 1.2));
+		float bow = (aft - crest * 0.55) / crest;
+		float top = high * (exp(-bow * bow * (bow < 0.0 ? 2.6 : 1.0)) + 0.13 + 0.12 * swell) + 0.10;
+		float run_t = sea_air.y * wash * 0.8;
+		float torn = n3(vec3(op.y * 0.22, sign(op.x) * 0.3 + sea_air.y * 0.05, (op.z - run_t) / 9.0), 0.0) * 0.6 + n3(vec3(op.y * 0.8, 0.5, (op.z - run_t) / 2.1), clamp(log2(px * 30.0), 0.0, 4.0)) * 0.6;
+		foam = 1.0 - smoothstep(top * (torn * 1.5 - 0.25), top * (torn * 1.5 - 0.25) + 0.12 + 0.35 * top, op.y);
+		foam *= smoothstep(0.25, 0.60, torn + 0.45 * exp(-bow * bow) + 0.1) * smoothstep(0.4, 2.0, wash) * (1.0 - smoothstep(0.92, 1.0, aft / (2.0 * half_len)) * 0.5);
+		col = mix(col, vec3(0.70, 0.74, 0.75), foam);
+		r = mix(r, 0.9, foam);
 	}
 	// Rain and spray darken and shine.
 	float rain = sea_air.z;

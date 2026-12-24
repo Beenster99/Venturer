@@ -194,11 +194,25 @@ func small_splash(at: Vector3) -> void:
 	water_column(at, 5.0, 1.6)
 
 
+## The gun's own fire: gone in a tenth of a second. What one really sees is the brown smoke it leaves.
 func gun_flash(at: Vector3, dir: Vector3, calibre_mm: float) -> void:
 	var s := calibre_mm / 100.0
-	flash(at, Color(1.0, 0.7, 0.4), 25.0 * s, 45.0, 0.18)
-	burst("blast", at, {"count": 10, "life": 0.5, "dir": dir, "speed": [10.0, 34.0], "spread": 14.0, "drag": [40.0, 60.0], "size": [1.0 * s, 4.0 * s], "color": Color(0.5, 0.42, 0.34, 0.8)})
-	burst("smoke", at, {"count": 14, "life": 4.0, "dir": dir, "speed": [4.0, 20.0], "spread": 16.0, "drag": [8.0, 12.0], "gravity": wind * 0.3, "size": [1.5 * s, 8.0 * s], "color": Color(0.5, 0.48, 0.45, 0.5)})
+	flash(at, Color(1.0, 0.7, 0.4), 25.0 * s, 45.0, 0.12)
+	burst("fire", at, {"count": 16, "life": 0.13, "dir": dir, "speed": [14.0 * s, 52.0 * s], "spread": 9.0, "size": [0.5 * s, 1.7 * s], "color": Color(0.5, 0.40, 0.30, 0.9), "hold": 0.6, "burst": 1.0})
+	burst("smoke", at, {"count": 34, "life": 5.0, "dir": dir, "speed": [3.0, 30.0], "spread": 13.0, "drag": [9.0, 15.0], "gravity": wind * 0.3, "size": [0.8 * s, 7.5 * s], "color": Color(0.30, 0.265, 0.22, 0.55), "color_end": Color(0.42, 0.40, 0.37, 0.12), "hold": 0.25})
+
+
+## A shell bursting on a ship: a wink of fire, black smoke punched out, and splinters that pock the water.
+func shell_hit(at: Vector3, away: Vector3) -> void:
+	flash(at, Color(1.0, 0.66, 0.35), 30.0, 60.0, 0.16)
+	burst("fire", at, {"count": 18, "life": 0.32, "dir": away, "speed": [4.0, 26.0], "spread": 60.0, "drag": [20.0, 40.0], "size": [1.2, 4.4], "color": Color(0.12, 0.09, 0.07, 0.9), "burst": 1.0})
+	burst("smoke", at, {"count": 40, "life": 7.0, "dir": away + Vector3(0, 0.8, 0), "speed": [2.0, 17.0], "spread": 50.0, "drag": [3.0, 7.0], "gravity": wind * 0.2 + Vector3(0, 0.5, 0), "size": [2.0, 13.0], "color": Color(0.045, 0.042, 0.040, 0.9), "color_end": Color(0.20, 0.20, 0.20, 0.15), "radius": 1.0})
+	burst("smoke", at, {"count": 26, "life": 2.6, "dir": away, "speed": [14.0, 42.0], "spread": 55.0, "gravity": Vector3(0, -9.81, 0), "size": [0.35, 0.6], "color": Color(0.02, 0.02, 0.02, 1.0), "hold": 0.9, "spin": 200.0})
+
+
+## Smoke that goes on rising from where she was hit.
+func smoulder() -> GPUParticles3D:
+	return emitter("smoke", {"count": 36, "life": 13.0, "speed": [1.5, 3.5], "spread": 14.0, "gravity": wind * 0.10 + Vector3(0, 0.05, 0), "drag": [0.05, 0.2], "size": [1.6, 17.0], "color": Color(0.03, 0.029, 0.028, 0.65), "color_end": Color(0.2, 0.2, 0.2, 0.08), "radius": 0.8, "rough": 1.0})
 
 
 ## Black oil smoke with flames at its foot.
@@ -220,7 +234,9 @@ func funnel_smoke(diesel: bool, size := 1.0) -> GPUParticles3D:
 		"size": [1.6 * size, 24.0 * size], "color": Color(0.16, 0.16, 0.17, 0.20) if diesel else Color(0.09, 0.085, 0.08, 0.36), "color_end": Color(0.35, 0.35, 0.36, 0.06), "radius": 0.7 * size, "rough": 1.0})
 
 
-func bow_spray(beam: float) -> GPUParticles3D:
+func bow_spray(beam: float, side := 0.0) -> GPUParticles3D:
+	if side != 0.0:      # a ship's: a ragged sheet thrown up and out, too fine to show as single puffs
+		return emitter("water", {"count": 170, "life": 1.5, "dir": Vector3(side * 0.8, 1.0, 0.0), "speed": [1.5, 6.0], "spread": 26.0, "gravity": Vector3(0, -9.8, 0), "size": [0.5, 2.0], "color": Color(0.95, 0.97, 1.0, 0.42), "box": Vector3(beam * 0.10, 0.2, beam * 0.55), "spin": 0.0})
 	return emitter("water", {"count": 60, "life": 1.3, "speed": [2.5, 6.5], "spread": 38.0, "gravity": Vector3(0, -9.8, 0), "size": [0.7, 3.2], "color": Color(0.95, 0.97, 1.0, 0.55), "box": Vector3(beam * 0.16, 0.2, 3.0), "spin": 0.0})
 
 
