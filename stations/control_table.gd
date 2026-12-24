@@ -329,7 +329,10 @@ static func raft(state: Dictionary) -> Dictionary:
 	return nearest
 
 
-## The landing or fetch the canoe would go on: the one whose people are aboard, otherwise the nearest that is not yet done.
+const BY_CANOE := ["landing", "fetch", "survey", "raid"]
+
+
+## The errand the canoe would go on: the one whose people are aboard, otherwise the nearest that is not yet done.
 static func errand(state: Dictionary) -> Dictionary:
 	var asked: Dictionary = state.get("requests", {})
 	var party: Variant = asked.get("party")
@@ -337,7 +340,7 @@ static func errand(state: Dictionary) -> Dictionary:
 	var best := {}
 	var least := INF
 	for r: Dictionary in asked.get("list", []):
-		if r.kind not in ["landing", "fetch"] or r.get("result") != null:
+		if r.kind not in BY_CANOE or r.get("result") != null:
 			continue
 		if party != null and party.request == r.id and r.kind == "landing":
 			return r
@@ -362,7 +365,11 @@ static func _canoe_words(state: Dictionary) -> String:
 			return "Stowed. For the landing"
 		"fetch":
 			return "Stowed. For the people ashore"
-	return "Stowed. Nobody to land or fetch"
+		"survey":
+			return "Stowed. For a look at the beach"
+		"raid":
+			return "Stowed. For the raid"
+	return "Stowed. No errand ashore"
 
 
 ## The reading as the crew would say it.
@@ -486,7 +493,7 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 		elif order == "folboat_launch":
 			var wanted := errand(state)
 			if wanted.is_empty():
-				Net.command_refused.emit(order, "There is nobody to land or fetch.")
+				Net.command_refused.emit(order, "There is no errand ashore for it.")
 			else:
 				Net.send_command(order, {"request": wanted.id})
 		elif order == "observe":

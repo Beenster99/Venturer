@@ -1,12 +1,12 @@
 class_name CanoeBag
 extends RefCounted
-## The folding canoe in its canvas valise, strapped upright against the starboard plating of the bridge, abaft the
-## heaving line. The boats' own scenes have none, so it is stowed here in all four classes.
+## The folding canoe in its canvas valise, lying on the deck of the bridge along the starboard plating, below the
+## lifebuoy. The boats' own scenes have none, so it is stowed here in all four classes.
 
 const TALL := 1.04
 const WIDE := 0.30
 const DEEP := 0.17
-const ABAFT_M := 0.92        ## from the ladder
+const ABAFT_M := 0.80        ## from the ladder
 
 
 static func stow(bridge: Node3D) -> void:
@@ -18,7 +18,9 @@ static func stow(bridge: Node3D) -> void:
 	bag.name = "CanoeBag"
 	bag.set_meta("control_id", "folboat")
 	bag.set_meta("title", "Folding canoe")
-	bag.position = Vector3(line.position.x - 0.05, HeavingLine._place(foot, bridge).y + TALL / 2.0, HeavingLine._place(foot, bridge).z + ABAFT_M)
+	# Laid down: its length along the boat, its broad side on the gratings, the buckles up.
+	bag.transform = Transform3D(Basis(Vector3.DOWN, Vector3.BACK, Vector3.LEFT),
+		Vector3(line.position.x - 0.10, HeavingLine._place(foot, bridge).y + DEEP / 2.0 + 0.01, HeavingLine._place(foot, bridge).z + ABAFT_M))
 	bridge.add_child(bag)
 	HeavingLine._add(bag, _sack(), _canvas())
 	var leather := StandardMaterial3D.new()
@@ -36,8 +38,8 @@ static func stow(bridge: Node3D) -> void:
 		buckle.outer_radius = 0.022
 		buckle.rings = 4
 		buckle.ring_segments = 6
-		HeavingLine._add(bag, buckle, brass).transform = Transform3D(Basis(Vector3.BACK, PI / 2.0) * Basis(Vector3.UP, PI / 4.0), Vector3(-_half(up).x - 0.004, up, 0.045))
-	# Two paddles, taken apart, pushed down between the bag and the plating.
+		HeavingLine._add(bag, buckle, brass).transform = Transform3D(Basis(Vector3.BACK, PI / 2.0) * Basis(Vector3.UP, PI / 4.0), Vector3(-_half(up).x - 0.016, up, 0.0))
+	# Two paddles, taken apart, pushed under the straps on top.
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.36, 0.23, 0.12)
 	wood.roughness = 0.55
@@ -45,13 +47,13 @@ static func stow(bridge: Node3D) -> void:
 		var shaft := CylinderMesh.new()
 		shaft.top_radius = 0.014
 		shaft.bottom_radius = 0.014
-		shaft.height = 1.10
+		shaft.height = 0.86
 		shaft.radial_segments = 12
-		HeavingLine._add(bag, shaft, wood).position = Vector3(0.03, 0.03, side * (WIDE / 2.0 + 0.018))
+		HeavingLine._add(bag, shaft, wood).position = Vector3(-DEEP / 2.0 - 0.008, -0.05, side * 0.085)
 		var blade := SphereMesh.new()
 		blade.radius = 0.5
 		blade.height = 1.0
-		HeavingLine._add(bag, blade, wood).transform = Transform3D(Basis.from_scale(Vector3(0.022, 0.30, 0.105)), Vector3(0.03, 0.62, side * (WIDE / 2.0 + 0.018)))
+		HeavingLine._add(bag, blade, wood).transform = Transform3D(Basis.from_scale(Vector3(0.020, 0.30, 0.105)), Vector3(-DEEP / 2.0 - 0.008, 0.45, side * 0.085))
 	var reach := Area3D.new()
 	reach.collision_layer = 1 << 2
 	reach.collision_mask = 0
@@ -86,7 +88,7 @@ static func _sack() -> ArrayMesh:
 
 
 static func _band(up: float, wide: float) -> ArrayMesh:
-	return _wrap(up - wide / 2.0, up + wide / 2.0, 2, 0.005, false)
+	return _wrap(up - wide / 2.0, up + wide / 2.0, 2, 0.012, false)
 
 
 static func _wrap(from: float, to: float, rows: int, proud: float, lid: bool) -> ArrayMesh:
@@ -103,14 +105,14 @@ static func _wrap(from: float, to: float, rows: int, proud: float, lid: bool) ->
 	for row in rows:
 		for i in ROUND:
 			var a := row * (ROUND + 1) + i
-			for corner: int in [a, a + ROUND + 1, a + 1, a + 1, a + ROUND + 1, a + ROUND + 2]:
+			for corner: int in [a, a + 1, a + ROUND + 1, a + 1, a + ROUND + 2, a + ROUND + 1]:
 				tool.add_index(corner)
 	if lid:
 		var top := (rows + 1) * (ROUND + 1)
 		tool.set_uv(Vector2.ZERO)
 		tool.add_vertex(Vector3(0.0, to + 0.015, 0.0))
 		for i in ROUND:
-			for corner: int in [rows * (ROUND + 1) + i, top, rows * (ROUND + 1) + i + 1]:
+			for corner: int in [rows * (ROUND + 1) + i, rows * (ROUND + 1) + i + 1, top]:
 				tool.add_index(corner)
 	tool.generate_normals()
 	tool.generate_tangents()

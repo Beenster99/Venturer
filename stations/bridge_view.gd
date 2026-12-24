@@ -43,6 +43,13 @@ func fit(controls: Dictionary) -> void:
 			controls[id].add_part(node)
 
 
+## The canoe's bag is gone from the bridge while the canoe is being got ready, and until it is back.
+func show_canoe(stowed: bool) -> void:
+	var bag := _drawn.get_node_or_null("CanoeBag") as Node3D if _drawn != null else null
+	if bag != null:
+		bag.visible = stowed
+
+
 ## Where friends on the bridge are drawn, or null.
 func people() -> Node3D:
 	return sea().on_deck() if sea() != null and sea().has_method("on_deck") else null

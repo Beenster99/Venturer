@@ -105,6 +105,7 @@ func marker_for(station: String) -> Marker3D:
 
 func _on_snapshot() -> void:
 	bridge.fit(controls)
+	bridge.show_canoe(Net.snapshot.get("requests", {}).get("folboat", "aboard") == "aboard")
 	if _interior != null and _interior.has_method("set_lighting"):
 		var wanted: String = Net.snapshot.get("systems", {}).get("lighting", "white")
 		if _interior.get_meta("lighting_shown", "") != wanted:

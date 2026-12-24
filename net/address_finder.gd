@@ -21,7 +21,7 @@ func look_up_public(local_port: int, wait_s := 2.0) -> Dictionary:
 	var socket := PacketPeerUDP.new()
 	if socket.bind(local_port, "*") != OK:
 		return {}
-	stun_targets.clear()
+	var targets := []  # its own list: another look-up may begin while this one waits
 	var ids := {}
 	for server in stun_servers:
 		var split := server.rfind(":")
@@ -29,17 +29,18 @@ func look_up_public(local_port: int, wait_s := 2.0) -> Dictionary:
 		if ip.is_empty():
 			continue
 		var id := Crypto.new().generate_random_bytes(12)
-		ids[id.hex_encode()] = stun_targets.size()
-		stun_targets.append([ip, int(server.substr(split + 1))])
+		ids[id.hex_encode()] = targets.size()
+		targets.append([ip, int(server.substr(split + 1))])
+	stun_targets = targets
 	var answers := {}
 	var waited := 0.0
 	var resend := 0.0
-	while waited < wait_s and answers.size() < stun_targets.size():
+	while waited < wait_s and answers.size() < targets.size():
 		if resend <= 0.0:
 			resend = 0.4
 			for id: String in ids:
 				if not answers.has(ids[id]):
-					socket.set_dest_address(stun_targets[ids[id]][0], stun_targets[ids[id]][1])
+					socket.set_dest_address(targets[ids[id]][0], targets[ids[id]][1])
 					socket.put_packet(stun_request(id.hex_decode()))
 		await get_tree().process_frame
 		var step := get_process_delta_time()
