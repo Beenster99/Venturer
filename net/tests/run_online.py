@@ -367,7 +367,9 @@ def test_attack(s):
     for p in s.players: p.call("set_ready", True)
     h.call("start_patrol", {"seed": ATTACK_SEED})
     for p in s.players: p.state("in_patrol", 40)
-    for p, job in ((h, "helm"), (b, "attack")): p.order(do="hands", job=job)
+    # Beginning near her track leaves the outcome to the two players, not to where the ship happens to go.
+    h.order(do="hands", job="helm", near=True)
+    b.order(do="hands", job="attack")
     for p in s.players: p.order(do="speed", rate=5)
     for p in (b, h):
         done = p.wait(lambda m: "finished" in m, 500)

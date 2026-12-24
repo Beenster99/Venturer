@@ -112,6 +112,8 @@ func obey(order: Dictionary) -> void:
 			hands = load("res://net/tests/mender.gd" if order.job in ["repair", "home"] else "res://player/rehearsal.gd").new()
 			hands.job = order.job
 			hands.haste = false
+			if order.get("near", false):
+				hands.near = true
 			root.add_child(hands)
 			hands.step.connect(func(text: String) -> void: say({"step": text}))
 			say({"finished": order.job, "problem": await hands.play()})
