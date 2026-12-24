@@ -28,12 +28,15 @@ var _outside := {"yaw": 140.0, "pitch": 12.0, "distance": 110.0}
 var _view_above := true     # which side of the surface the outside view is on
 var _wave_height := 0.5
 var _ships: Dictionary = {}
+var _lamplit := false
 var _planes: Dictionary = {}
 var _objects: Dictionary = {}
 var _mines: Dictionary = {}
 var _torpedoes: Dictionary = {}
 var _charges: Dictionary = {}
 var _have_scene := false
+var _moved := false            # this scene is somewhere else altogether
+var _air: Dictionary = {}      # the weather as shown just now
 var _boat: BoatView
 var _boat_tried := ""
 var _lightning_wait := 8.0
@@ -124,7 +127,8 @@ func apply_scene(scene: Dictionary) -> void:
 	var boat: Dictionary = scene.get("boat", {})
 	_boat_from = _boat_now() if _have_scene else boat
 	# A new patrol or a loaded game moves her at a stroke.
-	if Vector2(float(boat.get("x_m", 0.0)) - _origin_x, float(boat.get("y_m", 0.0)) + _origin_z).length() > 400.0:
+	_moved = Vector2(float(boat.get("x_m", 0.0)) - _origin_x, float(boat.get("y_m", 0.0)) + _origin_z).length() > 400.0
+	if _moved:
 		_boat_from = boat
 	_boat_to = boat
 	_blend = 0.0 if _have_scene else 1.0
@@ -240,9 +244,12 @@ func _apply_weather(scene: Dictionary) -> void:
 	var e: Dictionary = scene.get("environment", {})
 	if e.is_empty():
 		return
-	var weather := String(e.get("weather", "fair")).to_lower()
 	var s := sky.state
-	s.sun_elevation_deg = scene.get("sun_elevation_deg", e.get("sun_elevation_deg", 40.0))
+	# The rules may change the weather by a word, and time may be running fast. What is seen always takes its time,
+	# except when we come into a new patrol or a loaded game.
+	var sun: float = scene.get("sun_elevation_deg", e.get("sun_elevation_deg", 40.0))
+	e = _ease_weather(e, not _have_scene or _moved or absf(sun - float(s.sun_elevation_deg)) > 6.0)
+	s.sun_elevation_deg = sun
 	s.sun_azimuth_deg = scene.get("sun_azimuth_deg", e.get("sun_azimuth_deg", 180.0))
 	s.moon = e.get("moon", 0.3)
 	# The moon trails the sun across the sky by an angle set by its phase.
@@ -256,20 +263,48 @@ func _apply_weather(scene: Dictionary) -> void:
 	s.cloud = clampf(e.get("cloud", 0.3), 0.0, 1.0)
 	s.visibility_m = e.get("visibility_m", 15000.0)
 	s.haze = clampf(16000.0 / maxf(s.visibility_m, 2500.0), 0.7, 5.0)
+	var wet: float = e.wet
+	_snow = e.snow
+	s.cloud = maxf(s.cloud, 0.96 * smoothstep(0.0, 0.5, wet))
+	s.rain = wet
+	var cover: float = s.cloud
+	s.cloud_kind = lerpf(1.0, 0.15, smoothstep(0.55, 0.95, cover))
+	s.cloud_top = lerpf(2300.0, 1900.0, smoothstep(0.6, 1.0, cover)) + 1500.0 * float(e.towering)
+	_apply_sea(e)
+
+
+## The environment as it is to be shown: what the rules say, reached at a pace the eye can follow.
+func _ease_weather(e: Dictionary, at_once: bool) -> Dictionary:
+	var weather := String(e.get("weather", "fair")).to_lower()
+	var snowing := weather.contains("snow")
 	var wet := 0.0
-	_snow = weather.contains("snow")
-	if weather.contains("rain") or weather.contains("squall") or _snow:
+	if weather.contains("rain") or weather.contains("squall") or snowing:
 		wet = 0.6
 	if weather.contains("storm") or weather.contains("gale"):
 		wet = maxf(wet, 0.5)
 	if weather.contains("heavy") or weather.contains("thunder"):
 		wet = 1.0
-	s.cloud = maxf(s.cloud, 0.96 * smoothstep(0.0, 0.5, wet))
-	s.rain = move_toward(s.rain, wet, 0.02) if _have_scene else wet
-	var cover: float = s.cloud
-	s.cloud_kind = lerpf(1.0, 0.15, smoothstep(0.55, 0.95, cover))
-	s.cloud_top = lerpf(2300.0, 1900.0, smoothstep(0.6, 1.0, cover)) + (1500.0 if weather.contains("thunder") or weather.contains("squall") else 0.0)
-	_apply_sea(e)
+	var want := e.duplicate()
+	want.wet = wet
+	want.towering = 1.0 if weather.contains("thunder") or weather.contains("squall") else 0.0
+	want.snow = snowing
+	want.merge({"cloud": 0.3, "visibility_m": 15000.0, "sea_state": 3.0, "wind_kn": 12.0, "wind_deg": 300.0})
+	if at_once or _air.is_empty():
+		_air = want
+		return want
+	# How far each may move in one second.
+	var paces := {"wet": 0.022, "towering": 0.015, "cloud": 0.015, "sea_state": 0.12, "wind_kn": 1.2}
+	for key: String in paces:
+		want[key] = move_toward(_air[key], want[key], float(paces[key]) * _span)
+	want.wind_deg = fposmod(rad_to_deg(rotate_toward(deg_to_rad(_air.wind_deg), deg_to_rad(want.wind_deg), deg_to_rad(3.0) * _span)), 360.0)
+	want.visibility_m = exp(move_toward(log(maxf(_air.visibility_m, 50.0)), log(maxf(want.visibility_m, 50.0)), 0.10 * _span))
+	# Rain has to stop before snow can fall, and the other way round.
+	if want.snow != _air.snow:
+		want.wet = move_toward(_air.wet, 0.0, 0.10 * _span)
+		if want.wet > 0.0:
+			want.snow = _air.snow
+	_air = want
+	return want
 
 
 func _apply_sea(e: Dictionary) -> void:
@@ -550,6 +585,17 @@ func _process(delta: float) -> void:
 			(id as FoamTrail).step(delta, _origin_x, _origin_z)
 	hulls.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.pos.length_squared() < b.pos.length_squared())
 	ocean.set_ships(hulls)
+	var lamplight := PackedVector4Array()
+	var nearest := INF
+	for s: ShipView in _ships.values():
+		if s.position.length_squared() < nearest and s.visible:
+			var lights := s.glints()
+			if not lights.is_empty():
+				nearest = s.position.length_squared()
+				lamplight = lights
+	if nearest < INF or _lamplit:
+		ocean.set_lamps(lamplight)
+	_lamplit = nearest < INF
 	_rainfall(delta)
 
 

@@ -269,3 +269,78 @@ func test_a_harbour_film_takes_her_out_and_brings_her_home() -> String:
 			if ended[0] != 1:
 				return "%s: the film ended %d times" % [place, ended[0]]
 	return ""
+
+
+func test_a_decoy_looks_like_the_coaster_until_she_fires() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var decoy := {"id": "d", "ship_id": "decoy_steamer", "seen": true, "x_m": 300.0, "y_m": 500.0, "heading_deg": 10.0, "speed_kn": 6.0, "gun_flash_s": -99.0}
+	var coaster := decoy.duplicate()
+	coaster.merge({"id": "c", "ship_id": "coaster", "x_m": 600.0}, true)
+	var scene := {"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 12.0}, "ships": [decoy, coaster], "environment": {}}
+	sea.apply_scene(scene)
+	for i in 5:
+		sea._process(0.1)
+	var d: ShipView = sea._ships["d"]
+	var c: ShipView = sea._ships["c"]
+	var wrong := ""
+	for name: String in c.model.parts:
+		if not d.model.parts.has(name) or not (d.model.parts[name] as Node3D).transform.is_equal_approx((c.model.parts[name] as Node3D).transform):
+			wrong = "the decoy's %s gives her away" % name
+	if wrong == "" and not (d.model.parts.cover_top_fore as Node3D).visible:
+		wrong = "the decoy shows her guns too soon"
+	decoy.gun_flash_s = 40.0
+	sea.apply_scene(scene)
+	for i in 25:
+		sea._process(0.1)
+	if wrong == "" and ((d.model.parts.cover_top_fore as Node3D).visible or absf((d.model.parts.cover_p_fore as Node3D).rotation.z) < 1.4):
+		wrong = "the walls round her guns do not fall"
+	sea.queue_free()
+	return wrong
+
+
+func test_lamps_burn_only_when_she_is_lit() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var ship := {"id": "h", "ship_id": "hospital_ship", "seen": true, "x_m": 300.0, "y_m": 500.0, "heading_deg": 10.0, "speed_kn": 9.0}
+	var scene := {"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 12.0}, "ships": [ship], "environment": {}}
+	var wrong := ""
+	for lit: bool in [false, true, false]:
+		ship.lit = lit
+		sea.apply_scene(scene)
+		for i in 25:
+			sea._process(0.1)
+		if (sea._ships["h"] as ShipView).glints().is_empty() == lit:
+			wrong = "her lamps do not follow: lit is %s" % lit
+	sea.queue_free()
+	return wrong
+
+
+func test_weather_never_jumps() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var boat := {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 12.0}
+	var fair := {"weather": "fair", "cloud": 0.3, "visibility_m": 24000.0, "sea_state": 2.0, "wind_kn": 10.0, "wind_deg": 350.0}
+	var foul := {"weather": "squall", "cloud": 0.9, "visibility_m": 800.0, "sea_state": 5.0, "wind_kn": 34.0, "wind_deg": 20.0}
+	sea.apply_scene({"boat": boat, "ships": [], "environment": fair})
+	var wrong := ""
+	var was: Dictionary = sea.sky.state.duplicate()
+	for i in 1200:
+		sea._since = 0.1
+		sea.apply_scene({"boat": boat, "ships": [], "environment": foul})
+		var now: Dictionary = sea.sky.state
+		if absf(now.cloud - was.cloud) > 0.02 or absf(now.rain - was.rain) > 0.01 or absf(now.wind_kn - was.wind_kn) > 0.3 or now.visibility_m < was.visibility_m * 0.95 or absf(now.cloud_top - was.cloud_top) > 30.0:
+			wrong = "the weather jumps at step %d" % i
+			break
+		was = now.duplicate()
+	if wrong == "" and (absf(was.visibility_m - 800.0) > 1.0 or was.rain < 0.59):
+		wrong = "the weather never gets there"
+	# A loaded game somewhere else shows its own weather at once.
+	sea.apply_scene({"boat": {"x_m": 9000.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 12.0}, "ships": [], "environment": fair})
+	if wrong == "" and (sea.sky.state.visibility_m < 23999.0 or sea.sky.state.rain > 0.0):
+		wrong = "old weather follows us into a new patrol"
+	sea.queue_free()
+	return wrong

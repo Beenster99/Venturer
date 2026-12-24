@@ -107,7 +107,13 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	float base = CLOUD_BASE + (middle - 0.5) * 180.0 * kind;
 	float h = clamp((p.y - base) / (top * (0.80 + 0.4 * middle) - base), 0.0, 1.0);
 	float local = clamp(cover + ((wide - 0.5) * 0.75 + (middle - 0.5) * 0.65 * kind) * (1.0 - abs(cover * 2.0 - 1.0) * 0.6) * (1.0 - 0.8 * smoothstep(0.75, 0.95, cover)), 0.0, 1.0);
-	float s = textureLod(shape, vec3(p.xz / mix(7800.0, 5200.0, kind), p.y / mix(2600.0, 6500.0, kind)) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
+	// Layer cloud and heaped cloud each keep their own pattern and are blended. One pattern of changing size would race across the sky.
+	vec3 slant = vec3(0.0, 0.0, p.x / 41000.0);
+	float s = kind < 0.999 ? textureLod(shape, vec3(p.xz / 7800.0, p.y / 2600.0) + slant, lod).r : 0.0;
+	if (kind > 0.001) {
+		float heap = textureLod(shape, vec3(p.xz / 5200.0, p.y / 6500.0) + slant, lod).r;
+		s = 0.5 + (mix(s, heap, kind) - 0.5) / sqrt(kind * kind + (1.0 - kind) * (1.0 - kind));
+	}
 	// A sky that is meant to be closed has no holes in it.
 	s = max(s, 0.62 * smoothstep(0.78, 0.96, cover));
 	float profile_heap = 1.0 - smoothstep(0.25, 1.0, h);      // its flat foot is cut at the end
@@ -121,7 +127,7 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	float e = textureLod(detail, p / vec3(1700.0, 1450.0, 1700.0), lod).r * 0.55;
 	e += sizes > 1 && lod < 2.6 ? textureLod(detail, p / vec3(530.0, 470.0, 530.0) + 0.37, lod).r * 0.30 : 0.15;
 	e += sizes > 2 && lod < 1.0 ? textureLod(detail, p / vec3(170.0, 150.0, 170.0) + 0.71, lod).r * 0.15 : 0.075;
-	if (kind < 0.5) e = mix(1.0 - e, e, clamp(h * 5.0, 0.0, 1.0));
+	e = mix(mix(1.0 - e, e, clamp(h * 5.0, 0.0, 1.0)), e, smoothstep(0.3, 0.7, kind));
 	// Eat into the edges and leave the thick middle alone.
 	d = remap01(d, (1.0 - e) * mix(0.62, 0.72, kind) * (1.0 - local * 0.35), 1.0);
 	// Heaped cloud is hollowed between its knuckles right through.

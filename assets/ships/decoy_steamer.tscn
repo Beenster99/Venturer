@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/decoy_steamer/decoy_steamer.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/decoy_steamer/decoy_steamer_ao.png" id="3"]
+[node name="DecoySteamer" type="Node3D"]
+script = ExtResource("1")
+ship_id = "decoy_steamer"
+length_m = 55.0
+beam_m = 8.9
+draught_m = 3.5
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.06, 0.062, 0.066, 1), "boot": Color(0.20, 0.045, 0.03, 1), "plates": 1.0, "boot_top": 0.35, "wear": 1.1, "rough": 0.62, "salt": 0.45},
+"paint": {"paint": Color(0.60, 0.57, 0.48, 1), "wear": 1.0, "rough": 0.62},
+"mast": {"paint": Color(0.40, 0.27, 0.13, 1), "wear": 0.7},
+"funnel": {"paint": Color(0.36, 0.12, 0.06, 1), "wear": 1.0},
+"trim": {"paint": Color(0.24, 0.17, 0.10, 1)},
+"crate": {"paint": Color(0.42, 0.33, 0.21, 1), "rough": 0.9, "wear": 0.8},
+"deck": {"paint": Color(0.20, 0.16, 0.14, 1), "wear": 1.0, "rough": 0.88},
+"wood": {"paint": Color(0.35, 0.25, 0.15, 1), "planks": 1.0, "wear": 0.7, "rough": 0.8},
+"canvas": {"paint": Color(0.32, 0.30, 0.22, 1), "rough": 0.95},
+"boat": {"paint": Color(0.62, 0.61, 0.56, 1), "wear": 0.7}
+}

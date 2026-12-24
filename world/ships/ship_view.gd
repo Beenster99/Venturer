@@ -25,6 +25,8 @@ var _pitch := 0.0
 var _roll := 0.0
 var _heave := 0.0
 var _flash_seen := 0.0
+var _lamps := 0.0
+var _bared := 0.0          # a decoy's guns: 0 hidden, 1 uncovered
 var _foam_t := 0.0
 var _strewn := 0               # pieces of wreckage she has left
 var _wobble := randf() * 10.0
@@ -40,7 +42,9 @@ const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2
 	"m35": Vector3(0, 11.4, -6.2), "prinz_eugen": Vector3(0, 24.4, -7.5), "ore_steamer": Vector3(0, 20.3, 2.0),
 	"z_1936a": Vector3(0, 15.5, -12.7), "gabbiano": Vector3(0, 9.7, 2.3), "karlsruhe": Vector3(0, 20.3, -28.8), "trawler": Vector3(0, 9.4, 4.4),
 	"admiral_hipper": Vector3(0, 24.4, -7.5), "koeln": Vector3(0, 20.3, -28.8), "uj_corvette": Vector3(0, 9.7, 2.3), "cargo_steamer": Vector3(0, 20.3, 2.0),
-	"scharnhorst": Vector3(0, 23.6, 6.9), "tirpitz": Vector3(0, 25.2, 0.0)}
+	"scharnhorst": Vector3(0, 23.6, 6.9), "tirpitz": Vector3(0, 25.2, 0.0),
+	"hospital_ship": Vector3(0, 28.4, 1.2), "neutral_steamer": Vector3(0, 20.3, 2.0), "coaster": Vector3(0, 12.7, 18.2), "decoy_steamer": Vector3(0, 12.7, 18.2),
+	"fishing_boat": Vector3(0.55, 3.9, 5.6)}
 
 
 func setup(ship: Dictionary, fx: SeaFx) -> void:
@@ -72,6 +76,9 @@ func setup(ship: Dictionary, fx: SeaFx) -> void:
 	_under = float(ship.get("depth_m", 0.0))
 	for name: String in model.parts:
 		_rest[name] = (model.parts[name] as Node3D).position
+	_lamps = 1.0 if bool(ship.get("lit", false)) else 0.0
+	if bool(ship.get("guns_out", false)):
+		_bared = 0.99
 	if ship.get("gun_flash_s") != null:
 		_flash_seen = maxf(float(ship.gun_flash_s), 0.0)      # shots from before we met are over
 	_from = ship
@@ -166,8 +173,49 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 				_fx.burst("steam", Vector3(rel.x + fwd.x * k * 0.4, 1.0, rel.y + fwd.y * k * 0.4), {"count": 30, "life": 6.5, "speed": [6.0, 20.0], "spread": 13.0, "drag": [3.0, 5.0], "gravity": _fx.wind * 0.25, "size": [3.0, 17.0], "color": Color(0.88, 0.90, 0.92, 0.75), "radius": 2.5, "burst": 0.4})
 			if sinking > 0.35:
 				_fx.burst("mist", Vector3(rel.x + fwd.x * k, 0.5, rel.y + fwd.y * k), {"count": 22, "life": 7.0, "speed": [3.0, 11.0], "spread": 34.0, "drag": [1.5, 3.0], "size": [4.0, 19.0], "color": Color(0.9, 0.92, 0.94, 0.6), "radius": 5.0, "burst": 0.3})
+	# Her engines drown before her lamps do.
+	_lamps = move_toward(_lamps, 1.0 if bool(_to.get("lit", false)) and sinking < 0.45 and not sunk else 0.0, delta * 0.7)
+	model.light_up(_lamps)
+	if model.parts.has("cover_top_fore") and _bared < 1.0 and (bool(_to.get("guns_out", false)) or float(_to.gun_flash_s if _to.get("gun_flash_s") != null else -99.0) > _flash_seen or _bared > 0.0):
+		_uncover(delta)
 	_searchlight(delta)
 	_gun()
+
+
+## A decoy shows what she is: the canvas goes, and the walls of the false cargo and the false house fall outwards.
+func _uncover(delta: float) -> void:
+	_bared = minf(_bared + delta / 1.6, 1.0)
+	for name: String in model.parts:
+		if not name.begins_with("cover_"):
+			continue
+		var part: Node3D = model.parts[name]
+		if name.begins_with("cover_top"):
+			part.visible = _bared < 0.12
+			continue
+		var fall := pow(clampf(_bared * 1.25 - 0.15, 0.0, 1.0), 2.2) * PI * 0.53
+		match name.substr(6, 1):
+			"p": part.rotation.z = fall
+			"s": part.rotation.z = -fall
+			"f": part.rotation.x = -fall
+			"a": part.rotation.x = fall
+
+
+## Up to six of her lamps on the side towards us, for their light on the water: place in the sea scene and brightness.
+func glints() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	if _lamps <= 0.0 or not visible:
+		return out
+	var near := model.to_local(Vector3.ZERO)
+	var some: Array[Vector4] = []
+	for l in model.lamps:
+		if l.w < 0.5 and l.x * near.x > 0.0:
+			some.append(l)
+	some.sort_custom(func(p: Vector4, q: Vector4) -> bool: return p.z < q.z)
+	for i in mini(6, some.size()):
+		var l := some[int((i + 0.5) * some.size() / 6.0)]
+		var at := model.to_global(Vector3(l.x, l.y, l.z))
+		out.append(Vector4(at.x, at.y, at.z, 6.0 * _lamps))
+	return out
 
 
 ## Oil, and whatever floats, come up round her as she goes. Things of an unseen ship are not shown.

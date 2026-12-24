@@ -1,0 +1,29 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/neutral_steamer/neutral_steamer.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/neutral_steamer/neutral_steamer_ao.png" id="3"]
+[node name="NeutralSteamer" type="Node3D"]
+script = ExtResource("1")
+ship_id = "neutral_steamer"
+length_m = 118.0
+beam_m = 16.2
+draught_m = 7.1
+lamps = PackedVector4Array(9.70, 4.64, 4.50, 0, 9.70, 4.63, -1.50, 0, 9.33, 3.42, 28.50, 0, 9.39, 3.52, -25.50, 0, 4.59, 6.34, 55.00, 0, 5.67, 6.17, 49.00, 0, 7.84, 5.75, 10.50, 0, 7.85, 5.77, -7.00, 0, 3.40, 6.83, -51.00, 0, 8.15, 10.15, -5.65, 2, 5.40, 6.60, -1.00, 0, 3.80, 6.60, 7.00, 0, -9.70, 4.64, 4.50, 0, -9.70, 4.63, -1.50, 0, -9.33, 3.42, 28.50, 0, -9.39, 3.52, -25.50, 0, -4.59, 6.34, 55.00, 0, -5.67, 6.17, 49.00, 0, -7.84, 5.75, 10.50, 0, -7.85, 5.77, -7.00, 0, -3.40, 6.83, -51.00, 0, -8.15, 10.15, -5.65, 1, -5.40, 6.60, -1.00, 0, -3.80, 6.60, 7.00, 0, 0.00, 21.00, -28.20, 3, 0.00, 25.00, 30.00, 3, 0.00, 5.60, 58.60, 0)
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.05, 0.05, 0.055, 1), "boot": Color(0.24, 0.05, 0.035, 1), "plates": 1.0, "boot_top": 0.45, "wear": 0.8, "rough": 0.6, "salt": 0.5, "flood": 1.5},
+"paint": {"paint": Color(0.66, 0.65, 0.60, 1), "wear": 0.8, "rough": 0.6, "flood": 0.45},
+"flagblue": {"paint": Color(0.01, 0.13, 0.42, 1), "wear": 0.5, "rough": 0.5, "flood": 5.0},
+"flagyellow": {"paint": Color(0.85, 0.56, 0.02, 1), "wear": 0.5, "rough": 0.5, "flood": 3.0},
+"white": {"paint": Color(0.78, 0.78, 0.74, 1), "wear": 0.5, "rough": 0.5, "flood": 2.4},
+"mast": {"paint": Color(0.55, 0.38, 0.18, 1), "wear": 0.6},
+"funnel": {"paint": Color(0.60, 0.42, 0.18, 1), "wear": 0.8, "flood": 0.3},
+"trim": {"paint": Color(0.24, 0.17, 0.10, 1)},
+"deck": {"paint": Color(0.24, 0.15, 0.12, 1), "wear": 0.9, "rough": 0.88, "flood": 0.4},
+"wood": {"paint": Color(0.40, 0.30, 0.19, 1), "planks": 1.0, "wear": 0.6, "rough": 0.82, "flood": 0.4},
+"canvas": {"paint": Color(0.42, 0.40, 0.32, 1), "rough": 0.95, "flood": 0.4},
+"boat": {"paint": Color(0.75, 0.74, 0.70, 1), "wear": 0.5, "flood": 0.5},
+"cabin": {"paint": Color(0.03, 0.035, 0.04, 1), "rough": 0.1, "wear": 0.0, "burn": 1.0},
+"bulb": {"paint": Color(0.8, 0.78, 0.7, 1), "wear": 0.0, "burn": 8.0}
+}
