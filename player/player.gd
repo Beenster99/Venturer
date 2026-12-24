@@ -759,7 +759,11 @@ func _means_the_hatch(from: Vector3, ahead: Vector3, within: float) -> bool:
 	if from.y < stations.bridge.head_out_m or ahead.y > -0.3 or not stations.controls.has("ladder_bridge") or not _hatch_open("conning_tower_bridge"):
 		return false
 	var to: Vector3 = stations.controls.ladder_bridge.middle() - from
-	return to.length() < HatchMouth.REACH_M and to.cross(ahead).length() < within
+	if to.length() > HatchMouth.REACH_M or to.cross(ahead).length() > within:
+		return false
+	# Not through the periscope standard. The lid stands at the edge of the hatch, so it does not count.
+	var stop := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to, 1))
+	return stop.is_empty() or (stop.position as Vector3).distance_to(from + to) < 0.6
 
 
 func _look_for_controls() -> void:

@@ -94,14 +94,17 @@ func _find_the_way_down() -> Array:
 	for around in 8:
 		for far: float in [0.6, 0.9, 1.3]:
 			var at := hatch + Vector3(sin(around * TAU / 8.0), 0.0, cos(around * TAU / 8.0)) * far
-			if absf(at.x) > 0.62:
-				continue
+			if absf(at.x) > 0.62 or absf(at.x) < 0.3 and at.z < hatch.z - 0.8:
+				continue      # outside the plating, or behind the periscope standard
 			at.y = stations.bridge_deck + 0.02
 			tried += 1
 			await _look_from(at, hatch + Vector3(0.0, 0.05, 0.0))
 			found += int(player.focused == stations.controls.ladder_bridge)
 	if found < tried * 0.85:
 		problems.append("the way down is found from %d places of %d" % [found, tried])
+	await _look_from(Vector3(0.0, stations.bridge_deck + 0.02, -0.4), hatch)
+	if player.focused == stations.controls.ladder_bridge:
+		problems.append("the way down is found through the periscope standard")
 	var before: float = stations.bridge_deck
 	player._take_ladder()
 	await _wait(1.6)
