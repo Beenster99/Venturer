@@ -12,7 +12,9 @@ func _init() -> void:
 		_box(Vector3(0.1, 2.4, 9.0), Vector3(side * 2.2, 1.15, 0), 0.45)
 		_box(Vector3(4.4, 2.4, 0.1), Vector3(0, 1.15, side * 4.5), 0.45)
 	_box(Vector3(1.0, 0.2, 0.3), Vector3(0, 0.1, 3.0), 0.3)  # a sill to step over
-	var ids := ControlTable.ALL.keys() + ["tube_1", "tube_2", "pump_control_room"]
+	var elsewhere := ["battery_group", "battery_vent", "induction", "main_breaker", "hand_steering", "steering_change",
+		"after_planes_hand", "reload_tackle"]  # tried in the whole boat
+	var ids := ControlTable.ALL.keys().filter(func(id: String) -> bool: return id not in elsewhere) + ["tube_1", "tube_2", "pump_control_room"]
 	for i in ids.size():
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var at := Vector3(side * 2.05, 1.1 + 0.45 * (i / 2 % 2), -4.0 + 0.4 * (i / 2))

@@ -79,6 +79,7 @@ var _solo := false
 var _host_link := {"status": "", "text": "", "port": 0}
 var _loaded_session := ""               # the patrol this machine already has in memory
 var _options := {}
+var _resume := {}              ## a saved patrol about to go on, known to the host alone
 var _seats: Array[Dictionary] = []      # host only, the authority
 var _roster: Array = []                 # what everyone sees
 var _pings := {}
@@ -192,6 +193,7 @@ func host_session(options: Dictionary = {}) -> Error:
 	_epoch += 1
 	_hosting = true
 	_reset_session()
+	_resume = {}
 	_options = {"boat_id": "t_class", "scenario_id": "first_contact", "difficulty": "normal", "aids": {},
 		"max_rate": 60}
 	_options.merge(options, true)
@@ -341,6 +343,11 @@ func start_patrol(session: Dictionary = {}) -> void:
 	if _state != "lobby":
 		return
 	_options.merge(session, true)
+	_options.erase("resume")  # friends need only the area and the seed
+	_resume = session.get("resume", {})
+	if not _resume.is_empty():
+		_options.merge(_resume.get("session", {}), true)
+		_give_back_stations(_resume.get("crew", []))
 	_options["session_id"] = Crypto.new().generate_random_bytes(8).hex_encode()
 	if not _options.has("seed"):
 		_options["seed"] = randi() & 0x7fffffff
@@ -356,12 +363,45 @@ func start_patrol(session: Dictionary = {}) -> void:
 	_enter_loading()
 
 
+## Host: everything needed to go on with this patrol another day, or empty when there is nothing to keep.
+func save_patrol() -> Dictionary:
+	if not _hosting or _state != "in_patrol" or _world == null or not _world.has_method("save_state"):
+		return {}
+	var session := {}
+	for key: String in ["scenario_id", "boat_id", "seed", "difficulty", "date", "aids"]:
+		if _options.has(key):
+			session[key] = _options[key]
+	var crew := []
+	for seat in _seats:
+		crew.append({"key": seat.id, "name": seat.name, "station": seat.station})
+	return {"session": session, "state": _world.call("save_state"), "crew": crew}.duplicate(true)
+
+
+## Everyone who was aboard when the patrol was saved gets their place back, unless they have picked another since.
+func _give_back_stations(crew: Array) -> void:
+	for was: Dictionary in crew:
+		for seat in _seats:
+			if seat.id != was.key or seat.get("chose", false) or seat.station == was.station:
+				continue
+			var holder := {}
+			for other in _seats:
+				if other != seat and other.station == was.station and was.station != "":
+					holder = other
+			if holder.is_empty():
+				seat.station = was.station
+			elif not holder.get("chose", false):
+				holder.station = seat.station
+				seat.station = was.station
+
+
 ## Host: back to the lobby after a patrol, keeping the crew together.
 func return_to_lobby() -> void:
 	if not _hosting or _state not in ["in_patrol", "loading"]:
 		return
 	_end_world()
-	_options.erase("seed")
+	for key in ["seed", "resume_title"]:
+		_options.erase(key)
+	_resume = {}
 	for i in range(_seats.size() - 1, -1, -1):
 		_seats[i].ready = false
 		if not _seats[i].connected:
@@ -657,8 +697,17 @@ func _start_world() -> void:
 		if script == null:
 			push_warning("Stand-in used for SimWorld")
 			script = load("res://net/tests/fake_world.gd")
-		_world = script.call("create", _options.scenario_id, {"boat": _options.boat_id, "seed": _options.seed,
-			"difficulty": _options.difficulty, "aids": _options.aids})
+		if _resume.is_empty():
+			var about := {"boat": _options.boat_id, "seed": _options.seed, "difficulty": _options.difficulty, "aids": _options.aids}
+			if str(_options.get("date", "")) != "":
+				about["date"] = _options.date
+			_world = script.call("create", _options.scenario_id, about)
+		else:
+			_world = script.call("from_save", _resume.get("state", {}))
+	if _world == null and not _resume.is_empty():
+		_fail("This patrol was saved by a different version of the game and cannot be continued.")
+		return
+	_resume = {}
 	if _world == null:
 		_fail("The patrol could not be started.")
 		return
@@ -1328,6 +1377,7 @@ func _ask_station(id: String) -> void:
 		if other != seat and other.connected and other.station == id and not id.is_empty():
 			return
 	seat.station = id
+	seat["chose"] = true
 	_crew_changed()
 
 
