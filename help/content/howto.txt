@@ -11,7 +11,7 @@ Every wheel, lever and valve that you can use has a line round it when you look 
 
 # When you need something
 
-- {key:contact_log} opens [[situation|the situation sheet]] from anywhere, with the chart and the common orders.
+- {key:contact_log} opens [[situation|the situation sheet]] from anywhere, with the chart, the state of the boat and the jobs waiting aboard.
 - {key:station_exit} steps back from a sight, a board or the periscope.
 - {key:station_names} shows the names of the stations round you.
 - {key:handbook} opens this book at the page for what you are looking at.
@@ -23,7 +23,7 @@ Take hold of a control and that job is yours. The crew page of the in-game menu 
 
 
 @ situation | howto | The situation sheet | tab sitrep status overview summary orders shortcuts jobs listening picture boat state
-Press {key:contact_log} anywhere in the boat. Everyone in the crew has the same sheet, and any of you can give any order on it. It shows only what the crew knows, and it does not say what to do about the enemy.
+Press {key:contact_log} anywhere in the boat. Everyone in the crew has the same sheet, and any of you can use its buttons. It shows only what the crew knows, and it does not say what to do about the enemy.
 
 # On the left, three pictures
 
@@ -33,7 +33,7 @@ Press {key:contact_log} anywhere in the boat. Everyone in the crew has the same 
 
 # On the right, the pages
 
-- **Situation.** What is going on, the jobs that wait aboard, and the common orders.
+- **Situation.** What is going on, and the jobs that wait aboard. On a calm patrol, the common orders too.
 - **Contact log.** Each ship, with how sure every figure is and how old.
 - **Route.** To plan a way and have the helmsman follow it.
 - **Requests.** What others have asked of you, if anybody has.
@@ -44,7 +44,9 @@ Press {key:contact_log} anywhere in the boat. Everyone in the crew has the same 
 2. Press the button beside it: *Send a party*, *Pump it out*, *Restore it*.
 3. The line then says that a party is at it. It goes when the job is done.
 
-# Give an order from here
+# Give an order from here, on a calm patrol
+
+When the host has set the difficulty to *Calm*, the page also has buttons for the common orders. On the other settings, orders are given at the stations.
 
 1. Find the row: *Speed*, *Course*, *Depth*, *Routine* or *Watch*.
 2. Press the button. The sailors carry it out just as if you had stood at the station. A dark button is the order that holds now.
@@ -62,16 +64,16 @@ She dives by letting water into her tanks and driving herself under. She comes u
 
 1. Call everybody down from the bridge and the gun.
 2. Check on the chart that there is enough water. You need {boat.periscope_depth_m|depth} at the very least.
-3. Press {key:contact_log} and choose *Dive to periscope depth*. It takes about {boat.dive_time_s|time}.
+3. Open the **Main vents**, ring for half ahead, and set {boat.periscope_depth_m|depth} at **Depth to keep**. It takes about {boat.dive_time_s|time}.
 4. In an emergency press the **Klaxon** instead. That is a crash dive.
-5. Set the depth you want at **Depth to keep**.
+5. Once she is under, shut the vents and set the depth you want.
 6. When she is level, slow down. Look at *The boat* on the sheet: if she is heavy or light, see [[station-ballast|trim]].
 
 # Come up
 
 1. Slow down and listen all round. Turn a little, to hear what was astern.
 2. Come to periscope depth. Look all round the horizon, and up.
-3. Choose *Surface* on the sheet. The planes drive her up and a little air lifts her through.
+3. Turn **Depth to keep** right up to the surface. The planes drive her up and a little air lifts her through.
 4. Send somebody up the ladder to look out.
 5. Set *Main propulsion* to the main engines. Fresh air comes in by itself through the hatch.
 
@@ -192,7 +194,7 @@ An escort hears well when it creeps and hardly at all when it runs. So you are q
 1. Go down. Set **Depth to keep** well below periscope depth, but not deeper than {boat.test_depth_m|depth}.
 2. If the crew have found a cold layer, go below it. *The boat* on the sheet shows where it lies.
 3. Turn your bow or stern towards it, so that the echo is small.
-4. Order **Silent routine**, on the sheet or in the control room, and ring for *Silent*. Stop the pumps and the compressor.
+4. Order **Silent routine**, in the control room, and ring for *Silent*. Stop the pumps and the compressor.
 
 # When it attacks
 
@@ -227,7 +229,7 @@ A patrol runs on battery, air, fuel and torpedoes. The first two come back whene
 
 1. Choose a stretch of water away from the coast and from the ships you know of. After dark is best.
 2. [[howto-dive|Come up]] and put somebody on the bridge.
-3. On the sheet, under *Routine*, press **Charge**. A flat battery takes about {boat.battery.charge_hours|hours}.
+3. In the control room, set **Main propulsion** to *main engines, charging*. A flat battery takes about {boat.battery.charge_hours|hours}.
 4. If high-pressure air is low, run the **compressor** as well. You are loud already.
 5. Ask for a [[time|faster clock]]. It drops back by itself when something is sighted.
 6. Before you dive, let the battery fans run for a while if the last part of the charge gave off gas.

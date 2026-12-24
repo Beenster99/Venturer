@@ -23,7 +23,7 @@ To give the wheel back, set *Course to steer* again.
 2. Press {key:control_increase} for the next order faster and {key:control_decrease} for the next one slower: stop, silent, slow, half, full, and astern below stop.
 3. Look at the speed again after half a minute. The noise and the battery change with it.
 
-> The same orders are on the sheet you open with {key:contact_log}, under *Speed* and *Course*.
+> On a calm patrol the sheet you open with {key:contact_log} has buttons for the same orders.
 
 ~ boat-speed boat-noise station-planes howto-controls
 
@@ -52,7 +52,7 @@ To give them back to the planesmen, set *Depth to keep* again.
 
 The waves try to lift her. A few feet too high and she shows herself. A few feet too low and the glass goes under.
 
-1. Set {boat.periscope_depth_m|depth}, or press *Periscope depth* on the sheet on {key:contact_log}.
+1. Set {boat.periscope_depth_m|depth} at **Depth to keep**.
 2. Keep 2 or 3 knots on. Slower, and the planes lose their grip. Faster, and the periscope throws up spray.
 3. If the planes have to stay tilted to hold her there, she is out of trim.
 
@@ -66,7 +66,10 @@ Two things decide whether she floats. The **main ballast tanks** are large, and 
 
 # The short way
 
-Press {key:contact_log} and, under *Depth*, choose *Dive to periscope depth*, *Crash dive* or *Surface*. The sailors then do everything below. The rest of this page is for doing it yourselves.
+- **To dive:** open the **Main vents**, then set a [[station-planes|depth to keep]]. The planesmen take her there. In an emergency, press the **Klaxon**.
+- **To come up:** turn **Depth to keep** right up to the surface. The planes drive her up and a little air lifts her through.
+
+On a calm patrol there are buttons for these on the sheet you open with {key:contact_log}. The rest of this page is for doing it yourselves.
 
 # Take her down by hand
 
@@ -270,7 +273,7 @@ She has two ways to move. The **diesels** are strong and can charge the battery,
 1. Look at **Main propulsion** and press {key:interact} to move it on: *motors*, *main engines*, *main engines, charging*.
 2. The sailors do the rest on both sides. It takes a moment to start an engine.
 
-To charge, she must be on the surface. The situation sheet has a *Charge* button for the same order.
+To charge, she must be on the surface. On a calm patrol the situation sheet has a *Charge* button for the same order.
 
 # Start and charge by hand, one side at a time
 

@@ -29,7 +29,7 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 	elif threat.get("level", "none") in ["hunted", "under_attack"]:
 		out.append(_hint("noise", "They are searching for us. The noise gauge shows how easily we can be heard."))
 	if not contacts.is_empty():
-		out.append(_hint("log", "Press {key:contact_log} for the state of the boat, the chart and the common orders, wherever you are in the boat."))
+		out.append(_hint("log", "Press {key:contact_log} for the chart, the state of the boat and the jobs waiting aboard, wherever you are in the boat."))
 
 	# What is wrong in the boat, and how to deal with it
 	var rooms: Array = s.get("damage", {}).get("compartments", [])
