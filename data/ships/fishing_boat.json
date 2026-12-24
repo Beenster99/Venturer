@@ -1,0 +1,86 @@
+{
+  "id": "fishing_boat",
+  "name": "Fishing boat",
+  "type": "merchant",
+  "nationality": "Norwegian, Italian or Greek",
+  "in_service_from": "1925",
+  "commonness": 1.6,
+  "worth": -6,
+  "displacement_t": 40,
+  "grt": 25,
+  "length_m": 15,
+  "beam_m": 4.6,
+  "draught_m": 1.8,
+  "mast_height_m": 9,
+  "max_speed_kn": 8,
+  "cruise_speed_kn": 3,
+  "turning_radius_m": 45,
+  "acceleration_time_s": 20,
+  "noise": {
+    "base_db": 94,
+    "per_knot_db": 1.2,
+    "kind": "motor_ship",
+    "blades": 2,
+    "rpm_per_kn": 40
+  },
+  "sensors": {
+    "lookout": 0.8
+  },
+  "weapons": {},
+  "toughness": 0.08,
+  "looks": "A wooden cutter with a small wheelhouse, brown sails or none, nets over the side and gulls behind her.",
+  "sounds": "A single thumping motor that stops and starts, or nothing at all while the nets are out.",
+  "tactics": "She works her nets and wants no trouble. But she can see you, and some have a wireless, or a brother in the harbour office.",
+  "weak_points": [
+    "She cannot hurt you",
+    "A torpedo runs under her",
+    "Once she has seen you, you cannot know what she will say"
+  ],
+  "sources": [],
+  "estimated": [
+    "displacement_t",
+    "grt",
+    "length_m",
+    "beam_m",
+    "draught_m",
+    "max_speed_kn",
+    "cruise_speed_kn",
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "commonness",
+    "toughness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-06",
+      "1945-05"
+    ],
+    [
+      "mediterranean",
+      "1940-06",
+      "1945-05"
+    ]
+  ],
+  "model": "trawler",
+  "ships": [
+    "Fishing boat"
+  ],
+  "protected": "fishing",
+  "tells": [
+    [
+      "norway",
+      0.3
+    ],
+    [
+      "mediterranean",
+      0.6
+    ]
+  ],
+  "mistaken_for": {
+    "trawler": 0.35
+  }
+}

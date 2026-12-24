@@ -14,12 +14,20 @@ var reload_s := 0.0
 var bold := true             ## this captain hunts; another would rather slip away
 var quiet_since := -1.0
 var fired_s := -99999.0
+var homeward := false        ## at the end of a long patrol: tired eyes, few torpedoes, and her thoughts on port
 
 
 func setup(new_id: String, kind: String) -> void:
 	super(new_id, kind)
 	bow_tubes = int(_spec.weapons.torpedoes.bow_tubes)
 	spares = int(_spec.weapons.torpedoes.spares)
+
+
+func going_home(rng: RandomNumberGenerator) -> void:
+	homeward = true
+	bow_tubes = rng.randi_range(0, 2)
+	spares = 0
+	temper.eyes *= 0.6
 
 
 func submerged() -> bool:
@@ -104,7 +112,7 @@ func _sighted(w: SimWorld) -> void:
 func _react(w: SimWorld, _heard: bool) -> void:
 	if state == "steady" or state == "surfacing":
 		if Vector2(datum_x - x, datum_y - y).length() < 7000.0:
-			bold = w.rng.randf() < _spec.hunt.boldness
+			bold = bow_tubes > 0 and w.rng.randf() < _spec.hunt.boldness * (0.5 if homeward else 1.0)
 			_enter(w, "stalk" if bold else "evade")
 
 

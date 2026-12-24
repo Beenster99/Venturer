@@ -1,0 +1,81 @@
+{
+  "id": "coaster",
+  "name": "Coaster",
+  "type": "merchant",
+  "nationality": "Italian or German",
+  "in_service_from": "1925",
+  "commonness": 1.4,
+  "worth": 11,
+  "displacement_t": 900,
+  "grt": 600,
+  "length_m": 55,
+  "beam_m": 8.6,
+  "draught_m": 3.2,
+  "mast_height_m": 17,
+  "max_speed_kn": 10,
+  "cruise_speed_kn": 8,
+  "turning_radius_m": 180,
+  "acceleration_time_s": 70,
+  "noise": {
+    "base_db": 102,
+    "per_knot_db": 1.2,
+    "kind": "steam_recip",
+    "blades": 4,
+    "rpm_per_kn": 11
+  },
+  "sensors": {
+    "lookout": 0.55
+  },
+  "weapons": {
+    "gun": {
+      "name": "20 mm",
+      "count": 1,
+      "range_m": 1800,
+      "rate_per_min": 20,
+      "damage": 0.012
+    }
+  },
+  "toughness": 0.5,
+  "looks": "A small steamer with her funnel right aft and a single hold, low in the water.",
+  "sounds": "One small steam engine and a single propeller.",
+  "tactics": "She sails alone and close to the shore, and trusts that nobody will waste a torpedo on her.",
+  "weak_points": [
+    "Shallow: set torpedoes to run at six feet or they pass under her",
+    "The deck gun is enough, if you dare stay up that long",
+    "Almost no lookouts"
+  ],
+  "sources": [],
+  "estimated": [
+    "displacement_t",
+    "grt",
+    "length_m",
+    "beam_m",
+    "draught_m",
+    "max_speed_kn",
+    "cruise_speed_kn",
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "commonness",
+    "toughness",
+    "weapons.gun"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-06",
+      "1945-05"
+    ],
+    [
+      "mediterranean",
+      "1940-06",
+      "1945-05"
+    ]
+  ],
+  "model": "ore_steamer",
+  "ships": [
+    "Coaster"
+  ]
+}

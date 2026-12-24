@@ -1,0 +1,217 @@
+{
+  "id": "encounters",
+  "strays": [
+    {
+      "id": "fishing",
+      "ship": "fishing_boat",
+      "how": "loiter",
+      "count": [
+        1,
+        3
+      ],
+      "chance": 0.5
+    },
+    {
+      "id": "fishing_later",
+      "ship": "fishing_boat",
+      "how": "coast",
+      "count": [
+        1,
+        2
+      ],
+      "chance": 0.3,
+      "first_h": [
+        2,
+        9
+      ],
+      "every_h": [
+        8,
+        14
+      ]
+    },
+    {
+      "id": "coaster",
+      "ship": "coaster",
+      "how": "coast",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.5,
+      "first_h": [
+        0.8,
+        7
+      ],
+      "every_h": [
+        7,
+        13
+      ]
+    },
+    {
+      "id": "decoy",
+      "ship": "decoy_steamer",
+      "how": "coast",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.07,
+      "first_h": [
+        1,
+        8
+      ],
+      "every_h": [
+        30,
+        40
+      ],
+      "areas": [
+        "off_lister",
+        "off_norway",
+        "off_naples",
+        "first_contact",
+        "north_of_crete"
+      ]
+    },
+    {
+      "id": "alone",
+      "ship": "cargo_steamer",
+      "how": "cross",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.22,
+      "first_h": [
+        1,
+        8
+      ],
+      "every_h": [
+        9,
+        15
+      ]
+    },
+    {
+      "id": "hospital",
+      "ship": "hospital_ship",
+      "how": "lane",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.16,
+      "first_h": [
+        0.8,
+        9
+      ],
+      "every_h": [
+        14,
+        22
+      ]
+    },
+    {
+      "id": "neutral",
+      "ship": "neutral_steamer",
+      "how": "lane",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.2,
+      "first_h": [
+        0.8,
+        9
+      ],
+      "every_h": [
+        12,
+        20
+      ],
+      "areas": [
+        "off_lister",
+        "off_norway",
+        "off_naples",
+        "gulf_of_genoa"
+      ]
+    },
+    {
+      "id": "relief",
+      "ship": "neutral_steamer",
+      "how": "cross",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.3,
+      "first_h": [
+        0.8,
+        9
+      ],
+      "every_h": [
+        14,
+        24
+      ],
+      "from": "1941-10-01",
+      "areas": [
+        "north_of_crete"
+      ]
+    },
+    {
+      "id": "homeward",
+      "ship": "type_viic",
+      "how": "lane",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.22,
+      "first_h": [
+        1,
+        9
+      ],
+      "every_h": [
+        14,
+        24
+      ],
+      "homeward": true,
+      "screen": [
+        "trawler",
+        0.45
+      ],
+      "areas": [
+        "off_lister",
+        "off_norway",
+        "vestfjord"
+      ]
+    },
+    {
+      "id": "homeward_med",
+      "ship": "type_viic",
+      "how": "cross",
+      "count": [
+        1,
+        1
+      ],
+      "chance": 0.12,
+      "first_h": [
+        1,
+        9
+      ],
+      "every_h": [
+        14,
+        24
+      ],
+      "homeward": true,
+      "from": "1941-10-01",
+      "areas": [
+        "off_naples",
+        "north_of_crete"
+      ]
+    }
+  ],
+  "sea": {
+    "raft": 0.16,
+    "wreckage": 0.2,
+    "drifting_mines": 0.18,
+    "minefield": 0.4,
+    "false_field": 0.3
+  }
+}

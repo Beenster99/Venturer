@@ -76,5 +76,9 @@
       "1945-05"
     ]
   ],
-  "model": "ore_steamer"
+  "model": "ore_steamer",
+  "mistaken_for": {
+    "ore_steamer": 0.15,
+    "neutral_steamer": 0.05
+  }
 }

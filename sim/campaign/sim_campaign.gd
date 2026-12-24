@@ -464,6 +464,8 @@ func come_home(world: SimWorld) -> Dictionary:
 	patrols += 1
 	_learn(world, lost)
 	standing = maxf(0.0, standing + (maxf(0.0, world.outcome.score - 25.0) / 20.0 if not lost else -2.0))  # coming home is expected; what was done there is noticed
+	for id: String in world.stats.sunk:
+		standing = maxf(0.0, standing - {"hospital": 8.0, "neutral": 4.0, "fishing": 1.0}.get(world.ship(id).spec().get("protected", ""), 0.0))
 	if lost:
 		b.lost = true
 		b.ready_day = last_day + int(SimData.record("campaign", "flotilla").replace_days)
@@ -503,7 +505,8 @@ func _seen(world: SimWorld) -> Dictionary:
 	var seen := {"merchant": 0, "escort": 0, "warship": 0, "submarine": 0}
 	for c: Dictionary in world.sensors.contacts:
 		if c.last_sight_s > 0.0 or c.identity >= 0.62:
-			seen[world.ship(c.ship).spec().type] += 1
+			var spec := world.sensors.apparent(world, c)
+			seen[spec.type] += int(not spec.has("protected"))
 	return seen
 
 
@@ -525,6 +528,8 @@ func _entry(world: SimWorld, b: Dictionary, lost: bool) -> Dictionary:
 	var tonnage := 0
 	var damaged: Array = []
 	for s: SimShip in world.ships:
+		if s.spec().has("protected"):
+			continue
 		if s.sunk:
 			tonnage += int(s.spec().grt if s.spec().grt > 0 else s.spec().displacement_t)
 		elif s.health < 0.8:

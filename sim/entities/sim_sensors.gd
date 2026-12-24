@@ -6,6 +6,7 @@ extends SimObject
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const FADING_S := 75.0
 const LOST_S := 420.0
+const CERTAIN := 0.85        ## below this she is only what she looks like
 
 var hydrophone_bearing := 0.0
 var hydrophone_wanted := 0.0
@@ -158,7 +159,9 @@ func can_see(w: SimWorld, s: SimShip) -> bool:
 		return false
 	var horizon: float = 3570.0 * (sqrt(eye) + sqrt(s.spec().mast_height_m))
 	var reach := w.sight_range(15000.0, 3400.0) * (1.0 if w.boat.surfaced() else (0.95 if high_power else 0.7))
-	reach *= clampf(sqrt(s.length() / 100.0), 0.7, 1.35)
+	reach *= clampf(sqrt(s.length() / 100.0), 0.45, 1.35)
+	if s.spec().get("lit", false) and w.environment.daylight < 0.5:
+		reach = maxf(reach, minf(13000.0, w.environment.visibility_m))  # lit from end to end, for everyone to see
 	if w.boat.surfaced() and watched_way(w, w.bearing_to(s)):
 		reach *= 1.2
 	return w.distance_to(s) < minf(horizon, reach * w.skill("lookout", 0.08))
@@ -280,7 +283,9 @@ func _mark(w: SimWorld, s: SimShip, care: float) -> Dictionary:
 	c.last_mark_s = now
 	if c.first_mark_s < 0.0:
 		c.first_mark_s = now
-	_learn(w, c, 0.55 + 0.15 * c.marks, 1.0)
+	# Only a close look settles what she is.
+	var clear: bool = w.distance_to(s) < minf(5500.0, w.environment.visibility_m * 0.55) * (w.sight_range(1.0, 0.35) if w.environment.visibility_m > 1.0 else 1.0) or s.spec().get("lit", false) and w.environment.daylight < 0.5
+	_learn(w, c, minf(0.55 + 0.15 * c.marks, 1.0 if clear else CERTAIN - 0.02), 1.0)
 	return c
 
 
@@ -297,7 +302,7 @@ func _get_or_make(w: SimWorld, s: SimShip, source: String, bearing_err: float) -
 			"bearing": w.bearing_to(s), "bearing_err": bearing_err, "bearing_rate": 0.0, "x": 0.0, "y": 0.0, "range_err": 0.7,
 			"course": 0.0, "course_err": 110.0, "speed": 9.0, "speed_err": 5.0, "identity": 0.05, "loudness": 0.0, "loud_slow": 0.0,
 			"luck_r": w.rng.randfn(0.0, 0.8), "luck_c": w.rng.randfn(0.0, 0.8), "luck_s": w.rng.randfn(0.0, 0.8), "placed": false,
-			"course_shown": false, "wary": false}
+			"course_shown": false, "wary": false, "taken_for": _first_glance(w, s)}
 		contacts.append(c)
 		var text: String = {"sound": "Hydrophone effect, bearing %03d.", "sight": "Ship in sight, bearing %03d.", "radar": "Radar contact, bearing about %03d."}[source]
 		w.raise("contact_new", "notice", text % (roundi(c.bearing) % 360), {"contact": letter, "bearing_deg": c.bearing})
@@ -365,30 +370,63 @@ func _learn(w: SimWorld, c: Dictionary, most: float, pace: float) -> void:
 	c.identity = minf(1.0, lerpf(c.identity, most, pace) + 0.001)
 	if before < 0.62 and c.identity >= 0.62:
 		w.raise("contact_identified", "notice", "Contact %s: %s." % [c.id, describe(w, c)], {"contact": c.id, "bearing_deg": c.bearing})
+	if c.identity >= CERTAIN and c.taken_for != "":
+		var wrong: String = SimData.ship(c.taken_for).name
+		c.taken_for = ""
+		if before >= 0.62:
+			w.raise("contact_identified", "notice", "Contact %s is not what we took her for (%s). She is this: %s." % [c.id, wrong, describe(w, c)], {"contact": c.id, "bearing_deg": c.bearing, "corrected": true})
+
+
+## What a hurried eye makes of her, "" when it is right.
+func _first_glance(w: SimWorld, s: SimShip) -> String:
+	if s.spec().get("lit", false) and w.environment.daylight < 0.5:
+		return ""
+	var luck := w.rng.randf()
+	var likely: Dictionary = s.spec().get("mistaken_for", {})
+	for id: String in likely:
+		if serves(SimData.ship(id), w.theatre, w.month()):
+			luck -= likely[id]
+			if luck < 0.0:
+				return id
+	return ""
+
+
+## The ship she appears to be. A trap is a coaster until her screens come down.
+func apparent(w: SimWorld, c: Dictionary) -> Dictionary:
+	var s := w.ship(c.ship)
+	if s.spec().has("disguise") and not s.unmasked:
+		return SimData.ship(s.spec().disguise)
+	return SimData.ship(c.taken_for) if c.get("taken_for", "") != "" else s.spec()
 
 
 func describe(w: SimWorld, c: Dictionary) -> String:
-	var spec := w.ship(c.ship).spec()
-	var fighting: bool = spec.type != "merchant"
+	var spec := apparent(w, c)
 	if c.identity >= 0.62:
-		return spec.name
-	if spec.type == "submarine":
-		return "Submarine, class uncertain" if c.last_sight_s > 0.0 else ("Faint propellers" if c.identity < 0.2 else "Light propellers, perhaps a submarine")
+		return spec.name if c.identity >= CERTAIN else "%s, by the look of her" % spec.name
 	if c.last_sight_s > 0.0:
-		return "Warship, class uncertain" if fighting else "Merchant ship, type uncertain"
+		if spec.type == "submarine":
+			return "Submarine, class uncertain"
+		if spec.length_m < 60.0:
+			return "Small vessel, type uncertain"
+		return "Merchant ship, type uncertain" if spec.type == "merchant" else "Warship, class uncertain"
 	if c.identity < 0.2:
 		return "Faint propellers"
-	return "Fast, light propellers, probably a warship" if fighting else "Slow, heavy propellers, probably a large ship"
+	# By ear: what kind of engine, and how big. Not what flag she flies.
+	match String(w.ship(c.ship).spec().noise.kind):
+		"turbine": return "Fast, light propellers, probably a warship"
+		"diesel": return "Light propellers, perhaps a submarine" if spec.type == "submarine" else "Quick diesel propellers, a small warship perhaps"
+		"motor_ship": return "A small motor, starting and stopping" if spec.length_m < 30.0 else "Slow, heavy propellers, probably a large ship"
+	return "One slow, light propeller, a small vessel" if spec.length_m < 80.0 else "Slow, heavy propellers, probably a large ship"
 
 
-## The ships it might be. The truth is always listed but only stands out as evidence builds.
+## The ships it might be. What she appears to be stands out as evidence builds, and appearances can deceive.
 func matches(w: SimWorld, c: Dictionary) -> Array:
-	var key: String = "%s %.3f" % [c.ship, c.identity]
+	var truth := apparent(w, c)
+	var key: String = "%s %s %.3f" % [c.ship, truth.id, c.identity]
 	if _matches.has(key):
 		return _matches[key].duplicate(true)
 	if _matches.size() > 200:
 		_matches.clear()
-	var truth := w.ship(c.ship).spec()
 	var weights := {}
 	var total := 0.0
 	for id in SimData.ids("ships"):
@@ -402,6 +440,11 @@ func matches(w: SimWorld, c: Dictionary) -> Array:
 				weight *= pow(maxf(0.0, 1.0 - c.identity * 1.7), 1.5)
 			if other.noise.kind != truth.noise.kind:
 				weight *= maxf(0.1, 1.0 - c.identity)
+			# Some ships are easily taken for others, and a trap is meant to be.
+			if c.identity < CERTAIN and other.get("mistaken_for", {}).has(truth.id):
+				weight = maxf(weight, other.commonness * other.mistaken_for[truth.id] * 0.4)
+			if other.get("disguise", "") == truth.id:
+				weight = maxf(weight, other.commonness * 0.7)
 		weights[id] = weight
 		total += weight
 	var list: Array = []

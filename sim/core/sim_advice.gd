@@ -38,18 +38,18 @@ func _judge_threat(w: SimWorld) -> void:
 		last_hunt_s = t
 	elif t - last_hunt_s < 300.0:
 		level = "hunted"
-		summary = "They were on to us a few minutes ago."
+		summary = "They were hunting for us a few minutes ago. We have not heard them give up."
 	elif not w.air.in_sight(w).is_empty():
 		level = "possible"
 		summary = "There is an aircraft about."
 	elif warship:
 		level = "possible"
-		summary = "There is a warship about. No sign it knows we are here."
+		summary = "There is a warship about. Nothing yet to show what it knows."
 	else:
 		level = "none"
-		summary = "All quiet." if w.sensors.contacts.is_empty() else "No sign of danger."
+		summary = "All quiet." if w.sensors.contacts.is_empty() else "Nothing we have seen or heard is coming for us."
 	if level in ["hunted", "under_attack"] and not before in ["hunted", "under_attack"]:
-		w.raise("spotted", "alarm", "They know we are here." if level == "under_attack" or t - w.last_ping_s < 60.0 else "I think she is on to us, sir.", {})
+		w.raise("spotted", "alarm", "That is meant for us." if level == "under_attack" else ("Asdic, sir. They are pinging." if t - w.last_ping_s < 60.0 else "I think she is on to us, sir."), {})
 
 
 func _being_shot_at(w: SimWorld) -> bool:
@@ -58,7 +58,10 @@ func _being_shot_at(w: SimWorld) -> bool:
 
 ## Only what the evidence supports: an unidentified contact is not called a warship.
 func is_warship(w: SimWorld, c: Dictionary) -> bool:
-	return c.identity >= 0.2 and w.ship(c.ship).spec().type != "merchant"
+	var spec := w.sensors.apparent(w, c)
+	if c.identity < 0.62 and c.last_sight_s < 0.0 and spec.noise.kind in ["steam_recip", "motor_ship"]:
+		return false  # by ear alone a trawler is just another steamer
+	return c.identity >= 0.2 and spec.type != "merchant"
 
 
 ## Whether the course we are on runs into water too shallow for us within the next mile or so.

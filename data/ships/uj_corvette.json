@@ -90,5 +90,8 @@
       "1945-04"
     ]
   ],
-  "model": "gabbiano"
+  "model": "gabbiano",
+  "mistaken_for": {
+    "trawler": 0.1
+  }
 }

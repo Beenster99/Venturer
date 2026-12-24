@@ -57,7 +57,24 @@ var rest_until := -1.0       ## has given up; a faint sound will not bring her b
 var hunt_since := -1.0       ## when this hunt began
 var wary_until := -1.0       ## shot at: keeps her distance until then
 
+var loiter := false         ## fishing: goes nowhere in particular
+var unmasked := false       ## a trap that has dropped her screens
+var tells := false          ## a fisherman who will report what he saw
+var saw_us_s := -1.0
+var heard_us := false       ## has had her for certain in this hunt
+## The officer in command. No two are alike, and nothing tells the crew which one it has met.
+var temper := {"patience": 1.0, "guile": 0.0, "dash": 1.0, "nerve": 1.0, "eyes": 1.0, "alarm": "away"}
+
 var _spec := {}
+
+
+## Gives her a captain. The same patrol always meets the same people.
+func man(rng: RandomNumberGenerator, theatre: String) -> void:
+	var reactions := ["away", "away", "away", "press_on", "press_on", "inshore", "inshore", "towards"]
+	temper = {"patience": rng.randf_range(0.55, 1.45), "guile": rng.randf(), "dash": rng.randf_range(0.65, 1.5), "nerve": rng.randf_range(0.5, 1.6),
+		"eyes": rng.randf_range(0.75, 1.25), "alarm": reactions[rng.randi() % reactions.size()]}
+	for t: Array in _spec.get("tells", []):
+		tells = tells or t[0] == theatre and rng.randf() < t[1]
 
 
 func setup(new_id: String, kind: String) -> void:
@@ -105,13 +122,15 @@ func top_speed() -> float:
 func noise_db() -> float:
 	if sunk:
 		return 0.0
+	if state == "wait" or loiter and speed < 0.4:
+		return 88.0  # everything stopped, and nobody speaks
 	if creeping:
 		return _spec.hunt.creep_db
 	return _spec.noise.base_db + _spec.noise.per_knot_db * speed
 
 
 func hunting() -> bool:
-	return state in ["investigate", "sprint", "listen", "attack", "open_out"]
+	return state in ["investigate", "sprint", "listen", "attack", "open_out", "wait"]
 
 
 ## Does the short path from (px, py) along `move` cross the hull?
@@ -192,12 +211,13 @@ func step_second(w: SimWorld) -> void:
 
 func _look(w: SimWorld) -> void:
 	var boat := w.boat
+	var eyes: float = _spec.sensors.lookout * temper.eyes
 	var distance := w.distance_to(self)
 	var chance := 0.0
 	var accuracy := 120.0
 	if boat.surfaced():
 		var aspect := lerpf(0.65, 1.0, absf(sin(deg_to_rad(w.bearing_to(self) - boat.heading))))
-		var reach: float = w.sight_range(11000.0, 1900.0) * aspect * (0.7 + 0.3 * _spec.sensors.lookout)
+		var reach: float = w.sight_range(11000.0, 1900.0) * aspect * (0.7 + 0.3 * eyes)
 		if w.sensors.lamp:
 			reach = maxf(reach, minf(9000.0, w.environment.visibility_m))  # a lamp shows further than a hull
 		chance = 0.07 * clampf(1.3 - distance / reach, 0.0, 1.0) * (1.6 if alert > 0.3 else 1.0)
@@ -206,7 +226,7 @@ func _look(w: SimWorld) -> void:
 		var mast := 1.0 if w.sensors.scope == "search" else 0.6
 		var reach: float = w.sight_range(1500.0, 220.0) * mast * clampf(0.6 + w.sensors.eye_height * 0.35, 0.6, 1.4) \
 			* (0.7 + absf(boat.speed) * 0.16) / (0.35 + w.environment.sea_state * 0.31)  # a periscope shows for miles on a flat sea
-		chance = 0.05 * clampf(1.15 - distance / reach, 0.0, 1.0) * _spec.sensors.lookout * (3.0 if alert > 0.3 else 1.0)
+		chance = 0.05 * clampf(1.15 - distance / reach, 0.0, 1.0) * eyes * (3.0 if alert > 0.3 else 1.0)
 		accuracy = 90.0
 	if boat.surfaced() and w.radar_fitted(self) and w.boat.depth < boat.spec().draught_m + 1.0:
 		# Radar finds a surfaced boat in the dark as easily as by day; a rough sea hides her small echo.
@@ -241,7 +261,7 @@ func _listen_for_boat(w: SimWorld) -> void:
 		var excess: float = boat.noise_db - 15.0 * log(distance) / log(10.0) - own_db
 		if excess > -6.0 and w.rng.randf() < 0.09 * skill / (1.0 + exp(-excess / 1.6)):
 			_fix(w, (distance * 0.2 + 60.0) * (1.5 if w.below_layer(boat.depth) else 1.0), clampf(0.4 + excess * 0.035, 0.4, 0.92))  # a loud boat gives away her course too
-	if w.active_sonar_fitted(self) and hunting() and speed < sensors.active_max_kn:
+	if w.active_sonar_fitted(self) and hunting() and state != "wait" and speed < sensors.active_max_kn:
 		pinging = w.tick_second % 4 == 0
 		if pinging and distance < sensors.active_range_m * 2.5 and not boat.surfaced():
 			w.raise("asdic_ping", "warning", "", {"bearing_deg": w.bearing_to(self), "strength": clampf(500.0 / distance, 0.05, 1.0)})
@@ -257,6 +277,7 @@ func _listen_for_boat(w: SimWorld) -> void:
 ## A sound bearing or echo, folded into what they already believe.
 func _fix(w: SimWorld, error_m: float, course_sense: float) -> void:
 	heard_now = true
+	heard_us = true
 	last_contact = w.clock.time_s()
 	alert = 1.0
 	var mx := w.boat.x + w.rng.randfn(0.0, error_m)
@@ -298,9 +319,11 @@ func _tell_partners(w: SimWorld, error_m: float) -> void:
 
 ## What she does about a new idea of where we are.
 func _react(w: SimWorld, heard: bool) -> void:
-	if not is_escort() or hunting():
+	if not is_escort() or hunting() and state != "wait":
 		return
-	if not heard or (state != "dodge" and w.clock.time_s() > rest_until):
+	if _spec.has("disguise") and not unmasked and not _worth_unmasking(w):
+		return
+	if state == "wait" or not heard or (state != "dodge" and w.clock.time_s() > rest_until):
 		_enter(w, "investigate")
 
 
@@ -329,9 +352,37 @@ func alarm(w: SimWorld, at_x: float, at_y: float, error_m: float) -> void:
 
 
 func _report(w: SimWorld) -> void:
+	if _spec.get("mute", false):
+		return
+	if _spec.get("protected", "") == "fishing":
+		_gossip(w)
+		return
 	if w.clock.time_s() - reported_at > 900.0:
 		reported_at = w.clock.time_s()
 		w.report_submarine(self)
+
+
+## He may tell, and it takes him a while. What his crew does meanwhile can be seen, and proves nothing.
+func _gossip(w: SimWorld) -> void:
+	if saw_us_s >= 0.0:
+		return
+	saw_us_s = w.clock.time_s()
+	if tells:
+		w.signals.append({"at_s": saw_us_s + w.rng.randf_range(600.0, 1800.0), "from": id, "x": w.boat.x, "y": w.boat.y, "error_m": 1500.0})
+	if w.sensors.can_see(w, self):
+		var hasty := w.rng.randf() < (0.65 if tells else 0.3)
+		w.raise("sighting", "notice", "The fishing boat has seen us. " + ("They are hauling in their nets in a hurry." if hasty else ["Someone aboard her is waving.", "They have gone back to their nets.", "They are standing and looking at us."][w.rng.randi() % 3]),
+			{"kind": "fishing", "contact": w.sensors.id_for(id), "bearing_deg": w.bearing_to(self), "range_m": w.distance_to(self)})
+
+
+## The screens stay up until she is sure of a surfaced boat close enough for her guns, or a torpedo has been fired at her.
+func _worth_unmasking(w: SimWorld) -> bool:
+	var near: bool = w.boat.surfaced() and w.clock.time_s() - last_visual < 20.0 and w.distance_to(self) < 2600.0 * temper.dash
+	if near or state == "dodge" or health < 1.0:
+		unmasked = true
+		if w.sensors.can_see(w, self):
+			w.raise("sighting", "alarm", "Her sides are dropping! She has guns behind there!", {"kind": "trap", "contact": w.sensors.id_for(id), "bearing_deg": w.bearing_to(self), "range_m": w.distance_to(self)})
+	return unmasked
 
 
 ## A wireless report from another ship. An escort with nobody to protect comes to help if it can
@@ -384,7 +435,7 @@ func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
 	if is_escort():
 		# Turning away at full speed loses the submarine, and nobody hurries back into torpedoes.
 		sigma = maxf(sigma, 320.0)
-		wary_until = w.clock.time_s() + 480.0
+		wary_until = w.clock.time_s() + 480.0 / temper.nerve
 	# The others learn of it by flag, lamp or siren, which takes a little while.
 	w.enemy_has_us(self, "torpedo")
 	w.signals.append({"at_s": w.clock.time_s() + w.rng.randf_range(25.0, 60.0), "from": id, "x": t.from_x, "y": t.from_y, "error_m": 500.0})
@@ -412,17 +463,41 @@ func _command_merchant(w: SimWorld) -> void:
 	var t := w.clock.time_s()
 	if state == "dodge" and _elapsed(w) < state_for:
 		return
-	if alarmed_at >= 0.0 and t - alarmed_at < 2400.0:
-		var away := SimUnits.bearing(x - datum_x, y - datum_y)
-		heading_order = away + (22.0 if int(t / 240.0) % 2 == 0 else -22.0)
-		speed_order = _spec.max_speed_kn
-		state = "steady"
+	if alarmed_at >= 0.0 and t - alarmed_at < 2400.0 * temper.nerve and not loiter:
+		_take_fright(w)
 		return
 	state = "steady"
 	speed_order = base_speed
 	heading_order = base_course
-	if zigzag:
+	if loiter:
+		# Hauls, drifts, and moves on a little.
+		var turn := int((t + absf(x)) / 900.0)
+		speed_order = [0.0, base_speed, 0.0, base_speed * 1.6][turn % 4]
+		heading_order = base_course + [0.0, 70.0, 70.0, 200.0][turn % 4]
+	elif zigzag:
 		heading_order += [0.0, 25.0, 0.0, -25.0][int((t + 200.0) / 420.0) % 4]
+
+
+## Masters differ: most turn away, some hold on for port, some make for shallow water, and a few put their bows to it.
+func _take_fright(w: SimWorld) -> void:
+	var t := w.clock.time_s()
+	var away := SimUnits.bearing(x - datum_x, y - datum_y)
+	speed_order = _spec.max_speed_kn
+	state = "steady"
+	match temper.alarm:
+		"press_on":
+			heading_order = base_course + (35.0 if int(t / 180.0) % 2 == 0 else -35.0)
+			return
+		"inshore":
+			var coast: Variant = w.seabed.get("coast", {}).get("bearing_deg")
+			if coast != null and absf(SimUnits.wrap180(float(coast) - away - 180.0)) > 50.0:
+				heading_order = float(coast)
+				return
+		"towards":
+			if t - alarmed_at < 420.0:
+				heading_order = away + 180.0
+				return
+	heading_order = away + (22.0 if int(t / 240.0) % 2 == 0 else -22.0)
 
 
 func _command_escort(w: SimWorld) -> void:
@@ -432,15 +507,29 @@ func _command_escort(w: SimWorld) -> void:
 	var guarding := charge_of != null and not charge_of.sunk
 	# Whoever is left behind by a great ship to keep a submarine down takes their time over it.
 	var hurried: bool = guarding and charge_of.spec().type != "warship"
-	var patience: float = hunt.patience_s * patience_factor * (0.55 if hurried else 1.0) * (1.0 if charges > 0 else 0.4)
+	var patience: float = hunt.patience_s * patience_factor * (0.55 if hurried else 1.0) * (1.0 if charges > 0 else 0.4) * temper.patience
+	if state == "wait":
+		speed_order = 0.0
+		if _elapsed(w) > state_for:
+			rest_until = t + 1200.0
+			sigma = -1.0
+			alert = 0.35
+			alarmed_at = -1.0
+			_enter(w, "steady")
+		return
 	if not hunting() and state != "dodge":
 		hunt_since = -1.0
 	elif hunt_since < 0.0:
 		hunt_since = t
-	var longest: float = hunt.patience_s * patience_factor * (1.1 if hurried else 2.3)
+	var longest: float = hunt.patience_s * patience_factor * (1.1 if hurried else 2.3) * temper.patience
 	if charges <= 0:
 		longest = minf(longest, 420.0 if hurried else 1500.0)
-	if hunting() and state != "attack" and ((t - last_contact > patience and state != "investigate") or t - hunt_since > longest):
+	if hunting() and not state in ["attack", "wait"] and ((t - last_contact > patience and state != "investigate") or t - hunt_since > longest):
+		if temper.guile > 0.62 and not guarding and sigma >= 0.0 and heard_us:
+			# He makes a show of leaving, or simply stops, and listens in the dark for somebody to come up.
+			heard_us = false
+			_enter(w, "wait", 1100.0 + 1900.0 * temper.guile)
+			return
 		rest_until = t + 1200.0
 		sigma = -1.0
 		alert = 0.35
@@ -511,7 +600,7 @@ func _start_listening(w: SimWorld) -> void:
 func _listen(w: SimWorld) -> void:
 	speed_order = _spec.hunt.creep_kn if creeping else _spec.hunt.listen_kn
 	_steer_to(datum_x, datum_y)
-	var sure_enough := 110.0 if attacks == 0 else 150.0
+	var sure_enough: float = (110.0 if attacks == 0 else 150.0) * temper.dash
 	var bold := w.clock.time_s() > wary_until
 	if heard_now and sigma < sure_enough and charges > 0 and _elapsed(w) > 15.0 and bold:
 		_begin_attack(w)

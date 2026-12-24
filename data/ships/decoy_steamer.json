@@ -1,0 +1,107 @@
+{
+  "id": "decoy_steamer",
+  "name": "Submarine trap",
+  "type": "escort",
+  "nationality": "German or Italian",
+  "in_service_from": "1939",
+  "commonness": 0.12,
+  "worth": 24,
+  "displacement_t": 950,
+  "grt": 0,
+  "length_m": 55,
+  "beam_m": 8.6,
+  "draught_m": 3.4,
+  "mast_height_m": 17,
+  "max_speed_kn": 13,
+  "cruise_speed_kn": 7.5,
+  "turning_radius_m": 170,
+  "acceleration_time_s": 55,
+  "noise": {
+    "base_db": 102,
+    "per_knot_db": 1.2,
+    "kind": "steam_recip",
+    "blades": 4,
+    "rpm_per_kn": 11
+  },
+  "sensors": {
+    "lookout": 1.3,
+    "hydrophone_db": 60,
+    "self_noise_from_kn": 5,
+    "self_noise_db_per_kn": 3.0,
+    "active_range_m": 1300,
+    "active_max_kn": 10,
+    "active_from": "1943-01"
+  },
+  "weapons": {
+    "gun": {
+      "name": "Hidden 105 mm",
+      "count": 2,
+      "range_m": 9000,
+      "rate_per_min": 9,
+      "damage": 0.12
+    },
+    "charges": {
+      "weapon": "wbd",
+      "count": 30,
+      "pattern": 5,
+      "throwers": 2,
+      "stern_racks": 1
+    }
+  },
+  "hunt": {
+    "listen_kn": 4,
+    "search_kn": 9,
+    "attack_kn": 12,
+    "patience_s": 3000,
+    "skill": 1.0,
+    "creep": false
+  },
+  "toughness": 1.1,
+  "looks": "A coaster like any other: funnel aft, one hold, a little rust. Perhaps a few too many men on deck, and she does not hurry.",
+  "sounds": "One small steam engine and a single propeller, like any coaster.",
+  "tactics": "She plods along alone and hopes to be thought not worth a torpedo. When a submarine comes up to use its gun, screens fall and there are two real guns behind them.",
+  "weak_points": [
+    "Her hold is packed with timber, but a torpedo still breaks her",
+    "She must be sure of you before she shows herself",
+    "A coaster that steams in circles is no coaster"
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/HMS_Tarpon_(N17)"
+  ],
+  "estimated": [
+    "displacement_t",
+    "grt",
+    "length_m",
+    "beam_m",
+    "draught_m",
+    "max_speed_kn",
+    "cruise_speed_kn",
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "commonness",
+    "toughness",
+    "hunt",
+    "weapons.gun",
+    "weapons.charges"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-06",
+      "1943-12"
+    ],
+    [
+      "mediterranean",
+      "1941-01",
+      "1944-06"
+    ]
+  ],
+  "ships": [
+    "Submarine trap"
+  ],
+  "disguise": "coaster",
+  "model": "coaster"
+}

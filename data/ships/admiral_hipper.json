@@ -74,5 +74,8 @@
       "1943-02"
     ]
   ],
-  "model": "prinz_eugen"
+  "model": "prinz_eugen",
+  "mistaken_for": {
+    "prinz_eugen": 0.4
+  }
 }

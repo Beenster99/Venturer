@@ -1,0 +1,78 @@
+{
+  "id": "neutral_steamer",
+  "name": "Neutral steamer",
+  "type": "merchant",
+  "nationality": "Swedish, Turkish or Spanish",
+  "in_service_from": "1925",
+  "commonness": 0.6,
+  "worth": -25,
+  "displacement_t": 6800,
+  "grt": 3500,
+  "length_m": 118,
+  "beam_m": 16.2,
+  "draught_m": 6.4,
+  "mast_height_m": 30,
+  "max_speed_kn": 12,
+  "cruise_speed_kn": 9.5,
+  "turning_radius_m": 370,
+  "acceleration_time_s": 170,
+  "noise": {
+    "base_db": 106,
+    "per_knot_db": 1.2,
+    "kind": "steam_recip",
+    "blades": 4,
+    "rpm_per_kn": 7.5
+  },
+  "sensors": {
+    "lookout": 0.55
+  },
+  "weapons": {},
+  "toughness": 0.85,
+  "looks": "An ordinary steamer, but with a flag as tall as a house painted on each side, and lamps to light it at night.",
+  "sounds": "Slow steam pistons and one heavy propeller, like any cargo ship.",
+  "tactics": "She keeps to the course and hours she was given, with her lights on. In Greece she may be bringing wheat for the Red Cross.",
+  "weak_points": [
+    "She has a safe conduct, or a flag we are not at war with. Let her go",
+    "Her flag is easy to miss against the sun, or from ahead"
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/Great_Famine_(Greece)"
+  ],
+  "estimated": [
+    "displacement_t",
+    "grt",
+    "length_m",
+    "beam_m",
+    "draught_m",
+    "max_speed_kn",
+    "cruise_speed_kn",
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun",
+    "commonness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-06",
+      "1945-05"
+    ],
+    [
+      "mediterranean",
+      "1940-06",
+      "1945-05"
+    ]
+  ],
+  "model": "cargo_steamer",
+  "ships": [
+    "Neutral steamer"
+  ],
+  "protected": "neutral",
+  "lit": true,
+  "mistaken_for": {
+    "cargo_steamer": 0.4
+  }
+}

@@ -77,9 +77,17 @@ func _hunter() -> Dictionary:
 func _prey() -> Dictionary:
 	var best := {}
 	for c in _live_contacts():
-		if _escort_odds(c) < 0.45 and (best.is_empty() or c.identity > best.identity):
+		if _escort_odds(c) < 0.45 and not _let_go(c) and (best.is_empty() or c.identity > best.identity):
 			best = c
 	return best
+
+
+## Those the laws of war protect, and those not worth a torpedo.
+func _let_go(c: Dictionary) -> bool:
+	if c.identity < 0.5 or c.matches.is_empty():
+		return false
+	var spec := SimData.ship(c.matches[0].ship_id)
+	return spec.has("protected") or spec.draught_m < 2.5
 
 
 func _threatened() -> bool:
