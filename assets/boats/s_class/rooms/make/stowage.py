@@ -12,8 +12,8 @@ SHELF = 1.05
 
 
 def structure():
-    bare(RM, ((-125, -66, "grey"), (-66, 66, "white_worn"), (66, 125, "grey"))); RM.bulkhead(B, 1, ((0, .68, 1.56, .20),), (-1.8, -1.3, -.66, .66, 1.3, 1.8), "white_worn", below=1.2, back=True); RM.bulkhead(BOW+.1, 1, (), (), "white_worn", below=1.5, back=True)
-    RM.bulkhead(A, -1, ((PASS, .64, 1.74, .06),), (-1.75, -1.2, -.55, 1.1, 1.6), "white_worn", below=1.0); RM.door_leaf(PASS, A-.03, -1, .64, 1.74, .06, 1, 96, "white_worn", "stowage_messes", "Door to the seamen's mess")
+    bare(RM, ((-125, -66, "grey"), (-66, 66, "white_worn"), (66, 125, "grey"))); RM.bulkhead(B, 1, ((0, .68, 1.56, .20),), (-1.8, -1.3, -.66, .66, 1.3, 1.8), "white_used", below=1.2, back=True); RM.bulkhead(BOW+.1, 1, (), (), "white_used", below=1.5, back=True)
+    RM.bulkhead(A, -1, ((PASS, .64, 1.74, .06),), (-1.75, -1.2, -.55, 1.1, 1.6), "white_used", below=1.0); RM.door_leaf(PASS, A-.03, -1, .64, 1.74, .06, 1, 96, "white_used", "stowage_messes", "Door to the seamen's mess")
     RM.door_leaf(0, B+.03, 1, .68, 1.56, .20, -1, 104, "white_worn", "tube_space_stowage", "Tube space door")
     RM.plates(-.86, .86, B+.03, A-.02, "chequer", .86, 1.04); RM.plates(-.92, .92, BOW+.40, B-.03, "chequer", .6, .66); RM.floor()
     for s in (-1, 1):

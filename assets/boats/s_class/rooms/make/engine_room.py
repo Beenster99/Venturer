@@ -11,7 +11,7 @@ SIDES = E.SIDES; PAINT = dict(engine="blue_grey", cream="blue_grey")
 
 
 def structure():
-    bare(RM, ((-120, -62, "grey"), (-62, 62, "white_worn"), (62, 120, "grey"))); RM.bulkhead(F, 1, ((0, .64, 1.74, .06),), (-1.7, -1.1, -.6, .6, 1.1, 1.7), "white_worn", below=1.1); RM.bulkhead(A, -1, ((0, .64, 1.70, .06),), (-1.6, -1.1, -.6, .6, 1.1, 1.6), "white_worn", below=1.0)
+    bare(RM, ((-120, -62, "grey"), (-62, 62, "white_worn"), (62, 120, "grey"))); RM.bulkhead(F, 1, ((0, .64, 1.74, .06),), (-1.7, -1.1, -.6, .6, 1.1, 1.7), "white_used", below=1.1); RM.bulkhead(A, -1, ((0, .64, 1.70, .06),), (-1.6, -1.1, -.6, .6, 1.1, 1.6), "white_used", below=1.0)
     RM.door_leaf(0, F+.03, 1, .64, 1.74, .06, 1, 97, "white_worn", "control_room_engine_room", "Door to the control room"); RM.door_leaf(0, A-.03, -1, .64, 1.70, .06, -1, 97, "white_worn", "motor_room_after_ends", "Door to the after ends")
     RM.plates(-.40, .40, F+.02, A-.02, "chequer", .80, .92); add("dark", box(3.0, .02, A-F, .001), T(0, -1.18, (A+F)/2))
     for s in (-1, 1):

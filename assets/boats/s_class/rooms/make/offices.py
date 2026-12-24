@@ -8,7 +8,7 @@ RM = make("offices", F, A, seed=98); uv = RM.uv; put, solid, add = RM.put, RM.so
 
 
 def structure():
-    bare(RM); RM.bulkhead(A, -1, ((0, .64, 1.74, .06),), (-1.8, -1.2, -.6, .6, 1.2, 1.8), "white_worn", below=.3); RM.plates(-.34, .98, F+.02, A-.02, "chequer", .66, 1.02); [add("lino", box(1.4, .02, A-F, .001), T(x, -.012, (A+F)/2)) for x in (-1.05, 1.60)]; RM.floor()
+    bare(RM); RM.bulkhead(A, -1, ((0, .64, 1.74, .06),), (-1.8, -1.2, -.6, .6, 1.2, 1.8), "white_used", below=.3); RM.plates(-.34, .98, F+.02, A-.02, "chequer", .66, 1.02); [add("lino", box(1.4, .02, A-F, .001), T(x, -.012, (A+F)/2)) for x in (-1.05, 1.60)]; RM.floor()
     r = R0-.05; a = np.linspace(0, math.pi, 49); hole = [(.05, .02), (.05, 1.80), (.75, 1.80), (.75, .02)]; add("white_worn", extrude([(r*math.cos(t), r*math.sin(t)) for t in a], .012, .001, holes=[hole]), T(0, 0, F+.02))
     for x0, x1, z in ((-2.5, .05, F), (.75, 2.5, F), (-2.5, -.33, A), (.33, 2.5, A)): solid(((x0+x1)/2, 1.2, z), (x1-x0, 2.6, .1))
     for s in (-1, 1): solid((s*1.95, 1, (F+A)/2), (.7, 2.2, A-F))

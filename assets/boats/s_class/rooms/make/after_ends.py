@@ -10,7 +10,7 @@ HATCH = 18.35                            # the escape hatch
 
 
 def structure():
-    bare(RM); RM.bulkhead(F, 1, ((0, .64, 1.70, .06),), (-1.7, -1.1, -.6, .6, 1.1, 1.7), "white_worn", below=.4); RM.bulkhead(A, -1, (), (-1.3, -.85, .85, 1.3), "white_worn", below=.4); solid((0, 1, A), (4.4, 2.6, .12)); [solid((s*1.40, 1.2, F), (2.16, 2.6, .1)) for s in (-1, 1)]
+    bare(RM); RM.bulkhead(F, 1, ((0, .64, 1.70, .06),), (-1.7, -1.1, -.6, .6, 1.1, 1.7), "white_used", below=.4); RM.bulkhead(A, -1, (), (-1.3, -.85, .85, 1.3), "white_used", below=.4); solid((0, 1, A), (4.4, 2.6, .12)); [solid((s*1.40, 1.2, F), (2.16, 2.6, .1)) for s in (-1, 1)]
     RM.plates(-.62, .62, F+.02, A-.02, "chequer", .62, .95); [add("lino", box(1.5, .02, G-F, .001), T(s*1.37, -.012, (F+G)/2)) for s in (-1, 1)]; [add("chequer", box(1.2, .012, A-G, .001), T(s*1.22, -.008, (G+A)/2)) for s in (-1, 1)]; RM.floor(); [solid((s*2.0, 1, (F+A)/2), (.6, 2.2, A-F)) for s in (-1, 1)]
     r = stern(G)-.03; a = np.linspace(math.radians(-10), math.radians(190), 60); add("white_worn", sweep([(r*math.cos(t), r*math.sin(t), G) for t in a], section=[(-.05, -.19), (.05, -.19), (.05, -.178), (.006, -.178), (.006, .03), (-.006, .03), (-.006, -.178), (-.05, -.178)], up=(0, 0, 1)))      # a deep web frame before the gear
     f = T(0, 0, F+.014); RM.face("p_f117", .10, .073, f @ T(0, 1.92, .004)); RM.phone("after_ends", f @ T(-.66, 1.36, 0)); RM.extinguisher("after_ends", T(-.50, .02, F+.12)); RM.dial(.16, "depth", f @ T(-.66, 1.64, 0), 90, "bronze"); put(junction_box(.2, .2, .09, "cream", (3, 1)), f @ T(-1.05, 1.52, 0)); RM.face("p_watch", .20, .057, f @ T(-1.05, 1.80, .004)); put(sheet(uv["n_rounds"], .19, .218, 15), f @ T(-1.04, 1.24, .004) @ R("x", 90)); put(switch_box(.15, .22, .09), f @ T(.70, 1.50, 0))
@@ -41,6 +41,26 @@ def compressor():
     tb = Part(); tb.add("grey", box(.46, .22, .24, .005), T(0, .11, 0)); tb.add("grey", box(.47, .02, .25, .003), T(0, .225, 0)); tb.add("bright", sweep([(-.10, .24, 0), (-.10, .27, 0), (.10, .27, 0), (.10, .24, 0)], .006, 7)); put(tb, T(1.02, 0, 20.62) @ R("y", 78)); [put(Part().add("bright", extrude([(-.010, 0), (.010, 0), (.012, .22), (.026, .25), (.022, .29), (.008, .27), (-.008, .27), (-.022, .29), (-.026, .25), (-.012, .22)], .008, .002), R("x", -90)), T(.98+.05*i, .238, 20.50+.08*i) @ R("y", 60+30*i)) for i in range(2)]
 
 
+def stores():
+    """Starboard, between the compressor and the table: an iron rack of oil cans, tins, a coil of rope and the spare hand lamps."""
+    m = frame((1.80, 0, 20.72), (-1, 0, 0)); W = .74; p = Part(); [p.add("steel", box(.025, 1.52, .025, .002), T(q*W/2, .76, z)) for q in (-1, 1) for z in (.02, .34)]
+    for y in (.10, .52, .92, 1.30): p.add("grey", box(W+.02, .018, .36, .003), T(0, y, .18)); p.add("steel", box(W+.02, .035, .008, .002), T(0, y+.055, .355))
+    def tin(x, y, z, r, h, c, band=None):
+        p.add(c, lathe([(0, 0), (r, 0), (r, h), (r-.006, h+.004), (r-.008, h-.004), (0, h-.004)], 32, .002), T(x, y+.009, z) @ R("x", -90))
+        if band: p.add(band, lathe([(r+.0008, h*.25), (r+.0008, h*.72)], 32, 0), T(x, y+.009, z) @ R("x", -90))
+    for x, z, r, h, c, b in ((-.27, .18, .085, .24, "red_paint", None), (-.07, .20, .085, .24, "green_paint", None), (.12, .16, .080, .20, "steel", "canvas"), (.29, .20, .070, .17, "steel", "red_paint")): tin(x, .52, z, r, h, c, b)
+    for i in range(6): tin(-.29+.105*(i % 4), .92 if i < 4 else 1.039, .20, .048, .11, "bright", ("canvas", "blue_grey", "red_paint")[i % 3])
+    for i in range(3): p.put(can(), T(.17+.085*i, .929, .16+.05*(i % 2)) @ R("y", 40*i-50))
+    [p.add("rope", torus(.13-.006*(k % 2), .013, 40, 8), T(-.20, 1.322+.024*k, .19) @ R("x", 90)) for k in range(5)]; [p.put(rolled(.34, c), T(.18, 1.375, z)) for c, z in (("canvas", .12), ("cloth_oil", .26))]
+    p.add("teak", box(.62, .26, .28, .005), T(0, .24, .19)); [p.add("rope", torus(.045, .008, 20, 8), T(q*.20, .27, .335) @ R("x", 20)) for q in (-1, 1)]; put(p, m); solid((1.62, .76, 20.72), (.38, 1.55, .78))
+    [put(handwheel(d, 5, c), frame((1.985, y, z), (-1, -.25, 0))) for d, c, y, z in ((.20, "steel", 1.20, 21.35), (.16, "red_paint", .98, 21.55))]        # spare wheels hung on the frames
+
+
+def can():
+    """A long-spouted oil can."""
+    p = Part(); p.add("copper", lathe([(0, 0), (.036, 0), (.038, .05), (.012, .085), (.008, .10), (0, .10)], 24, .002), R("x", -90)); p.add("copper", sweep([(0, .09, 0), (.01, .15, 0), (.05, .22, 0)], .0045, 8)); return p
+
+
 def escape():
     """The after escape hatch: a steel trunk in the crown with its canvas skirt lashed up, a ladder clipped beside it, and breathing sets."""
     z = HATCH; m = T(0, 0, z) @ R("x", -90); r = .37; p = Part(); g = lathe([(r, 1.98), (r, 2.27)], 56, 0); g.n *= -1; p.add("white_worn", g, m); p.add("white_worn", lathe([(r+.09, 2.24), (r+.09, 2.02), (r+.012, 1.98), (r, 1.98)], 56, .004), m); p.add("steel", bolts(20, r+.05, .010, .012, -2.0), T(0, 0, z) @ R("x", 90)); p.add("white_worn", lathe([(0, 0), (r-.02, 0), (r-.03, .03), (.12, .07), (0, .075)], 48, .004), T(0, 2.22, z) @ R("x", 90)); p.put(handwheel(.30, 4, "bright", "brass"), T(0, 2.10, z) @ R("x", 90)); put(p)
@@ -60,4 +80,4 @@ def overhead():
     RM.lamp("door", T(.50, 1.98, 17.42) @ R("x", 90), False, .55, 2.6, True); RM.lamp("cots", T(-.12, 1.94, 19.15) @ R("x", 90), True, .90, 3.4, True); RM.lamp("mess", T(.24, 1.90, 21.4) @ R("x", 90), True, .80, 3.0, True); RM.lamp("gear", T(-.12, 1.72, 23.75) @ R("x", 90), True, .85, 2.8, True); [RM.lamp(f"night{i}", T(x, 1.98-.1*i, z) @ R("x", 90), False, .85, 2.8, True, "red", .8) for i, (x, z) in enumerate(((.30, 19.55), (.05, 22.3)))]
 
 
-if __name__ == "__main__": structure(); cots(); compressor(); escape(); gear(); overhead(); save(RM)
+if __name__ == "__main__": structure(); cots(); compressor(); stores(); escape(); gear(); overhead(); save(RM)

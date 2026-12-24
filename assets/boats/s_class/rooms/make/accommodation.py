@@ -10,12 +10,12 @@ RM = make("accommodation", F, A, seed=41); uv = RM.uv; put, solid, add = RM.put,
 
 
 def structure():
-    bare(RM); RM.bulkhead(F, 1, ((PASS, .64, 1.74, .06),), (-1.75, -1.1, -.5, 1.15, 1.65), "white_worn", below=.3); RM.bulkhead(A, -1, ((PASS, .66, 1.74, .05),), (-1.7, -1.05, -.45, 1.15, 1.65), "white_worn", below=.3)
+    bare(RM); RM.bulkhead(F, 1, ((PASS, .64, 1.74, .06),), (-1.75, -1.1, -.5, 1.15, 1.65), "white_used", below=.3); RM.bulkhead(A, -1, ((PASS, .66, 1.74, .05),), (-1.7, -1.05, -.45, 1.15, 1.65), "white_used", below=.3)
     add("lino", box(4.4, .02, A-F, .001), T(0, -.012, (A+F)/2)); RM.plates(PX0+.02, PX1-.02, F+.02, A-.02, "chequer", .69, .98); RM.floor()
     for z, a, b in ((F, .06, .74), (A, .06, .74)): [solid(((x0+x1)/2, 1.2, z), (x1-x0, 2.6, .1)) for x0, x1 in ((-2.5, a), (b, 2.5))]
     solid((-1.85, 1, (F+A)/2), (.75, 2.2, A-F)); solid((1.72, 1, (F+A)/2), (1.5, 2.2, A-F))
-    for z in (PO, ERA): RM.cross_wall(z, -2.2, PX0-.02, 2.2, 1, "white_worn", "grey"); RM.cross_wall(z, PX1+.02, 2.2, 2.2, 1, "white_worn", "grey"); [add("grey", box(.05, h, .06, .004), T(x, h/2, z)) for x, h in ((PX0-.03, 2.12), (PX1+.03, 2.02))]
-    RM.cross_wall(WASH, -2.2, PX0-.02, 2.2, 1, "white_worn", "grey"); RM.wall(PX0-.02, WASH, A-.05, 2.0, 1, "white_worn", "grey"); solid((-.9, 1, (WASH+A)/2), (1.84, 2.2, A-WASH))
+    for z in (PO, ERA): RM.cross_wall(z, -2.2, PX0-.02, 2.2, 1, "white_used", "grey"); RM.cross_wall(z, PX1+.02, 2.2, 2.2, 1, "white_used", "grey"); [add("grey", box(.05, h, .06, .004), T(x, h/2, z)) for x, h in ((PX0-.03, 2.12), (PX1+.03, 2.02))]
+    RM.cross_wall(WASH, -2.2, PX0-.02, 2.2, 1, "white_used", "grey"); RM.wall(PX0-.02, WASH, A-.05, 2.0, 1, "white_used", "grey"); solid((-.9, 1, (WASH+A)/2), (1.84, 2.2, A-WASH))
 
 
 def crockery_on(places, y=.734):
@@ -28,6 +28,14 @@ def seamen():
     for i in range(3): put(kitlocker(L/3-.015, .42, .44), frame((-1.80, 0, zc+(i-1)*L/3), (1, 0, 0)))
     for i in range(2): put(kitlocker(.86, .42, .27, 2), frame((-.31, 0, zc-.62+i*1.24), (-1, 0, 0)))
     solid((-1.75, .4, zc), (.6, .9, L)); solid((-.31, .22, zc), (.28, .46, 2.12)); m = T(-.98, 0, zc) @ R("y", 90); put(mess_table(2.35, .60), m); hung(RM, -.98, zc, .73, .60, 2.35); solid((-.98, .55, zc), (.60, .5, 2.35))
+    # a berth hung over the settee, and beside it a shelf for the men's ditty boxes
+    b = frame((-2.02, 0, PO-1.06), (1, 0, 0)); put(cot(1.90, .60, 47, "blanket"), b @ T(0, 1.12, .04)); [put(shackle_chain(tuple((b @ np.array([q, 1.14, .64, 1]))[:3]), tuple((b @ np.array([q, 1.72, .50, 1]))[:3]), .012, .0028)) for q in (-.85, .85)]
+    s = frame((-1.98, 0, F+.50), (1, 0, 0)); add("teak", box(.86, .022, .34, .003), s @ T(0, 1.16, .14)); add("teak", box(.86, .05, .016, .003), s @ T(0, 1.195, .31)); [add("steel", sweep([(q, 1.15, .28), (q, .98, .02)], .008, 8), s) for q in (-.34, .34)]
+    for q, h, c, t in ((-.29, .17, "teak", 4), (.01, .20, "wood_dark", -7), (.29, .15, "orange_wood", 3)): d = Part(); d.add(c, box(.25, h, .20, .005), T(0, h/2, 0)); d.add("brass", box(.254, .008, .204, .001), T(0, h*.70, 0)); d.add("brass", box(.028, .036, .006, .001), T(0, h*.66, .102)); put(d, s @ T(q, 1.171, .16) @ R("y", t))
+    put(rolled(.72, "canvas"), s @ T(0, 1.46, .14))
+    # the partition at the after end of the table: oilskins, a towel, the watch bill and somebody's picture of home
+    w = T(0, 0, PO-.022) @ R("y", 180); put(coat(61, "cloth_oil", .95), w @ T(1.42, 1.70, .02)); put(coat(62, "cloth_navy", .9), w @ T(1.18, 1.72, .02)); put(coat(63, "cloth", .85), w @ T(.24, 1.70, .02)); add("orange_wood", box(.62, .045, .02, .003), w @ T(1.30, 1.74, .01))
+    for k, (x, y, sx, sy, r) in enumerate(((.80, 1.62, .20, .264, 1), (.56, 1.66, .13, .171, -3), (.60, 1.44, .11, .145, 4))): put(sheet(uv[("n_menu", "n_letter", "paper")[k]], sx, sy, 40+k), w @ T(x, y, .004) @ R("z", r) @ R("x", 90))
     crockery_on(((-.88, -12.62, 0, 0), (-1.12, -12.22, 0, 0), (-.90, -11.55, 0, 1), (-1.10, -10.85, 0, 0), (-1.14, -12.55, 20, "enamel"), (-.84, -12.08, 200, "blue_grey"), (-.82, -11.10, 70, "enamel"), (-1.14, -11.30, 310, "enamel"), (-1.12, -11.95, 60, 2)))
     put(bottle(), T(-1.16, .734, -11.62)); put(sheet(uv["paper"], .30, .40, 31), T(-1.02, .737, -12.42) @ R("y", 95)); put(sheet(uv["n_letter"], .15, .197, 32), T(-.86, .737, -11.80) @ R("y", 80))
     for i, (x, z) in enumerate(((-.94, -11.35), (-.91, -11.32), (-.96, -11.28), (-.88, -11.38), (-1.02, -11.26))): add("paper", quad(.063, .088, z=.001+.0004*i), T(x, .7355, z) @ R("y", 47*i) @ R("x", -90))

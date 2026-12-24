@@ -119,7 +119,7 @@ def tower():
 def doorways():
     """Light partitions, each with an open doorway. The wardroom has no watertight door of its own: the bulkhead stands on its far side."""
     x0, x1, h = PASS
-    with at(I4, cream="white_worn"): C.bulkhead(Z0, 1, (-1.7, -1.0, 1.05, 1.6), PASS, "f60"); C.bulkhead(Z1, -1, (-1.6, -1.0, 1.1, 1.6), PASS, "f98")
+    with at(I4, cream="white_used"): C.bulkhead(Z0, 1, (-1.7, -1.0, 1.05, 1.6), PASS, "f60"); C.bulkhead(Z1, -1, (-1.6, -1.0, 1.1, 1.6), PASS, "f98")
     [RM.solid(((a+b)/2, 1.1, z), (b-a, 2.2, .1)) for z in (Z0, Z1) for a, b in ((-2.4, x0), (x1, 2.4))]
 
 

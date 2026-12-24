@@ -8,7 +8,7 @@ RM = make("wardroom", F, A, seed=43); uv = RM.uv; put, solid, add = RM.put, RM.s
 
 
 def structure():
-    bare(RM); RM.bulkhead(F, 1, ((PASS, .66, 1.74, .05),), (-1.7, -1.05, -.45, 1.15, 1.65), "white_worn", below=.3); RM.door_leaf(PASS, F+.03, 1, .66, 1.74, .05, 1, 93, "white_worn", "messes_wardroom", "Door to the messes")
+    bare(RM); RM.bulkhead(F, 1, ((PASS, .66, 1.74, .05),), (-1.7, -1.05, -.45, 1.15, 1.65), "white_used", below=.3); RM.door_leaf(PASS, F+.03, 1, .66, 1.74, .05, 1, 93, "white_used", "messes_wardroom", "Door to the messes")
     # the after partition is the control room's own; this is its forward face, panelled
     r = R0-.05; a = np.linspace(0, math.pi, 49); hole = [(-.75, .02), (-.75, 1.80), (-.05, 1.80), (-.05, .02)]; m = T(0, 0, A-.02) @ R("y", 180); add("white_worn", extrude([(r*math.cos(t), r*math.sin(t)) for t in a], .012, .001, holes=[hole]), m)
     add("orange_wood", sweep([(-.79, 0, .02), (-.79, 1.84, .02), (-.01, 1.84, .02), (-.01, 0, .02)], section=[(-.035, -.012), (.035, -.012), (.035, .012), (-.035, .012)], up=(0, 0, 1)), m)
