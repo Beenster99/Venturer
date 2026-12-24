@@ -52,7 +52,13 @@ def make():
     A.add("n_rounds", D.notice("MESS ROUNDS", ["Cooks of the mess:", "  Mon   port watch", "  Tue   starboard", "  Wed   port watch", "", "Rounds at 2100.", "Water is short:", "one basin per man."], 384, 440, 92)); A.add("n_menu", D.notice("BILL OF FARE", ["Breakfast", "  Porridge. Bacon.", "", "Dinner", "  Pea soup", "  Tinned steak pie", "  Potatoes. Cabbage.", "", "Supper", "  Cheese oosh. Cocoa.", "", "Cook's word is final."], 384, 512, 93))
     A.add("n_wt", D.notice("W/T ROUTINE", ["Rugby GBR  16 kc/s", "Read every routine", "at 0000 0400 0800", "   1200 1600 2000", "", "DO NOT TRANSMIT", "without the Captain's", "order."], 384, 440, 94)); A.add("n_eng", D.notice("STARTING ENGINES", ["1. Induction open.", "2. Exhaust valves open.", "3. Circulating water on.", "4. Prime lub. oil.", "5. Test cocks open.", "6. Turn on air.", "7. Shut test cocks.", "8. Fuel on.", "", "STOP: shut induction", "and exhaust at once."], seed=95))
     A.add("n_signal", D.notice("NAVAL MESSAGE", ["TO    SUBMARINE", "FROM  S.10", "", "ENEMY CONVOY REPORTED", "TWO MERCHANT ONE", "ESCORT COURSE SOUTH", "SPEED NINE. PROCEED", "AS YOU SEE FIT."], 420, 320, 96)); A.add("n_letter", D.notice("", ["My dear Tom,", "", "All well here. The", "allotment is doing", "nicely and Dad says", "the beans are up.", "The cat has taken", "your chair again.", "", "Come home safe.", "      Mother"], 320, 420, 97))
-    uv = A.pack(); A.im.save(os.path.join(HERE, "../dials_rooms.png")); return uv
+    return A
 
 
-uv = make()
+def finish(A, path):
+    """Pack the faces into one picture, save it, and hand out the positions."""
+    uv.update(A.pack()); A.im.save(path); return uv
+
+
+uv = {}
+ATLAS = make(); finish(ATLAS, os.path.join(HERE, "../dials_rooms.png"))

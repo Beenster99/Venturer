@@ -8,6 +8,7 @@ S = {
  "cream": dict(c="d2cbb4", r=.38, **PAINT, wear=.24, grime=.62, wetness=.55),
  "cork": dict(c="cbc3aa", r=.52, n="cork_n.png", ns=1.15, size=.30, wear=.0, grime=.60, wetness=.75),
  "white_worn": dict(c="ddd6c2", r=.45, **PAINT, wear=.8, grime=.6),
+ "white": dict(c="dedccf", r=.33, **PAINT, wear=.10, grime=.42, wetness=.5),
  "enamel": dict(c="e6e0d0", r=.16, n="paint_n.png", ns=.08, size=.4, wear=.45, grime=.25, worn="1a1c22", wm=0.0, wr=.5),
  "green_enamel": dict(c="1d4a35", r=.16, n="paint_n.png", ns=.08, size=.4, wear=.35, grime=.25, worn="15151a", wm=0.0),
  "black": dict(c="17171a", r=.40, n="paint_n.png", ns=.18, size=.42, wear=.30, grime=.35, worn="6e6a62"),

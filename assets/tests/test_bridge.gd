@@ -2,7 +2,7 @@ extends RefCounted
 ## The open bridge: what the watch needs is there, painted, and there is room to walk round it.
 
 ## The deck's height in each class, and how far along it a person walks on either side.
-const BRIDGES := {"t_class": [5.85, -1.3, 1.9], "u_class": [4.95, -0.5, 2.1]}
+const BRIDGES := {"t_class": [5.85, -1.3, 1.9], "u_class": [4.95, -0.5, 2.1], "v_class": [5.5, -0.5, 1.8]}
 const CONTROLS := ["door_conning_tower_bridge", "bridge_bearing", "bridge_sight", "lookout_port", "lookout_starboard", "klaxon_bridge",
 	"signal_lamp", "telephone_bridge"]
 

@@ -15,6 +15,11 @@ const BOATS := {
 			Vector2(0.4, -3.8), Vector2(0.4, -1.25), Vector2(0.72, -0.8), Vector2(0.72, -0.2), Vector2(0.88, 0.1), Vector2(0.88, 1.9), Vector2(0.05, 2.9), Vector2(0, 5), Vector2(0, 18.4), Vector2(-0.2, 19.4)],
 		"low": -18.8, "tower": Vector3(0, 3.6, 0.95),
 		"at": {"tube_space": -19.4, "messes": -9.0, "wardroom": -6.0, "control_room": 5.5, "motor_room": 15.0, "after_ends": 19.0}},
+	"v_class": {
+		"walk": [Vector2(0.44, -21.0), Vector2(0.44, -19.4), Vector2(0.2, -17), Vector2(0.4, -12.8), Vector2(0.4, -7.4),
+			Vector2(0.4, -3.8), Vector2(0.4, -1.25), Vector2(0.72, -0.8), Vector2(0.72, -0.2), Vector2(0.88, 0.1), Vector2(0.88, 1.9), Vector2(0.05, 2.9), Vector2(0, 5), Vector2(0, 19.4), Vector2(-0.1, 20.6)],
+		"low": -20.4, "tower": Vector3(0, 3.9, 0.95),
+		"at": {"tube_space": -21.0, "messes": -10.0, "wardroom": -6.5, "control_room": 5.7, "motor_room": 15.0, "after_ends": 20.0}},
 }
 
 
