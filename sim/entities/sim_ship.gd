@@ -194,6 +194,8 @@ func _look(w: SimWorld) -> void:
 	if boat.surfaced():
 		var aspect := lerpf(0.65, 1.0, absf(sin(deg_to_rad(w.bearing_to(self) - boat.heading))))
 		var reach: float = w.sight_range(11000.0, 1900.0) * aspect * (0.7 + 0.3 * _spec.sensors.lookout)
+		if w.sensors.lamp:
+			reach = maxf(reach, minf(9000.0, w.environment.visibility_m))  # a lamp shows further than a hull
 		chance = 0.07 * clampf(1.3 - distance / reach, 0.0, 1.0) * (1.6 if alert > 0.3 else 1.0)
 		accuracy = 60.0 + distance * 0.05
 	elif w.sensors.eye_height > 0.15 and w.sensors.scope != "":

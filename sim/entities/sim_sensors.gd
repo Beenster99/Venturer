@@ -13,6 +13,8 @@ var sweep := true
 var dwell_s := 0.0
 var scope := ""              ## "", "search" or "attack"
 var scope_wanted := ""
+var watchers := {}           ## player -> {bearing, until_s}: who is searching with binoculars, and which way
+var lamp := false            ## the signal lamp on the bridge is lit
 var scope_height := 0.0
 var scope_bearing := 0.0
 var scope_wanted_bearing := 0.0
@@ -140,6 +142,11 @@ func _hear(w: SimWorld, s: SimShip, excess: float, bearing_err: float) -> void:
 
 # --- periscope and lookouts -------------------------------------------------
 
+## Somebody is searching that way with binoculars.
+func watched_way(w: SimWorld, bearing: float) -> bool:
+	return watchers.values().any(func(v: Dictionary) -> bool: return v.until_s > w.clock.time_s() and absf(SimUnits.wrap180(bearing - v.bearing)) < 20.0)
+
+
 func can_see(w: SimWorld, s: SimShip) -> bool:
 	if s.sunk or s.submerged():
 		return false
@@ -149,6 +156,8 @@ func can_see(w: SimWorld, s: SimShip) -> bool:
 	var horizon: float = 3570.0 * (sqrt(eye) + sqrt(s.spec().mast_height_m))
 	var reach := w.sight_range(15000.0, 3400.0) * (1.0 if w.boat.surfaced() else (0.95 if high_power else 0.7))
 	reach *= clampf(sqrt(s.length() / 100.0), 0.7, 1.35)
+	if w.boat.surfaced() and watched_way(w, w.bearing_to(s)):
+		reach *= 1.2
 	return w.distance_to(s) < minf(horizon, reach)
 
 
@@ -169,6 +178,7 @@ func on_crosswire(w: SimWorld) -> SimShip:
 
 func _work_lookouts(w: SimWorld) -> void:
 	var on_top := w.boat.surfaced()
+	lamp = lamp and on_top
 	if not on_top and eye_height < 0.15:
 		return
 	if not on_top and w.assist.periscope:
@@ -177,7 +187,7 @@ func _work_lookouts(w: SimWorld) -> void:
 		if not can_see(w, s):
 			continue
 		if on_top:
-			if w.rng.randf() < 0.2:
+			if w.rng.randf() < (0.6 if watched_way(w, w.bearing_to(s)) else 0.2):
 				_see(w, s, 1.5)
 		elif absf(SimUnits.wrap180(w.bearing_to(s) - scope_bearing)) < half_field() and w.rng.randf() < 0.6:
 			_see(w, s, 0.8)
@@ -214,9 +224,14 @@ func _looks_alarmed(w: SimWorld, s: SimShip) -> bool:
 ## A deliberate look: bearing, range by the ship's height, and the angle on her bow.
 func observe(w: SimWorld) -> Dictionary:
 	if w.boat.surfaced() and scope == "":
+		var nearest: SimShip = null
+		var closest := 12.0
 		for s: SimShip in w.ships:
-			if can_see(w, s) and absf(SimUnits.wrap180(w.bearing_to(s) - scope_bearing)) < 20.0:
-				return _mark(w, s, 1.4)
+			var off := absf(SimUnits.wrap180(w.bearing_to(s) - scope_bearing))
+			if off < closest and can_see(w, s):
+				closest = off
+				nearest = s
+		return _mark(w, nearest, 1.4) if nearest != null else {}
 	var target := on_crosswire(w)
 	if target == null:
 		return {}
@@ -432,9 +447,9 @@ func _add_sound(w: SimWorld, sounds: Array, bearing: float, distance: float, sou
 
 
 func periscope_view(w: SimWorld) -> Dictionary:
-	var target := on_crosswire(w) if scope != "" and eye_height > 0.15 else null
+	var target := on_crosswire(w) if w.boat.surfaced() or (scope != "" and eye_height > 0.15) else null
 	var risk: float = exposed_s / 40.0 + absf(w.boat.speed) * 0.09 - w.environment.sea_state * 0.12 + maxf(0.0, eye_height - 0.8) * 0.4 + (w.environment.daylight - 1.0) * 0.6
-	return {"raised": scope if scope != "" and scope_wanted != "" else null, "height": scope_height, "bearing_deg": scope_bearing, "zoom": 6.0 if high_power else 1.5,
+	return {"lamp": lamp, "raised": scope if scope != "" and scope_wanted != "" else null, "height": scope_height, "bearing_deg": scope_bearing, "zoom": 6.0 if high_power else 1.5,
 		"eye_height_m": eye_height, "exposed_s": exposed_s, "usable": eye_height > 0.15 and scope != "", "detect_risk": "low" if risk < 0.35 else ("fair" if risk < 0.9 else "high"),
 		"on_contact": null if target == null or id_for(target.id) == "" else id_for(target.id)}
 
