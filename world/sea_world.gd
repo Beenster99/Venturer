@@ -254,6 +254,16 @@ func play_event(event: Dictionary) -> void:
 				fx.gun_flash(muzzle.global_position + dir * 0.4 if muzzle else Vector3(0, 5.0, 0) + dir * 3.7, dir, 102.0)
 
 
+## The figures of the light gun she carries, as the rules have them, so that flash, sound and kick keep one beat.
+func _light_gun() -> Dictionary:
+	var net := get_node_or_null("/root/Net")
+	var state: Dictionary = net.get("snapshot") if net else {}
+	var id: String = state.get("weapons", {}).get("guns", {}).get("light", {}).get("weapon", "")
+	if id.is_empty():
+		id = "oerlikon_20mm" if _boat and _boat.model.top_gun_stays() else "vickers_k"
+	return SimData.weapon(id)
+
+
 ## The end of one of our guns' barrels, "gun" or "gun_aa", or null.
 func _muzzle(part: String) -> Node3D:
 	return (_boat.model.parts[part] as Node3D).get_node_or_null("elevate/muzzle") if _boat and _boat.model.parts.has(part) else null
@@ -688,7 +698,7 @@ func _process(delta: float) -> void:
 		p.trail_smoke(fx)
 		p.visible = _view != &"outside" or p.seen
 	if not tracer.resting():
-		tracer.step(delta, _muzzle("gun_aa"), SimData.weapon("oerlikon_20mm" if _boat and _boat.model.top_gun_stays() else "lewis_303"), Vector2(_origin_x, _origin_z), ocean, sky.exposure)
+		tracer.step(delta, _muzzle("gun_aa"), _light_gun(), Vector2(_origin_x, _origin_z), ocean, sky.exposure)
 	for f: Node in get_children():
 		if f is Flotsam:
 			(f as Flotsam).step(delta, _origin_x, _origin_z, ocean, camera.position)
