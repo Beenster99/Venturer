@@ -26,6 +26,9 @@ Game="*res://core/game.gd"
 driver/enable_input=true
 buses/default_bus_layout="res://audio/bus_layout.tres"
 
+[debug]
+settings/profiler/max_timestamp_query_elements=4096
+
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080
