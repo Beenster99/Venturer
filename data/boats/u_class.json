@@ -312,10 +312,6 @@
       "messes"
     ],
     [
-      "messes",
-      "wardroom"
-    ],
-    [
       "wardroom",
       "control_room"
     ],
@@ -328,15 +324,21 @@
       "engine_room"
     ],
     [
-      "engine_room",
-      "motor_room"
-    ],
-    [
       "motor_room",
       "after_ends"
     ]
   ],
   "engines": {
     "start_s": 12
-  }
+  },
+  "openings": [
+    [
+      "messes",
+      "wardroom"
+    ],
+    [
+      "engine_room",
+      "motor_room"
+    ]
+  ]
 }

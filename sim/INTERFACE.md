@@ -199,7 +199,7 @@ Fields are added to existing sections; nothing is renamed except two compartment
 hour) give the cost of a leg.
 
 `damage.compartments` gain `fire` 0..1, `smoke` 0..1, `power` (bool), `light` 0..1. `damage.doors` {id: shut}, ids "<from>_<to>" as the
-interior's `Door_<from>_<to>`; `doors` in data/boats lists each pair. Water, smoke and fire pass through open doors, and a shut door holds them. Smoke slows all work there
+interior's `Door_<from>_<to>`; `doors` in data/boats lists each pair, and `openings` the pairs with no door between them. Water, smoke and fire pass through open doors, and a shut door holds them. Smoke slows all work there
 and clears slowly, or quickly on the surface with a diesel running. A compartment without power has no working electrical equipment.
 
 `machinery` (section): `port` and `starboard`, each {`on` (starting or running), `diesel` ("stopped","starting","running"), `clutch` (bool, engine to motor), `motor` ("drive","charge","off"),

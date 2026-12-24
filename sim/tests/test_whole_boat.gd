@@ -99,9 +99,9 @@ func test_fire_is_held_by_doors_and_put_out_by_hands() -> String:
 		return "the fire did not spread smoke or trip the breaker: %s" % [c]
 	for id in w.rooms.doors:
 		w.command("door", {"door": id, "shut": true})
-	var held: float = w.boat.compartments.engine_room.smoke
+	var held: float = w.boat.compartments.after_ends.smoke
 	_run(w, 60.0)
-	if w.boat.compartments.engine_room.smoke > held + 0.01:
+	if w.boat.compartments.after_ends.smoke > held + 0.001:
 		return "smoke went through a shut door"
 	w.command("repair", {"target": "motor_room", "teams": 3})
 	_run(w, 400.0)
@@ -128,7 +128,7 @@ func test_whole_boat_survives_a_save() -> String:
 	w.rooms.ignite(w, "engine_room", 0.2)
 	w.command("route_set", {"points": [500, 4000]})
 	w.command("route_follow", {"on": true})
-	w.command("door", {"door": "messes_wardroom", "shut": true})
+	w.command("door", {"door": "stowage_messes", "shut": true})
 	_run(w, 60.0)
 	var again := SimWorld.from_save(bytes_to_var(var_to_bytes(w.save_state())))
 	_run(w, 200.0)

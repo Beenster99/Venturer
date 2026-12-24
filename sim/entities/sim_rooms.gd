@@ -23,12 +23,17 @@ func step_second(w: SimWorld) -> void:
 		_wiring(w, id, rooms[id])
 	for id in doors:
 		if not doors[id].shut:
-			_through(w.boat, doors[id])
+			_through(w.boat, doors[id].from, doors[id].to)
+	for pair in w.boat.spec().openings:
+		_through(w.boat, pair[0], pair[1])
 	if w.assist.repair:
 		_sailors_at_doors(w)
 
 
-func shut_in(id: String) -> bool:
+## Starved of air: every door shut, and no open archway to the next compartment.
+func shut_in(boat: SimBoat, id: String) -> bool:
+	if boat.spec().openings.any(func(pair: Array) -> bool: return id in pair):
+		return false
 	for d in doors.values():
 		if (d.from == id or d.to == id) and not d.shut:
 			return false
@@ -65,7 +70,7 @@ func _burn(w: SimWorld, id: String, c: Dictionary) -> void:
 	var boat := w.boat
 	if c.fire > 0.0:
 		var hands: float = c.teams + c.hand
-		c.fire += 0.007 * c.fire * (1.0 - c.fire) if not shut_in(id) else -0.0015
+		c.fire += 0.007 * c.fire * (1.0 - c.fire) if not shut_in(boat, id) else -0.0015
 		c.fire -= hands * 0.0045 * boat.work_rate(id)
 		if c.water > boat.room(id).volume_t * 0.3:
 			c.fire = 0.0
@@ -94,15 +99,15 @@ func _wiring(w: SimWorld, id: String, c: Dictionary) -> void:
 		restore_power(w, id)
 
 
-func _through(boat: SimBoat, door: Dictionary) -> void:
-	var a: Dictionary = boat.compartments[door.from]
-	var b: Dictionary = boat.compartments[door.to]
-	var va: float = boat.room(door.from).volume_t
-	var vb: float = boat.room(door.to).volume_t
+func _through(boat: SimBoat, from: String, to: String) -> void:
+	var a: Dictionary = boat.compartments[from]
+	var b: Dictionary = boat.compartments[to]
+	var va: float = boat.room(from).volume_t
+	var vb: float = boat.room(to).volume_t
 	var la: float = a.water / va
 	var lb: float = b.water / vb
 	# The conning tower stands above the control room, so water only runs down out of it.
-	var downhill: bool = door.to == "conning_tower"
+	var downhill: bool = to == "conning_tower"
 	if maxf(la, lb) > SILL or (downhill and lb > 0.0):
 		var flow := (la - lb) * minf(va, vb) * 0.02
 		if downhill:
