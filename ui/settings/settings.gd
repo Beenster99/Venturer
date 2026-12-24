@@ -441,11 +441,13 @@ func _fineness() -> float:
 
 ## Light thrown from one surface to another is soft. Near 4K, half size is still as fine as a whole 1080-line picture,
 ## and it saves a fifth of a room's drawing time. Smaller pictures keep it whole on High and Ultra.
+## The soft edges of lamp shadows go the same way: four small pixels share the work that one large one did alone.
 func _apply_soft_light() -> void:
 	var light := maxi(_level("graphics/lighting"), 1)
 	var fine := _fineness() > 1.6
 	RenderingServer.environment_set_ssil_quality(light as RenderingServer.EnvironmentSSILQuality, light < 3 or fine, 0.5, 4, 50, 300)
 	RenderingServer.gi_set_use_half_resolution(light < 2 or fine)
+	RenderingServer.positional_soft_shadow_filter_set_quality(mini(_level("graphics/shadows"), 3 if fine else 4) as RenderingServer.ShadowQuality)
 
 
 func _level(key: String) -> int:
@@ -458,7 +460,6 @@ func _apply_quality() -> void:
 	_apply_scale()
 	var shadows := _level("graphics/shadows")
 	RenderingServer.directional_shadow_atlas_set_size([0, 1024, 2048, 4096, 8192][shadows], shadows < 4)
-	RenderingServer.positional_soft_shadow_filter_set_quality(shadows as RenderingServer.ShadowQuality)
 	RenderingServer.directional_soft_shadow_filter_set_quality(shadows as RenderingServer.ShadowQuality)
 	var light := maxi(_level("graphics/lighting"), 1)
 	RenderingServer.environment_set_ssao_quality(light as RenderingServer.EnvironmentSSAOQuality, light < 3, 0.5, 2, 50, 300)
