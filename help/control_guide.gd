@@ -7,6 +7,7 @@ const STATION_PAGES := {"helm": "station-helm", "planes": "station-planes", "bal
 	"engine_room": "station-engines", "motor_room": "station-engines", "after_ends": "station-engines", "stowage": "station-torpedo", "tube_space": "station-torpedo"}
 
 const USE := [["interact", "Use"]]
+const WORK := [["interact", "Hold"]]
 const TURN := [["interact", "Hold"], ["control_increase", "Up"], ["control_decrease", "Down"]]
 
 ## control_id: [name, uses, what it does, page]
@@ -56,9 +57,9 @@ const CONTROLS := {
 
 ## Fittings that come in numbers, by the start of their id. The longest match has to come first.
 const FITTINGS := {
-	"tube_door": ["Tube door", USE, "Opens the tube from inside, for loading", "station-torpedo"],
-	"tube_drain": ["Tube drain", USE, "Empties the sea from a tube after firing", "station-torpedo"],
-	"reload_tackle": ["Loading tackle", USE, "Hauls a spare torpedo into an empty tube. It can be heard", "station-torpedo"],
+	"tube_door": ["Tube door", WORK, "Open for loading a torpedo by hand", "station-torpedo"],
+	"tube_drain": ["Tube drain", WORK, "Empties the sea from a tube after firing", "station-torpedo"],
+	"reload_tackle": ["Loading tackle", WORK, "Hauls a spare torpedo into an empty tube. It can be heard", "station-torpedo"],
 	"diesel_throttle": ["Diesel throttle", TURN, "Sets how fast the engine runs", "station-engines"],
 	"diesel_": ["Diesel engine", USE, "Starts or stops the engine. It needs the surface", "station-engines"],
 	"engine_clutch": ["Engine clutch", USE, "Joins the diesel to its shaft and motor", "station-engines"],
@@ -68,9 +69,9 @@ const FITTINGS := {
 	"main_breaker": ["Main breaker", USE, "Puts the electric power on or off", "station-engines"],
 	"pump_": ["Bilge pump", USE, "Pumps water out of this compartment. It can be heard", "boat-damage"],
 	"door_": ["Watertight door", USE, "Shut, it holds back water, smoke and fire", "boat-damage"],
-	"leak_": ["Leak", USE, "Plug it with wedges and timber", "boat-damage"],
-	"extinguisher_": ["Fire extinguisher", USE, "Puts out a fire while it is still small", "boat-fire"],
-	"telephone_": ["Telephone", USE, "Speaks to the other compartments", "contents"],
+	"leak_": ["Flange", WORK, "Tighten it if it weeps", "boat-damage"],
+	"extinguisher_": ["Fire extinguisher", WORK, "Puts out a fire while it is still small", "boat-fire"],
+	"telephone_": ["Telephone", USE, "Reports from every compartment. Opens the damage board", "boat-damage"],
 }
 
 ## The place each control belongs to, for hints, the training trip and the handbook. Rooms go by their fittings.

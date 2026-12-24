@@ -28,6 +28,7 @@ var _picture: ColorRect
 var _vision: ColorRect
 var _fps: Label
 var _quiet := false
+var _load_told_at := -1000
 var _mouse_before := Input.MOUSE_MODE_VISIBLE
 var _sound_node: Node
 
@@ -63,6 +64,8 @@ func _ready() -> void:
 	Events.handbook_requested.connect(open_handbook)
 	crew.connection_changed.connect(_on_connection)
 	crew.join_requested.connect(func(id: int, player_name: String) -> void: add_over(JoinCard.new(id, player_name)))
+	crew.join_failed.connect(func(reason: String) -> void:
+		if not top() is JoinScreen: notice(reason, "caution"))
 	crew.join_request_ended.connect(_on_join_request_ended)
 	crew.page_shared.connect(_on_page_shared)
 	_on_setting("graphics/brightness", null)
@@ -91,7 +94,11 @@ func begin_loading(info: Dictionary) -> void:
 func set_loading(ratio: float, label: String) -> void:
 	if _loading:
 		_loading.set_progress(ratio, label)
-	crew.set_load_progress(ratio, label)
+	# Loading calls this every frame. The host ignores a machine that sends too much, and would then miss its "ready".
+	var now := Time.get_ticks_msec()
+	if now - _load_told_at >= 250:
+		_load_told_at = now
+		crew.set_load_progress(ratio, label)
 
 
 func finish_loading() -> void:
@@ -215,7 +222,13 @@ func notice(text: String, kind := "info") -> void:
 
 ## Name the control under the crosshair. info: {name, verb, action, detail}
 func show_control_label(info: Dictionary) -> void:
-	hud.control_label.show_info(info)
+	# The player's code knows how the control stands. The guide adds what it is for and its handbook page.
+	var guide := ControlGuide.info(info.get("id", ""), info.get("name", ""))
+	var whole := info.duplicate()
+	whole.page = guide.page
+	if str(info.get("detail", "")) == "":
+		whole.detail = guide.get("detail", "")
+	hud.control_label.show_info(whole)
 
 
 func clear_control_label() -> void:
