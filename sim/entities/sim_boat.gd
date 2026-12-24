@@ -234,6 +234,9 @@ func step_second(w: SimWorld) -> void:
 func _move(w: SimWorld, dt: float) -> void:
 	var on_diesels := w.machinery.diesel_shafts() > 0 and surfaced()
 	var wanted := speed_in(telegraph, propulsion if on_diesels else "motor") * w.machinery.thrust(powered("motors"))
+	if not on_diesels:
+		var most := w.battery.top_knots(self) if w.battery.regroup_s <= 0.0 else 0.0
+		wanted = clampf(wanted, -most, most)
 	if bottomed:
 		wanted = minf(wanted, 0.0) if depth < _spec.periscope_depth_m + 8.0 else 0.0  # she can back off a shoal, not out of deep mud
 	var tau: float = _spec.acceleration_time_s * (0.6 if absf(wanted) < absf(speed) else 1.0)
@@ -270,7 +273,7 @@ func _run_aground(w: SimWorld) -> void:
 
 func _ballast(w: SimWorld, dt: float) -> void:
 	var b: Dictionary = _spec.ballast
-	if main_vents_open:
+	if main_vents_open and not w.machinery.making_ready(w):
 		main_ballast = minf(1.0, main_ballast + dt / b.main_flood_s)
 	blower = rising and not main_vents_open and main_ballast > 0.0 and depth < _spec.awash_depth_m + 2.0
 	if blower:
@@ -366,7 +369,7 @@ func _stores(w: SimWorld) -> void:
 	battery_load = _spec.battery.hotel_per_hour
 	var on_motors := w.machinery.motor_shafts()
 	if on_motors > 0:
-		battery_load += (battery_drain(speed) - battery_load) * on_motors / float(on_motors + w.machinery.diesel_shafts())
+		battery_load += (battery_drain(speed) * w.battery.waste(self) - battery_load) * on_motors / float(on_motors + w.machinery.diesel_shafts())
 	if compressor:
 		battery_load += 0.01
 		hp_air = minf(1.0, hp_air + 1.0 / (_spec.hp_air.recharge_hours * 3600.0) * (1.0 if on_top else 0.35))
@@ -461,6 +464,8 @@ func _noise(w: SimWorld) -> void:
 		sources.append(["diesels", "The diesels carry a long way", n.diesel_db])
 	if compressor:
 		sources.append(["compressor", "The air compressor is running", n.compressor_db])
+	if w.battery.fans and not on_top:
+		sources.append(["battery_fans", "The battery fans are running", n.repair_db + 1.0])
 	if blowing or (q_tank > 0.0 and not q_flood):
 		sources.append(["blowing", "We are blowing tanks", n.blow_db])
 	elif blower:
@@ -548,6 +553,7 @@ func _strike(w: SimWorld, amount: float, where: float = 0.0, shock: float = -1.0
 			w.rooms.cut_power(w, id)
 		if w.rng.randf() < shock * shock * 0.14 * _layout[id].fire_risk * (0.2 + near):
 			w.rooms.ignite(w, id, w.rng.randf_range(0.08, 0.25))
+	w.battery.spark(w, shock)
 	for e in _spec.equipment:
 		var near := 1.0 - minf(1.0, absf(_layout[e.compartment].arm - where) * 0.8)
 		if w.rng.randf() < shock * shock * 0.5 * (0.25 + near):

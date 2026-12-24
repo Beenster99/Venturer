@@ -94,7 +94,7 @@ func _burn(w: SimWorld, id: String, c: Dictionary) -> void:
 	if c.smoke > 0.0:
 		var clearing := 0.0002
 		if boat.surfaced():
-			clearing = 0.008 if w.machinery.diesels_running() > 0 else 0.002  # the engines draw air through the boat
+			clearing = 0.002 if w.machinery.diesels_running() == 0 else (0.006 if w.machinery.valves.induction else 0.02)  # breathing by the tower, the engines draw a gale through the boat
 		c.smoke = maxf(0.0, c.smoke - clearing)
 
 
