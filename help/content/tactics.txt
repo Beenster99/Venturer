@@ -73,6 +73,26 @@ Distance is the surest protection there is. It is easiest to gain **early**, bef
 ~ hide boat-speed hunt
 
 
+@ aircraft | tactics | Aircraft | aeroplane plane bomber patrol sky bomb lookout wireless
+Patrol aircraft come over by day, unless it is snowing. Off Norway they are German, and they look for submarines on the surface.
+
+# What they can see
+
+- A boat on the surface, from some miles away.
+- A periscope left up in calm water, when they are near.
+- Less when the visibility is poor. They do not fly at night.
+
+# What they do
+
+An aircraft that has seen you comes in to bomb, reports you by wireless, circles for some minutes and goes. If you were under water for more than a minute before it arrives, it keeps its bombs.
+
+You cannot hear one under water. The lookouts on the bridge usually see it first, and the search periscope can find one too. The report gives a bearing, and time drops back to real time. A normal dive takes about {boat.dive_time_s|time}.
+
+> After a report, escorts may come to look at the place where you were seen.
+
+~ boat-depth station-periscope daylight
+
+
 @ hide | tactics | Staying unheard | evade silent deep quiet layer bottom creep shallow escape
 An escort can only attack what it can find. This is how to give it nothing.
 
