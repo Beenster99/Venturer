@@ -7,6 +7,9 @@ extends SimObject
 const GRAVITY := 9.81
 const MUZZLE_M := 5.0          ## height of the guns above the water
 const SPREAD_DEG := 0.11      ## how far shells scatter in elevation, in a calm
+const SAILORS_MAN_IT_M := 4000.0
+const BURST_S := 2.0
+const PAUSE_S := 1.2
 const LONE_HAND := 0.42        ## how fast one player loads, against the sailors
 
 var guns := {}               ## "deck"/"light" -> {player, train, elevation, train_to, elevation_to, load, trigger, loaders, wait, fired_s}
@@ -74,6 +77,8 @@ func take(w: SimWorld, id: String, on: bool, player: int) -> Dictionary:
 	for other: Dictionary in guns.values():
 		if other != g and other.player == player:
 			_leave(other)
+	_trigger(w, g, false)  # whoever has it hands it over
+	g.sailors = false
 	g.player = player
 	return SimCommands.OK
 
@@ -121,6 +126,7 @@ func clear_away(w: SimWorld) -> void:
 func _leave(g: Dictionary) -> void:
 	g.player = 0
 	g.trigger = false
+	g.sailors = false
 
 
 func _trigger(w: SimWorld, g: Dictionary, on: bool) -> void:
@@ -136,22 +142,56 @@ func step(w: SimWorld, dt: float) -> void:
 	for id: String in guns:
 		var g: Dictionary = guns[id]
 		if g.player == 0:
+			if id == "light":
+				_sailors_at_the_light_gun(w, g, dt)
 			continue
 		if not works(w, id) or not g.player in w.clock.players:
 			_trigger(w, g, false)
 			_leave(g)
 			continue
-		var kind := weapon(id)
-		# A gun that turns all the way round takes the short way. The deck gun may not cross the tower.
-		var turn: float = SimUnits.wrap180(g.train_to - g.train) if kind.train_arc_deg >= 180 else g.train_to - g.train
-		g.train = SimUnits.wrap180(g.train + clampf(turn, -kind.train_rate_dps * dt, kind.train_rate_dps * dt))
-		g.elevation = move_toward(g.elevation, g.elevation_to, kind.elevate_rate_dps * dt)
+		_swing(g, weapon(id), dt)
 	_load(w, dt)
 	if guns.light.trigger:
-		_burst(w, dt)
+		var count := _spend(w, dt)
+		if manned("light"):
+			_burst(w, count)
+		if in_drum <= 0:
+			_trigger(w, guns.light, false)
 	for i in range(shells.size() - 1, -1, -1):
 		if _fly(w, shells[i], dt):
 			shells.remove_at(i)
+
+
+func _swing(g: Dictionary, kind: Dictionary, dt: float) -> void:
+	# A gun that turns all the way round takes the short way. The deck gun may not cross the tower.
+	var turn: float = SimUnits.wrap180(g.train_to - g.train) if kind.train_arc_deg >= 180 else g.train_to - g.train
+	g.train = SimUnits.wrap180(g.train + clampf(turn, -kind.train_rate_dps * dt, kind.train_rate_dps * dt))
+	g.elevation = move_toward(g.elevation, g.elevation_to, kind.elevate_rate_dps * dt)
+
+
+## With no player there, the lookouts man the light gun against any aircraft they can see, follow it, and fire in short bursts.
+## What comes of it is settled in SimAir when the aircraft is over the boat.
+func _sailors_at_the_light_gun(w: SimWorld, g: Dictionary, dt: float) -> void:
+	var mark := {}
+	if w.boat.surfaced() and not w.boat.main_vents_open and light_rounds > 0:
+		for p: Dictionary in w.air.in_sight(w):
+			if p.state != "falling" and (mark.is_empty() or w.distance_to_point(p.x, p.y) < w.distance_to_point(mark.x, mark.y)):
+				mark = p
+	g.sailors = not mark.is_empty() and w.distance_to_point(mark.x, mark.y) < SAILORS_MAN_IT_M
+	if not g.sailors:
+		_trigger(w, g, false)
+		return
+	var to := lead(w, Vector3(mark.x, mark.y, mark.height), plane_way(mark))
+	g.train_to = SimUnits.wrap180(SimUnits.bearing(to.x, to.y) - w.boat.heading)
+	g.elevation_to = clampf(rad_to_deg(asin(to.z / to.length())), _light.elevation_deg[0], _light.elevation_deg[1])
+	_swing(g, _light, dt)
+	var on: bool = to.length() < _light.reach_m * 1.2 and absf(SimUnits.wrap180(g.train_to - g.train)) < 8.0 and absf(g.elevation_to - g.elevation) < 8.0
+	_trigger(w, g, on and fposmod(w.clock.time_s(), BURST_S + PAUSE_S) < BURST_S)
+
+
+## Whether the light gun can answer an aircraft, whoever is at it.
+func light_answers(w: SimWorld) -> bool:
+	return w.boat.surfaced() and light_rounds > 0
 
 
 func _hands(w: SimWorld, g: Dictionary) -> int:
@@ -170,7 +210,7 @@ func _load(w: SimWorld, dt: float) -> void:
 	var light: Dictionary = guns.light
 	var by_hand := _hands(w, light) > 0
 	var full: int = mini(_light.drum, light_rounds)
-	if in_drum < full and not light.trigger and works(w, "light") and (by_hand or in_drum == 0 and manned("light")):
+	if in_drum < full and not light.trigger and works(w, "light") and (by_hand or in_drum == 0 and (manned("light") or light.get("sailors", false))):
 		light.load = minf(1.0, light.load + dt / _light.change_s * (1.6 if by_hand else 1.0))
 		if light.load >= 1.0:
 			in_drum = full
@@ -320,7 +360,8 @@ func rouse_shore(w: SimWorld, r: Dictionary) -> void:
 
 # --- the light gun ----------------------------------------------------------
 
-func _burst(w: SimWorld, dt: float) -> void:
+## Rounds gone in this moment.
+func _spend(w: SimWorld, dt: float) -> int:
 	var g: Dictionary = guns.light
 	g.wait += _light.rate_per_min / 60.0 * dt
 	var count := mini(int(g.wait), in_drum)
@@ -328,6 +369,11 @@ func _burst(w: SimWorld, dt: float) -> void:
 	in_drum -= count
 	light_rounds -= count
 	g.fired_s = w.clock.time_s()
+	return count
+
+
+func _burst(w: SimWorld, count: int) -> void:
+	var g: Dictionary = guns.light
 	var aim := _direction(w.boat.heading + g.train, g.elevation)
 	for p: Dictionary in w.air.planes:
 		_at_plane(w, p, aim, count)
@@ -336,8 +382,6 @@ func _burst(w: SimWorld, dt: float) -> void:
 			_at_ship(w, ship, count)
 	if w.tick_second % 5 == 0:
 		w.alarm_everyone(w.boat.x, w.boat.y, 200.0, 6000.0)
-	if in_drum <= 0:
-		_trigger(w, g, false)
 
 
 static func _direction(bearing: float, elevation: float) -> Vector3:
@@ -403,7 +447,7 @@ func snapshot(w: SimWorld) -> Dictionary:
 		var g: Dictionary = guns[id]
 		var deck := id == "deck"
 		var kind := weapon(id)
-		view[id] = {"weapon": kind.id, "name": kind.name, "gunner": g.player if g.player != 0 else null, "crewed": deck and crewed(w), "works": works(w, id),
+		view[id] = {"weapon": kind.id, "name": kind.name, "gunner": g.player if g.player != 0 else null, "crewed": crewed(w) if deck else g.get("sailors", false), "works": works(w, id),
 			"loaded": g.load >= 1.0 if deck else in_drum > 0, "load": g.load, "train_deg": g.train, "elevation_deg": g.elevation, "firing": g.trigger,
 			"rounds": w.tubes.gun_rounds if deck else light_rounds, "in_drum": (1 if g.load >= 1.0 else 0) if deck else in_drum,
 			"range_m": flight(kind, g.elevation).x if deck else float(kind.reach_m), "elevation_limits_deg": kind.elevation_deg.duplicate(), "train_limit_deg": kind.train_arc_deg}
