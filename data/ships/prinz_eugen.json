@@ -24,12 +24,17 @@
     "per_knot_db": 1.0,
     "kind": "turbine",
     "blades": 3,
-    "rpm_per_kn": 9.5
+    "rpm_per_kn": 9.5,
+    "voice": "cruiser"
   },
   "sensors": {
     "lookout": 1.2
   },
   "weapons": {
+    "main_battery": {
+      "name": "203 mm",
+      "count": 8
+    },
     "gun": {
       "name": "105 mm",
       "count": 6,

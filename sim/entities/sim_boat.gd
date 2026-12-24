@@ -57,7 +57,9 @@ var stress := 0.0
 var creak_t := 0.0
 var flood_t := 0.0           ## tonnes of water inside, weighed once a second
 var flood_moment := 0.0
-var compartments := {}      ## id -> {water, leak, pump, teams, hand}
+var hand_steering := false
+var hand_planes := false
+var compartments := {}      ## id -> {water, leak, pump, teams, hand, fire, smoke, power}
 var equipment := {}         ## id -> {condition, teams, hand}
 var noise_db := 100.0
 var noise_causes: Array = []
@@ -77,13 +79,14 @@ var _submerged_speeds := {}
 var _drain_k := 0.0
 var _drain_n := 3.0
 var _layout := {}           ## compartment id -> its data
+var _gear := {}             ## equipment id -> its data
 
 
 func setup(id: String) -> void:
 	spec_id = id
 	_restored()
 	for c in _spec.compartments:
-		compartments[c.id] = {"water": 0.0, "leak": 0.0, "pump": false, "teams": 0, "hand": 0.0}
+		compartments[c.id] = {"water": 0.0, "leak": 0.0, "pump": false, "teams": 0, "hand": 0.0, "fire": 0.0, "smoke": 0.0, "power": true}
 	for e in _spec.equipment:
 		equipment[e.id] = {"condition": 1.0, "teams": 0, "hand": 0.0}
 
@@ -97,6 +100,8 @@ func _restored() -> void:
 	_drain_k = 1.0 / (e[1][1] * pow(e[1][0], _drain_n))
 	for c in _spec.compartments:
 		_layout[c.id] = c
+	for item in _spec.equipment:
+		_gear[item.id] = item
 
 
 func spec() -> Dictionary:
@@ -104,7 +109,28 @@ func spec() -> Dictionary:
 
 
 func works(id: String) -> bool:
-	return equipment[id].condition > 0.35
+	return equipment[id].condition > 0.35 and powered(id)
+
+
+## Hand-worked gear needs no current. Electrical gear needs its compartment's breaker in.
+func powered(id: String) -> bool:
+	return not _gear[id].get("electric", false) or compartments[_gear[id].compartment].power
+
+
+func room(id: String) -> Dictionary:
+	return _layout[id]
+
+
+## How fast hands can work in a compartment: foul air and smoke both slow them.
+func work_rate(id: String) -> float:
+	return (0.45 if silent else 1.0) * crew_factor() * (1.0 - compartments[id].smoke * 0.6)
+
+
+func wear(w: SimWorld, id: String, amount: float) -> void:
+	var before := works(id)
+	equipment[id].condition = maxf(0.0, equipment[id].condition - amount)
+	if before and not works(id):
+		w.raise("equipment_damaged", "warning", "%s out of action." % _gear[id].name, {"equipment": id, "compartment": _gear[id].compartment})
 
 
 func condition(id: String) -> float:
@@ -135,22 +161,47 @@ func crew_factor() -> float:
 
 
 func speed_for(order: String) -> float:
+	return speed_in(order, propulsion if surfaced() else "motor")
+
+
+## Speed for a telegraph order on "motor", "diesel" or "diesel_charge", with the battery and machinery as they are now.
+func speed_in(order: String, mode: String) -> float:
 	if order == "stop":
 		return 0.0
-	var on_top := surfaced()
-	var table := _surfaced_speeds if on_top and propulsion != "motor" else _submerged_speeds
+	var on_diesels := mode != "motor"
+	var table := _surfaced_speeds if on_diesels else _submerged_speeds
 	var wanted: float = table[order]
-	if propulsion == "diesel_charge" and on_top:
+	if mode == "diesel_charge":
 		wanted *= 0.7
-	var machine := condition("diesels") if on_top and propulsion != "motor" else condition("motors")
+	var machine := condition("diesels") if on_diesels else condition("motors")
 	wanted *= sqrt(clampf(machine, 0.0, 1.0))
-	if not on_top or propulsion == "motor":
+	if not on_diesels:
 		wanted *= clampf(battery / 0.04, 0.0, 1.0)
+		# A nearly flat battery cannot give the current for high speed.
+		var most := lerpf(4.0, table.full, clampf(battery / 0.3, 0.0, 1.0))
+		wanted = clampf(wanted, -most, most)
 	return wanted
 
 
 func battery_drain(knots: float) -> float:
 	return _drain_k * pow(absf(knots), _drain_n) + _spec.battery.hotel_per_hour
+
+
+## Share of the fuel burnt in an hour at a surface speed. Charging burns more on top of this.
+func fuel_drain(knots: float) -> float:
+	return pow(absf(knots) / _spec.fuel_range_at_kn, 2.0) * _spec.fuel_range_at_kn / _spec.fuel_range_nm
+
+
+## Share of the battery put back in an hour, tailing off as it fills.
+func charge_rate(share: float, level: float) -> float:
+	return share * minf(1.0, (1.05 - level) * 3.0) / _spec.battery.charge_hours
+
+
+func charge_now(machinery: SimMachinery) -> float:
+	var share := machinery.charge_share()
+	if share <= 0.0:
+		share = 0.175 * machinery.diesel_shafts()  # the motors float on the line and take a little
+	return charge_rate(share, battery) if battery < condition("battery") else 0.0
 
 
 func turning_radius() -> float:
@@ -177,7 +228,8 @@ func step_second(w: SimWorld) -> void:
 # --- movement ---------------------------------------------------------------
 
 func _move(w: SimWorld, dt: float) -> void:
-	var wanted := speed_for(telegraph)
+	var on_diesels := w.machinery.diesel_shafts() > 0 and surfaced()
+	var wanted := speed_in(telegraph, propulsion if on_diesels else "motor") * w.machinery.thrust(powered("motors"))
 	if bottomed:
 		wanted = 0.0
 	var tau: float = _spec.acceleration_time_s * (0.6 if absf(wanted) < absf(speed) else 1.0)
@@ -185,7 +237,7 @@ func _move(w: SimWorld, dt: float) -> void:
 	if auto_helm:
 		var error := SimUnits.wrap180(heading_order - heading)
 		rudder_order = clampf(error * 2.2 - turn_rate * 28.0, -RUDDER_LIMIT, RUDDER_LIMIT) * (1.0 if speed >= 0.0 else -1.0)
-	var rudder_speed := 4.0 * clampf(condition("steering"), 0.12, 1.0)
+	var rudder_speed := 1.4 if hand_steering else 4.0 * clampf(condition("steering"), 0.12, 1.0)
 	rudder = move_toward(rudder, rudder_order, rudder_speed * dt)
 	var turn_wanted := rad_to_deg(speed * SimUnits.KN_TO_MPS / turning_radius()) * rudder / RUDDER_LIMIT
 	turn_rate += (turn_wanted - turn_rate) * dt / 7.0
@@ -243,7 +295,7 @@ func _vertical(w: SimWorld, dt: float) -> void:
 	if auto_depth:
 		_work_planes(way)
 	fore_planes = move_toward(fore_planes, fore_order, 5.0 * dt * clampf(condition("fore_planes"), 0.1, 1.0))
-	after_planes = move_toward(after_planes, after_order, 5.0 * dt * clampf(condition("after_planes"), 0.1, 1.0))
+	after_planes = move_toward(after_planes, after_order, dt * (1.7 if hand_planes else 5.0 * clampf(condition("after_planes"), 0.1, 1.0)))
 	var pitch_wanted := grip * (fore_planes * 0.22 + after_planes * 0.33) * signf(way) - (trim_moment + flood_moment) * 9.0 * (1.0 - 0.5 * grip)
 	if not under:
 		pitch_wanted = clampf(pitch_wanted, -4.0, 4.0) + sin(w.clock.time_s() * 0.6) * w.environment.sea_state * 0.35
@@ -286,21 +338,18 @@ func _work_planes(way: float) -> void:
 func _stores(w: SimWorld) -> void:
 	var on_top := surfaced()
 	battery_load = _spec.battery.hotel_per_hour
-	if propulsion != "motor" and (not on_top or not works("diesels") or fuel <= 0.0):
-		propulsion = "motor"
-		w.raise("order_ack", "notice", "Engines stopped. Main motors in hand.", {"command": "propulsion"})
-	if propulsion == "motor":
-		battery_load = battery_drain(speed)
+	var on_motors := w.machinery.motor_shafts()
+	if on_motors > 0:
+		battery_load += (battery_drain(speed) - battery_load) * on_motors / float(on_motors + w.machinery.diesel_shafts())
 	if compressor:
 		battery_load += 0.01
 		hp_air = minf(1.0, hp_air + 1.0 / (_spec.hp_air.recharge_hours * 3600.0) * (1.0 if on_top else 0.35))
 	if trim_pump != "off":
 		battery_load += 0.004
 	battery = maxf(0.0, battery - battery_load / 3600.0 / maxf(0.2, condition("battery")))
-	if propulsion != "motor":
-		var share := 1.0 if propulsion == "diesel_charge" else 0.35
-		battery = minf(condition("battery"), battery + share * minf(1.0, (1.05 - battery) * 3.0) / (_spec.battery.charge_hours * 3600.0))
-		fuel = maxf(0.0, fuel - pow(absf(speed) / _spec.fuel_range_at_kn, 2.0) * _spec.fuel_range_at_kn / _spec.fuel_range_nm / 3600.0)
+	if w.machinery.diesels_running() > 0:
+		battery = minf(condition("battery"), battery + charge_now(w.machinery) / 3600.0)
+		fuel = maxf(0.0, fuel - (fuel_drain(speed) + 0.0015 * w.machinery.charge_share()) / 3600.0)
 	if on_top:
 		air = minf(1.0, air + 1.0 / 900.0)
 	else:
@@ -343,15 +392,14 @@ func _pressure(w: SimWorld) -> void:
 
 
 func _repairs(w: SimWorld) -> void:
-	var slow := 0.45 if silent else 1.0
 	for id in equipment:
 		var e: Dictionary = equipment[id]
 		var hands: float = e.teams + e.hand
 		e.hand = maxf(0.0, e.hand - 0.34)
 		if hands > 0.0 and e.condition < 0.95:
-			var before: bool = e.condition > 0.35
-			e.condition = minf(0.95, e.condition + hands * slow * crew_factor() / 620.0)
-			if not before and e.condition > 0.35:
+			var before := works(id)
+			e.condition = minf(0.95, e.condition + hands * work_rate(_gear[id].compartment) / 620.0)
+			if not before and works(id):
 				w.raise("equipment_repaired", "notice", "%s working again." % equipment_name(id), {"equipment": id})
 		elif e.condition >= 0.95:
 			e.teams = 0
@@ -359,8 +407,10 @@ func _repairs(w: SimWorld) -> void:
 		var c: Dictionary = compartments[id]
 		var hands: float = c.teams + c.hand
 		c.hand = maxf(0.0, c.hand - 0.34)
+		if c.fire > 0.0:
+			continue  # the fire comes first; see SimRooms
 		if c.leak > 0.0 and hands > 0.0:
-			c.leak = maxf(0.0, c.leak - hands * slow * crew_factor() * 0.00055)
+			c.leak = maxf(0.0, c.leak - hands * work_rate(id) * 0.00055)
 			if c.leak <= 0.0:
 				c.teams = 0
 				w.raise("leak_stopped", "notice", "%s: leak stopped." % _layout[id].name, {"compartment": id})
@@ -381,7 +431,7 @@ func _noise(w: SimWorld) -> void:
 	if silent:
 		screws -= 2.0
 	sources.append(["speed", "Speed is making us easy to hear", screws])
-	if on_top and propulsion != "motor":
+	if on_top and w.machinery.diesels_running() > 0:
 		sources.append(["diesels", "The diesels carry a long way", n.diesel_db])
 	if compressor:
 		sources.append(["compressor", "The air compressor is running", n.compressor_db])
@@ -441,10 +491,7 @@ func _report(w: SimWorld) -> void:
 # --- damage -----------------------------------------------------------------
 
 func equipment_name(id: String) -> String:
-	for e in _spec.equipment:
-		if e.id == id:
-			return e.name
-	return id
+	return _gear[id].name if _gear.has(id) else id
 
 
 ## An explosion. `where` runs from +1 at the bow to -1 at the stern.
@@ -469,13 +516,14 @@ func _strike(w: SimWorld, amount: float, where: float = 0.0, shock: float = -1.0
 			var opened: float = w.rng.randf_range(0.3, 1.0) * amount * DEPTH_CHARGE_LEAK * _spec.ballast.main_t / 270.0
 			compartments[id].leak = minf(0.25, compartments[id].leak + opened)
 			w.raise("leak", "alarm" if opened > 0.03 else "warning", "%s: water coming in." % _layout[id].name, {"compartment": id})
+		if w.rng.randf() < shock * shock * 0.3 * (0.2 + near):
+			w.rooms.cut_power(w, id)
+		if w.rng.randf() < shock * shock * 0.14 * _layout[id].fire_risk * (0.2 + near):
+			w.rooms.ignite(w, id, w.rng.randf_range(0.08, 0.25))
 	for e in _spec.equipment:
 		var near := 1.0 - minf(1.0, absf(_layout[e.compartment].arm - where) * 0.8)
 		if w.rng.randf() < shock * shock * 0.5 * (0.25 + near):
-			var before := works(e.id)
-			equipment[e.id].condition = maxf(0.0, equipment[e.id].condition - w.rng.randf_range(0.15, 0.8) * (0.4 + shock))
-			if before and not works(e.id):
-				w.raise("equipment_damaged", "warning", "%s out of action." % e.name, {"equipment": e.id, "compartment": e.compartment})
+			wear(w, e.id, w.rng.randf_range(0.15, 0.8) * (0.4 + shock))
 	if hull <= 0.0:
 		_lose(w, "The hull was broken.")
 

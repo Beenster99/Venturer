@@ -78,7 +78,7 @@ func _print_event(e: Dictionary, world: SimWorld) -> void:
 
 
 func report(table: Dictionary) -> void:
-	print("%-14s %-8s %6s %5s %6s %6s %6s %6s %5s %7s" % ["situation", "response", "score", "lost", "target", "escort", "found", "drops", "min", "changes"])
+	print("%-22s %-8s %6s %4s %5s %6s %6s %6s %6s %5s %7s" % ["situation", "response", "score", "+-", "lost", "target", "escort", "found", "drops", "min", "changes"])
 	for name in table:
 		var best := ""
 		var top := -1.0
@@ -95,7 +95,10 @@ func report(table: Dictionary) -> void:
 				sum.changes += r.changes
 				sum.time += r.time_s / 60.0
 			var n := float(runs.size())
-			print("%-14s %-8s %6.1f %4.0f%% %5.0f%% %5.0f%% %5.0f%% %6.1f %5.0f %7.1f" % [name, policy, sum.score / n, sum.lost / n * 100, sum.target / n * 100, sum.escort / n * 100, sum.found / n * 100, sum.closest / n, sum.time / n, sum.changes / n])
+			var spread := 0.0
+			for r in runs:
+				spread += pow(r.score - sum.score / n, 2.0)
+			print("%-22s %-8s %6.1f %4.1f %4.0f%% %5.0f%% %5.0f%% %5.0f%% %6.1f %5.0f %7.1f" % [name, policy, sum.score / n, sqrt(spread / maxf(1.0, n * (n - 1.0))), sum.lost / n * 100, sum.target / n * 100, sum.escort / n * 100, sum.found / n * 100, sum.closest / n, sum.time / n, sum.changes / n])
 			if sum.score / n > top:
 				top = sum.score / n
 				best = policy

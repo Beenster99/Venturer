@@ -4,6 +4,7 @@ extends RefCounted
 ## Argument kinds: number (min, max), bool, choice (options), text, list. "optional" may be left out.
 
 const TELEGRAPH := ["full_astern", "slow_astern", "stop", "silent", "slow", "half", "full"]
+const SHAFTS := ["port", "starboard"]
 const CATALOGUE := {
 	"telegraph": {"station": "helm", "help": "Order a speed.", "args": {"order": {"kind": "choice", "options": TELEGRAPH}}},
 	"propulsion": {"station": "motor_room", "help": "Choose motors or diesels. Diesels need the surface.", "args": {"mode": {"kind": "choice", "options": ["motor", "diesel", "diesel_charge"]}}},
@@ -24,7 +25,7 @@ const CATALOGUE := {
 	"compressor": {"station": "motor_room", "help": "Refill the high-pressure air. It is loud.", "args": {"on": {"kind": "bool"}}},
 	"bilge_pump": {"station": "damage", "help": "Pump out a compartment. It can be heard.", "args": {"compartment": {"kind": "text"}, "on": {"kind": "bool"}}},
 	"repair": {"station": "damage", "help": "Send repair parties to a leak or broken equipment.", "args": {"target": {"kind": "text"}, "teams": {"kind": "number", "min": 0.0, "max": 3.0}}},
-	"lend_hand": {"station": "damage", "help": "Help with a repair yourself.", "args": {"target": {"kind": "text"}}},
+	"lend_hand": {"station": "damage", "help": "Help with a repair, a fire or a tube yourself.", "args": {"target": {"kind": "text"}}},
 	"hydrophone_train": {"station": "hydrophone", "help": "Turn the hydrophone.", "args": {"bearing_deg": {"kind": "number", "min": 0.0, "max": 360.0}}},
 	"hydrophone_sweep": {"station": "hydrophone", "help": "Let the operator sweep all round.", "args": {"on": {"kind": "bool"}}},
 	"periscope": {"station": "periscope", "help": "Raise or lower a periscope.", "args": {"raise": {"kind": "choice", "options": ["search", "attack", "none"]}}},
@@ -43,12 +44,21 @@ const CATALOGUE := {
 	"cancel_fire": {"station": "command", "help": "Hold fire.", "args": {}},
 	"gun": {"station": "gun", "help": "Send the gun's crew up, or bring them in.", "args": {"man": {"kind": "bool"}}},
 	"gun_target": {"station": "gun", "help": "Give the gun a target.", "args": {"contact": {"kind": "text"}, "fire": {"kind": "bool"}}},
+	"route_set": {"station": "any", "help": "Lay a route on the chart.", "args": {"points": {"kind": "list", "least": 0, "most": 24, "pairs": true}}},
+	"route_follow": {"station": "any", "help": "Have the helmsman steer along the route.", "args": {"on": {"kind": "bool"}}},
+	"door": {"station": "any", "help": "Shut or open a watertight door. Shut, it holds back water, smoke and fire.", "args": {"door": {"kind": "text"}, "shut": {"kind": "bool"}}},
+	"breaker": {"station": "any", "help": "Put a compartment's electric power on or off.", "args": {"compartment": {"kind": "text"}, "on": {"kind": "bool"}}},
+	"diesel": {"station": "engine_room", "help": "Start or stop a diesel. It needs the surface.", "args": {"side": {"kind": "choice", "options": SHAFTS}, "on": {"kind": "bool"}}},
+	"engine_clutch": {"station": "engine_room", "help": "Connect a diesel to its shaft and motor.", "args": {"side": {"kind": "choice", "options": SHAFTS}, "in": {"kind": "bool"}}},
+	"main_motor": {"station": "motor_room", "help": "Drive the shaft from the battery, or let the diesel turn the motor to charge it.", "args": {"side": {"kind": "choice", "options": SHAFTS}, "mode": {"kind": "choice", "options": ["drive", "charge", "off"]}}},
+	"hand_gear": {"station": "after_ends", "help": "Work the steering or after planes by hand. Slow, but it works when the power gear does not.", "args": {"gear": {"kind": "choice", "options": ["steering", "after_planes"]}, "on": {"kind": "bool"}}},
 	"end_patrol": {"station": "command", "help": "Set course for home. The patrol is over once we are clear.", "args": {}},
-	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair"]}, "on": {"kind": "bool"}}},
+	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair", "engines"]}, "on": {"kind": "bool"}}},
 	"time_vote": {"station": "any", "help": "Ask for a faster or slower clock.", "args": {"multiplier": {"kind": "number", "min": 1.0, "max": 60.0}}},
 	"pause_vote": {"station": "any", "help": "Ask to pause.", "args": {"on": {"kind": "bool"}}},
 }
 const OK := {"ok": true, "reason": ""}
+const OLD_NAMES := {"torpedo_stowage": "stowage", "accommodation": "messes"}
 
 
 static func no(reason: String) -> Dictionary:
@@ -76,7 +86,8 @@ static func problem(name: String, args: Dictionary) -> String:
 			"bool": good = value is bool
 			"choice": good = value is String and value in rule.options
 			"text": good = value is String and value.length() < 40
-			"list": good = value is Array and value.size() > 0 and value.size() <= 12 and value.all(func(v: Variant) -> bool: return v is int or v is float)
+			"list": good = value is Array and value.size() >= rule.get("least", 1) and value.size() <= rule.get("most", 12) \
+				and (not rule.get("pairs", false) or value.size() % 2 == 0) and value.all(func(v: Variant) -> bool: return (v is int or v is float) and is_finite(v) and absf(v) < 1.0e7)
 		if not good:
 			return "\"%s\" is outside what that order allows." % key
 	return ""
@@ -88,6 +99,9 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		return no(wrong)
 	if not w.outcome.is_empty() and name not in ["pause_vote", "time_vote"]:
 		return no("The engagement is over.")
+	for key in ["compartment", "target"]:
+		if OLD_NAMES.has(args.get(key)):
+			args = args.merged({key: OLD_NAMES[args[key]]}, true)
 	var b := w.boat
 	var s := w.sensors
 	var f := w.fire_control
@@ -103,8 +117,10 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				if not b.works("diesels"):
 					return no("The main engines are out of action.")
 			b.propulsion = args.mode
+			w.assist.engines = true
 		"helm":
 			var course := SimUnits.wrap360(args.heading_deg)
+			w.route.following = false
 			if not b.auto_helm or absf(SimUnits.wrap180(course - b.heading_order)) > 0.5:
 				b.heading_reported = false
 			b.auto_helm = true
@@ -112,6 +128,7 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"rudder":
 			b.auto_helm = false
 			b.rudder_order = args.angle_deg
+			w.route.following = false
 		"depth":
 			return _depth(w, args.depth_m)
 		"planes":
@@ -180,6 +197,12 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"repair":
 			return _repair(w, args.target, int(args.teams))
 		"lend_hand":
+			if args.target.begins_with("tube_") and args.target != "tube_space":
+				var t := w.tubes.tube(int(args.target.trim_prefix("tube_")))
+				if t.is_empty() or t.state != "loading":
+					return no("That tube is not being loaded.")
+				t.helpers[player] = w.clock.time_s() + 2.5
+				return OK
 			var thing: Dictionary = b.equipment.get(args.target, b.compartments.get(args.target, {}))
 			if thing.is_empty():
 				return no("There is nothing there to repair.")
@@ -266,6 +289,47 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				return no("There is no contact by that letter.")
 			w.tubes.gun_target = args.contact
 			w.tubes.gun_firing = args.fire
+		"route_set":
+			w.route.set_points(args.points)
+		"route_follow":
+			if args.on and w.route.points.is_empty():
+				return no("There is no route on the chart.")
+			w.route.following = args.on
+		"door":
+			if not w.rooms.doors.has(args.door):
+				return no("There is no such door.")
+			w.rooms.move_door(w, args.door, args.shut)
+			w.rooms.doors[args.door].by_sailors = false
+		"breaker":
+			if not b.compartments.has(args.compartment):
+				return no("There is no such compartment.")
+			if not args.on:
+				w.rooms.cut_power(w, args.compartment)
+			elif not w.rooms.can_have_power(b, args.compartment):
+				return no("The breaker will not hold.")
+			elif not b.compartments[args.compartment].power:
+				w.rooms.restore_power(w, args.compartment)
+		"diesel":
+			if args.on:
+				if not b.surfaced():
+					return no("The diesels need air. Surface first.")
+				if not b.works("diesels") or b.fuel <= 0.0:
+					return no("The main engines are out of action.")
+				w.machinery.start_diesel(args.side)
+			else:
+				w.machinery.stop_diesel(w, args.side)
+			w.assist.engines = false
+		"engine_clutch":
+			w.machinery.side(args.side).clutch = args["in"]
+			w.assist.engines = false
+		"main_motor":
+			w.machinery.side(args.side).motor = args.mode
+			w.assist.engines = false
+		"hand_gear":
+			if args.gear == "steering":
+				b.hand_steering = args.on
+			else:
+				b.hand_planes = args.on
 		"end_patrol":
 			return w.head_home()
 		"assist":

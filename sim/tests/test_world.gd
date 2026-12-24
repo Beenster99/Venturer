@@ -169,7 +169,7 @@ func test_going_home_early_earns_nothing() -> String:
 	var late := _world()
 	late.clock.tick_count = int(3 * 3600 / SimClock.TICK)
 	late.head_home()
-	return "" if early.outcome.score == late.outcome.score and early.outcome.score <= 20.0 else "%.1f against %.1f" % [early.outcome.score, late.outcome.score]
+	return "" if early.outcome.score == late.outcome.score and early.outcome.score <= SimWorld.BOAT_HOME else "%.1f against %.1f" % [early.outcome.score, late.outcome.score]
 
 
 func test_no_depth_charge_is_reported_before_one_falls() -> String:

@@ -7,14 +7,14 @@ signal event_raised(event: Dictionary)
 const MAX_TICKS_PER_CALL := 90
 const SKILL := {"calm": 0.65, "normal": 0.85, "hard": 1.1}
 const SECTIONS := ["clock", "boat", "systems", "noise", "damage", "weapons", "hydrophone", "periscope", "contacts", "solution",
-	"environment", "threat", "evidence", "warnings", "objective", "crew"]
+	"environment", "threat", "evidence", "warnings", "objective", "crew", "route", "machinery"]
 
 var scenario_id := ""
 var seed_value := 0
 var difficulty := "normal"
 var enemy_skill := 1.0
 var environment := {}
-var assist := {"helm": true, "depth": true, "trim": true, "hydrophone": true, "periscope": true, "plot": true, "tubes": true, "repair": true}
+var assist := {"helm": true, "depth": true, "trim": true, "hydrophone": true, "periscope": true, "plot": true, "tubes": true, "repair": true, "engines": true}
 var stats := {}
 var outcome := {}
 var signals: Array = []      ## enemy wireless reports on their way
@@ -30,6 +30,9 @@ var lighting := "white"
 
 var clock := SimClock.new()
 var boat := SimBoat.new()
+var machinery := SimMachinery.new()
+var rooms := SimRooms.new()
+var route := SimRoute.new()
 var tubes := SimWeapons.new()
 var ordnance := SimOrdnance.new()
 var sensors := SimSensors.new()
@@ -39,7 +42,9 @@ var ships: Array = []
 var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
 
-const _PARTS := ["clock", "boat", "tubes", "ordnance", "sensors", "fire_control", "advice"]
+const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
+
+const _PARTS := ["clock", "boat", "machinery", "rooms", "route", "tubes", "ordnance", "sensors", "fire_control", "advice"]
 
 
 static func scenario_ids() -> PackedStringArray:
@@ -106,6 +111,8 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		_add_ship(s)
 	for sailing in data.get("traffic", []):
 		traffic.append({"ships": sailing.ships.duplicate(true), "every_h": sailing.every_h, "next_s": _pick(sailing.first_h) * 3600.0, "count": 0})
+	rooms.setup(boat)
+	machinery.settle(boat.propulsion)
 	boat._noise(self)
 
 
@@ -223,7 +230,10 @@ func _second() -> void:
 	tick_second += 1
 	if tick_second % 20 == 1:
 		_sunlight()
+	route.step_second(self)
+	machinery.step_second(self)
 	boat.step_second(self)
+	rooms.step_second(self)
 	tubes.step_second(self)
 	ordnance.step_second(self)
 	for s: SimShip in ships:
@@ -354,8 +364,8 @@ func _finish(result: String, title: String, reasons: Array) -> void:
 	if result == "lost":
 		score *= 0.25
 	else:
-		achievements.append({"text": "Brought the boat home" if boat.hull > 0.8 else "Brought a damaged boat home", "points": 20.0 * boat.hull})
-		score += 20.0 * boat.hull - stats.fired * 0.5
+		achievements.append({"text": "Brought the boat home" if boat.hull > 0.8 else "Brought a damaged boat home", "points": BOAT_HOME * boat.hull})
+		score += BOAT_HOME * boat.hull - stats.fired * 0.5
 		if boat.hull < 0.6:
 			reasons.append("She needs a dockyard.")
 	stats.hits = ordnance.hits
@@ -450,10 +460,10 @@ func raise(type: String, severity: String, text: String, extra: Dictionary) -> v
 		last_ping_s = clock.time_s()
 	elif type == "charge_explosion":
 		last_blast_s = clock.time_s()
-	elif type in ["contact_new", "contact_regained", "torpedo_incoming"]:
+	elif type in ["contact_new", "contact_regained", "torpedo_incoming"] or (type == "waypoint_reached" and extra.last):
 		if clock.multiplier > 1:
 			clock.drop()
-			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": "Torpedo" if type == "torpedo_incoming" else "New contact"})
+			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": {"torpedo_incoming": "Torpedo", "waypoint_reached": "End of our route"}.get(type, "New contact")})
 			next_event += 1
 	event_raised.emit(e)
 
@@ -474,6 +484,8 @@ func snapshot(sections: Array = SECTIONS) -> Dictionary:
 			"noise":
 				view.noise = {"level": boat.noise_level(), "label": _noise_label(), "causes": boat.noise_causes.duplicate(true), "cavitating": boat.cavitating,
 					"layer_depth_m": environment.layer_depth_m if boat.measured_layer else null, "below_layer": boat.measured_layer and below_layer(boat.depth)}
+			"route": view.route = route.snapshot()
+			"machinery": view.machinery = machinery.snapshot(self)
 			"damage": view.damage = _damage_view()
 			"weapons": view.weapons = tubes.snapshot(self)
 			"hydrophone": view.hydrophone = sensors.hydrophone_view(self)
@@ -507,22 +519,23 @@ func _boat_view() -> Dictionary:
 
 func _systems_view() -> Dictionary:
 	return {"battery": boat.battery, "battery_hours": minf(99.0, boat.battery / maxf(boat.battery_load, 0.0001)), "fuel": boat.fuel, "hp_air": boat.hp_air,
-		"air_quality": boat.air, "air_hours": maxf(0.0, boat.air - 0.25) * boat.spec().air_endurance_h, "charging": boat.propulsion != "motor" and boat.battery < boat.condition("battery"),
+		"air_quality": boat.air, "air_hours": maxf(0.0, boat.air - 0.25) * boat.spec().air_endurance_h, "charging": machinery.charge_share() > 0.0 and boat.battery < boat.condition("battery"), "hand_steering": boat.hand_steering, "hand_planes": boat.hand_planes,
 		"compressor": boat.compressor, "main_ballast": boat.main_ballast, "main_vents_open": boat.main_vents_open, "blowing": boat.blowing, "q_tank": boat.q_tank,
 		"trim_error_t": boat.weight_excess() if not boat.surfaced() else boat.trim_t, "trim_moment": boat.trim_moment, "trim_pump": boat.trim_pump, "trim_auto": boat.trim_auto,
 		"silent_running": boat.silent, "lighting": "emergency" if not boat.works("lighting") else lighting}
 
 
 func _damage_view() -> Dictionary:
-	var rooms: Array = []
+	var list: Array = []
 	for c in boat.spec().compartments:
 		var now: Dictionary = boat.compartments[c.id]
-		rooms.append({"id": c.id, "name": c.name, "water_t": now.water, "water": now.water / c.volume_t, "leak_tps": now.leak, "pump": now.pump, "teams": now.teams})
+		list.append({"id": c.id, "name": c.name, "water_t": now.water, "water": now.water / c.volume_t, "leak_tps": now.leak, "pump": now.pump, "teams": now.teams,
+			"fire": now.fire, "smoke": now.smoke, "power": now.power, "light": rooms.light(self, c.id)})
 	var gear: Array = []
 	for e in boat.spec().equipment:
 		var now: Dictionary = boat.equipment[e.id]
 		gear.append({"id": e.id, "name": e.name, "compartment": e.compartment, "condition": now.condition, "works": boat.works(e.id), "repair": inverse_lerp(0.0, 0.95, minf(now.condition, 0.95)), "teams": now.teams})
-	return {"hull": boat.hull, "hull_stress": clampf(boat.stress, 0.0, 1.0), "compartments": rooms, "equipment": gear, "teams_total": int(boat.spec().repair_teams), "teams_free": int(boat.spec().repair_teams) - boat.teams_busy()}
+	return {"hull": boat.hull, "hull_stress": clampf(boat.stress, 0.0, 1.0), "compartments": list, "doors": rooms.snapshot(), "equipment": gear, "teams_total": int(boat.spec().repair_teams), "teams_free": int(boat.spec().repair_teams) - boat.teams_busy()}
 
 
 func _environment_view() -> Dictionary:

@@ -61,7 +61,7 @@ steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_plan
 `firing`,`ready`}. `result` is "running" until the crew hears an explosion or the time runs out ("hit","missed").
 
 `hydrophone`: `works`, `bearing_deg`, `auto_sweep`, `own_noise` 0..1 (how much the boat masks), `sounds` [{`bearing_deg`,
-`strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm`, `blades`}]. `kind` is
+`strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm`, `blades`, sometimes `voice`}]. `voice` names a ship's own recording ("uboat", "cruiser"). `kind` is
 "turbine","diesel","steam_recip","electric","torpedo","asdic_ping","explosion","breaking_up","pump". Audio plays exactly this list.
 
 `periscope`: `raised` null/"search"/"attack", `height` 0..1, `bearing_deg`, `zoom` 1.5 or 6, `eye_height_m` (above sea, negative =
@@ -177,7 +177,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 `assist` jobs: `helm`, `depth`, `trim`, `hydrophone`, `periscope`, `plot`, `tubes`, `repair`. Turning a control by hand takes that job from the
 sailors; `assist` with `on` true gives it back.
 
-Compartment ids (T-class, bow to stern): `tube_space`, `torpedo_stowage`, `accommodation`, `control_room`, `engine_room`,
+Compartment ids (T-class, bow to stern): `tube_space`, `stowage`, `messes`, `wardroom`, `control_room`, `conning_tower`, `engine_room`,
 `motor_room`, `after_ends`. Equipment ids: `tubes`, `fore_planes`, `after_planes`, `steering`, `motors`, `diesels`, `battery`,
 `ballast_pump`, `hp_air`, `hydrophone`, `search_periscope`, `attack_periscope`, `gyro`, `lighting`, `gun`.
 
@@ -189,6 +189,46 @@ Additions may arrive without a version change. Renames and removals will not, wi
 describe how each one fights. `commonness` is how often a crew would expect to meet one; it shapes `matches`.
 In the scene state a ship's `depth_m` is how far she is below her normal waterline: 0 on the surface, about 8.5 for a U-boat at periscope depth.
 A hit by an enemy torpedo arrives as `charge_explosion` with `shock` 1.0. Fields listed under `estimated` are tuned for play or not yet sourced; the handbook should not present them as record.
+
+## Stage 2: the whole boat
+
+Fields are added to existing sections; nothing is renamed except two compartments (`torpedo_stowage` is now `stowage`; `accommodation` is now
+`messes` and `wardroom`). Commands still accept the old two ids.
+
+`route` (section): `points` [[x_m, y_m]] still ahead, `following`. `SimBoat.speed_for`, `battery_drain(knots)` and `fuel_drain(knots)` (shares per
+hour) give the cost of a leg.
+
+`damage.compartments` gain `fire` 0..1, `smoke` 0..1, `power` (bool), `light` 0..1. `damage.doors` {id: shut}, ids "<from>_<to>" as the
+interior's `Door_<from>_<to>`; `doors` in data/boats lists each pair, and `openings` the pairs with no door between them. Water, smoke and fire pass through open doors, and a shut door holds them. Smoke slows all work there
+and clears slowly, or quickly on the surface with a diesel running. A compartment without power has no working electrical equipment.
+
+`machinery` (section): `port` and `starboard`, each {`on` (starting or running), `diesel` ("stopped","starting","running"), `clutch` (bool, engine to motor), `motor` ("drive","charge","off"),
+`turning` (bool), `rpm` (shaft), `engine_rpm` (diesel)}, `sailors` (bool, `assist.engines`), `charge_per_h` (battery share per hour now, 0 when not charging), `hours_to_full` (null when not charging).
+`systems.charging` and `boat.propulsion` follow from what the machinery is really doing.
+
+Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","haul","shut") and `hands` (players helping now).
+`systems` gains `hand_steering` and `hand_planes`.
+
+| command | args | station |
+|---|---|---|
+| `route_set` | `points`: flat list x, y, x, y in metres, up to 24 numbers; empty clears | any |
+| `route_follow` | `on` (a `helm` or `rudder` order turns it off and keeps the route; speed and depth are never changed) | any |
+| `door` | `door` id, `shut` | any |
+| `breaker` | `compartment`, `on` (restores or cuts its power) | any |
+| `diesel` | `side`: "port","starboard", `on` | engine_room |
+| `engine_clutch` | `side`, `in` | engine_room |
+| `main_motor` | `side`, `mode`: "drive","charge","off" | motor_room |
+| `hand_gear` | `gear`: "steering","after_planes", `on` (slow, but works when the power gear does not) | after_ends |
+
+- `propulsion` remains the order from the control room: sailors then work both sides. Touching `diesel`, `engine_clutch` or `main_motor` turns `assist.engines` off;
+  `assist` with job `engines` gives it back.
+- To drive on a diesel: engine running, clutch in, motor "off" or "charge". To charge: the same with the motor on "charge". On the battery: clutch out, motor "drive".
+- `repair` with a compartment id sends hands to its fire first, then its leak. `lend_hand` takes any equipment or compartment id, or `tube_<n>` to help load a tube; resend it each second (it lapses after 2.5).
+  With `assist.tubes` off a tube loads only while a player lends a hand; with it on, a helping player makes it faster.
+- Sailors with `assist.repair` on also reset breakers and shut the doors round a fire or a flood.
+
+New events: `waypoint_reached` {`last`}, `fire_started`, `fire_out`, `power_lost`, `power_restored` {`compartment`}, `door_moved` {`door`,`shut`}, `engine_started`, `engine_stopped` {`side`},
+`tube_stage` {`tube`,`stage`}.
 
 ## Traffic
 
