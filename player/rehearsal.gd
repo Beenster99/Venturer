@@ -28,6 +28,7 @@ var _trouble := {}
 var _fired := 0
 var _hits := 0
 var _marks := 0
+var _met_at := -1.0
 var _turned_at := -INF
 var _salvo := {}
 
@@ -94,13 +95,15 @@ func play() -> String:
 		await _prepare()
 	while _failed == "":
 		_captain.look(Net.snapshot)
-		if _now() > GIVE_UP_S:
+		if _now() - maxf(_met_at, 0.0) > GIVE_UP_S:
 			_failed = "the target got away on this patrol: nothing was fired in %d minutes" % (GIVE_UP_S / 60.0)
 			break
 		if not Net.snapshot.boat.alive:
 			_failed = "the boat was lost"
 			break
 		var target := _captain.quarry()
+		if _met_at < 0.0 and not target.is_empty():
+			_met_at = _now()  # the time to give up counts from the first sign of her
 		if target.is_empty() or target.range_m > CLOSE_M:
 			await _pace(15.0)
 		if _fired == 0:

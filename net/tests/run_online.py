@@ -437,6 +437,25 @@ def test_whole_campaign(s):
     assert len(c.report()["options"]["campaign"]["log"]) == 2
 
 
+def test_campaign_log(s):
+    """What a patrol cost is in the log: a torpedo fired in a campaign is counted, and goes from the stores in port."""
+    h, = whole_game(s, "Ann")
+    h.ui("campaign.begin", {"seed": 3, "difficulty": "normal"}); h.state("lobby")
+    h.ui("top._press_go"); h.state("in_patrol", 60)
+    h.order(do="speed", rate=8)
+    h.call("send_command", "tube_ready", {"tube": 1, "ready": True})
+    h.until(lambda r: r["snapshot"].get("weapons") and r["snapshot"]["weapons"]["tubes"][0]["state"] == "ready", 60)
+    h.call("send_command", "fire", {"tubes": [1]})
+    h.until(lambda r: r["snapshot"]["weapons"]["tubes"][0]["state"] in ("fired", "empty", "loading"), 30)
+    end = time.time() + 120
+    while h.report()["options"]["campaign"]["state"] == "at_sea" and time.time() < end:  # refused while the torpedo runs
+        h.call("send_command", "end_patrol", {}); time.sleep(1)
+    h.order(do="speed", rate=1)
+    told = h.until(lambda r: r["options"].get("campaign_debrief"))["options"]["campaign_debrief"]
+    assert told["torpedoes_fired"] == 1 and not told["lost"], told
+    h.call("return_to_lobby"); h.until(lambda r: r["screen"] == "DebriefScreen")
+
+
 def test_lost_boat(s):
     """The boat is lost with two aboard. The crew is picked up, takes another boat and sails again."""
     h, b = whole_game(s, "Ann", "Bob")
