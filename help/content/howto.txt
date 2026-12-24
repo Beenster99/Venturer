@@ -88,7 +88,7 @@ You will hear a ship long before you see her. The ear gives a direction, time gi
 # 1. Listen
 
 1. Dive, stay above the cold layer if there is one, and ring for *Slow ahead* or less. Below the layer you hear less, just as others hear less of you.
-2. Start the **All-round sweep** and open {key:contact_log}, *Listening*.
+2. Start the **All-round sweep**, then press {key:contact_log} and choose *Listening*.
 3. If ten minutes bring nothing, move a few miles and listen again. The route on the chart and a [[time|faster clock]] help.
 
 # 2. Hold on to the sound
@@ -123,7 +123,7 @@ Nearly every ship is faster than you are under water, so you cannot chase her. Y
 # Work out the place
 
 1. Get her course and speed from [[howto-find|two readings]].
-2. Open {key:contact_log} and find her on the chart. The line from her mark shows the way she is going.
+2. Press {key:contact_log} and find her on the chart. The line from her mark shows the way she is going.
 3. On the **Route** page, click a point 1,500 yards to one side of that line, well ahead of her.
 4. Choose *dived* and a speed. The page gives the time to get there, and the battery it takes.
 5. In that time she covers about 100 yards a minute for every 3 knots. Is she still short of your point? If not, move it further along her track and look again.
@@ -171,7 +171,7 @@ Three things have to come together: tubes that are ready, a fresh angle, and a b
 
 1. Press the **Firing order**. It waits until she crosses the angle and fires by itself.
 2. Hold the course until the last torpedo has gone. If she turns first, press it again to hold fire, take a new reading and start from there.
-3. Open {key:contact_log}. The chart shows the torpedoes running and how far they have to go.
+3. Press {key:contact_log}. The chart shows the torpedoes running and how far they have to go.
 
 # Afterwards
 
@@ -203,7 +203,7 @@ An escort hears well when it creeps and hardly at all when it runs. So you are q
 
 # Between attacks
 
-1. Open {key:contact_log}. Send parties to the leaks. If you are making noise, *The boat* says what causes it.
+1. Press {key:contact_log}. Send parties to the leaks. If you are making noise, *The boat* says what causes it.
 2. When it runs, use a little speed to get away from the place. When it slows down, creep.
 3. Watch battery and air. They say how long you can go on.
 

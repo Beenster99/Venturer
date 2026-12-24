@@ -3,7 +3,7 @@ extends RefCounted
 ## What is going on, what is wrong aboard, and the orders that are given most, on one page beside the chart.
 ## The jobs are faults and shortages in our own boat. What to do about the enemy is never among them.
 
-const SPEEDS := [["stop", "Stop"], ["silent", "Dead slow"], ["slow", "Slow"], ["half", "Half"], ["full", "Full"]]
+const SPEEDS := [["stop", "Stop"], ["silent", "Silent"], ["slow", "Slow"], ["half", "Half"], ["full", "Full"]]
 const LOW_BATTERY := 0.35
 const LOW_AIR := 0.5
 const LOW_HP_AIR := 0.45

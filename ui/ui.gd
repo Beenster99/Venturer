@@ -294,8 +294,7 @@ func open_panel(id: String, page := "route") -> void:
 		"torpedo", "tubes": panel = TorpedoPanel.new()
 		_: return
 	_panel_root.add_child(panel)
-	hud.control_label.hide()
-	hud.names.hide()
+	hud.show_labels()
 	hud.keys.hide()
 	var ways := FooterHints.new()
 	ways.entries = [["station_exit", "Step back"], ["contact_log", "Put the chart away" if id == "chart" else "Situation and chart"], ["handbook", "Handbook"]]
