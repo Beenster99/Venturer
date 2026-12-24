@@ -8,14 +8,15 @@ rc=0
 if [ -n "$1" ]; then
   timeout 150 godot --headless --script res://tools/test.gd -- "$@" >/tmp/venturer_tests.log 2>&1 || rc=1
 else
-  # Each test file on its own, side by side. A test that never finishes is named and counts as a failure.
+  # Each test file on its own, a few at a time. A test that never finishes is named and counts as a failure.
   rm -rf /tmp/venturer_areas; mkdir /tmp/venturer_areas
-  for t in */tests/test_*.gd; do
-    a=${t%%/*}/$(basename "$t"); log=/tmp/venturer_areas/${a//\//_}.log
-    (TEST_NAMES=1 timeout 170 stdbuf -o0 godot --headless --script res://tools/test.gd -- "$a:" >"$log" 2>&1 || {
-      grep -q '^TESTS' "$log" || echo "FAIL never finished: $(grep '^> ' "$log" | tail -1)" >>"$log"; }) &
-  done
-  wait
+  one() {
+    a=${1%%/*}/$(basename "$1"); log=/tmp/venturer_areas/${a//\//_}.log
+    TEST_NAMES=1 timeout 170 stdbuf -o0 godot --headless --script res://tools/test.gd -- "$a:" >"$log" 2>&1 || {
+      grep -q '^TESTS' "$log" || echo "FAIL never finished: $a $(grep '^> ' "$log" | tail -1)" >>"$log"; }
+  }
+  export -f one
+  ls -S */tests/test_*.gd | xargs -P $(($(nproc) + 2)) -I{} bash -c 'one {}'
   cat /tmp/venturer_areas/*.log >/tmp/venturer_tests.log
   grep -q '^FAIL' /tmp/venturer_tests.log && rc=1
 fi
