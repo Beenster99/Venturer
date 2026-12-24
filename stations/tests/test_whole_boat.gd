@@ -28,6 +28,10 @@ func _fits(at: Vector3) -> bool:
 	return clear and absf(at.z - _ends("tube_space")) < 0.7
 
 
+func _doors() -> Array:
+	return DOORS
+
+
 ## Where a compartment ends, going aft.
 func _ends(name: String) -> float:
 	for c: Dictionary in stations._interior.get_node("Rooms").compartments:
@@ -59,7 +63,7 @@ func test_walking() -> String:
 func test_doors() -> String:
 	await _open()
 	var problems := []
-	for id: String in DOORS:
+	for id: String in _doors():
 		var door: BoatControl = stations.controls["door_" + id]
 		var way: Vector3 = Vector3.ZERO
 		for opening: Dictionary in stations._interior.get_node("Rooms").openings:

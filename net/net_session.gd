@@ -1433,7 +1433,7 @@ func _ask_page(page_id: String) -> void:
 func _ask_desk(key: String, value: Variant) -> void:
 	var seat := _sender()
 	for old: String in _desk.keys():  # what somebody pointed at goes when they do
-		if old.begins_with("point_") and _seat_of(int(old)).is_empty():
+		if old.begins_with("point_") and _seat_of(old.trim_prefix("point_").to_int()).is_empty():
 			_desk.erase(old)
 	if seat.is_empty() or not _spend(seat) or not _is_plain({key: value}) or (_desk.size() > 16 and not _desk.has(key)):
 		return
