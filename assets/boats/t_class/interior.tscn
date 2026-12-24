@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/offices.tscn" id="r3"]
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/engine_room.tscn" id="r4"]
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/after_ends.tscn" id="r5"]
+[ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/conning_tower.tscn" id="r6"]
 
 [node name="Interior" type="Node3D"]
 script = ExtResource("1")
@@ -20,6 +21,7 @@ environment = ExtResource("2")
 script = ExtResource("3")
 openings = Array[Dictionary]([{"a": "stowage", "b": "accommodation", "z": -15.2, "x": 0.4, "y": 0.95, "w": 0.66, "h": 1.78, "door": "Door_stowage_messes"}, {"a": "accommodation", "b": "control_room", "z": -4.8, "x": 0.4, "y": 0.95, "w": 0.7, "h": 1.8, "door": "Door_wardroom_control_room"}, {"a": "control_room", "b": "offices", "z": 4.6, "x": 0, "y": 0.95, "w": 0.72, "h": 1.9, "door": ""}, {"a": "offices", "b": "engine_room", "z": 10.2, "x": 0, "y": 0.96, "w": 0.66, "h": 1.8, "door": "Door_control_room_engine_room"}, {"a": "engine_room", "b": "after_ends", "z": 24.5, "x": 0, "y": 0.96, "w": 0.66, "h": 1.8, "door": "Door_motor_room_after_ends"}])
 compartments = Array[Dictionary]([{"name": "tube_space", "z": -23.2}, {"name": "stowage", "z": -15.2}, {"name": "messes", "z": -9.42}, {"name": "wardroom", "z": -4.8}, {"name": "control_room", "z": 10.2}, {"name": "engine_room", "z": 19}, {"name": "motor_room", "z": 24.5}, {"name": "after_ends", "z": 40}])
+towers = Array[Dictionary]([{"name": "conning_tower", "on": "control_room", "x": 0, "z": 1.05, "floor": 2.47, "door": "Door_control_room_conning_tower", "sky_door": "Door_conning_tower_bridge"}])
 
 [node name="stowage" parent="Rooms" instance=ExtResource("r0")]
 
@@ -32,3 +34,5 @@ compartments = Array[Dictionary]([{"name": "tube_space", "z": -23.2}, {"name": "
 [node name="engine_room" parent="Rooms" instance=ExtResource("r4")]
 
 [node name="after_ends" parent="Rooms" instance=ExtResource("r5")]
+
+[node name="conning_tower" parent="Rooms" instance=ExtResource("r6")]

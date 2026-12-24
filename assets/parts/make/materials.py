@@ -41,6 +41,7 @@ S = {
  "engine": dict(c="949a90", r=.36, **PAINT, wear=.55, grime=.75, wetness=.6), "lagging": dict(c="c9c1ab", r=.9, n="cloth_n.jpg", ns=1.4, size=.35, wear=0, grime=.7),
  "slate": dict(c="20211f", r=.42, n="paint_n.png", ns=.25, size=.5, wear=.25, grime=.35, worn="55554f", wm=0.0), "deckhead": dict(c="d8d2bf", r=.5, n="cork_n.png", ns=.5, size=.35, wear=.0, grime=.4),
  "baize": dict(c="1f3a28", r=.95, n="cloth_n.jpg", ns=.6, size=.15, p="cloth_d.jpg", ps=.6, wear=0, grime=.25, sheen=.3), "canvas": dict(c="a39a80", r=.95, n="cloth_n.jpg", ns=.9, size=.12, wear=0, grime=.4), "blanket": dict(c="3d3a35", r=.98, n="cloth_n.jpg", ns=1.2, size=.3, p="cloth_d.jpg", ps=1.0, wear=0, grime=.2, sheen=.4),
+ "sea_paint": dict(c="35414c", r=.56, n="paint_n.png", ns=.2, size=.6, wear=.55, grime=.45, worn="5b4a3c", wm=.2, wetness=.35), "teak": dict(c="6a5d4a", r=.8, n="wood_n.jpg", ns=.9, size=.45, p="wood_d.jpg", ps=.8, wear=.3, grime=.6, worn="7a6d58", wm=0.0, wetness=.5),
  "paper": dict(c="d3c7a4", r=.9, n="cloth_n.jpg", ns=.1, size=.3, wear=0, grime=.25), "tea": dict(c="3a1c0a", r=.08, n="paint_n.png", ns=0, size=1, wear=0, grime=0),
  "needle": dict(c="e8e4d2", r=.5, n="paint_n.png", ns=0, size=1, wear=0, grime=.1), "needle_dark": dict(c="0d0d0f", r=.4, n="paint_n.png", ns=0, size=1, wear=0, grime=0), "needle_red": dict(c="a01810", r=.4, n="paint_n.png", ns=0, size=1, wear=0, grime=0),
 }

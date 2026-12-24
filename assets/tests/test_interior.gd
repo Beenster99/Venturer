@@ -3,7 +3,7 @@ extends RefCounted
 
 const BOAT := "res://assets/boats/t_class/interior.tscn"
 const DOORS := ["Door_tube_space_stowage", "Door_stowage_messes", "Door_wardroom_control_room", "Door_control_room_engine_room",
-	"Door_motor_room_after_ends"]
+	"Door_motor_room_after_ends", "Door_control_room_conning_tower", "Door_conning_tower_bridge"]
 ## The way through the boat at deck level, from the tubes to the steering gear.
 const WALK := [Vector2(0, -24.6), Vector2(0.46, -23.8), Vector2(0.46, -22.4), Vector2(0.2, -21), Vector2(0.4, -16.4), Vector2(0.4, -9.4),
 	Vector2(0.4, -4), Vector2(0.4, -1.7), Vector2(0.72, -0.6), Vector2(0.72, 2.2), Vector2(0.05, 3.2), Vector2(0, 9), Vector2(0, 29), Vector2(-0.2, 30.8)]
@@ -83,11 +83,28 @@ func test_only_what_can_be_seen_is_drawn() -> String:
 		problems.append("the wardroom is not seen through its open door")
 	if rooms.rooms_seen(Vector3(-1.4, 1.6, -9.6)).has("offices"):
 		problems.append("the offices are seen round a corner")
+	_swing(boat, "Door_control_room_conning_tower", 1.0)
+	if not rooms.rooms_seen(Vector3(0, 1.6, 0.9)).has("conning_tower") or not rooms.rooms_seen(Vector3(0, 4, 1.05)).has("control_room"):
+		problems.append("the open lower hatch shows nothing")
+	if rooms.compartment_at(Vector3(0, 4, 1.05)) != "conning_tower":
+		problems.append("the conning tower is not known")
 	for pair in [["tube_space", -24.0], ["messes", -12.0], ["wardroom", -7.0], ["control_room", 8.0], ["motor_room", 22.0], ["after_ends", 28.0]]:
 		if rooms.compartment_at(Vector3(0, 1, pair[1])) != pair[0]:
 			problems.append("%s is taken for %s" % [pair[0], rooms.compartment_at(Vector3(0, 1, pair[1]))])
 	boat.free()
 	return ", ".join(problems)
+
+
+func test_daylight_falls_through_the_open_hatch() -> String:
+	var boat := await _aboard()
+	boat.set_daylight(Color(0.6, 0.7, 0.9), 1.0)
+	var light := boat.find_child("Lamp_day_hatch", true, false).get_node("Light") as Light3D
+	var dark := light.visible
+	_swing(boat, "Door_conning_tower_bridge", 1.0)
+	boat.get_node("Rooms")._process(0.0)
+	var lit := light.visible and light.light_energy > 1.0
+	boat.free()
+	return "" if lit and not dark else "daylight is wrong: shut %s, open %s" % [dark, lit]
 
 
 func _aboard() -> Node3D:

@@ -159,15 +159,10 @@ def deck():
 
 
 def trunk():
-    p = Part(); m = T(0, 0, 1.05) @ R("x", -90); g = lathe([(.70, 2.2), (.70, 4.35)], 48, 0); g.n *= -1; p.add("cream", g, m)
+    """The foot of the conning tower: a short collar through the hull and the lower hatch ring. The tower stands on it."""
+    p = Part(); m = T(0, 0, 1.05) @ R("x", -90); g = lathe([(.70, 2.2), (.70, 2.47)], 48, 0); g.n *= -1; p.add("cream", g, m)
     p.add("cream", lathe([(.70, 2.24), (.80, 2.24), (.80, 2.47)], 56, .004), m); p.add("steel", bolts(28, .75, .010, .010, -2.24), T(0, 0, 1.05) @ R("x", 90))
-    p.add("cream", disc(.70, 0, 40).moved(T(0, 4.35, 1.05) @ R("x", 90))); p.add("bright", torus(.12, .012, 30, 8).moved(T(0, 4.27, 1.05) @ R("x", 90)))
-    for y in (2.75, 3.3, 3.85): p.add("cream", torus(.69, .012, 48, 6).moved(T(0, y, 1.05) @ R("x", 90)))
-    # lower hatch, hung open against the hull on its hinge
-    h = Part(); h.add("cream", lathe([(0, .0), (.69, .0), (.71, .02), (.71, .05), (.5, .075), (.2, .10), (0, .105)], 48, .004)); h.add("rubber", torus(.66, .012, 48, 8).moved(T(0, 0, -.002))); h.add("bright", torus(.13, .011, 30, 8).moved(T(0, 0, .15)))
-    for a in (0, 90, 180, 270): h.add("bright", sweep([(0, 0, .10), (.13*math.cos(math.radians(a)), .13*math.sin(math.radians(a)), .15)], .007, 8))
-    put(h, T(.98, 2.02, 1.05) @ R("z", -62) @ R("y", 0) @ S(.62, .62, .7) @ R("x", 90)) if False else None
-    put(p); put(ladder(2.95, .34, 10), T(.24, 0, 1.42) @ R("z", 3) @ R("x", -8)); solid((.24, .9, 1.38), (.42, 1.8, .16))
+    put(p); foot, top = np.array([.14, 0, 1.46]), np.array([.0, 2.52, 1.42]); d = top-foot; put(ladder(float(np.linalg.norm(d)), .32, 10), frame(foot, (0, 0, -1), d)); solid((.10, .9, 1.46), (.40, 1.8, .14))
 
 
 def bulkhead(z, side, plan, door, name):

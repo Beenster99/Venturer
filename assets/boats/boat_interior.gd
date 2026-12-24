@@ -18,12 +18,19 @@ var _mode := "white"
 var _shock := 0.0
 var _relight := false
 var _time := 0.0
+var _day: SpotLight3D
+var _day_colour := Color.BLACK
+var _day_strength := 0.0
+var _hatch_open := 0.0
 var _flicker := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	for light: Light3D in find_children("Light", "Light3D", true, false):
-		_register_lamp(light)
+		if light.get_meta("kind", "") == "day":
+			_day = light
+		else:
+			_register_lamp(light)
 	for node: Node3D in find_children("Scope_*", "Node3D", true, false):
 		if node.has_meta("scope"):
 			_scopes[node.get_meta("scope")] = {"node": node, "up": node.position.y, "travel": float(node.get_meta("hoist_travel_m")),
@@ -32,6 +39,9 @@ func _ready() -> void:
 	set_periscope("search", 0.0, true)
 	set_periscope("attack", 0.0, true)
 	set_lighting("white", true)
+	var rooms := get_node_or_null("Rooms") as BoatRooms
+	if rooms:
+		rooms.sky_shows.connect(_on_sky_shows)
 	var net := get_node_or_null("/root/Net")
 	if net and net.has_signal("snapshot_changed"):
 		net.snapshot_changed.connect(_on_snapshot.bind(net))
@@ -65,6 +75,24 @@ func set_lighting(mode: String, at_once: bool = false) -> void:
 			lamp.level = lamp.wanted
 			_apply(lamp, 1.0)
 	set_process(true)
+
+
+## The light outside, which falls down the conning tower while the upper hatch is open. strength is 0 at night, 1 at noon.
+func set_daylight(colour: Color, strength: float) -> void:
+	_day_colour = colour
+	_day_strength = clampf(strength, 0.0, 1.0)
+	_on_sky_shows(_hatch_open)
+
+
+func _on_sky_shows(share: float) -> void:
+	_hatch_open = share
+	if _day == null:
+		return
+	_day.visible = share * _day_strength > 0.002
+	_day.light_color = _day_colour
+	_day.light_energy = float(_day.get_meta("energy")) * share * _day_strength
+	var sky := _day.get_parent().get_node("Sky") as MeshInstance3D
+	(sky.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = _day_colour * maxf(_day_strength, 0.004)
 
 
 ## Raises or lowers a periscope: "search" or "attack", 0 down to 1 up.

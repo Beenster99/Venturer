@@ -133,7 +133,7 @@ func _lamp(node: Node3D, notes: Dictionary, scene: Node) -> void:
 		spot.spot_angle_attenuation = 0.7
 		spot.spot_attenuation = 1.3
 		light = spot
-		light.basis = Basis(Vector3.RIGHT, -PI / 2.0) if kind == "dial" else Basis(Vector3.UP, PI)
+		light.basis = Basis(Vector3.RIGHT, -PI / 2.0) if kind in ["dial", "day"] else Basis(Vector3.UP, PI)
 	else:
 		var omni := OmniLight3D.new()
 		omni.omni_range = notes.range
@@ -155,6 +155,9 @@ func _lamp(node: Node3D, notes: Dictionary, scene: Node) -> void:
 	light.set_meta("kind", kind)
 	node.add_child(light)
 	light.owner = scene
+	if kind == "day":
+		_sky_overhead(node, light, scene)
+		return
 	light.add_to_group("lamps_red" if kind == "red" else "lamps_white", true)
 	if node is GeometryInstance3D:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -162,6 +165,30 @@ func _lamp(node: Node3D, notes: Dictionary, scene: Node) -> void:
 		node.set_meta("lamp_kind", kind)
 		if kind == "dial":
 			(node as MeshInstance3D).mesh.surface_set_material(0, load(MATERIALS % "lamp_dial"))
+
+
+## Daylight falling through an open hatch, and the patch of sky seen up through it. The interior's script sets both.
+func _sky_overhead(node: Node3D, light: Light3D, scene: Node) -> void:
+	light.light_color = Color.WHITE
+	light.light_size = 0.25
+	light.light_volumetric_fog_energy = 2.5
+	light.visible = false
+	var sky := MeshInstance3D.new()
+	sky.name = "Sky"
+	var disc := QuadMesh.new()
+	disc.size = Vector2(1.6, 1.6)
+	disc.orientation = PlaneMesh.FACE_Y
+	disc.flip_faces = true
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.albedo_color = Color.BLACK
+	disc.material = glow
+	sky.mesh = disc
+	sky.position.y = 0.4
+	sky.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sky.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	node.add_child(sky)
+	sky.owner = scene
 
 
 func _vec(list: Array) -> Vector3:
