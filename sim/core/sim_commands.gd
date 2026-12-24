@@ -299,6 +299,11 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				return no("There is no route on the chart.")
 			w.route.following = args.on
 		"door":
+			if args.door == SimRooms.HATCH:
+				if not args.shut and (not b.surfaced() or b.main_vents_open):
+					return no("Not while we are under." if not b.surfaced() else "She is about to dive.")
+				w.rooms.move_hatch(w, args.shut)
+				return OK
 			if not w.rooms.doors.has(args.door):
 				return no("There is no such door.")
 			w.rooms.move_door(w, args.door, args.shut)
@@ -338,8 +343,9 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"assist":
 			w.assist[args.job] = args.on
 			if args.job == "helm":
+				if args.on and not b.auto_helm:
+					b.heading_order = b.heading
 				b.auto_helm = args.on
-				b.heading_order = b.heading if args.on else b.heading_order
 			elif args.job == "depth":
 				if args.on and not b.auto_depth:
 					b.depth_order = b.depth

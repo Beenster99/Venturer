@@ -233,6 +233,11 @@ New events: `waypoint_reached` {`last`}, `fire_started`, `fire_out`, `power_lost
 `surface` now drives her up on the planes, blows with stored air only near the top, and leaves the rest to the low-pressure blower (`systems.blower`, noise cause "blower"),
 so it costs a tenth of the air or less and still works with none. A boat that is badly heavy blows at once, and `blow_main` still blows at any depth.
 
+The hatch to the bridge is the door `conning_tower_bridge`. It opens only on the surface with the main vents shut, and shuts by itself when she dives.
+
+`hit_chance` is for one torpedo and `solution.salvo_chance` that at least one of a salvo hits (the tubes on order, or all that are ready, 5 s apart). They share one aim, so they mostly hit or miss
+together. Both fall when she is seen to be alarmed (`contacts[].wary`, `solution.wary`). `sim/crew/run_shots.gd` compares them with what the torpedoes do.
+
 ## Traffic
 
 A scenario's `traffic` lists other sailings: `first_h`, `every_h` and `ships` (as in `ships`; `chance` 0..1 makes one optional). They cross the
@@ -250,7 +255,7 @@ The moon follows the real calendar.
 
 `training: true` marks the exercise area: keep it off the map. Its ship has `practice`: she sees nothing, minds nothing and cannot be harmed. `torpedo_hit` still reports hits.
 
-A seabed may have a `coast` {`distance_m`,`bearing_deg`,`snow_line_m`}. `SimTerrain.depth_m` is 0 on land, `land_m(x, y)` is the height above the sea, `has_coast()` says whether there is any,
+A seabed may have a `coast` {`distance_m`,`bearing_deg`,`snow_line_m`,`skerries`,`fjords`}; the last two run from 0 (a clean shore) to 1 (Norway). `SimTerrain.depth_m` is 0 on land, `land_m(x, y)` is the height above the sea, `has_coast()` says whether there is any,
 and `CoastShape` (`sim/core/coast_shape.gd`) is the shape itself. Ships steer clear of it. The boat runs aground on it: event `aground`, and an astern order gets her off.
 New warning `shoal_ahead`: the chart shows water too shallow for our depth within about 1,700 m on this course.
 

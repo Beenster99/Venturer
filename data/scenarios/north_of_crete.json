@@ -22,7 +22,9 @@
     "coast": {
       "distance_m": 14000,
       "bearing_deg": 180,
-      "snow_line_m": 5000
+      "snow_line_m": 5000,
+      "skerries": 0.25,
+      "fjords": 0.0
     }
   },
   "environment": {

@@ -174,3 +174,16 @@ func test_an_empty_air_bottle_does_not_trap_her() -> String:
 		if air - w.boat.hp_air > 0.12:
 			return "surfacing cost %.2f of the air" % (air - w.boat.hp_air)
 	return ""
+
+
+func test_the_bridge_hatch_opens_only_on_top() -> String:
+	var w := _world()
+	var order := {"door": "conning_tower_bridge", "shut": false}
+	if w.snapshot().damage.doors.conning_tower_bridge != true or w.command("door", order).ok:
+		return "the hatch opened under water"
+	_surface(w)
+	if not w.command("door", order).ok or w.snapshot().damage.doors.conning_tower_bridge:
+		return "the hatch stayed shut on the surface"
+	w.command("dive")
+	_run(w, 3.0)
+	return "" if w.snapshot().damage.doors.conning_tower_bridge else "she dived with the hatch open"

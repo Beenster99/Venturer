@@ -6,12 +6,16 @@ extends SimObject
 const SILL := 0.1            ## share of a compartment that floods before water comes over the door sill
 const RESET_S := 45.0        ## how long sailors take to find and reset a tripped breaker
 
+const HATCH := "conning_tower_bridge"
+
+var hatch_open := false       ## the way up to the bridge
 var doors := {}              ## "<from>_<to>" -> {from, to, shut, by_sailors}
 var clear_s := {}            ## compartment id -> seconds since it was last in trouble
 var dark_s := {}             ## compartment id -> seconds without power
 
 
 func setup(boat: SimBoat) -> void:
+	hatch_open = boat.surfaced()
 	for pair in boat.spec().doors:
 		doors["%s_%s" % pair] = {"from": pair[0], "to": pair[1], "shut": false, "by_sailors": false}
 
@@ -21,6 +25,8 @@ func step_second(w: SimWorld) -> void:
 	for id in rooms:
 		_burn(w, id, rooms[id])
 		_wiring(w, id, rooms[id])
+	if hatch_open and (w.boat.main_vents_open or not w.boat.surfaced()):
+		move_hatch(w, true)  # the last man down pulls it shut behind him
 	for id in doors:
 		if not doors[id].shut:
 			_through(w.boat, doors[id].from, doors[id].to)
@@ -142,6 +148,12 @@ func move_door(w: SimWorld, id: String, shut: bool) -> void:
 		w.raise("door_moved", "info", "", {"door": id, "shut": shut})
 
 
+func move_hatch(w: SimWorld, shut: bool) -> void:
+	if hatch_open == shut:
+		hatch_open = not shut
+		w.raise("door_moved", "info", "", {"door": HATCH, "shut": shut})
+
+
 func light(w: SimWorld, id: String) -> float:
 	var c: Dictionary = w.boat.compartments[id]
 	var lamps := 0.15 if not c.power else (1.0 if w.boat.works("lighting") else 0.3)
@@ -149,7 +161,7 @@ func light(w: SimWorld, id: String) -> float:
 
 
 func snapshot() -> Dictionary:
-	var view := {}
+	var view := {HATCH: not hatch_open}
 	for id in doors:
 		view[id] = doors[id].shut
 	return view

@@ -77,7 +77,9 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	seabed = data.get("seabed", {}).duplicate(true)
 	terrain = SimTerrain.new(seabed, seed_value)
 	training = data.get("training", false)
-	var date: String = options.get("date", data.date)
+	var date: String = options.get("date", "")
+	if date == "":
+		date = data.date
 	clock.start_unix = Time.get_unix_time_from_datetime_string(date + "T" + data.time + ":00")
 	var e: Dictionary = data.environment.duplicate(true)
 	if data.has("climate"):
