@@ -2,8 +2,8 @@ extends RefCounted
 ## A perfect set-up must hit, and the odds shown to the crew must be honest.
 
 
-## Fires one torpedo at a steady ship. `error` is how far wrong the crew's numbers are, in standard deviations.
-func _shot(seed_value: int, distance: float, angle_on_bow: float, speed: float, course_err: float, speed_err: float) -> Array:
+## A steady ship with an angle worked out for her and tube 1 ready.
+func _aimed(seed_value: int, distance: float, angle_on_bow: float, speed: float, course_err: float, speed_err: float) -> SimWorld:
 	var w := SimWorld.create("first_contact", {"strays": false, "seed": seed_value})
 	w.ships.resize(1)
 	w.ships[0].route.clear()
@@ -35,6 +35,12 @@ func _shot(seed_value: int, distance: float, angle_on_bow: float, speed: float, 
 	w.fire_control.set_target(w, c.id)
 	w.command("solve")
 	w.tubes.tubes[0].state = "ready"
+	return w
+
+
+## Fires one torpedo at a steady ship. `error` is how far wrong the crew's numbers are, in standard deviations.
+func _shot(seed_value: int, distance: float, angle_on_bow: float, speed: float, course_err: float, speed_err: float) -> Array:
+	var w := _aimed(seed_value, distance, angle_on_bow, speed, course_err, speed_err)
 	if not w.command("fire_on_angle", {"tubes": [1]}).ok:
 		return [false, -1.0]
 	var chance := 0.0
@@ -67,4 +73,44 @@ func test_the_odds_are_honest() -> String:
 				promised += result[1]
 		if shots < 60.0 or absf(hits - promised) / shots > 0.17:
 			return "%s: promised %.2f, hit %.2f over %d shots" % [setup, promised / shots, hits / shots, shots]
+	return ""
+
+
+## With nobody looking, the board counts the wait before the shot from the start, so the figure does not sink by itself.
+func test_the_board_counts_the_wait() -> String:
+	var w := _aimed(3, 1100.0, 70.0, 9.0, 3.0, 0.5)
+	w.sensors.contact(w.fire_control.target).last_sight_s = w.clock.time_s() - 4.0
+	w.assist.periscope = false
+	if not w.command("fire_on_angle", {"tubes": [1]}).ok:
+		return "she could not be fired at"
+	var first := w.fire_control.hit_chance(w)
+	var wait := w.fire_control.time_to_fire(w)
+	var last := first
+	for i in 5000:
+		if w.fire_control.order.is_empty() or w.fire_control.order.started:
+			break
+		last = w.fire_control.hit_chance(w)
+		w.tick()
+	return "" if wait > 8.0 and wait < 40.0 and absf(first - last) < 0.04 else "%.2f with %.0f s to go, then %.2f" % [first, wait, last]
+
+
+func test_a_ship_that_is_late_is_noticed() -> String:
+	for slow: bool in [true, false]:
+		var w := _aimed(3, 1100.0, 70.0, 9.0, 0.5, 0.05)
+		var said: Array = []
+		w.event_raised.connect(func(e: Dictionary) -> void:
+			if "late on our sights" in e.text:
+				said.append(e))
+		w.command("fire_on_angle", {"tubes": [1]})
+		if slow:
+			w.ships[0].base_speed = 4.0
+			w.ships[0].speed = 4.0
+		for i in 600:
+			var c := w.sensors.contact(w.fire_control.target)
+			c.last_sight_s = w.clock.time_s()
+			c.bearing = w.bearing_to(w.ships[0])
+			w.fire_control.step(w)
+			w.tick()
+		if said.size() != int(slow):
+			return "said %d times of a %s ship" % [said.size(), "slow" if slow else "punctual"]
 	return ""
