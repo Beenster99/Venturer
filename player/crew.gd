@@ -12,6 +12,8 @@ var _empty_for := {}         # station -> seconds without a player
 var _softness := {}          # peer id -> decibels, for voices
 var _unwatched := 0.0        # seconds a raised periscope has had no player at it
 var _watch_wait := 0.0
+var _watch: WatchBill
+var _rooms: Node3D            # BoatRooms, when the whole boat is here
 var _spawns: Array[Transform3D] = []
 
 
@@ -28,11 +30,25 @@ func _ready() -> void:
 	player.place(_spawns[_my_place() % _spawns.size()])
 	if interior != null and stations != null:
 		_post_sailors(interior)
+		if interior.has_node("Rooms"):
+			_rooms = interior.get_node("Rooms")
+			_watch = WatchBill.new()
+			_watch.name = "WatchBill"
+			add_child(_watch)
+			var starts: Array[Vector3] = []
+			starts.assign(_spawns.map(func(t: Transform3D) -> Vector3: return t.origin))
+			_settle_in(starts)
 	Net.roster_changed.connect(_refresh)
 	Net.pose_received.connect(_on_pose)
 	Net.sim_event.connect(_on_event)
 	_refresh()
 	_change_places(0.0, true)
+
+
+func _settle_in(starts: Array[Vector3]) -> void:
+	await _watch.board(stations, starts)
+	if is_inside_tree():
+		_watch.find_berths(_sailors.map(func(post: Array) -> CrewFigure: return post[0]))
 
 
 func rescue(who: LocalPlayer) -> void:
@@ -125,6 +141,17 @@ func _process(delta: float) -> void:
 	if _watch_wait <= 0.0:
 		_watch_wait = 1.0
 		_keep_the_target_in_sight()
+	_draw_only_who_can_be_seen()
+
+
+func _draw_only_who_can_be_seen() -> void:
+	if _rooms == null:
+		return
+	var seen: Dictionary = _rooms.rooms_seen(_rooms.to_local(player.camera.global_position))
+	var people: Array = _friends.values() + _watch.hands + _sailors.map(func(post: Array) -> CrewFigure: return post[0])
+	for one: CrewFigure in people:
+		var room: String = "conning_tower" if one.position.y > 1.2 else _rooms._room_at(one.position + Vector3.UP)
+		one.hide_from_view(not seen.has(room) and one.position.y < 4.2)
 
 
 ## A friend's voice is always clear. Through shut doors it only drops a little, so that distance can be felt.

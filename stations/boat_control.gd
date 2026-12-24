@@ -54,6 +54,11 @@ func add_part(node: Node3D) -> void:
 	_pose()
 
 
+## What this door blocks the way with. Empty for anything else.
+func solid() -> Array[StaticBody3D]:
+	return _solid
+
+
 func usable() -> bool:
 	return not entry.is_empty() and entry.kind != "show"
 
