@@ -47,7 +47,7 @@ const CONTROLS := {
 	"battery_group": ["Battery grouper", USE, "Joins the two batteries for speed, or splits them to last longer", "station-engines"],
 	"hand_steering": ["Hand steering wheel", TURN, "Turns the rudder without power. Slow and heavy", "station-engines"],
 	"steering_change": ["Steering change lever", USE, "Power steering from the control room, or by hand from here", "station-engines"],
-	"after_planes_hand": ["After planes by hand", TURN, "Works the after planes without power", "station-engines"],
+	"after_planes_hand": ["After planes by hand", TURN, "Turn it to work the after planes without power. The line above says whether she is rising or sinking", "station-engines"],
 	"battery_vent": ["Battery ventilation", USE, "Clears gas from the battery while it charges", "station-engines"],
 	"lighting": ["Lighting", TURN, "White, or red so that eyes stay used to the dark", "station-periscope"],
 	"handbook": ["Handbook", USE, "", "contents"],
@@ -69,7 +69,8 @@ const NEXT_FOR := {
 	"tubes_external": {"Shut": "Open the bow caps", "Ready": "Shut the bow caps"},
 	"engine_clutch_port": {"Out": "Put in", "In": "Take out"}, "engine_clutch_starboard": {"Out": "Put in", "In": "Take out"},
 	"fire": {"Standing by. Use again to hold fire": "Hold fire"},
-	"steering_change": {"Power": "Change to hand", "By hand": "Change to power"}, "after_planes_hand": {"Power": "Change to hand", "By hand": "Change to power"}}
+	"steering_change": {"Power": "Change to hand", "By hand": "Change to power"}, "after_planes_hand": {"Power": "Change to hand", "By hand": "Change to power"},
+	"gun_pipe": {"The gun's crew is below": "Call the gun’s crew", "Closing up": "Open fire when ready", "Closed up": "Open fire", "Firing": "Cease fire, and send them below", "Cannot see": "Cease fire, and send them below"}}
 
 
 ## Fittings that come in numbers, by the start of their id. The longest match has to come first.
@@ -157,8 +158,12 @@ static func label(info: Dictionary) -> Dictionary:
 	var state := str(info.get("detail", ""))
 	var kind: String = ControlTable.find(id).get("kind", "")
 	var uses: Array = [[info.get("action", "interact"), info.get("verb", "Use")]]
-	if kind in ["dial", "detent"]:
+	if kind == "detent" or ControlTable.find(id).has("gear"):      # One press moves it on a step, or changes who works it
+		uses = [["interact", _next_verb(id, state, "Next setting")], [["control_increase", "control_decrease"], "Turn"]]
+	elif kind == "dial":
 		uses = [[["control_increase", "control_decrease"], "Turn"], ["interact", "Hold, and move the mouse" if not Settings.using_pad else "Hold"]]
+	elif id.begins_with("pump_") and state.begins_with("The room is dry"):
+		uses = []
 	elif kind == "toggle":
 		uses = [["interact", _next_verb(id, state, info.get("verb", "Use"))]]
 	return {"name": info.get("name", ""), "state": state, "uses": uses, "detail": guide.get("detail", ""), "page": guide.page}

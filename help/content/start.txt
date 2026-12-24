@@ -85,6 +85,7 @@ A submarine at {boat.speeds.submerged.slow|speed} takes a long while to get anyw
 - Press {key:time_faster} to ask for a faster rate. It changes once everyone has agreed.
 - Press {key:time_slower} to slow down. **One person is enough**, and it happens at once.
 - The boat goes back to real time by itself when something needs you: a new contact, a warning, an attack.
+- With a warship close, time is real. While you lie deep and quiet after a hunt it may still run at up to 5 times.
 
 The words under the clock say why time cannot go faster just now.
 

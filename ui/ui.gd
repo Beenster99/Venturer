@@ -59,7 +59,9 @@ func _ready() -> void:
 	_fps = Kit.label("", "Small")
 	_fps.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_fps.offset_left = -150
-	_fps.offset_top = 10
+	_fps.offset_top = 8
+	_fps.add_theme_color_override("font_outline_color", VTheme.colour("night"))
+	_fps.add_theme_constant_override("outline_size", 8)
 	_over_root.add_child(_fps)
 	_apply_theme()
 	hud = Hud.new()
@@ -325,8 +327,7 @@ func close_panel() -> void:
 	panel.queue_free()
 	panel = null
 	_map_open = false
-	hud.control_label.visible = hud.view == ""
-	hud.names.visible = hud.view == ""
+	hud.show_labels()
 	hud.keys.show_for(hud.view)
 	sound("back")
 	panel_closed.emit(id)

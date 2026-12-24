@@ -115,6 +115,8 @@ func _ready() -> void:
 		await _asked_at_sea()
 	if _want("connection"):
 		await _connection()
+	if "sections" in _only:
+		await _sections()
 	if "asked-line" in _only:
 		await _asked_line()
 	if _want("patrol-hud"):
@@ -251,6 +253,10 @@ func _training() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _shot("training-chart")
 	UI.close_panel()
+	UI.hud.set_view("periscope")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("training-glass")
+	UI.hud.set_view("")
 
 
 ## Real requests on the chart of a coast.
@@ -371,7 +377,7 @@ func _patrol() -> void:
 	get_tree().root.disable_3d = false
 	print("contacts ", Net.snapshot.contacts.size(), " time ", Net.snapshot.clock.time_s)
 	UI.show_control_label({"id": "course_order", "name": "Course to steer", "detail": "Course 045"})
-	await _shot("patrol-contact")
+	await _shot("patrol-label")
 	UI.clear_control_label()
 	var target: String = Net.snapshot.contacts[0].id if not Net.snapshot.contacts.is_empty() else ""
 	Net.send_command("solution_target", {"contact": target})
@@ -387,6 +393,9 @@ func _patrol() -> void:
 					chart._add_point(chart.centre() + step)
 				Net.send_command("route_follow", {"on": true})
 				await get_tree().create_timer(1.0).timeout
+				if "torpedo-tracks" in _only:
+					_run_torpedoes()
+					Net.snapshot_changed.connect(_run_torpedoes)
 			if id == "damage":
 				_break_things()
 				await get_tree().create_timer(0.8).timeout
@@ -507,6 +516,37 @@ func _ask_things() -> void:
 		{"id": "r2", "kind": "uboat", "text": "Aircraft reports a U-boat on the surface at 1240, steering about 080.", "received_s": 900.0, "place": {"x_m": here.x - 3500, "y_m": here.y + 3000, "error_m": 1800.0}, "letter": null, "facts": [], "result": null},
 		{"id": "r3", "kind": "look", "text": "The staff would like to know what ships are lying in the bay.", "received_s": 300.0, "place": {"x_m": here.x + 5200, "y_m": here.y + 2600, "error_m": 0.0}, "letter": null, "facts": [], "result": "We sent them what we saw: two coasters and a trawler."}]}
 	if UI.panel: UI.panel.update(Net.snapshot)
+
+
+## Two running and one that hit, as the rules tell of them.
+func _run_torpedoes() -> void:
+	var boat: Dictionary = Net.snapshot.boat
+	var now: float = Net.snapshot.clock.time_s
+	var out: Array = []
+	for one: Array in [[60.0, 90.0, "running", 2050.0], [63.0, 82.0, "running", 2000.0], [66.0, 81.0, "running", 1950.0], [330.0, 40.0, "hit", 3100.0], [330.0, 500.0, "missed", 4500.0]]:
+		var course := deg_to_rad(one[0])
+		out.append({"id": "T%d" % out.size(), "fired_s": now - one[1], "run_s": 150.0, "result": one[2], "from_x_m": boat.x_m, "from_y_m": boat.y_m, "course_deg": one[0], "speed_kn": 45.0,
+			"range_m": 4500.0, "x_m": boat.x_m + sin(course) * one[3], "y_m": boat.y_m + cos(course) * one[3]})
+	Net.snapshot.weapons["running"] = out
+	if UI.panel: UI.panel.update(Net.snapshot)
+
+
+## The damage board's drawing of each class.
+func _sections() -> void:
+	var paper := PaperPanel.new(40)
+	Kit.full_rect(paper)
+	var col := Kit.column(4)
+	paper.add_child(col)
+	for boat_id: String in ["t_class", "u_class", "s_class", "v_class"]:
+		var one := BoatSection.new(boat_id)
+		one.rooms = Library.boat(boat_id).compartments.map(func(c: Dictionary) -> Dictionary: return {"id": c.id, "name": c.name, "water": 0.0, "leak_tps": 0.0, "teams": 0})
+		one.doors = Library.boat(boat_id).doors
+		one.openings = Library.boat(boat_id).get("openings", [])
+		one.chosen = "motor_room"
+		col.add_child(one)
+	UI.add_child(paper)
+	await _shot("sections")
+	paper.queue_free()
 
 
 ## A bad ten minutes, so the damage board has something to show.
