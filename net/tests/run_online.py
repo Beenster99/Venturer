@@ -437,6 +437,50 @@ def test_whole_campaign(s):
     assert len(c.report()["options"]["campaign"]["log"]) == 2
 
 
+def again(s, h):
+    """The host starts the game again and opens the patrol that was saved at sea."""
+    (s.dir / "Ann.out").unlink(); (s.dir / "Ann.in").unlink()
+    h, = whole_game(s, "Ann")
+    h.order(do="saves"); about = h.wait(lambda m: "saves" in m)["saves"][0]
+    assert about["at_sea"], about
+    assert h.ui("campaign.open", about)
+    return h, h.wait(lambda m: m.get("state") == "lobby")["code"]
+
+
+def test_host_stops(s):
+    """The host's game stops at sea. The friend is told, waits, and is taken aboard when the host goes on from the save.
+    Then the host leaves on purpose, and the friend comes back with the code they already had."""
+    h, b = whole_game(s, "Ann", "Bob")
+    h.ui("campaign.begin", {"seed": 9, "difficulty": "normal", "date": "1942-07-01"})
+    code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1); b.call("join_session", code); b.state("lobby")
+    sail(h, (h, b))
+    b.call("set_station", "sensors"); h.until(lambda r: seat(r, "Bob")["station"] == "sensors")
+    h.until(lambda r: r["snapshot"]["clock"]["time_s"] > 5)
+    kept = h.report(); assert h.ui("keeper.save")
+    m = b.mark(); h.proc.kill(); h.proc.wait()
+    b.state("reconnecting", 30, m)
+    told = b.wait(lambda x: "stopped answering" in x.get("progress", ""), 90, m)["progress"]
+    assert told.startswith("Ann's game") and "saved" in told, told
+    m = b.mark()
+    h, now = again(s, h)
+    assert now == code, "the crew was given another code"
+    b.state("lobby", 90, m); assert len(h.until(lambda r: len(r["roster"]) == 2)["roster"]) == 2
+    sail(h, (h, b))
+    r = h.until(lambda r: r["snapshot"].get("clock"))
+    assert r["snapshot"]["clock"]["time_s"] >= kept["snapshot"]["clock"]["time_s"] - 1
+    assert seat(r, "Bob")["station"] == "sensors", r["roster"]
+    # On purpose this time.
+    assert h.ui("keeper.save")
+    m = b.mark(); h.call("leave_session")
+    told = b.wait(lambda x: "failed" in x, 30, m)["failed"]
+    assert "saved on Ann's computer" in told and code[:5] in told, told
+    h.order(do="quit"); h.proc.wait(20)
+    h, now = again(s, h); assert now == code
+    time.sleep(1); m = b.mark(); b.call("join_session", code); b.state("lobby", 60, m)
+    sail(h, (h, b))
+
+
 def test_campaign_log(s):
     """What a patrol cost is in the log: a torpedo fired in a campaign is counted, and goes from the stores in port."""
     h, = whole_game(s, "Ann")

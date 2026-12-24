@@ -39,7 +39,10 @@ const STATION_JOBS := {
 
 const STATE_INTERVAL := 0.2
 const HISTORY := 40
-const REJOIN_LIMIT_S := 240.0
+const REJOIN_LIMIT_S := 1200.0    ## long enough for the host to start the computer again and go on from the save
+const HOST_GONE_S := 25.0         ## after this it is more than a hiccup, and the friends are told so
+const CODE_FILE := "user://crew_code"
+const CODE_KEPT_S := 30.0 * 86400.0
 const LOAD_LIMIT_S := 120.0
 const AUTH_LIMIT_S := 10.0
 const ASK_LIMIT_S := 60.0
@@ -122,6 +125,7 @@ var _last_route := {}
 var _auth_reply := {}
 var _client_nonce := PackedByteArray()
 var _connected := false
+var _progress_quiet := false   # the steps of calling again would hide what matters more
 var _talk := {}
 
 
@@ -264,7 +268,7 @@ func leave_session() -> void:
 		return
 	_epoch += 1
 	if _hosting and _peer != null:
-		_closing.rpc("The host has ended the patrol.")
+		_closing.rpc(_farewell())
 		if not _offer.is_empty():
 			introducer.send({"type": "closed", "t": Time.get_unix_time_from_system()})
 	_shut_peer(true)
@@ -435,6 +439,7 @@ func remove_player(peer_id: int) -> void:
 			_seats.remove_at(i)
 			if connected:
 				_closing.rpc_id(peer_id, "The host removed you from the crew.")
+				DirAccess.remove_absolute(CODE_FILE)  # they know this code, so the next crew gets another
 				_disconnect_soon(peer_id)
 			_crew_changed()
 			return
@@ -541,7 +546,9 @@ func get_world() -> Object:
 # ---------------------------------------------------------------- Hosting
 
 func _open_session(epoch: int) -> void:
-	_code = RoomCode.generate()
+	_code = _code_to_go_on_with()
+	if _code == null:
+		_code = RoomCode.generate()
 	_add_seat(1, player_id, _player_name())
 	await get_tree().process_frame
 	_port = _free_port()
@@ -584,6 +591,40 @@ func _open_session(epoch: int) -> void:
 	else:
 		_set_host_link("manual", ("Your router did not open the port by itself. Friends may still get through. If they can't, "
 			+ "open UDP port %d to this computer in your router's settings, often called port forwarding.") % _port)
+
+
+## A crew that carries on with a patrol or a campaign keeps the code its friends already have.
+func _code_to_go_on_with() -> RoomCode:
+	if not (_options.has("resume_title") or _options.has("campaign")) or not FileAccess.file_exists(CODE_FILE):
+		return null
+	var kept: Variant = JSON.parse_string(FileAccess.get_file_as_string(CODE_FILE))
+	if not kept is Dictionary or Time.get_unix_time_from_system() - float(kept.get("t", 0.0)) > CODE_KEPT_S:
+		return null
+	return RoomCode.from_text(str(kept.get("code", "")))
+
+
+func _keep_code() -> void:
+	if not _hosting or _solo or _code == null:
+		return
+	var file := FileAccess.open(CODE_FILE, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"code": _code.text, "t": Time.get_unix_time_from_system()}))
+
+
+## The host's last words to the crew.
+func _farewell() -> String:
+	var name_of := _name_of_host()
+	if _state != "in_patrol" or _world == null or _options.get("scenario_id", "") == "training" or not Net.snapshot.get("boat", {}).get("alive", true):
+		return "%s has closed the crew." % name_of
+	return ("%s has stopped the game. The patrol is saved on %s's computer. When it goes on, join again with the same code: %s."
+		% [name_of, name_of, _code.display() if _code != null else ""])
+
+
+func _name_of_host() -> String:
+	for seat: Dictionary in _roster:
+		if seat.get("is_host", seat.peer_id == 1):
+			return seat.name
+	return "The host"
 
 
 func _set_host_link(status: String, text: String) -> void:
@@ -745,6 +786,7 @@ func _start_world() -> void:
 	_crew_changed()
 	_send_state()
 	_set_state("in_patrol")
+	_keep_code()
 	patrol_ready.emit()
 	for seat in _seats:
 		if seat.connected and seat.peer_id != 1 and seat.load_progress >= 1.0:
@@ -952,7 +994,7 @@ func _find_and_connect(epoch: int) -> String:
 		if epoch != _epoch:
 			break
 		if inbox.offer.get("type", "") == "closed":
-			result = "That crew has gone home. Ask the host for a new code."
+			result = "That crew has gone home. If the host carries on with the patrol, this code will work again. For a new one, ask for the new code."
 			break
 		if inbox.offer.is_empty():
 			break
@@ -1053,15 +1095,20 @@ func _on_server_lost() -> void:
 		return
 	_epoch += 1
 	_shut_peer(false)
+	_progress_quiet = false
 	_set_state("reconnecting")
 	_reconnect(_epoch)
 
 
 func _reconnect(epoch: int) -> void:
 	var started := Time.get_ticks_msec()
+	var host := _name_of_host()
 	var pause := 0.5
 	while epoch == _epoch and Time.get_ticks_msec() - started < REJOIN_LIMIT_S * 1000.0:
-		_progress("Connection lost. Calling the boat again")
+		var gone := Time.get_ticks_msec() - started > HOST_GONE_S * 1000.0
+		_progress(("%s's game has stopped answering. Nothing is lost: the patrol is saved on their computer every few minutes. "
+			+ "Stay here and you'll be taken aboard again when they carry on. If you'd rather leave, the same code will let you back in.") % host
+			if gone else "Connection lost. Calling the boat again")
 		var result := ""
 		if not _last_route.is_empty():
 			result = await _try_route(epoch, _last_route.address, _last_route.port, 0, 5.0)
@@ -1074,14 +1121,17 @@ func _reconnect(epoch: int) -> void:
 			if _auth_reply.has("no") or result.begins_with("That crew"):
 				_fail(result)
 				return
+			_progress_quiet = Time.get_ticks_msec() - started > HOST_GONE_S * 1000.0
 		await get_tree().create_timer(pause).timeout
-		pause = minf(pause * 1.6, 8.0)
+		pause = minf(pause * 1.6, 12.0)
 	if epoch == _epoch:
-		_fail("The boat could not be reached again. Ask the host whether the patrol is still running.")
+		_fail("%s's game never came back. The patrol is saved on their computer. When they carry on with it, join with the same code%s."
+			% [host, ": " + _code.display() if _code != null else ""])
 
 
 func _progress(text: String) -> void:
-	connection_progress.emit(text)
+	if not _progress_quiet or _state != "reconnecting" or text.contains("stopped answering"):
+		connection_progress.emit(text)
 
 
 func _fail(reason: String) -> void:
@@ -1729,7 +1779,7 @@ func _shut_peer(gently: bool) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and _peer != null:
 		if _hosting:
-			_closing.rpc("The host has closed the game.")
+			_closing.rpc(_farewell())
 		_shut_peer(true)
 
 

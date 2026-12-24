@@ -39,6 +39,7 @@ func _initialize() -> void:
 	net.state_changed.connect(func(s: String) -> void: say({"state": s, "code": net.get_join_code()}))
 	net.join_failed.connect(func(r: String) -> void: say({"failed": r}))
 	net.notice.connect(func(t: String) -> void: say({"notice": t}))
+	net.connection_progress.connect(func(t: String) -> void: say({"progress": t}))
 	net.join_requested.connect(func(id: int, called: String) -> void:
 		say({"asks": called})
 		if called in answers:
