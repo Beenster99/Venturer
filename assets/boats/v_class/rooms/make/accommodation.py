@@ -1,6 +1,7 @@
 """V-class crew space, pantry and wardroom, between the torpedo room and the control room. The wire-framed shade over the mess table and the clock
 behind it follow a photograph taken aboard HMS Voracious; the division of the space is an estimate. Run: python3 accommodation.py [--fast]"""
 from borrow import *
+import quarters
 
 F, M, W, A = -12.1, -8.45, -7.65, -4.4          # forward bulkhead, after end of the mess, wardroom partition, after bulkhead
 PX0, PX1 = .04, .78
@@ -39,7 +40,11 @@ def overhead():
     RM.leak("messes_1", "Weeping flange over the mess table", frame((-.90, 1.68, -11.35), (.9, -.3, .3)), .12); RM.leak("messes_2", "Weeping flange over the berths", frame((.94, 1.74, -8.85), (-.9, -.3, 0)), .12)
     shade(); RM.lamp("mess_a", T(.10, 2.10, -9.15) @ R("x", 90), False, .75, 3.0, True)
     p, g = lampshade(.34, .20); m = T(-.96, 1.88, -6.18); add("cable", sweep([(-.96, 2.07, -6.18), (-.96, 1.89, -6.18)], .005, 6)); put(p, m); RM.node("Lamp_white_wardroom", m, None, g, lamp="shade", energy=1.7, range=3.4, shadow=1, offset=0.0, drop=.13)
+    RM.leak("wardroom_1", "Weeping flange over the captain's berth", frame((.94, 1.74, -6.65), (-.9, -.3, 0)), .12); RM.leak("wardroom_2", "Weeping flange over the settee", frame((-.90, 1.68, -5.30), (.9, -.3, -.2)), .12)
     RM.lamp("captain", frame((1.54, 1.50, -5.85), (-1, -.3, 0)), False, .45, 2.0, False, scale=.7); RM.lamp("flat", T(.42, 2.06, -5.1) @ R("x", 90), False, .55, 2.6, False); RM.lamp("pantry_flat", T(.42, 2.06, -7.35) @ R("x", 90), False, .6, 2.8, True); [RM.lamp(f"night{i}", T(x, 2.06, z) @ R("x", 90), False, .85, 2.8, True, "red", .8) for i, (x, z) in enumerate(((.30, -11.0), (.42, -7.0)))]
 
 
-if __name__ == "__main__": structure(); FORE.mess(); FORE.berths(); pantry(); AFT.wardroom(); AFT.captain(); overhead(); save(RM)
+def notices(): quarters.notice_wall(RM, uv, T(0, 0, M-.021) @ R("y", 180), .06, 1.35, 5, "blanket")
+
+
+if __name__ == "__main__": structure(); FORE.mess(); notices(); FORE.berths(); pantry(); AFT.wardroom(); AFT.captain(); overhead(); save(RM)

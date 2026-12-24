@@ -1,6 +1,7 @@
 """U-class crew space and wardroom, between the torpedo room and the control room. The space is measured from a published side view; how it is
 divided is an estimate. Run: python3 accommodation.py [--fast]"""
 from borrow import *
+import quarters
 
 F, A, W = -11.1, -4.2, -7.45             # forward and after bulkheads, wardroom partition
 PX0, PX1 = .04, .78                      # the passage runs just to starboard of the centre line
@@ -53,6 +54,7 @@ def wardroom():
         add("orange_wood", box(1.0, .022, d, .003), s @ T(0, y, d/2-.02)); add("orange_wood", box(1.0, .05, .014, .003), s @ T(0, y+.03, d-.03)); x = -.48
         while x < .44: w = .018+RM.rnd.random()*.03; h = .15+RM.rnd.random()*.06; put(book(.12, h, w, "book_"+("red", "blue", "navy", "green")[int(RM.rnd.random()*4)]), s @ T(x, y+.011+h/2, d/2-.02) @ R("y", 90)); x += w+.003
     w = T(0, 0, W+.022); RM.dial(.17, "glass", w @ T(-.62, 1.62, 0), 50, needle_mat="needle_dark"); RM.dial(.17, "clock", w @ T(-.38, 1.62, 0), -60, needle_mat="needle_dark"); RM.dial(.17, "depth", w @ T(-.86, 1.62, 0), 80); RM.face("p_wardroom", .17, .052, w @ T(-.50, 1.86, 0))
+    quarters.officers_wall(RM, uv, w @ T(0, 0, -.002))
     # sideboard at the after end
     k = Part(); k.add("orange_wood", box(1.05, .88, .42, .005), T(0, .44, 0)); [k.add("wood", box(.48, .60, .014, .004), T(q*.26, .36, .214)) for q in (-1, 1)]; [k.add("wood", box(.48, .15, .014, .004), T(q*.26, .77, .214)) for q in (-1, 1)]; [k.add("brass", box(.07, .02, .010, .002), T(q*.26, .78, .225)) for q in (-1, 1)]; k.add("brass", sweep([(-.52, .93, .20), (.52, .93, .20)], .005, 8)); put(k, T(-.80, 0, A-.26) @ R("y", 180)); solid((-.80, .45, A-.25), (1.1, .95, .46)); put(crockery(2), T(-.62, .884, A-.28)); [put(bottle(c), T(x, .884, A-.22)) for x, c in ((-1.02, "green_enamel"), (-1.12, "wood_dark"))]
     # half-height screen towards the passage
@@ -75,8 +77,12 @@ def overhead():
     m = frame((1.28, 1.72, (F+W)/2), (-.8, -.6, 0)); Lt = W-F-.2; add("cream", box(Lt, .20, .16, .008, .03), m); [put(louvre(.20, .12), m @ T(x, 0, .082)) for x in np.arange(-Lt/2+.5, Lt/2-.3, 1.2)]
     RM.leak("messes_1", "Weeping flange over the mess table", frame((-.90, 1.66, -9.95), (.9, -.3, .3)), .12); RM.leak("messes_2", "Weeping flange over the berths", frame((.94, 1.72, -7.85), (-.9, -.3, 0)), .12)
     RM.lamp("mess", T(-.72, 1.96, -9.75) @ R("x", 90), True, 1.35, 3.8, True); RM.lamp("mess_a", T(.10, 2.08, -8.15) @ R("x", 90), False, .75, 3.0, True)
+    RM.leak("wardroom_1", "Weeping flange over the captain's berth", frame((.94, 1.72, -6.45), (-.9, -.3, 0)), .12); RM.leak("wardroom_2", "Weeping flange over the settee", frame((-.90, 1.66, -5.10), (.9, -.3, -.2)), .12)
     p, g = lampshade(.34, .20); m = T(-.96, 1.86, -5.98); add("cable", sweep([(-.96, 2.05, -5.98), (-.96, 1.87, -5.98)], .005, 6)); put(p, m); RM.node("Lamp_white_wardroom", m, None, g, lamp="shade", energy=1.7, range=3.4, shadow=1, offset=0.0, drop=.13)
     RM.lamp("captain", frame((1.52, 1.50, -5.65), (-1, -.3, 0)), False, .45, 2.0, False, scale=.7); RM.lamp("flat", T(.42, 2.04, -4.9) @ R("x", 90), False, .55, 2.6, False); [RM.lamp(f"night{i}", T(x, 2.04, z) @ R("x", 90), False, .85, 2.8, True, "red", .8) for i, (x, z) in enumerate(((.30, -10.0), (.42, -6.4)))]
 
 
-if __name__ == "__main__": structure(); mess(); berths(); wardroom(); captain(); overhead(); save(RM)
+def notices(): quarters.notice_wall(RM, uv, T(0, 0, W-.021) @ R("y", 180), .06, 1.35)
+
+
+if __name__ == "__main__": structure(); mess(); notices(); berths(); wardroom(); captain(); overhead(); save(RM)
