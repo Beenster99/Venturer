@@ -60,6 +60,7 @@ func command(name: String, args: Dictionary = {}, _player: int = 0) -> Dictionar
 class Errand extends SimErrandCrew:
 	var skipper: TestSkipper
 	var attacking := false
+	var _escort_seen_s := -1.0e9
 
 	func step() -> void:
 		var due := world.clock.time_s() >= _next_s
@@ -73,12 +74,14 @@ class Errand extends SimErrandCrew:
 	## Sent to land, fetch or find somebody, she lets passing ships go: a fight brings hunters down on the errand.
 	func _change(to: String) -> void:
 		var after_ships: bool = _s.get("requests", {}).get("list", []).any(func(r: Dictionary) -> bool: return r.kind in ["ship", "uboat", "report", "line", "harbour"])
-		super("hide" if to == "attack" and not after_ships and stage != "done" else to)
+		super("hide" if to == "attack" and not after_ships else to)
 
-	## Looks for the men from the surface, but goes in dived while an escort is about by day.
+	## Looks for the men from the surface, but where an escort has been about she waits for the dark, dived.
 	func _search(r: Dictionary) -> void:
 		var escort := _live_contacts().any(func(c: Dictionary) -> bool: return _escort_odds(c) > 0.5 and c.range_m < 11000.0)
-		if not escort or _s.environment.daylight < 0.05:
+		if escort:
+			_escort_seen_s = _now
+		if _s.environment.daylight < 0.05 or _now - _escort_seen_s > 6.0 * 3600.0:
 			world.command("silent_running", {"on": false}, player)
 			super(r)
 			return
