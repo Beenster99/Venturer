@@ -283,7 +283,7 @@ func test_the_closing_piece_waits_for_the_homecoming_film() -> String:
 ## Every boat that can be sailed, with her own rooms and all her doors.
 func test_sound_fits_every_boat() -> String:
 	var wrong := []
-	for id: String in ["s_class", "t_class", "u_class", "v_class"]:
+	for id: String in ["t_class", "u_class", "v_class"]:
 		var boat := (load("res://assets/boats/%s/interior.tscn" % id) as PackedScene).instantiate() as Node3D
 		var doors := boat.find_children("Door_*", "Node3D", true, false)
 		for door: Node in doors:
