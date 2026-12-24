@@ -100,7 +100,7 @@ Up the ladder, with the boat on the surface, is the best view there is. It is al
 # Seeing more
 
 - **Lean out.** Walk forward against the screen and you lean over it. You can then see the gun’s crew, the casing and the water alongside.
-- **Binoculars and sights.** A reading taken with the bridge sight gives the calculator the same help as one through the periscope.
+- **Binoculars and sights.** {key:station_exit} brings you back from any of them. A reading taken with the bridge sight gives the calculator the same help as one through the periscope.
 - **The sailors look too.** The lookouts report ships and aircraft whether or not a player is up there.
 
 # What is worked from here
@@ -130,6 +130,8 @@ The dial shows how good the figures are. When it is poor, the usual cause is spe
 
 @ station-chart | stations | Chart table | map navigation position plot course contacts depth soundings
 The chart always knows where you are. The navigator sees to that. Lean over the table to read it, or press {key:contact_log} anywhere in the boat, even at the periscope. It is the same chart for everyone, with the contact log beside it.
+
+Our own torpedoes are drawn on it while they run, from the course and speed they were set for. The faint line shows how far they can still go. A star is where one was heard to hit.
 
 - **Tinted water is shoal.** The darkest tint is under 100 feet. Untinted water is deeper than you were tested for.
 - **A long wedge** is a sound: you know the direction and not the distance.

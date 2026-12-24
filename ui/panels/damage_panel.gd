@@ -3,7 +3,7 @@ extends BoardPanel
 ## The damage board: the whole boat in section. Choose a compartment to see what is wrong in it, and to send
 ## repair parties, pump it, cut its power or shut its doors.
 
-const NOTHING_WRONG := 0.995
+const NOTHING_WRONG := BoatSection.NOTHING_WRONG
 
 var _body: VBoxContainer
 var _room := ""
@@ -73,7 +73,7 @@ func _fill(damage: Dictionary, rooms: Array) -> void:
 	var heading := Kit.label("Damage board", "PaperHeading")
 	heading.size_flags_horizontal = SIZE_EXPAND_FILL
 	_body.add_child(Kit.row(20, [heading, Kit.label("Hull %d%%. %d of %d repair parties free." % [roundi(damage.get("hull", 1.0) * 100), damage.get("teams_free", 0), damage.get("teams_total", 0)], "PaperBody")]))
-	var plan := Plan.new()
+	var plan := BoatSection.new(HandbookPages.boat_id())
 	plan.rooms = rooms
 	plan.equipment = damage.get("equipment", [])
 	plan.doors = _doors
@@ -217,111 +217,3 @@ func _add_parties(line: Control, target: String, teams: int) -> void:
 	more.disabled = teams >= 3 or Net.snapshot.get("damage", {}).get("teams_free", 0) <= 0
 	for part: Control in [less, count, more]:
 		line.add_child(part)
-
-
-## The boat in section, bow at the left. Water fills each compartment as far as it is flooded.
-class Plan extends Control:
-	signal picked(room_id: String)
-
-	const TOWER := "conning_tower"
-
-	var rooms: Array = []
-	var equipment: Array = []
-	var doors: Array = []
-	var openings: Array = []
-	var shut: Dictionary = {}
-	var chosen := ""
-
-	func _init() -> void:
-		custom_minimum_size.y = 190
-		mouse_default_cursor_shape = CURSOR_POINTING_HAND
-
-	## Each compartment's place, with the conning tower standing on the control room.
-	func boxes() -> Dictionary:
-		var out := {}
-		var hull := rooms.filter(func(r: Dictionary) -> bool: return r.id != TOWER)
-		var w := (size.x - 40.0) / maxi(hull.size(), 1)
-		for i in hull.size():
-			var taper := 1.0 - 0.42 * pow(absf((i + 0.5) / hull.size() * 2.0 - 1.0), 3.0)
-			var h := 104.0 * taper
-			out[hull[i].id] = Rect2(20 + i * w, 122 - h * 0.5, w, h)
-		if out.has("control_room"):
-			var under: Rect2 = out.control_room
-			out[TOWER] = Rect2(under.get_center().x - w * 0.2, under.position.y - 56, w * 0.4, 56)
-		return out
-
-	func _gui_input(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var places := boxes()
-			for id: String in places:
-				if (places[id] as Rect2).has_point(event.position):
-					picked.emit(id)
-
-	func _draw() -> void:
-		var ink := VTheme.colour("ink")
-		var red := VTheme.colour("ink_red")
-		var water := Color(VTheme.colour("info").darkened(0.25), 0.8)
-		var places := boxes()
-		for room: Dictionary in rooms:
-			if not places.has(room.id):
-				continue
-			var box: Rect2 = places[room.id]
-			draw_rect(box, Color(ink, 0.16 if room.id == chosen else 0.05))
-			if not room.get("power", true):
-				_hatch(box, Color(ink, 0.35), 14.0)
-			if room.water > 0.0:
-				var h := box.size.y * clampf(room.water, 0.04, 1.0)
-				draw_rect(Rect2(box.position.x, box.end.y - h, box.size.x, h), water)
-			if room.get("smoke", 0.0) > 0.05:
-				draw_rect(Rect2(box.position, Vector2(box.size.x, box.size.y * clampf(room.smoke, 0.15, 1.0))), Color(ink, 0.38))
-			if room.get("fire", 0.0) > 0.0:
-				_flames(box, red, room.fire)
-			draw_rect(box, red if room.leak_tps > 0.0 or room.get("fire", 0.0) > 0.0 else ink, false, 3.0 if room.leak_tps > 0.0 else 1.4)
-			_marks(box, room, ink, red)
-		for pair: Array in doors + openings:
-			if places.has(pair[0]) and places.has(pair[1]):
-				_door(places[pair[0]], places[pair[1]], shut.get("%s_%s" % pair, false), ink)
-
-	## A shut door is a solid bar. An open one is a gap in the bulkhead.
-	func _door(a: Rect2, b: Rect2, is_shut: bool, ink: Color) -> void:
-		var upright := absf(a.get_center().x - b.get_center().x) > 4.0
-		var at := Vector2(maxf(a.position.x, b.position.x), 128) if upright else Vector2(a.get_center().x, maxf(a.position.y, b.position.y))
-		var half := Vector2(0, 17) if upright else Vector2(17, 0)
-		if is_shut:
-			draw_line(at - half, at + half, ink, 8.0)
-		else:
-			draw_line(at - half, at + half, VTheme.colour("paper"), 5.0)
-
-	## One dot for each thing in the compartment that is damaged, solid when it has stopped working, and a cross for each repair party.
-	func _marks(box: Rect2, room: Dictionary, ink: Color, red: Color) -> void:
-		var x := box.position.x + 14.0
-		for e: Dictionary in equipment:
-			if e.compartment == room.id and e.condition < NOTHING_WRONG:
-				draw_circle(Vector2(x, box.position.y + 14), 5.5, red, not e.works, -1.0 if not e.works else 2.0, true)
-				x += 17.0
-		var parties: int = room.teams
-		for e: Dictionary in equipment:
-			if e.compartment == room.id: parties += e.teams
-		for i in parties:
-			var at := Vector2(box.end.x - 15 - i * 18, box.position.y + 14)
-			draw_line(at - Vector2(5, 0), at + Vector2(5, 0), ink, 3.0)
-			draw_line(at - Vector2(0, 5), at + Vector2(0, 5), ink, 3.0)
-
-	func _hatch(box: Rect2, colour: Color, gap: float) -> void:
-		var x := box.position.x - box.size.y
-		while x < box.end.x:
-			var a := Vector2(x, box.end.y)
-			var b := Vector2(x + box.size.y, box.position.y)
-			if a.x < box.position.x: a = Vector2(box.position.x, box.end.y - (box.position.x - a.x))
-			if b.x > box.end.x: b = Vector2(box.end.x, box.position.y + (b.x - box.end.x))
-			draw_line(a, b, colour, 1.2, true)
-			x += gap
-
-	func _flames(box: Rect2, red: Color, strength: float) -> void:
-		var count := maxi(2, roundi(strength * box.size.x / 22.0))
-		var w := box.size.x / count
-		for i in count:
-			var h := box.size.y * lerpf(0.25, 0.75, strength) * (0.75 + 0.25 * sin(i * 2.4))
-			var left := box.position.x + i * w
-			draw_colored_polygon([Vector2(left + w * 0.1, box.end.y), Vector2(left + w * 0.35, box.end.y - h * 0.5), Vector2(left + w * 0.5, box.end.y - h),
-				Vector2(left + w * 0.72, box.end.y - h * 0.45), Vector2(left + w * 0.9, box.end.y)], Color(red, 0.75))

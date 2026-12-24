@@ -4,6 +4,8 @@ extends VBoxContainer
 
 const FOR := {
 	"periscope": [["interact", "Take a reading"], ["zoom", "Zoom in or out"], ["control_increase", "Raise"], ["control_decrease", "Lower"], ["contact_log", "Chart and contact log"], ["station_exit", "Step back"]],
+	"sight": [["interact", "Take a reading"], ["zoom", "Zoom in or out"], ["contact_log", "Chart and contact log"], ["station_exit", "Step back"]],
+	"binoculars": [["zoom", "Zoom in or out"], ["contact_log", "Chart and contact log"], ["station_exit", "Step back"]],
 	"outside": [["control_increase", "Closer"], ["control_decrease", "Farther"], ["contact_log", "Chart and contact log"], ["station_exit", "Back into the boat"]],
 }
 

@@ -161,14 +161,19 @@ func _process(delta: float) -> void:
 ## In a full-screen view only words and warnings stay. The clock returns when it matters.
 func set_view(kind: String) -> void:
 	view = kind
-	control_label.visible = kind == "" and UI.panel == null
-	names.visible = control_label.visible
+	show_labels()
 	keys.show_for(kind)
 	if kind == "periscope":
 		HintPrompt.learned("eyepiece")
 		Settings.set_profile("hints", "search", HintPrompt.times_done("search") + 1)
 	prompt.beside = kind == "periscope"
 	prompt.above = 210.0 if kind == "" else (300.0 if kind == "periscope" else 260.0)
+
+
+## Through a sight the bearing still stands beside the aiming point, but not the names of the stations.
+func show_labels() -> void:
+	control_label.visible = view in ["", "sight", "binoculars"] and UI.panel == null
+	names.visible = view == "" and UI.panel == null
 
 
 ## The handbook page that fits what is happening now.

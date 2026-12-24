@@ -4,6 +4,7 @@ extends PanelContainer
 ## suggested, and the player can bring them all back in settings.
 
 const LEARNED_AFTER := 3
+const TEXT := 20
 const HOLD := 2.0          ## A suggestion must stay true this long before it shows.
 
 var _text: RichTextLabel
@@ -29,8 +30,8 @@ func _ready() -> void:
 	_text.fit_content = true
 	_text.scroll_active = false
 	_text.mouse_filter = MOUSE_FILTER_IGNORE
-	_text.add_theme_font_size_override("normal_font_size", VTheme.size(23))
-	_text.add_theme_font_size_override("bold_font_size", VTheme.size(23))
+	_text.add_theme_font_size_override("normal_font_size", VTheme.size(TEXT))
+	_text.add_theme_font_size_override("bold_font_size", VTheme.size(TEXT))
 	add_child(_text)
 
 
@@ -93,7 +94,7 @@ func _fill(text: String) -> void:
 	if _text.text == out and _narrow == beside:
 		return
 	_narrow = beside
-	var width := VTheme.font("sans_bold").get_string_size(Library.fill_keys(text), HORIZONTAL_ALIGNMENT_LEFT, -1, VTheme.size(23)).x
+	var width := VTheme.font("sans_bold").get_string_size(Library.fill_keys(text), HORIZONTAL_ALIGNMENT_LEFT, -1, VTheme.size(TEXT)).x
 	_text.custom_minimum_size.x = minf(width + 10, 440 if beside else 780)
 	_text.size.x = _text.custom_minimum_size.x
 	_text.text = out
