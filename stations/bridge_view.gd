@@ -25,6 +25,7 @@ func lay_out() -> Node3D:
 	deck.name = "BridgeDeck"
 	deck.visible = false
 	HeavingLine.hang(deck)
+	CanoeBag.stow(deck)
 	return deck
 
 
@@ -34,6 +35,7 @@ func fit(controls: Dictionary) -> void:
 		return
 	_drawn = (load(deck.scene_file_path) as PackedScene).instantiate()
 	HeavingLine.hang(_drawn)
+	CanoeBag.stow(_drawn)
 	sea().fit_bridge(_drawn)
 	for node: Node3D in _drawn.find_children("*", "Node3D", true, false):
 		var id := str(node.get_meta("control_id", ""))

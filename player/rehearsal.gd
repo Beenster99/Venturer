@@ -15,6 +15,7 @@ const GIVE_UP_S := 28800.0       ## the sea can be empty for hours, and a ship t
 signal step(text: String)
 
 var job := ""
+var near := "--near" in OS.get_cmdline_user_args()   ## begin with a ship coming, for a check that must not wait hours for one
 var haste := true               ## off when others are playing too
 
 
@@ -181,6 +182,9 @@ func play() -> String:
 	while Net.snapshot.is_empty():
 		await get_tree().process_frame
 	await _wait(1.0)
+	if near and Net._world is SimWorld:
+		put_in_her_way(Net._world, "stern" if "--stern" in OS.get_cmdline_user_args() else "bow")
+		await _wait(1.0)
 	_learn_the_deck()
 	_say("aboard, with %.1f square metres of deck to walk on" % (_cells.size() * CELL * CELL))
 	if job != "helm" and _failed == "":
@@ -223,6 +227,31 @@ func play() -> String:
 	for what: String in _trouble:
 		print("rehearsal: trouble, %d times: %s" % [_trouble[what], what])
 	return _failed
+
+
+## Moves the boat to some three kilometres ahead of the largest merchant ship and off to one side of her track, dived, with
+## that end of the boat towards the track. Everything after that is up to the crew.
+static func put_in_her_way(w: SimWorld, facing := "bow") -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = w.sim_seed * 77 if "sim_seed" in w else 77
+	var prey: SimShip = null
+	for ship: SimShip in w.ships:
+		if ship.spec().type == "merchant" and ship.spec().get("worth", 1) > 20 \
+				and (prey == null or ship.spec().displacement_t > prey.spec().displacement_t):
+			prey = ship
+	if prey == null:
+		return
+	var along := Vector2(sin(deg_to_rad(prey.heading)), cos(deg_to_rad(prey.heading)))
+	for attempt in 80:
+		var side := 1.0 if dice.randf() < 0.5 else -1.0
+		var at := Vector2(prey.x, prey.y) + along * dice.randf_range(2800.0, 3600.0) + Vector2(along.y, -along.x) * side * dice.randf_range(900.0, 1700.0)
+		if w.chart_depth(at.x, at.y) < 60.0:
+			continue
+		w.boat.x = at.x
+		w.boat.y = at.y
+		w.boat.heading = SimUnits.wrap360(prey.heading - 90.0 * side + (180.0 if facing == "stern" else 0.0) + dice.randf_range(-20.0, 20.0))
+		w.boat.heading_order = w.boat.heading
+		return
 
 
 func _say(text: String) -> void:
@@ -619,12 +648,12 @@ func _attack(target: Dictionary) -> void:
 	if target.range_m > CLOSE_M or _failed != "":
 		return
 	if not _salvo.get("caps", false):
-		var opened := _caps_to_open()
-		for n: int in opened:
-			await _switch("tube_%d" % n, true)
+		var opened: Array = _levers().ids
+		for lever: String in opened:
+			await _switch(lever, true)
 		if _failed == "":
 			_salvo["caps"] = true
-			_say("caps open: %s" % ", ".join(opened.map(func(n: int) -> String: return str(n))))
+			_say("caps open: %s" % ", ".join(opened.map(func(id: String) -> String: return id.trim_prefix("tube_").replace("tubes_external", "the external tubes"))))
 	f = Net.snapshot.solution
 	if f.contact != target.id:
 		return
@@ -633,7 +662,8 @@ func _attack(target: Dictionary) -> void:
 		_salvo["marks_used"] = _marks
 		await _work_out_angle()
 	f = Net.snapshot.solution
-	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.get("salvo_chance", f.hit_chance) > _good_enough(target) and f.torpedo_run_m < 2500.0:
+	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.get("salvo_chance", f.hit_chance) > _good_enough(target) * (1.0 if ControlTable.salvo(Net.snapshot).size() > 1 else 0.5) and f.torpedo_run_m < 2500.0 \
+			and not ControlTable.salvo(Net.snapshot).is_empty():
 		if await _press("fire"):
 			_say("fire on the angle: %.0f s to go, run %.0f m, chance of a hit %.0f%%" % [f.time_to_fire_s, f.torpedo_run_m, f.get("salvo_chance", f.hit_chance) * 100.0])
 			for i in 90:
@@ -668,13 +698,26 @@ func _work_out_angle() -> void:
 
 ## Up, on to the bearing, mark, down.
 func _take_a_look(target: Dictionary) -> void:
-	if not await _switch("periscope_attack", true):
+	if Net.snapshot.boat.depth_m > Net.snapshot.boat.periscope_depth_m + 1.5:
+		await _wait_quickly(2.0)  # still on the way up
+		return
+	# The small one shows less above the water. The other will do when a depth charge has put that out of action.
+	var which := ""
+	for one: Array in [["periscope_attack", "attack_periscope"], ["periscope", "search_periscope"]]:
+		if which == "" and _stations.controls.has(one[0]) and _is_sound(one[1]):
+			which = one[0]
+	if which == "":
+		_say("both periscopes are out of action")
+		_salvo["look_at"] = _now() + 300.0
+		await _wait_quickly(2.0)
+		return
+	if not await _switch(which, true):
 		return
 	for i in 40:
 		if Net.snapshot.periscope.usable:
 			break
 		await _wait(0.5)
-	if not await _press("periscope_train_attack"):
+	if not await _press("periscope_train_attack" if which == "periscope_attack" else "periscope_train"):
 		return
 	if _player.mode != LocalPlayer.Mode.PERISCOPE:
 		_failed = "the attack periscope did not open"
@@ -708,7 +751,14 @@ func _take_a_look(target: Dictionary) -> void:
 		_say("marked %s: bearing %03d, about %d m" % [target.id, roundi(target.bearing_deg) % 360, roundi(target.range_m)])
 	else:
 		_say("nothing to be seen on %03d" % (roundi(target.bearing_deg) % 360))
-	await _switch("periscope_attack", false)
+	await _switch(which, false)
+
+
+func _is_sound(id: String) -> bool:
+	for e: Dictionary in Net.snapshot.damage.equipment:
+		if e.id == id:
+			return e.works
+	return true
 
 
 func _slip_away() -> void:
@@ -733,12 +783,12 @@ func _await_result() -> void:
 
 ## Waits below until nobody is hunting, then comes up to look for the next ship. False when the tubes are empty.
 func _go_back_for_another() -> bool:
-	if Net.snapshot.weapons.get("reloads", 0) == 0 and _caps_to_open().size() < 3:
+	if Net.snapshot.weapons.get("reloads", 0) == 0 and _levers().count < 3:
 		_failed = "every attack was carried out, but every torpedo missed on this patrol"
 		return false
 	_say("lying low until they have lost us and three tubes are loaded")
 	var from := _now()
-	while _now() < from + 600.0 or (_now() < from + 14400.0 and (Net.snapshot.threat.level in ["hunted", "under_attack"] or _caps_to_open().size() < 3)):
+	while _now() < from + 600.0 or (_now() < from + 14400.0 and (Net.snapshot.threat.level in ["hunted", "under_attack"] or _levers().count < 3)):
 		await _pace(15.0)
 		await _wait_quickly(2.0)
 	await _set_to("depth_order", Net.snapshot.boat.periscope_depth_m)
@@ -748,12 +798,23 @@ func _go_back_for_another() -> bool:
 	return true
 
 
-## The next tubes with a torpedo in them: four at the bow, and all there are at the stern.
-func _caps_to_open() -> Array:
-	var bow := 0
-	var out := []
+## The levers that bring the next torpedoes to bear: up to four bow caps, and the external tubes if they hold the only
+## torpedo at the stern or the bow has too few left. `count` says how many torpedoes that makes.
+func _levers() -> Dictionary:
+	var out := {"ids": [], "count": 0}
+	var outside := 0
+	var outside_astern := false
 	for t: Dictionary in Net.snapshot.weapons.tubes:
-		if t.state in ["loaded", "ready"] and _stations.controls.has("tube_%d" % t.id) and (t.facing == "stern" or bow < 4):
-			bow += int(t.facing != "stern")
-			out.append(int(t.id))
+		if t.state not in ["loaded", "opening", "ready"]:
+			continue
+		if _stations.controls.has("tube_%d" % t.id):
+			if out.count < 4:
+				out.count += 1
+				out.ids.append("tube_%d" % t.id)
+		else:
+			outside += 1
+			outside_astern = outside_astern or t.facing == "stern"
+	if outside > 0 and _stations.controls.has("tubes_external") and (outside_astern or out.count < 3):
+		out.ids.append("tubes_external")
+		out.count += outside
 	return out

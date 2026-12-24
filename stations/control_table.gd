@@ -35,7 +35,8 @@ const ALL := {
 	"klaxon_bridge": {"station": "", "name": "Klaxon", "verb": "Dive the boat", "kind": "press", "order": ["klaxon"]},
 	"signal_lamp": {"station": "", "name": "Signal lamp", "verb": "Switch", "kind": "toggle", "read": "periscope.lamp",
 		"order": ["signal_lamp", "on"], "off": "Dark", "on": "Lit, and seen from far off"},
-	"heaving_line": {"station": "", "name": "Heaving line", "verb": "Throw it to the raft", "kind": "press", "order": ["pick_up"]},
+	"heaving_line": {"station": "", "name": "Heaving line", "verb": "Throw it", "kind": "press", "order": ["pick_up"]},
+	"folboat": {"station": "", "name": "Folding canoe", "verb": "Send it ashore", "kind": "press", "order": ["folboat_launch"]},
 	"klaxon": {"station": "helm", "name": "Klaxon", "verb": "Crash dive", "kind": "press", "order": ["crash_dive"]},
 
 	# Ballast and engineering
@@ -319,16 +320,52 @@ static func ratio(entry: Dictionary, v: Variant) -> float:
 	return 0.0
 
 
-## The reading as the crew would say it.
-## The nearest raft the crew has seen, or nothing.
+## The nearest raft the crew has seen, or our own canoe coming back, or nothing.
 static func raft(state: Dictionary) -> Dictionary:
 	var nearest := {}
 	for o: Dictionary in state.get("sea", {}).get("objects", []):
-		if o.kind == "raft" and (nearest.is_empty() or o.range_m < nearest.range_m):
+		if o.kind in ["raft", "folboat"] and (nearest.is_empty() or o.range_m < nearest.range_m):
 			nearest = o
 	return nearest
 
 
+## The landing or fetch the canoe would go on: the one whose people are aboard, otherwise the nearest that is not yet done.
+static func errand(state: Dictionary) -> Dictionary:
+	var asked: Dictionary = state.get("requests", {})
+	var party: Variant = asked.get("party")
+	var boat: Dictionary = state.get("boat", {})
+	var best := {}
+	var least := INF
+	for r: Dictionary in asked.get("list", []):
+		if r.kind not in ["landing", "fetch"] or r.get("result") != null:
+			continue
+		if party != null and party.request == r.id and r.kind == "landing":
+			return r
+		var away := INF
+		if r.get("place") != null and boat.has("x_m"):
+			away = Vector2(r.place.x_m - boat.x_m, r.place.y_m - boat.y_m).length()
+		if best.is_empty() or away < least:
+			least = away
+			best = r
+	return best
+
+
+static func _canoe_words(state: Dictionary) -> String:
+	var asked: Dictionary = state.get("requests", {})
+	match asked.get("folboat", "aboard"):
+		"getting ready":
+			return "Getting it up and over the side, %d%%. Hold her still" % roundi(asked.get("ready", 0.0) * 100.0)
+		"away":
+			return "Away"
+	match errand(state).get("kind", ""):
+		"landing":
+			return "Stowed. For the landing"
+		"fetch":
+			return "Stowed. For the people ashore"
+	return "Stowed. Nobody to land or fetch"
+
+
+## The reading as the crew would say it.
 static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := false) -> String:
 	if entry.has("tube"):
 		var t := tube(state, entry.tube)
@@ -372,9 +409,15 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 		var found := raft(state)
 		if found.is_empty():
 			return "No raft in sight"
+		if found.kind == "folboat":
+			if found.get("picking_up", 0.0) > 0.0:
+				return "Getting the canoe aboard, %d%%. Hold her still" % roundi(found.picking_up * 100.0)
+			return "Our canoe is alongside" if found.alongside else "Our canoe is too far off, bearing %03d" % (roundi(found.bearing_deg) % 360)
 		if found.get("picking_up", 0.0) > 0.0:
 			return "Hauling them in, %d%%. Hold her still" % roundi(found.picking_up * 100.0)
 		return "The raft is alongside" if found.alongside else "The raft is too far off, bearing %03d" % (roundi(found.bearing_deg) % 360)
+	if entry.has("order") and entry.order[0] == "folboat_launch":
+		return _canoe_words(state)
 	return ""
 
 
@@ -440,6 +483,12 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 				Net.command_refused.emit(order, "There is no raft in sight to throw it to.")
 			else:
 				Net.send_command(order, {"object": found.id})
+		elif order == "folboat_launch":
+			var wanted := errand(state)
+			if wanted.is_empty():
+				Net.command_refused.emit(order, "There is nobody to land or fetch.")
+			else:
+				Net.send_command(order, {"request": wanted.id})
 		elif order == "observe":
 			mark(state)
 		else:
