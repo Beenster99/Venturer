@@ -189,6 +189,8 @@ func _light() -> void:
 
 	var rs := RenderingServer
 	rs.global_shader_parameter_set("sea_air", Vector4(2.3 / maxf(state.visibility_m, 50.0), _sky_time, state.rain, state.lightning))
+	if _ready_gpu:
+		rs.global_shader_parameter_set("sea_pano", _pano_tex)
 	rs.global_shader_parameter_set("sea_sun_dir", Vector4(light_dir.x, light_dir.y, light_dir.z, 1.0 - hidden))
 	var direct_s := direct * smoothstep(-0.02, 0.03, light_dir.y)
 	rs.global_shader_parameter_set("sea_sun_col", Vector4(direct_s.x, direct_s.y, direct_s.z, 0.0))
