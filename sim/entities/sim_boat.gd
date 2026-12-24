@@ -530,6 +530,8 @@ func _noise(w: SimWorld) -> void:
 		hammering = hammering or c.teams > 0
 	for e in equipment.values():
 		hammering = hammering or e.teams > 0
+	if w.tubes.moving_a_torpedo(w):
+		sources.append(["torpedo_service", "A torpedo is being moved", n.tube_load_db])
 	if pumping:
 		sources.append(["bilge_pump", "The bilge pumps are running", n.bilge_pump_db])
 	if hammering:

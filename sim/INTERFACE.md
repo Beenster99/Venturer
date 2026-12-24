@@ -61,6 +61,8 @@ steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_plan
 `weapons`: `tubes` [{`id`,`name`,`kind` "internal"/"external",`facing` "bow"/"stern",`state` "empty","loading","loaded","opening","ready",`progress`,`seconds_left`,
 `torpedo`,`run_depth_m`}], `reloads`, `running` [{`id`,`fired_s`,`run_s`,`result`}], `gun` {`manned`,`rounds`,`target`,
 `firing`,`ready`}. `result` is "running" until the crew hears an explosion or the time runs out ("hit","missed").
+A tube's `state` may also be "service": its torpedo is out for a check, with `stage` "draw" (to 0.3), "check" (to 0.7) and "home". `checked` tells that a player has looked this torpedo over,
+and `found` what was wrong with it then: "", "gyro", "depth" or "pistol". Of a fault nobody has found, nothing is said.
 Each of `running` also has `from_x_m`, `from_y_m`, `course_deg` (as aimed), `speed_kn`, `range_m`, and `x_m`, `y_m`: where it is by the stopwatch, or was when it was heard to hit.
 Only our own are listed, for 15 minutes from firing. A torpedo that strays or stops is plotted as if it had not. These seven are missing for torpedoes in a patrol saved by an older version.
 
@@ -125,6 +127,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 
 | type | extra |
 |---|---|
+| `torpedo_checked` | `tube`, `found`; no text, whoever is there has to say it |
 | `propeller_change` | `contact`, `bearing_deg`, `change` "faster" or "slower": a sailor counts her turns, and is sure some 15 to 30 seconds after she changes. Not raised while a player listens: sweep off, and `hydrophone_train` within the last 60 seconds. Speeding up also marks her `wary` until somebody looks at her |
 | `contact_new`, `contact_lost`, `contact_regained`, `contact_identified`, `contact_sunk` | `contact`, `bearing_deg` |
 | `order_ack` | `command` |
@@ -195,6 +198,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `solve` | | fruit_machine |
 | `tube_ready` | `tube`, `ready` (opens the bow cap) | torpedo |
 | `torpedo_depth` | `depth_m` | torpedo |
+| `torpedo_service` | `tube`: once a second while a player works at it, internal and loaded tubes only, one at a time | torpedo |
 | `tube_load` | `tube` | torpedo |
 | `fire` | `tubes`, `interval_s` | command |
 | `fire_on_angle` | `tubes`, `interval_s` (fires itself as the target crosses) | command |
@@ -500,3 +504,12 @@ Alone he may load for himself with `gun_load`, at a bit under half their speed; 
 - Bullets need a lead: aim where she will be. Even near misses spoil a pilot's aim. A plane that is hurt goes home (`aircraft_driven_off`) or comes down (`aircraft_shot_down`);
   `scene_state().aircraft` has `smoking` and `falling`. On ships the light gun keeps a gun's crew down, and does harm only to small ones.
 - With no player at the light gun, sailors man it against an aircraft in sight within 4 km (`crewed`), follow it at the gun's own rates, and fire bursts of 2 seconds once it is in reach, with the same `light_gun` event and `firing`. A player who takes the gun simply gets it. The clock stays at real time while a player's gun is firing.
+
+## Looking after the torpedoes
+
+- About one torpedo in six has a hidden fault: a sticky gyro (it strays), a bad depth gear, or a poor pistol. Taken together they hit and fail as the books say.
+- `torpedo_service` draws one back, checks it and runs it home: 75 s for one pair of hands, 47 s for two. It moves only while somebody works at it. Halfway, any fault is found and cured, and
+  the torpedo runs truer than a new one from then on.
+- "draw" and "home" are as loud as loading a tube (noise cause `torpedo_service`). "check" is silent, and so is a torpedo left lying. It is allowed in silent running.
+- Until it is home the tube can't be made ready and nothing can be loaded. After 2 minutes untouched, and with nobody hunting us, sailors run it home.
+- In quiet hours the sailors look over one torpedo every 6 hours. That cures a fault and says nothing.

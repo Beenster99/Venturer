@@ -17,14 +17,15 @@ var charges_dropped := 0
 func launch(w: SimWorld, tube_id: int) -> void:
 	var kind := w.tubes.torpedo_for(tube_id)
 	var stern: bool = w.tubes.tube_spec(tube_id).facing == "stern"
-	var course := SimUnits.wrap360(w.boat.heading + (180.0 if stern else 0.0) + w.rng.randfn(0.0, kind.gyro_error_deg))
+	var runs := w.tubes.running_of(w, w.tubes.tube(tube_id))
+	var course := SimUnits.wrap360(w.boat.heading + (180.0 if stern else 0.0) + w.rng.randfn(0.0, kind.gyro_error_deg * runs.gyro))
 	var ahead: float = w.boat.spec().length_m * 0.5
 	var rad := deg_to_rad(w.boat.heading + (180.0 if stern else 0.0))
-	var fails: bool = w.rng.randf() < kind.failure_chance + (1.0 - w.boat.condition("tubes")) * 0.2
+	var fails: bool = w.rng.randf() < runs.fails + (1.0 - w.boat.condition("tubes")) * 0.2
 	var id := "T%d" % next_id
 	next_id += 1
 	torpedoes.append({"id": id, "x": w.boat.x + sin(rad) * ahead, "y": w.boat.y + cos(rad) * ahead, "heading": course,
-		"depth": w.boat.depth, "set_depth": maxf(0.5, w.tubes.run_depth + w.rng.randfn(0.0, kind.depth_error_m)), "kind": kind.id,
+		"depth": w.boat.depth, "set_depth": maxf(0.5, w.tubes.run_depth + w.rng.randfn(0.0, kind.depth_error_m * runs.depth)), "kind": kind.id,
 		"run": 0.0, "fails": fails, "seen_by": [], "from_x": w.boat.x, "from_y": w.boat.y, "side": "ours", "heard": true})
 	var expected: float = w.fire_control.run_seconds()
 	watched.append({"id": id, "fired_s": w.clock.time_s(), "run_s": expected, "result": "running",

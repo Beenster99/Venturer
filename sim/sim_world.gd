@@ -395,7 +395,7 @@ func _second() -> void:
 
 
 func _sailors_load() -> void:
-	if tubes.loading == 0 and tubes.reloads > 0 and not boat.silent:
+	if tubes.loading == 0 and tubes.in_service() == 0 and tubes.reloads > 0 and not boat.silent:
 		for t in tubes.tubes:
 			if t.state == "empty" and tubes.tube_spec(t.id).kind == "internal":
 				SimCommands.load_tube(self, t.id)

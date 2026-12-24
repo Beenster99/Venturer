@@ -143,3 +143,100 @@ func test_our_torpedoes_are_plotted_by_the_stopwatch() -> String:
 	w.clock.tick_count += 5 * 100
 	var later: Dictionary = w.ordnance.crew_view(w)[0]
 	return "" if absf(later.x_m - t.x_m) < 0.01 else "it ran on after it hit"
+
+
+func _quiet() -> SimWorld:
+	var w := SimWorld.create("first_contact", {"seed": 1, "strays": false, "requests": []})
+	w.ships.clear()
+	w.traffic.clear()
+	w.sensors.contacts.clear()
+	w.air.setup(w, {})
+	return w
+
+
+func _work(w: SimWorld, tube: int, seconds: int, players: int = 1) -> void:
+	for i in seconds:
+		for player in players:
+			w.command("torpedo_service", {"tube": tube}, player + 1)
+		for k in 5:
+			w.tick()
+
+
+func test_a_torpedo_is_drawn_checked_and_sent_home() -> String:
+	var w := _quiet()
+	var t := w.tubes.fish(w, w.tubes.tube(1))
+	t.weak = "gyro"
+	var told := []
+	w.event_raised.connect(func(e: Dictionary) -> void:
+		if e.type == "torpedo_checked":
+			told.append([e.tube, e.found, e.text]))
+	w.command("silent_running", {"on": true})
+	_work(w, 1, 15)
+	var view: Dictionary = w.snapshot().weapons.tubes[0]
+	if view.state != "service" or view.stage != "draw" or view.checked or view.found != "" or "gyro" in str(view):
+		return "at 15 s: %s" % view
+	if not w.boat.noise_causes.any(func(c: Dictionary) -> bool: return c.id == "torpedo_service"):
+		return "moving it makes no noise"
+	if w.command("tube_ready", {"tube": 1, "ready": true}).ok or w.command("torpedo_service", {"tube": 2}).ok:
+		return "ready with its torpedo out, or two out at once"
+	for i in 5 * 20:
+		w.tick()
+	if absf(w.tubes.tube(1).progress - view.progress) > 0.05 or w.boat.noise_causes.any(func(c: Dictionary) -> bool: return c.id == "torpedo_service"):
+		return "it moves or sounds by itself"
+	_work(w, 1, 30)
+	view = w.snapshot().weapons.tubes[0]
+	if view.stage != "check" or not view.checked or view.found != "gyro" or told != [[1, "gyro", ""]]:
+		return "at 45 s: %s, %s" % [view, told]
+	_work(w, 1, 45)
+	view = w.snapshot().weapons.tubes[0]
+	if view.state != "loaded" or not w.command("tube_ready", {"tube": 1, "ready": true}).ok:
+		return "never home: %s" % view
+	return "" if w.tubes.running_of(w, w.tubes.tube(1)).gyro < 0.75 else "it runs no truer"
+
+
+func test_a_torpedo_left_lying_is_run_home_by_the_sailors() -> String:
+	var w := _quiet()
+	_work(w, 1, 15)
+	w.advice.last_hunt_s = w.clock.time_s()
+	for i in 5 * 200:
+		w.tick()
+		w.advice.last_hunt_s = w.clock.time_s()
+	if w.tubes.tube(1).state != "service":
+		return "they moved it while we were hunted"
+	w.advice.last_hunt_s = -INF
+	for i in 5 * 60:
+		w.tick()
+	var view: Dictionary = w.snapshot().weapons.tubes[0]
+	return "" if view.state == "loaded" and not view.checked else str(view)
+
+
+## Hidden faults are not to change how torpedoes do on the whole.
+func test_torpedoes_on_the_whole_run_as_the_books_say() -> String:
+	var w := _quiet()
+	var many := 6000
+	var gyro := 0.0
+	var depth := 0.0
+	var fails := 0.0
+	var weak := 0
+	var t := w.tubes.tube(1)
+	for i in many:
+		w.tubes.put_in(t, "mk8_2star")
+		var runs := w.tubes.running_of(w, t)
+		gyro += runs.gyro * runs.gyro
+		depth += runs.depth * runs.depth
+		fails += runs.fails
+		weak += int(t.weak != "")
+	var book: float = SimData.weapon("mk8_2star").failure_chance
+	if absf(gyro / many - 1.0) > 0.06 or absf(depth / many - 1.0) > 0.08 or absf(fails / many - book) > 0.006 or weak < many / 8 or weak > many / 4:
+		return "gyro %.3f depth %.3f fails %.4f weak %d" % [gyro / many, depth / many, fails / many, weak]
+	return ""
+
+
+func test_sailors_look_a_torpedo_over_now_and_then() -> String:
+	var w := _quiet()
+	w.tubes.fish(w, w.tubes.tube(1)).weak = "pistol"
+	w.tubes.upkeep_s = SimWeapons.UPKEEP_S - 5.0
+	for i in 5 * 10:
+		w.tick()
+	var t := w.tubes.tube(1)
+	return "" if t.weak == "" and not t.checked and w.snapshot().weapons.tubes[0].found == "" else str(t)
