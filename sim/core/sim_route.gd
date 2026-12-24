@@ -1,0 +1,38 @@
+class_name SimRoute
+extends SimObject
+## The route the crew has laid on the chart. The helmsman steers along it when told to, and does
+## nothing else: speed and depth stay the crew's business.
+
+var points: Array = []       ## [x, y] still ahead
+var following := false
+
+
+func set_points(flat: Array) -> void:
+	points = []
+	for i in range(0, flat.size() - 1, 2):
+		points.append([float(flat[i]), float(flat[i + 1])])
+	if points.is_empty():
+		following = false
+
+
+func step_second(w: SimWorld) -> void:
+	if not following or points.is_empty():
+		return
+	var boat := w.boat
+	if w.distance_to_point(points[0][0], points[0][1]) < boat.turning_radius() * 0.6:
+		points.pop_front()
+		if points.is_empty():
+			following = false
+			w.raise("waypoint_reached", "notice", "At the last point of our route.", {"last": true})
+			return
+		w.raise("waypoint_reached", "notice", "At the turning point. New course %03d." % (roundi(_course(w)) % 360), {"last": false})
+	boat.auto_helm = true
+	boat.heading_order = _course(w)
+
+
+func _course(w: SimWorld) -> float:
+	return w.bearing_to_point(points[0][0], points[0][1])
+
+
+func snapshot() -> Dictionary:
+	return {"points": points.duplicate(true), "following": following}

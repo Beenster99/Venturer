@@ -198,11 +198,11 @@ Fields are added to existing sections; nothing is renamed except two compartment
 `route` (section): `points` [[x_m, y_m]] still ahead, `following`. `SimBoat.speed_for`, `battery_drain(knots)` and `fuel_drain(knots)` (shares per
 hour) give the cost of a leg.
 
-`damage.compartments` gain `fire` 0..1, `smoke` 0..1, `power` (bool), `light` 0..1. `damage.doors` [{`id`,`from`,`to`,`shut`}], ids "<from>_<to>" as the
-interior's `Door_<from>_<to>`. Water, smoke and fire pass through open doors, and a shut door holds them. Smoke slows all work there
+`damage.compartments` gain `fire` 0..1, `smoke` 0..1, `power` (bool), `light` 0..1. `damage.doors` {id: shut}, ids "<from>_<to>" as the
+interior's `Door_<from>_<to>`; `doors` in data/boats lists each pair. Water, smoke and fire pass through open doors, and a shut door holds them. Smoke slows all work there
 and clears slowly, or quickly on the surface with a diesel running. A compartment without power has no working electrical equipment.
 
-`machinery` (section): `port` and `starboard`, each {`diesel` ("stopped","starting","running"), `clutch` (bool, engine to motor), `motor` ("drive","charge","off"),
+`machinery` (section): `port` and `starboard`, each {`on` (starting or running), `diesel` ("stopped","starting","running"), `clutch` (bool, engine to motor), `motor` ("drive","charge","off"),
 `turning` (bool)}, `sailors` (bool, `assist.engines`), `charge_per_h` (battery share per hour now, 0 when not charging), `hours_to_full` (null when not charging).
 `systems.charging` and `boat.propulsion` follow from what the machinery is really doing.
 
@@ -223,7 +223,7 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
 - `propulsion` remains the order from the control room: sailors then work both sides. Touching `diesel`, `engine_clutch` or `main_motor` turns `assist.engines` off;
   `assist` with job `engines` gives it back.
 - To drive on a diesel: engine running, clutch in, motor "off" or "charge". To charge: the same with the motor on "charge". On the battery: clutch out, motor "drive".
-- `repair` with a compartment id sends hands to its fire first, then its leak. `lend_hand` takes any equipment or compartment id, or `tube_<n>` to help load a tube.
+- `repair` with a compartment id sends hands to its fire first, then its leak. `lend_hand` takes any equipment or compartment id, or `tube_<n>` to help load a tube; resend it each second (it lapses after 2.5).
   With `assist.tubes` off a tube loads only while a player lends a hand; with it on, a helping player makes it faster.
 - Sailors with `assist.repair` on also reset breakers and shut the doors round a fire or a flood.
 

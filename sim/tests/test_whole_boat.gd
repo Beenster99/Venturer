@@ -1,0 +1,136 @@
+extends RefCounted
+## Stage 2: the route, the machinery, loading by hand, and trouble that spreads between compartments.
+
+
+func _world() -> SimWorld:
+	var data: Dictionary = SimData.scenario("first_contact").duplicate(true)
+	data.ships = []
+	data.traffic = []
+	return SimWorld.create("first_contact", {"seed": 3, "scenario_data": data})
+
+
+func _run(w: SimWorld, seconds: float) -> void:
+	for i in int(seconds / SimClock.TICK):
+		w.tick()
+
+
+func _surface(w: SimWorld) -> void:
+	w.command("surface")
+	_run(w, 240.0)
+
+
+func test_follows_a_route_and_stops_at_the_end() -> String:
+	var w := _world()
+	var seen: Array = []
+	w.event_raised.connect(func(e: Dictionary) -> void:
+		if e.type == "waypoint_reached":
+			seen.append(e.last))
+	w.command("telegraph", {"order": "half"})
+	if w.command("route_follow", {"on": true}).ok:
+		return "followed a route that is not there"
+	w.command("route_set", {"points": [0, 1500, 1500, 1500]})
+	w.command("route_follow", {"on": true})
+	_run(w, 1500.0)
+	if seen != [false, true]:
+		return "reached %s" % [seen]
+	w.command("route_set", {"points": [0, 0]})
+	w.command("route_follow", {"on": true})
+	w.command("helm", {"heading_deg": 90.0})
+	var r: Dictionary = w.snapshot(["route"]).route
+	if r.following or r.points.size() != 1:
+		return "a helm order should stop following and keep the route"
+	w.command("route_set", {"points": []})
+	return "" if w.route.points.is_empty() and not w.command("route_set", {"points": [1, 2, 3]}).ok else "odd list accepted"
+
+
+func test_engines_worked_by_hand_charge_and_drive() -> String:
+	var w := _world()
+	w.boat.battery = 0.4
+	if w.command("diesel", {"side": "port", "on": true}).ok:
+		return "a diesel started under water"
+	_surface(w)
+	w.command("diesel", {"side": "port", "on": true})
+	w.command("engine_clutch", {"side": "port", "in": true})
+	w.command("main_motor", {"side": "port", "mode": "charge"})
+	w.command("main_motor", {"side": "starboard", "mode": "off"})
+	w.command("telegraph", {"order": "half"})
+	_run(w, 200.0)
+	var before := w.boat.battery
+	var one := w.boat.speed
+	_run(w, 600.0)
+	if w.boat.battery <= before or w.snapshot(["machinery"]).machinery.charge_per_h <= 0.0:
+		return "no charge from the port engine"
+	w.command("propulsion", {"mode": "diesel"})
+	_run(w, 300.0)
+	if w.boat.speed < one + 2.0:
+		return "two shafts gave %.1f knots against %.1f on one" % [w.boat.speed, one]
+	w.command("dive")
+	_run(w, 120.0)
+	return "" if w.machinery.diesels_running() == 0 and w.boat.speed > 3.0 else "the diesels ran on under water"
+
+
+func test_a_tube_needs_hands() -> String:
+	var times: Array = []
+	for hands in [0, 1, 2]:
+		var w := _world()
+		w.tubes.tube(1).state = "empty"
+		w.command("assist", {"job": "tubes", "on": hands == 0})
+		w.command("tube_load", {"tube": 1})
+		_run(w, 30.0)
+		if hands > 0 and w.tubes.tube(1).progress > 0.0:
+			return "it loaded itself"
+		var t := 0
+		while w.tubes.tube(1).state == "loading" and t < 3000:
+			for player in hands:
+				w.command("lend_hand", {"target": "tube_1"}, player + 1)
+			_run(w, 1.0)
+			t += 1
+		times.append(t)
+	return "" if times[1] > times[2] and times[2] < 700 and times[1] < 1200 else "took %s seconds" % [times]
+
+
+func test_fire_is_held_by_doors_and_put_out_by_hands() -> String:
+	var w := _world()
+	w.assist.repair = false
+	w.rooms.ignite(w, "motor_room", 0.2)
+	_run(w, 240.0)
+	var c: Dictionary = w.boat.compartments.motor_room
+	if c.fire <= 0.2 or w.boat.compartments.engine_room.smoke <= 0.0 or c.power:
+		return "the fire did not spread smoke or trip the breaker: %s" % [c]
+	for id in w.rooms.doors:
+		w.command("door", {"door": id, "shut": true})
+	var held: float = w.boat.compartments.engine_room.smoke
+	_run(w, 60.0)
+	if w.boat.compartments.engine_room.smoke > held + 0.01:
+		return "smoke went through a shut door"
+	w.command("repair", {"target": "motor_room", "teams": 3})
+	_run(w, 400.0)
+	if c.fire > 0.0:
+		return "three parties could not put it out"
+	return "" if w.command("breaker", {"compartment": "motor_room", "on": true}).ok and w.boat.powered("motors") else "no power after the fire"
+
+
+func test_a_flood_stays_where_the_doors_are_shut() -> String:
+	var spread: Array = []
+	for shut in [false, true]:
+		var w := _world()
+		w.assist.repair = false
+		for id in w.rooms.doors:
+			w.rooms.doors[id].shut = shut
+		w.boat.compartments.stowage.water = 60.0
+		_run(w, 120.0)
+		spread.append(w.boat.compartments.tube_space.water)
+	return "" if spread[0] > 5.0 and spread[1] == 0.0 else "water in the tube space: %s" % [spread]
+
+
+func test_whole_boat_survives_a_save() -> String:
+	var w := _world()
+	w.rooms.ignite(w, "engine_room", 0.2)
+	w.command("route_set", {"points": [500, 4000]})
+	w.command("route_follow", {"on": true})
+	w.command("door", {"door": "messes_wardroom", "shut": true})
+	_run(w, 60.0)
+	var again := SimWorld.from_save(bytes_to_var(var_to_bytes(w.save_state())))
+	_run(w, 200.0)
+	_run(again, 200.0)
+	return "" if str(w.snapshot()) == str(again.snapshot()) else "the saved copy went its own way"

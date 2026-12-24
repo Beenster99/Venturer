@@ -24,7 +24,7 @@ func setup(id: String) -> void:
 	reloads = _boat.reloads
 	gun_rounds = _boat.gun.rounds
 	for t in _boat.tubes:
-		tubes.append({"id": int(t.id), "state": "loaded", "progress": 1.0})
+		tubes.append({"id": int(t.id), "state": "loaded", "progress": 1.0, "helpers": {}})
 
 
 func _restored() -> void:
@@ -68,13 +68,29 @@ func step_second(w: SimWorld) -> void:
 				t.progress = 1.0
 				w.raise("tube_ready", "info", "%s tube ready." % tube_spec(t.id).name, {"tube": t.id})
 		elif t.state == "loading" and not w.boat.silent and absf(w.boat.pitch) < 8.0:
-			t.progress += fit / _boat.reload_time_s
+			var stage := stage_of(t)
+			var hands := (1.0 if w.assist.tubes else 0.0) + 0.6 * mini(helping(w, t), 2)
+			var step: float = hands * w.boat.work_rate("tube_space") * w.boat.condition("tubes") / _boat.reload_time_s
+			t.progress += step
+			w.boat.trim_moment += step * 0.05
+			if stage_of(t) != stage and t.progress < 1.0:
+				w.raise("tube_stage", "info", "", {"tube": t.id, "stage": stage_of(t)})
 			if t.progress >= 1.0:
 				t.state = "loaded"
 				t.progress = 1.0
 				loading = 0
 				w.raise("tube_loaded", "notice", "%s tube loaded." % tube_spec(t.id).name, {"tube": t.id})
 	_work_gun(w)
+
+
+## Loading by hand: drain the tube, rig the gear, haul the torpedo in, shut the door behind it.
+func stage_of(t: Dictionary) -> String:
+	return "drain" if t.progress < 0.15 else ("rig" if t.progress < 0.35 else ("haul" if t.progress < 0.85 else "shut"))
+
+
+## Players lending a hand at this tube in the last couple of seconds.
+func helping(w: SimWorld, t: Dictionary) -> int:
+	return t.helpers.values().filter(func(until: float) -> bool: return until > w.clock.time_s()).size()
 
 
 func _work_gun(w: SimWorld) -> void:
@@ -117,8 +133,8 @@ func snapshot(w: SimWorld) -> Dictionary:
 		if t.state == "opening":
 			seconds = (1.0 - t.progress) * _boat.tube_ready_s
 		elif t.state == "loading":
-			seconds = (1.0 - t.progress) * _boat.reload_time_s
+			seconds = (1.0 - t.progress) * _boat.reload_time_s / maxf(0.6, (1.0 if w.assist.tubes else 0.0) + 0.6 * mini(helping(w, t), 2))
 		list.append({"id": t.id, "name": s.name, "kind": s.kind, "facing": s.facing, "state": t.state, "progress": t.progress,
-			"seconds_left": seconds, "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
+			"seconds_left": seconds, "stage": stage_of(t) if t.state == "loading" else null, "hands": helping(w, t), "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
 	return {"tubes": list, "reloads": reloads, "running": w.ordnance.crew_view(w),
 		"gun": {"manned": gun_manned, "ready": gun_progress >= 1.0, "rounds": gun_rounds, "target": gun_target, "firing": gun_firing}}

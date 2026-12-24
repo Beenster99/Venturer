@@ -106,7 +106,9 @@ func _engineering() -> void:
 		return
 	var jobs: Array = []
 	for c in _s.damage.compartments:
-		if c.leak_tps > 0.0 and c.teams == 0:
+		if c.fire > 0.0 and c.teams == 0:
+			jobs.append([4.0 + c.fire, c.id])
+		elif c.leak_tps > 0.0 and c.teams == 0:
 			jobs.append([2.0 + c.leak_tps * 20.0, c.id])
 	var matters := {"motors": 1.9, "after_planes": 1.7, "steering": 1.6, "fore_planes": 1.4, "ballast_pump": 1.4, "battery": 1.4, "hydrophone": 1.3, "hp_air": 1.3, "tubes": 1.0}
 	for e in _s.damage.equipment:

@@ -167,49 +167,72 @@
       "name": "Tube space",
       "volume_t": 90,
       "arm": 1.0,
-      "pump_tps": 0.05
+      "pump_tps": 0.05,
+      "fire_risk": 0
     },
     {
-      "id": "torpedo_stowage",
+      "id": "stowage",
       "name": "Torpedo stowage",
       "volume_t": 190,
       "arm": 0.7,
-      "pump_tps": 0.06
+      "pump_tps": 0.06,
+      "fire_risk": 0
     },
     {
-      "id": "accommodation",
-      "name": "Accommodation",
-      "volume_t": 200,
-      "arm": 0.35,
-      "pump_tps": 0.06
+      "id": "messes",
+      "name": "Messes",
+      "volume_t": 120,
+      "arm": 0.42,
+      "pump_tps": 0.036,
+      "fire_risk": 0.5
+    },
+    {
+      "id": "wardroom",
+      "name": "Wardroom",
+      "volume_t": 80,
+      "arm": 0.2,
+      "pump_tps": 0.03,
+      "fire_risk": 0.2
     },
     {
       "id": "control_room",
       "name": "Control room",
       "volume_t": 150,
       "arm": 0,
-      "pump_tps": 0.08
+      "pump_tps": 0.08,
+      "fire_risk": 0.4
+    },
+    {
+      "id": "conning_tower",
+      "name": "Conning tower",
+      "volume_t": 10,
+      "arm": 0,
+      "pump_tps": 0.03,
+      "fire_risk": 0
     },
     {
       "id": "engine_room",
       "name": "Engine room",
       "volume_t": 210,
       "arm": -0.35,
-      "pump_tps": 0.07
+      "pump_tps": 0.07,
+      "fire_risk": 1.0
     },
     {
       "id": "motor_room",
       "name": "Motor room",
       "volume_t": 130,
       "arm": -0.65,
-      "pump_tps": 0.06
+      "pump_tps": 0.06,
+      "fire_risk": 0.9
     },
     {
       "id": "after_ends",
       "name": "After ends",
       "volume_t": 80,
       "arm": -1.0,
-      "pump_tps": 0.05
+      "pump_tps": 0.05,
+      "fire_risk": 0
     }
   ],
   "equipment": [
@@ -221,17 +244,18 @@
     {
       "id": "fore_planes",
       "name": "Fore planes",
-      "compartment": "torpedo_stowage"
+      "compartment": "stowage"
     },
     {
       "id": "hydrophone",
       "name": "Asdic and hydrophones",
-      "compartment": "accommodation"
+      "compartment": "wardroom",
+      "electric": true
     },
     {
       "id": "battery",
       "name": "Main battery",
-      "compartment": "accommodation"
+      "compartment": "messes"
     },
     {
       "id": "search_periscope",
@@ -246,7 +270,8 @@
     {
       "id": "gyro",
       "name": "Gyro compass",
-      "compartment": "control_room"
+      "compartment": "control_room",
+      "electric": true
     },
     {
       "id": "hp_air",
@@ -256,12 +281,14 @@
     {
       "id": "ballast_pump",
       "name": "Ballast pump",
-      "compartment": "control_room"
+      "compartment": "control_room",
+      "electric": true
     },
     {
       "id": "lighting",
       "name": "Lighting",
-      "compartment": "control_room"
+      "compartment": "control_room",
+      "electric": true
     },
     {
       "id": "gun",
@@ -276,7 +303,8 @@
     {
       "id": "motors",
       "name": "Main motors",
-      "compartment": "motor_room"
+      "compartment": "motor_room",
+      "electric": true
     },
     {
       "id": "after_planes",
@@ -308,6 +336,45 @@
     "ballast.compress_t_per_m",
     "noise",
     "reload_time_s",
-    "compartments.volume_t"
-  ]
+    "compartments.volume_t",
+    "engines",
+    "compartments.fire_risk"
+  ],
+  "doors": [
+    [
+      "tube_space",
+      "stowage"
+    ],
+    [
+      "stowage",
+      "messes"
+    ],
+    [
+      "messes",
+      "wardroom"
+    ],
+    [
+      "wardroom",
+      "control_room"
+    ],
+    [
+      "control_room",
+      "conning_tower"
+    ],
+    [
+      "control_room",
+      "engine_room"
+    ],
+    [
+      "engine_room",
+      "motor_room"
+    ],
+    [
+      "motor_room",
+      "after_ends"
+    ]
+  ],
+  "engines": {
+    "start_s": 12
+  }
 }
