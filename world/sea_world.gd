@@ -31,6 +31,7 @@ var _ships: Dictionary = {}
 var _lamplit := false
 var _planes: Dictionary = {}
 var _objects: Dictionary = {}
+var _shore_lights: Dictionary = {}
 var _mines: Dictionary = {}
 var _torpedoes: Dictionary = {}
 var _charges: Dictionary = {}
@@ -147,6 +148,7 @@ func apply_scene(scene: Dictionary) -> void:
 	_sync_planes(scene.get("aircraft", []))
 	_sync_objects(scene.get("objects", []))
 	_sync_mines(scene.get("mines", []))
+	_sync_shore(scene.get("shore_lights", []), scene.get("anchorage"))
 	_sync_torpedoes(scene.get("torpedoes", []))
 	_sync_charges(scene.get("charges", []))
 	if not _have_scene:
@@ -194,6 +196,13 @@ func play_event(event: Dictionary) -> void:
 			if near and event.get("by", "us") == "us":
 				at = Vector2(near.position.x, near.position.z) + Vector2(randf_range(-8, 8), randf_range(-8, 8))
 			fx.gun_flash(Vector3(at.x, y + _drop(at), at.y), Vector3.UP, 170.0)
+		"sighting":
+			if event.get("kind", "") == "flare":
+				var at := _place(event) + Vector2(_origin_x, _origin_z)
+				var n := ShoreLight.new()
+				n.fire(at, coast.ground(at.x, -at.y) + 2.0)
+				add_child(n)
+				_shore_lights["flare %d" % n.get_instance_id()] = n
 		"gun_fired":
 			if event.get("by", "us") == "us":
 				var b := deg_to_rad(event.get("bearing_deg", 0.0))
@@ -391,24 +400,48 @@ func _sync_planes(list: Array) -> void:
 			_planes.erase(id)
 
 
-## objects: [{id, kind, x_m, y_m, heading_deg, seen}], kind "raft" (with people > 0), "mine" or "wreckage".
+## objects: [{id, kind, x_m, y_m, heading_deg, seen}], kind "raft" (with people > 0), "mine", "wreckage" or "folboat" (with people and speed_kn).
 func _sync_objects(list: Array) -> void:
 	var here := {}
 	for o: Dictionary in list:
 		here[o.id] = true
 		if not _objects.has(o.id):
-			var f := Flotsam.new()
-			f.setup(o.get("kind", "wreckage"), hash(o.id), int(o.get("people", 0)))
+			var kind: String = o.get("kind", "wreckage")
+			var f := Folboat.new() if kind == "folboat" else Flotsam.new()
+			f.setup(kind, hash(o.id), int(o.get("people", 0)))
 			add_child(f)
 			_objects[o.id] = f
 		var n: Flotsam = _objects[o.id]
-		n.x = o.x_m
-		n.z = -float(o.y_m)
+		if n is Folboat:
+			(n as Folboat).receive(o)
+		else:
+			n.x = o.x_m
+			n.z = -float(o.y_m)
 		n.visible = _view != &"outside" or o.get("seen", true)
 	for id: Variant in _objects.keys():
 		if not here.has(id):
 			(_objects[id] as Flotsam).queue_free()
 			_objects.erase(id)
+
+
+## shore_lights: [{id, x_m, y_m, letter, since_s}] lit now. place: {x_m, y_m} of an anchorage, or null.
+func _sync_shore(list: Array, place: Variant) -> void:
+	var here := {}
+	for l: Dictionary in list:
+		here[l.id] = true
+		if not _shore_lights.has(l.id):
+			var n := ShoreLight.new()
+			n.x = l.x_m
+			n.z = -float(l.y_m)
+			n.setup(String(l.get("letter", "K")), float(l.get("since_s", 0.0)))
+			add_child(n)
+			_shore_lights[l.id] = n
+		(_shore_lights[l.id] as ShoreLight).up = coast.ground(l.x_m, l.y_m) + 1.5
+	for id: Variant in _shore_lights.keys():
+		if not here.has(id) and not (_shore_lights[id] as ShoreLight).flare:
+			(_shore_lights[id] as ShoreLight).queue_free()
+			_shore_lights.erase(id)
+	coast.settle(place)
 
 
 ## mines: [{x_m, y_m, depth_m}], moored below the surface. They never move, so their place is their name.
@@ -585,6 +618,12 @@ func _process(delta: float) -> void:
 			(id as FoamTrail).step(delta, _origin_x, _origin_z)
 	hulls.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.pos.length_squared() < b.pos.length_squared())
 	ocean.set_ships(hulls)
+	for id: Variant in _shore_lights.keys():
+		var n: ShoreLight = _shore_lights[id]
+		n.step(delta, _origin_x, _origin_z, camera.position)
+		if n.over:
+			n.queue_free()
+			_shore_lights.erase(id)
 	var lamplight := PackedVector4Array()
 	var nearest := INF
 	for s: ShipView in _ships.values():
@@ -593,6 +632,10 @@ func _process(delta: float) -> void:
 			if not lights.is_empty():
 				nearest = s.position.length_squared()
 				lamplight = lights
+	for n: ShoreLight in _shore_lights.values():
+		if n.bright > 0.02:
+			lamplight.insert(0, n.glint())
+			nearest = 0.0
 	if nearest < INF or _lamplit:
 		ocean.set_lamps(lamplight)
 	_lamplit = nearest < INF

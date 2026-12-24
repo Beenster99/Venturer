@@ -1,0 +1,24 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/folboat/folboat.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/folboat/folboat_ao.png" id="3"]
+[node name="Folboat" type="Node3D"]
+script = ExtResource("1")
+ship_id = "folboat"
+length_m = 4.98
+beam_m = 0.76
+draught_m = 0.12
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"all": {"wear": 0.3, "rough": 0.8, "salt": 0.15},
+"hull": {"paint": Color(0.075, 0.08, 0.085, 1), "boot": Color(0.075, 0.08, 0.085, 1), "rough": 0.55},
+"cover": {"paint": Color(0.085, 0.10, 0.085, 1), "rough": 0.9},
+"trim": {"paint": Color(0.17, 0.11, 0.06, 1), "rough": 0.55},
+"paddle": {"paint": Color(0.20, 0.14, 0.08, 1), "rough": 0.45},
+"rope": {"paint": Color(0.25, 0.21, 0.15, 1), "rough": 0.95},
+"pack": {"paint": Color(0.11, 0.105, 0.075, 1), "rough": 0.95},
+"wool": {"paint": Color(0.028, 0.034, 0.048, 1), "rough": 0.95, "wear": 0.0, "salt": 0.0},
+"hat": {"paint": Color(0.045, 0.043, 0.04, 1), "rough": 0.95, "wear": 0.0, "salt": 0.0},
+"face": {"paint": Color(0.20, 0.13, 0.095, 1), "rough": 0.8, "wear": 0.0, "salt": 0.0}
+}

@@ -36,6 +36,7 @@ var _going := 0.0              # metres a second, down positive
 var _scope := 0.0
 var _turns := 0.0
 var _rest := {}
+var _cable: MultiMeshInstance3D      # while she lies at anchor
 
 ## Where smoke leaves the funnel, by ship: metres from amidships (aft positive) and height.
 const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2), "hermes": Vector3(0, 15.4, -7.4),
@@ -139,7 +140,8 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 	var sunk: bool = _to.get("sunk", false)
 	var afloat := sinking < 0.6 and not sunk and not (_diver and _under > 5.0)
 	_funnel.emitting = afloat and not _diver and float(_to.get("smoke", 0.4)) > 0.02
-	_funnel.amount_ratio = clampf(0.3 + float(_to.get("smoke", 0.4)) * 0.7, 0.05, 1.0)
+	_funnel.amount_ratio = clampf(0.3 + float(_to.get("smoke", 0.4)) * 0.7, 0.05, 1.0) if not _to.get("anchored", false) else 0.07
+	_ride_to_anchor(bool(_to.get("anchored", false)) and afloat)
 	var bow_power := clampf((speed - 2.5) / 9.0, 0.0, 1.0)
 	for s in _spray:
 		s.emitting = bow_power > 0.03 and afloat and not (_diver and _under > 1.5)
@@ -180,6 +182,54 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 		_uncover(delta)
 	_searchlight(delta)
 	_gun()
+
+
+## Her cable, from the hawse down into the water ahead of her.
+func _ride_to_anchor(down: bool) -> void:
+	if _cable:
+		_cable.visible = down
+		return
+	if not down:
+		return
+	# The hawse is a little below the edge of the deck, close to the stem.
+	var edge := Vector2(model.beam_m * 0.12, model.length_m * 0.05)
+	var z_at := -model.length_m * 0.445
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			if m == null or m.resource_name != "hull":
+				continue
+			var top := 0.0
+			for v: Vector3 in mi.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				if absf(v.z - z_at) < model.length_m * 0.012 and v.y > top and absf(v.x) > 0.05:
+					top = v.y
+					edge = Vector2(absf(v.x), v.y)
+	var thick := clampf(model.length_m * 0.0007, 0.03, 0.12)      # half the width of a link
+	var from := Vector3(edge.x + thick * 2.0, edge.y * 0.74, z_at)
+	var to := Vector3(from.x + 0.6, -9.0, z_at - from.y * 1.6 - 9.0)
+	var link := TorusMesh.new()
+	link.inner_radius = thick * 0.85
+	link.outer_radius = thick * 1.9
+	link.rings = 10
+	link.ring_segments = 6
+	var length := from.distance_to(to) * 1.02
+	var pitch := thick * 4.2
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = link
+	mm.instance_count = mini(int(length / pitch), 400)
+	for i in mm.instance_count:
+		var t := float(i) / mm.instance_count
+		var at := from.lerp(to, t) - Vector3(0, length * 0.16 * t * (1.0 - t), 0)
+		var way := (to - from - Vector3(0, length * 0.16 * (1.0 - 2.0 * t), 0)).normalized()
+		var side := way.cross(Vector3.UP).normalized()
+		var flat := side if i % 2 == 0 else side.cross(way)
+		mm.set_instance_transform(i, Transform3D(Basis(way * 1.45, flat, way.cross(flat)), at))
+	_cable = MultiMeshInstance3D.new()
+	_cable.multimesh = mm
+	_cable.material_override = TorpedoMesh.paint()
+	_cable.visibility_range_end = 1600.0
+	add_child(_cable)
 
 
 ## A decoy shows what she is: the canvas goes, and the walls of the false cargo and the false house fall outwards.

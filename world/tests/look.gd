@@ -27,6 +27,8 @@ func _ready() -> void:
 		w.set_view("eye")
 		if s.has("coast"):
 			w.set_coast(CoastShape.new(s.coast, 7))
+			if s.has("scene"):
+				w.apply_scene(s.scene)      # lights and huts stand on the land
 		if s.has("bridge"):
 			var b: Dictionary = s.bridge
 			w.set_view("bridge")
