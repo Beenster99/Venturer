@@ -37,6 +37,8 @@ var pitch_bias := 0.0
 var main_ballast := 0.0
 var main_vents_open := false
 var blowing := false
+var rising := false          ## ordered to the surface: she drives up, blows near the top, and the blower finishes the tanks
+var blower := false          ## the low-pressure blower, which needs no stored air but works only near the surface
 var q_tank := 0.0
 var q_flood := false
 var trim_t := 0.0           ## tonnes heavy
@@ -231,7 +233,7 @@ func _move(w: SimWorld, dt: float) -> void:
 	var on_diesels := w.machinery.diesel_shafts() > 0 and surfaced()
 	var wanted := speed_in(telegraph, propulsion if on_diesels else "motor") * w.machinery.thrust(powered("motors"))
 	if bottomed:
-		wanted = 0.0
+		wanted = minf(wanted, 0.0) if depth < _spec.periscope_depth_m + 8.0 else 0.0  # she can back off a shoal, not out of deep mud
 	var tau: float = _spec.acceleration_time_s * (0.6 if absf(wanted) < absf(speed) else 1.0)
 	speed += (wanted - speed) * dt / tau
 	if auto_helm:
@@ -243,17 +245,39 @@ func _move(w: SimWorld, dt: float) -> void:
 	turn_rate += (turn_wanted - turn_rate) * dt / 7.0
 	heading = SimUnits.wrap360(heading + turn_rate * dt)
 	var ahead := speed * SimUnits.KN_TO_MPS * cos(deg_to_rad(pitch)) * dt
-	x += sin(deg_to_rad(heading)) * ahead
-	y += cos(deg_to_rad(heading)) * ahead
+	var next_x := x + sin(deg_to_rad(heading)) * ahead
+	var next_y := y + cos(deg_to_rad(heading)) * ahead
+	var water := w.chart_depth(next_x, next_y)
+	if water < _spec.draught_m and water <= w.chart_depth(x, y):
+		_run_aground(w)
+	else:
+		x = next_x
+		y = next_y
 	var sea: float = w.environment.sea_state if surfaced() else 0.0
 	var beam_on := absf(sin(deg_to_rad(heading - w.environment.wind_deg)))
 	roll = turn_rate * speed * 0.35 + sin(w.clock.time_s() * 0.85) * sea * (0.4 + beam_on * 1.6)
+
+
+func _run_aground(w: SimWorld) -> void:
+	var way := absf(speed) * SimUnits.KN_TO_MPS
+	speed = 0.0
+	if way > 0.6:
+		_strike(w, 0.03 * way)
+		w.raise("aground", "alarm", "Aground! Go astern to get her off.", {})
 
 
 func _ballast(w: SimWorld, dt: float) -> void:
 	var b: Dictionary = _spec.ballast
 	if main_vents_open:
 		main_ballast = minf(1.0, main_ballast + dt / b.main_flood_s)
+	blower = rising and not main_vents_open and main_ballast > 0.0 and depth < _spec.awash_depth_m + 2.0
+	if blower:
+		main_ballast = maxf(0.0, main_ballast - dt / (b.main_blow_s * 2.0))
+		blowing = blowing and depth > _spec.awash_depth_m
+	elif rising and not blowing and depth < _spec.periscope_depth_m + 3.0 and hp_air > 0.0 and works("hp_air"):
+		blowing = true
+	if rising and main_ballast <= 0.0:
+		rising = false
 	if blowing:
 		if hp_air > 0.0 and works("hp_air"):
 			main_ballast = maxf(0.0, main_ballast - dt / b.main_blow_s) if not main_vents_open else main_ballast
@@ -437,6 +461,8 @@ func _noise(w: SimWorld) -> void:
 		sources.append(["compressor", "The air compressor is running", n.compressor_db])
 	if blowing or (q_tank > 0.0 and not q_flood):
 		sources.append(["blowing", "We are blowing tanks", n.blow_db])
+	elif blower:
+		sources.append(["blower", "The blower is emptying the tanks", n.blow_db - 4.0])
 	if trim_pump != "off" and works("ballast_pump"):
 		sources.append(["trim_pump", "The trim pump is running", n.ballast_pump_db - (3.0 if silent else 0.0)])
 	var pumping := false

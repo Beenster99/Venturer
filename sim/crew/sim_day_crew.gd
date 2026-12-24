@@ -106,6 +106,8 @@ func _notice_work() -> void:
 		wanted["compressor off"] = ["motor_room", 6.0]
 	if hiding and not b.surfaced:
 		wanted["command"] = ["control_room", 9.5]
+	elif SimTestCrew.off_shore(world, world.boat.heading) != world.boat.heading or world.boat.bottomed:
+		wanted["shoal"] = ["control_room", 9.5]
 	elif not _s.route.following:
 		wanted["route"] = ["control_room", 3.0]
 	var pace := "silent" if hiding else ("half" if on_top else "slow")
@@ -211,6 +213,11 @@ func _carry_on(i: int, key: String) -> bool:
 			people[i].busy_s = 4.0
 		"compressor":
 			world.command("compressor", {"on": what == "on"}, player)
+		"shoal":
+			world.command("helm", {"heading_deg": SimTestCrew.off_shore(world, world.boat.heading)}, player)
+			if world.boat.bottomed:
+				world.command("telegraph", {"order": "slow_astern"}, player)
+			people[i].busy_s = 60.0
 		"route":
 			_lay_route(player)
 			people[i].busy_s = 40.0

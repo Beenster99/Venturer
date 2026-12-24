@@ -76,6 +76,7 @@ func step_second(w: SimWorld) -> void:
 		bow_tubes = mini(2, spares)
 		spares -= bow_tubes
 	_command(w)
+	_keep_off_shore(w)
 	if depth < 1.0:
 		_shoot(w)
 

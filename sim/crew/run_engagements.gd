@@ -29,7 +29,8 @@ func play_all(runs: int, boat: String, difficulty: String, only: String, trace: 
 			SimData.record(kind, id)
 	var situations := {}
 	for id in SimData.ids("scenarios"):
-		situations[id] = SimData.scenario(id)
+		if not SimData.scenario(id).get("training", false):
+			situations[id] = SimData.scenario(id)
 	for file in DirAccess.get_files_at(SITUATIONS):
 		if file.ends_with(".json"):
 			situations[file.get_basename()] = JSON.parse_string(FileAccess.get_file_as_string(SITUATIONS + file))

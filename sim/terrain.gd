@@ -12,6 +12,7 @@ var _least := 14.0
 var _shape := FastNoiseLite.new()
 var _patches := FastNoiseLite.new()
 var _seed := 0
+var _coast: CoastShape        ## null where there is only open sea
 
 
 static func create(scenario_id: String, seed_value: int) -> SimTerrain:
@@ -34,11 +35,23 @@ func _init(seabed: Dictionary = {}, seed_value: int = 0) -> void:
 	_patches.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_patches.frequency = 1.0 / 700.0
 	_patches.fractal_octaves = 3
+	if seabed.has("coast"):
+		_coast = CoastShape.new(seabed.coast, seed_value)
 
 
 func depth_m(x_m: float, y_m: float) -> float:
 	var depth := _base - x_m * _slope.x - y_m * _slope.y + _shape.get_noise_2d(x_m, y_m) * _relief
-	return maxf(depth, _least)
+	depth = maxf(depth, _least)
+	return depth if _coast == null else clampf(-_coast.height(x_m, y_m), 0.0, depth)
+
+
+func has_coast() -> bool:
+	return _coast != null
+
+
+## Height of the land above the sea, 0 over water.
+func land_m(x_m: float, y_m: float) -> float:
+	return 0.0 if _coast == null else maxf(0.0, _coast.height(x_m, y_m))
 
 
 func kind(x_m: float, y_m: float) -> String:
@@ -70,6 +83,6 @@ func features(rect: Rect2) -> Array:
 			var turn := rng.randf() * 360.0
 			var kind_name := "wreck" if roll < 0.07 else ("ridge" if roll < 0.4 else "boulders")
 			var size := rng.randf_range(35.0, 115.0) if kind_name == "wreck" else (rng.randf_range(80.0, 260.0) if kind_name == "ridge" else rng.randf_range(6.0, 40.0))
-			if rect.has_point(Vector2(x, y)):
+			if rect.has_point(Vector2(x, y)) and (_coast == null or depth_m(x, y) > 12.0):
 				found.append({"id": "%s_%d_%d" % [kind_name, cx, cy], "kind": kind_name, "x_m": x, "y_m": y, "heading_deg": turn, "size_m": size})
 	return found

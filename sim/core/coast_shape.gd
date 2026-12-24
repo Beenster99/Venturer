@@ -1,7 +1,7 @@
 class_name CoastShape
 extends RefCounted
 ## Where the land is: a shoreline across the patrol area with skerries before it, fjords through it and mountains behind.
-## Built from numbers alone, so the rules can use the same shape to run a boat aground.
+## Built from numbers alone. SimTerrain runs boats aground on it and the world draws it.
 
 var distance := 20000.0       ## from the patrol area's zero point to the mean shoreline, metres
 var bearing_deg := 110.0      ## which way the land lies
@@ -40,10 +40,10 @@ func place(along: float, inland: float) -> Vector2:
 func height(x_m: float, y_m: float) -> float:
 	var p := Vector2(x_m, y_m)
 	var s := p.dot(_in) - distance
-	if s < -5000.0:
-		return s * 0.03
 	var a := p.dot(_along)
 	var land := s + _bays.get_noise_1d(a) * 2600.0
+	if s < -7000.0:
+		return land * 0.03
 	# Fjords wander inland as narrow deep cuts.
 	var cut := smoothstep(0.02, 0.17, absf(_fjords.get_noise_2d(a, s * 0.35)))
 	var ridge := _hills.get_noise_2d(x_m, y_m) * 0.5 + 0.5

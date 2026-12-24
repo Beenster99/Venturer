@@ -27,6 +27,7 @@ var state_for := 0.0
 var base_course := 0.0
 var base_speed := 0.0
 var zigzag := true
+var practice := false        ## a friendly target for exercises: sees nothing, minds nothing
 var route: Array = []        ## [x, y] points still to visit
 var route_loops := false
 var reported_at := -9999.0
@@ -165,6 +166,10 @@ func step_second(w: SimWorld) -> void:
 	if sunk or _sink_or_settle(w):
 		return
 	_follow_route()
+	if practice:
+		_command_merchant(w)
+		_keep_off_shore(w)
+		return
 	_look(w)
 	if is_escort():
 		_listen_for_boat(w)
@@ -175,6 +180,7 @@ func step_second(w: SimWorld) -> void:
 		_command_escort(w)
 	else:
 		_command_merchant(w)
+	_keep_off_shore(w)
 	_shoot(w)
 
 
@@ -290,7 +296,7 @@ func _react(w: SimWorld, heard: bool) -> void:
 
 ## Somebody has told them, or shown them, roughly where to look.
 func alarm(w: SimWorld, at_x: float, at_y: float, error_m: float) -> void:
-	if sunk or sinking > 0.0:
+	if sunk or sinking > 0.0 or practice:
 		return
 	alert = 1.0
 	last_contact = w.clock.time_s()
@@ -336,7 +342,23 @@ func _follow_route() -> void:
 	base_course = SimUnits.bearing(route[0][0] - x, route[0][1] - y)
 
 
+## Nobody steers onto rocks, however keen the hunt: takes the clear heading nearest to the one wanted.
+func _keep_off_shore(w: SimWorld) -> void:
+	if not w.terrain.has_coast():
+		return
+	for off: float in [0.0, 20.0, -20.0, 45.0, -45.0, 75.0, -75.0, 110.0, -110.0, 160.0, -160.0]:
+		var way := deg_to_rad(heading_order + off)
+		var clear := true
+		for out: float in [450.0, 1000.0, 1800.0]:
+			clear = clear and w.chart_depth(x + sin(way) * out, y + cos(way) * out) > depth + 15.0
+		if clear:
+			heading_order += off
+			return
+
+
 func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
+	if practice:
+		return
 	var comb := SimUnits.wrap360(t.heading + 180.0)
 	if absf(SimUnits.wrap180(comb - heading)) > 90.0:
 		comb = t.heading
@@ -441,6 +463,13 @@ func _keep_station(w: SimWorld, charge_of: SimShip) -> void:
 	var rad := deg_to_rad(charge_of.heading)
 	var ahead := 1250.0
 	var across := sin(t / 210.0) * 1100.0
+	# Two escorts take a bow each; a third covers the rear.
+	var screen := w.ships.filter(func(s: SimShip) -> bool: return s.ward == ward and not s.sunk and s.sinking <= 0.0)
+	var place := screen.find(self)
+	if screen.size() > 1 and place < 2:
+		across = across * 0.45 + (850.0 if place == 0 else -850.0)
+	elif place >= 2:
+		ahead = -1100.0 - 300.0 * (place - 2)
 	var gx := charge_of.x + sin(rad) * ahead + cos(rad) * across
 	var gy := charge_of.y + cos(rad) * ahead - sin(rad) * across
 	var gap := _steer_to(gx, gy)
@@ -543,7 +572,7 @@ func _shoot(w: SimWorld) -> void:
 
 
 func hurt(w: SimWorld, amount: float, how: String) -> void:
-	if sunk:
+	if sunk or practice:
 		return
 	health = maxf(0.0, health - amount / _spec.toughness)
 	list_deg += amount * w.rng.randf_range(-14.0, 14.0)

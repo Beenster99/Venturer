@@ -12,28 +12,10 @@
     "least_m": 18
   },
   "environment": {
-    "latitude": 35.4,
-    "visibility_m": [
-      13000,
-      17000
-    ],
-    "sea_state": [
-      2.2,
-      3.2
-    ],
+    "latitude": 33.6,
     "wind_deg": [
       290,
       330
-    ],
-    "moon": 0.2,
-    "cloud": [
-      0.3,
-      0.6
-    ],
-    "weather": "fair",
-    "layer_depth_m": [
-      42,
-      58
     ]
   },
   "boat_id": "t_class",
@@ -265,5 +247,126 @@
         }
       ]
     }
-  ]
+  ],
+  "area": {
+    "lon": 13.4,
+    "lat": 33.6,
+    "theatre": "mediterranean"
+  },
+  "dates": [
+    "1941-10-01",
+    "1942-12-31"
+  ],
+  "climate": {
+    "1": {
+      "weather": [
+        "overcast",
+        "rain",
+        "fair"
+      ],
+      "sea_state": [
+        3.0,
+        4.6
+      ],
+      "visibility_m": [
+        9000,
+        14000
+      ],
+      "cloud": [
+        0.5,
+        0.9
+      ],
+      "layer_depth_m": null
+    },
+    "4": {
+      "weather": [
+        "fair",
+        "fair",
+        "overcast"
+      ],
+      "sea_state": [
+        2.4,
+        3.8
+      ],
+      "visibility_m": [
+        11000,
+        16000
+      ],
+      "cloud": [
+        0.3,
+        0.65
+      ],
+      "layer_depth_m": [
+        25,
+        40
+      ]
+    },
+    "7": {
+      "weather": [
+        "clear",
+        "clear",
+        "fair"
+      ],
+      "sea_state": [
+        1.4,
+        2.6
+      ],
+      "visibility_m": [
+        14000,
+        19000
+      ],
+      "cloud": [
+        0,
+        0.25
+      ],
+      "layer_depth_m": [
+        28,
+        42
+      ]
+    },
+    "9": {
+      "weather": [
+        "fair"
+      ],
+      "sea_state": [
+        2.2,
+        3.2
+      ],
+      "visibility_m": [
+        13000,
+        17000
+      ],
+      "cloud": [
+        0.3,
+        0.6
+      ],
+      "layer_depth_m": [
+        42,
+        58
+      ]
+    },
+    "11": {
+      "weather": [
+        "fair",
+        "overcast",
+        "rain"
+      ],
+      "sea_state": [
+        2.8,
+        4.2
+      ],
+      "visibility_m": [
+        10000,
+        15000
+      ],
+      "cloud": [
+        0.4,
+        0.8
+      ],
+      "layer_depth_m": [
+        60,
+        85
+      ]
+    }
+  }
 }

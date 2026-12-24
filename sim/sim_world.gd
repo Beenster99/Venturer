@@ -41,9 +41,11 @@ var advice := SimAdvice.new()
 var ships: Array = []
 var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
+var training := false         ## an exercise in home waters: practice torpedoes, and nobody hunts us
 
 const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
 
+const SAVE_FORMAT := 2        ## raise it whenever an older save would no longer make sense
 const _PARTS := ["clock", "boat", "machinery", "rooms", "route", "tubes", "ordnance", "sensors", "fire_control", "advice"]
 
 
@@ -73,12 +75,21 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	stakes.brief = data.brief
 	seabed = data.get("seabed", {}).duplicate(true)
 	terrain = SimTerrain.new(seabed, seed_value)
-	clock.start_unix = Time.get_unix_time_from_datetime_string(data.date + "T" + data.time + ":00")
-	var e: Dictionary = data.environment
+	training = data.get("training", false)
+	var date: String = options.get("date", data.date)
+	clock.start_unix = Time.get_unix_time_from_datetime_string(date + "T" + data.time + ":00")
+	var e: Dictionary = data.environment.duplicate(true)
+	if data.has("climate"):
+		e.merge(climate_of(data, int(date.get_slice("-", 1))), true)
+		e.moon = _moonlight(clock.start_unix)
+		e.weather = e.weather[rng.randi() % e.weather.size()]
 	environment = {"visibility_m": _pick(e.visibility_m), "sea_state": _pick(e.sea_state), "wind_deg": _pick(e.get("wind_deg", [0, 360])),
 		"wind_kn": 0.0, "moon": _pick(e.get("moon", 0.5)), "cloud": _pick(e.get("cloud", 0.3)), "weather": e.get("weather", "clear"),
 		"layer_depth_m": _pick(e.layer_depth_m) if e.get("layer_depth_m") != null else null, "daylight": 1.0, "sun_elevation_deg": 0.0, "sun_azimuth_deg": 0.0,
 		"latitude": e.get("latitude", 35.5)}
+	if "rain" in environment.weather or "snow" in environment.weather:
+		environment.visibility_m *= 0.6
+		environment.cloud = maxf(environment.cloud, 0.85)
 	environment.wind_kn = 2.0 + environment.sea_state * 5.0
 	_sunlight()
 	stats = {"first_contact_s": INF, "patterns": 0, "closest_charge_m": INF, "fired": 0, "sunk": [], "sunk_names": [], "hits": 0, "charges": 0, "detected": 0, "first_detected_s": INF}
@@ -114,6 +125,44 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	rooms.setup(boat)
 	machinery.settle(boat.propulsion)
 	boat._noise(self)
+
+
+## What the sea and sky are like in a place in one month. A scenario gives a few months; the rest lie between them.
+## {weather: words it may be, sea_state, visibility_m, cloud: [low, high], layer_depth_m: [low, high] or null, water_depth_m}
+static func climate(scenario: String, month: int) -> Dictionary:
+	return climate_of(SimData.scenario(scenario), month)
+
+
+static func climate_of(data: Dictionary, month: int) -> Dictionary:
+	var known: Dictionary = data.get("climate", {})
+	var found := {"water_depth_m": data.get("seabed", {}).get("depth_m", 180.0)}
+	if known.is_empty():
+		for key in ["sea_state", "visibility_m", "cloud", "layer_depth_m"]:
+			found[key] = data.environment.get(key)
+		found.weather = [data.environment.get("weather", "clear")]
+		return found
+	var before := 12
+	var after := 12
+	for key: String in known:
+		before = mini(before, posmod(month - int(key), 12))
+		after = mini(after, posmod(int(key) - month, 12))
+	var a: Dictionary = known[str(posmod(month - before - 1, 12) + 1)]
+	var b: Dictionary = known[str(posmod(month + after - 1, 12) + 1)]
+	var part := float(before) / float(before + after) if before + after > 0 else 0.0
+	var nearest := a if part <= 0.5 else b
+	found.weather = nearest.weather
+	for key in ["sea_state", "visibility_m", "cloud", "layer_depth_m"]:
+		if a[key] == null or b[key] == null:
+			found[key] = nearest[key]
+		else:
+			found[key] = [lerpf(a[key][0], b[key][0], part), lerpf(a[key][1], b[key][1], part)]
+	return found
+
+
+## How much of the moon is lit on a date, 0 to 1, counted from a known new moon.
+static func _moonlight(unix: float) -> float:
+	var days := (unix - 947182440.0) / 86400.0
+	return 0.5 - 0.5 * cos(TAU * days / 29.530589)
 
 
 ## Scenario numbers may be a plain value or a [low, high] range.
@@ -162,6 +211,7 @@ func _add_ship(s: Dictionary) -> void:
 	ship_object.speed = ship_object.base_speed
 	ship_object.speed_order = ship_object.speed
 	ship_object.zigzag = s.get("zigzag", true)
+	ship_object.practice = s.get("practice", false)
 	ship_object.ward = s.get("ward", "")
 	ship_object.patience_factor = s.get("patience", 1.0)
 	if s.has("charges"):
@@ -520,7 +570,7 @@ func _boat_view() -> Dictionary:
 func _systems_view() -> Dictionary:
 	return {"battery": boat.battery, "battery_hours": minf(99.0, boat.battery / maxf(boat.battery_load, 0.0001)), "fuel": boat.fuel, "hp_air": boat.hp_air,
 		"air_quality": boat.air, "air_hours": maxf(0.0, boat.air - 0.25) * boat.spec().air_endurance_h, "charging": machinery.charge_share() > 0.0 and boat.battery < boat.condition("battery"), "hand_steering": boat.hand_steering, "hand_planes": boat.hand_planes,
-		"compressor": boat.compressor, "main_ballast": boat.main_ballast, "main_vents_open": boat.main_vents_open, "blowing": boat.blowing, "q_tank": boat.q_tank,
+		"compressor": boat.compressor, "main_ballast": boat.main_ballast, "main_vents_open": boat.main_vents_open, "blowing": boat.blowing, "blower": boat.blower, "q_tank": boat.q_tank,
 		"trim_error_t": boat.weight_excess() if not boat.surfaced() else boat.trim_t, "trim_moment": boat.trim_moment, "trim_pump": boat.trim_pump, "trim_auto": boat.trim_auto,
 		"silent_running": boat.silent, "lighting": "emergency" if not boat.works("lighting") else lighting}
 
@@ -589,16 +639,18 @@ func scene_state() -> Dictionary:
 func save_state() -> Dictionary:
 	var own := {}
 	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stats", "outcome", "signals", "stakes", "seabed", "traffic",
-			"tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
+			"training", "tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
 		var value: Variant = get(key)
 		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	var parts := {}
 	for part in _PARTS:
 		parts[part] = get(part).to_state()
-	return {"version": 1, "world": own, "parts": parts, "ships": ships.map(func(s: SimShip) -> Dictionary: return s.to_state()), "rng": rng.state, "rng_seed": rng.seed}
+	return {"format": SAVE_FORMAT, "world": own, "parts": parts, "ships": ships.map(func(s: SimShip) -> Dictionary: return s.to_state()), "rng": rng.state, "rng_seed": rng.seed}
 
 
 static func from_save(save: Dictionary) -> SimWorld:
+	if save.get("format", 0) != SAVE_FORMAT or not save.has_all(["world", "parts", "ships", "rng", "rng_seed"]):
+		return null
 	var world := SimWorld.new()
 	world.from_state(save.world)
 	for part in _PARTS:

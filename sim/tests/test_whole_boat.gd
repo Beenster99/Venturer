@@ -134,3 +134,43 @@ func test_whole_boat_survives_a_save() -> String:
 	_run(w, 200.0)
 	_run(again, 200.0)
 	return "" if str(w.snapshot()) == str(again.snapshot()) else "the saved copy went its own way"
+
+
+func test_crews_of_two_and_three_keep_up() -> String:
+	for count in [2, 3]:
+		var w := SimWorld.create("training", {"seed": 5})
+		w.rooms.ignite(w, "messes", 0.12)
+		w.boat.compartments.stowage.leak = 0.03
+		w.tubes.tube(1).state = "empty"
+		var crew := SimDayCrew.new(w, count)
+		for i in 3600:
+			for n in 5:
+				w.tick()
+			crew.step()
+		if w.boat.compartments.messes.fire > 0.0 or w.boat.compartments.stowage.leak > 0.0:
+			return "%d players left a fire or a leak for an hour" % count
+		if w.tubes.tube(1).state == "empty":
+			return "%d players never got round to loading" % count
+		if not crew.problems.is_empty():
+			return "%d players got stuck: %s" % [count, crew.problems]
+	return ""
+
+
+func test_an_empty_air_bottle_does_not_trap_her() -> String:
+	for air: float in [1.0, 0.0]:
+		var w := _world()
+		w.command("depth", {"depth_m": 45.0})
+		for i in 5 * 500:
+			w.tick()
+		w.boat.hp_air = air
+		w.command("silent_running", {"on": false})
+		var answer := w.command("surface")
+		if not answer.ok:
+			return "refused with %s air: %s" % [air, answer.reason]
+		for i in 5 * 900:
+			w.tick()
+		if not w.boat.surfaced() or w.boat.main_ballast > 0.0:
+			return "with %s air she is still at %.1f m, ballast %.2f" % [air, w.boat.depth, w.boat.main_ballast]
+		if air - w.boat.hp_air > 0.12:
+			return "surfacing cost %.2f of the air" % (air - w.boat.hp_air)
+	return ""

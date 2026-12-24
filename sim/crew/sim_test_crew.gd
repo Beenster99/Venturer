@@ -236,7 +236,7 @@ func _comb_torpedo() -> bool:
 	var bearing: float = coming[0].value
 	var towards := absf(SimUnits.wrap180(bearing - _s.boat.heading_deg)) < 90.0
 	world.command("silent_running", {"on": false}, player)
-	world.command("helm", {"heading_deg": SimUnits.wrap360(bearing if towards else bearing + 180.0)}, player)
+	world.command("helm", {"heading_deg": off_shore(world, SimUnits.wrap360(bearing if towards else bearing + 180.0))}, player)
 	world.command("telegraph", {"order": "full"}, player)
 	if _s.boat.surfaced:
 		world.command("crash_dive", {}, player)
@@ -262,7 +262,7 @@ func _dodge(hunter: Dictionary) -> bool:
 	_dodging_torpedo = false
 	world.command("silent_running", {"on": false}, player)
 	world.command("telegraph", {"order": "full" if _s.systems.battery > 0.25 else "half"}, player)
-	world.command("helm", {"heading_deg": _dodge_course}, player)
+	world.command("helm", {"heading_deg": off_shore(world, _dodge_course)}, player)
 	_depth(minf(_s.boat.depth_m + 18.0, _deepest()))
 	_said.clear()
 	_dodge_until = _now + 60.0
@@ -295,7 +295,7 @@ func _go_quiet(hunter: Dictionary) -> void:
 		_order("silent_running", {"on": true})
 		_order("telegraph", {"order": "silent"})
 	if not hunter.is_empty():
-		_order("helm", {"heading_deg": _stern_to(hunter)})
+		_order("helm", {"heading_deg": off_shore(world, _stern_to(hunter))})
 
 
 func _stern_to(hunter: Dictionary) -> float:
@@ -307,7 +307,7 @@ func _run_for_it(hunter: Dictionary) -> void:
 	var course := SimUnits.wrap360(_s.boat.heading_deg)
 	if not hunter.is_empty():
 		course = _stern_to(hunter)
-		_order("helm", {"heading_deg": course})
+		_order("helm", {"heading_deg": off_shore(world, course)})
 	var dark: bool = _s.environment.daylight < 0.3
 	var clear: bool = hunter.is_empty() or hunter.range_m > 2800.0
 	if _s.boat.surfaced:
@@ -367,7 +367,7 @@ func _mean_course(target: Dictionary) -> float:
 
 
 func _steer(course: float, order: String) -> void:
-	_order("helm", {"heading_deg": SimUnits.wrap360(snappedf(course, 4.0))})
+	_order("helm", {"heading_deg": off_shore(world, SimUnits.wrap360(snappedf(course, 4.0)))})
 	_order("telegraph", {"order": order})
 
 
@@ -387,5 +387,19 @@ func _firing_course(target: Dictionary) -> float:
 
 func _face(target: Dictionary) -> void:
 	_order("silent_running", {"on": false})
-	_order("helm", {"heading_deg": SimUnits.wrap360(snappedf(target.bearing_deg, 3.0))})
+	_order("helm", {"heading_deg": off_shore(world, SimUnits.wrap360(snappedf(target.bearing_deg, 3.0)))})
 	_order("telegraph", {"order": "slow"})
+
+
+## The heading nearest to the one wanted that the chart shows to be deep enough, as any navigator would insist on.
+static func off_shore(w: SimWorld, wanted: float) -> float:
+	if not w.terrain.has_coast():
+		return wanted
+	for off: float in [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 120.0, -120.0, 180.0]:
+		var way := deg_to_rad(wanted + off)
+		var clear := true
+		for out: float in [700.0, 1500.0, 2500.0, 3500.0]:
+			clear = clear and w.chart_depth(w.boat.x + sin(way) * out, w.boat.y + cos(way) * out) > 50.0
+		if clear:
+			return wanted if off == 0.0 else SimUnits.wrap360(wanted + off)
+	return wanted

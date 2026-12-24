@@ -58,6 +58,18 @@ func is_warship(w: SimWorld, c: Dictionary) -> bool:
 	return c.identity >= 0.2 and w.ship(c.ship).spec().type != "merchant"
 
 
+## Whether the course we are on runs into water too shallow for us within the next mile or so.
+func _shoal_ahead(w: SimWorld, under: bool) -> bool:
+	var b := w.boat
+	if b.speed < 0.5 or b.bottomed:
+		return false
+	var way := deg_to_rad(b.heading)
+	for out: float in [500.0, 1000.0, 1700.0]:
+		if w.chart_depth(b.x + sin(way) * out, b.y + cos(way) * out) < b.depth + (12.0 if under else 5.0):
+			return true
+	return false
+
+
 func _check_warnings(w: SimWorld) -> void:
 	var b := w.boat
 	var under := not b.surfaced()
@@ -65,7 +77,8 @@ func _check_warnings(w: SimWorld) -> void:
 	_warn(w, "battery_low", b.battery < 0.2, b.battery, "Battery is low, sir.")
 	_warn(w, "air_foul", b.air < 0.3, b.air, "The air is getting foul.")
 	_warn(w, "too_deep", b.depth > safe + 1.0, b.depth, "We are below our tested depth.")
-	_warn(w, "shallow", under and w.chart_depth(b.x, b.y) - b.depth < 12.0, w.chart_depth(b.x, b.y) - b.depth, "The bottom is close.")
+	_warn(w, "shallow", w.chart_depth(b.x, b.y) - b.depth < (12.0 if under else 8.0), w.chart_depth(b.x, b.y) - b.depth, "The bottom is close.")
+	_warn(w, "shoal_ahead", _shoal_ahead(w, under), b.depth, "Shoal water ahead by the chart.")
 	_warn(w, "noisy", b.noise_level() > 0.45 and level != "none" and under, b.noise_level(), "We are easy to hear.")
 	var trim := b.weight_excess() if under else 0.0
 	_warn(w, "trim_heavy", under and b.main_ballast > 0.98 and trim > 4.0, trim, "She is heavy.")

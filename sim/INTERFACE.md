@@ -230,10 +230,33 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
 New events: `waypoint_reached` {`last`}, `fire_started`, `fire_out`, `power_lost`, `power_restored` {`compartment`}, `door_moved` {`door`,`shut`}, `engine_started`, `engine_stopped` {`side`},
 `tube_stage` {`tube`,`stage`}.
 
+`surface` now drives her up on the planes, blows with stored air only near the top, and leaves the rest to the low-pressure blower (`systems.blower`, noise cause "blower"),
+so it costs a tenth of the air or less and still works with none. A boat that is badly heavy blows at once, and `blow_main` still blows at any depth.
+
 ## Traffic
 
 A scenario's `traffic` lists other sailings: `first_h`, `every_h` and `ships` (as in `ships`; `chance` 0..1 makes one optional). They cross the
 patrol area on their own timetable, coming in from beyond the horizon, so new ships may join `scene_state().ships` at any time.
+
+Two escorts of one ship take a bow each; a third covers her rear.
+
+## Patrol areas, dates and seasons
+
+Every file in `data/scenarios` is a playable area, with `area` {`lon`,`lat`,`theatre`: "mediterranean","norway","home"} and `dates` [first, last], the span in which
+its ships really served there. `SimWorld.create(id, {"date": "1942-12-05"})` sets the day. `climate` gives the sea and sky for a few months and the rest lie between:
+`SimWorld.climate(scenario_id, month)` -> {`weather`: list of words it may be ("clear","fair","overcast","rain","snow","heavy snow"), `sea_state` [low, high], `visibility_m` [low, high],
+`cloud` [low, high], `layer_depth_m` [low, high] or null, `water_depth_m`}. A patrol draws its own values from these ranges, and rain or snow then cuts the visibility to 0.6 of what was drawn.
+The moon follows the real calendar.
+
+`training: true` marks the exercise area: keep it off the map. Its ship has `practice`: she sees nothing, minds nothing and cannot be harmed. `torpedo_hit` still reports hits.
+
+A seabed may have a `coast` {`distance_m`,`bearing_deg`,`snow_line_m`}. `SimTerrain.depth_m` is 0 on land, `land_m(x, y)` is the height above the sea, `has_coast()` says whether there is any,
+and `CoastShape` (`sim/core/coast_shape.gd`) is the shape itself. Ships steer clear of it. The boat runs aground on it: event `aground`, and an astern order gets her off.
+New warning `shoal_ahead`: the chart shows water too shallow for our depth within about 1,700 m on this course.
+
+## Saving
+
+`save_state()` carries `format`. `from_save` returns null for a save it cannot read; say so to the player.
 
 ## Sailors at empty stations
 
@@ -252,3 +275,9 @@ godot --headless --script res://sim/crew/run_engagements.gd -- runs=8 only=first
 ```
 
 The situations in `sim/tests/situations` exist only for these tests and are not part of the game.
+
+`SimDayCrew` stands in for two or three players for a whole day. Each does one job at a time, in one place, and walks between compartments. The report says how busy each was and how long urgent jobs waited.
+
+```
+godot --headless --script res://sim/crew/run_day.gd -- crew=2 seed=1 scenario=north_of_crete hours=24 mishaps=6
+```

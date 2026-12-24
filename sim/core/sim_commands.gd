@@ -138,6 +138,7 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"main_vents":
 			b.main_vents_open = args.open
 			if args.open:
+				b.rising = false
 				b.blowing = false
 				b.propulsion = "motor"
 		"blow_main":
@@ -162,10 +163,12 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				return no("We are already under.")
 			_go_under(w, name == "crash_dive")
 		"surface":
-			if b.hp_air < 0.02 or not b.works("hp_air"):
-				return no("There is no high-pressure air to blow with.")
+			var can_blow := b.hp_air >= 0.02 and b.works("hp_air")
+			if not can_blow and w.machinery.thrust(b.powered("motors")) * b.condition("motors") < 0.1:
+				return no("There is no high-pressure air to blow with, and no power to drive her up.")
 			b.main_vents_open = false
-			b.blowing = true
+			b.rising = true
+			b.blowing = can_blow and b.weight_excess() > 6.0
 			b.q_flood = false
 			b.auto_depth = true
 			b.depth_order = b.spec().draught_m
@@ -369,6 +372,10 @@ static func _depth(w: SimWorld, metres: float) -> Dictionary:
 		return no("Open the main vents to dive first.")
 	if metres > b.spec().collapse_depth_m:
 		return no("She would never survive that depth.")
+	if b.rising:
+		b.rising = false
+		b.blowing = false
+		b.main_vents_open = true
 	if not b.auto_depth or absf(metres - b.depth_order) > 0.5:
 		b.depth_reported = false
 	b.auto_depth = true
@@ -383,6 +390,7 @@ static func _go_under(w: SimWorld, fast: bool) -> void:
 	var b := w.boat
 	b.propulsion = "motor"
 	b.blowing = false
+	b.rising = false
 	b.compressor = false
 	b.main_vents_open = true
 	b.telegraph = "full" if fast else "half"
