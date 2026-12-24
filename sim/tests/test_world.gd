@@ -299,3 +299,90 @@ func test_a_wish_for_more_than_is_allowed_is_brought_down() -> String:
 	c.vote(1, 30)
 	c.limit(1, "Aircraft in sight")
 	return "" if c.votes.is_empty() and c.multiplier == 1 else "still asked for %s" % c.votes
+
+
+func test_ships_have_a_sound_of_their_own() -> String:
+	var w := SimWorld.create("off_norway", {"seed": 3, "date": "1942-06-10", "strays": false, "requests": []})
+	w.ships.clear()
+	for i in 4:
+		w._add_ship({"id": "e%d" % i, "ship": "m35", "bearing_deg": 40.0 * i, "range_m": 900.0, "speed_kn": 10.0})
+	w.boat.depth = 40.0
+	w.boat.noise_db = 90.0
+	var first: Array = w.snapshot(["hydrophone"]).hydrophone.sounds
+	var traits := {}
+	var keys := {}
+	for sound: Dictionary in first:
+		traits[sound.trait] = true
+		keys[sound.key] = true
+	if first.size() != 4 or traits.size() != 4 or keys.size() != 4:
+		return "%d sounds, %s, %s" % [first.size(), traits.keys(), keys.keys()]
+	w.ships.remove_at(0)
+	var save := w.save_state()
+	var again := SimWorld.from_save(save)
+	var later: Array = again.snapshot(["hydrophone"]).hydrophone.sounds
+	if later.size() != 3 or later[0].key != first[1].key or later[0].trait != first[1].trait:
+		return "she sounds different after a save"
+	for state: Dictionary in save.ships:
+		state.erase("oddity")
+	var old := SimWorld.from_save(save)
+	return "" if old.ships.all(func(s: SimShip) -> bool: return s.oddity in SimShip.ODDITIES) else "no sound after an older save"
+
+
+## A change in her turns is called by the sailor late, and by nobody while a player has the headphones on.
+func test_the_listener_has_to_say_it_himself() -> String:
+	for listens: bool in [false, true]:
+		var w := SimWorld.create("first_contact", {"seed": 4, "strays": false, "requests": []})
+		w.ships.clear()
+		w._add_ship({"id": "x", "ship": "orsa", "bearing_deg": 90.0, "range_m": 1200.0, "speed_kn": 6.0})
+		var s: SimShip = w.ships[0]
+		var told := []
+		w.event_raised.connect(func(e: Dictionary) -> void:
+			if e.type == "propeller_change":
+				told.append(w.clock.time_s()))
+		s.speed = 6.0
+		for i in 30:
+			w.sensors._hear(w, s, 12.0, 3.0)
+		s.speed = 14.0
+		if listens:
+			w.command("hydrophone_train", {"bearing_deg": 90.0})
+		var start := w.clock.time_s()
+		for i in 40:
+			w.clock.tick_count += 5
+			w.sensors._hear(w, s, 12.0, 3.0)
+		if listens and not told.is_empty():
+			return "it was called out for the listener"
+		if not listens and (told.size() != 1 or told[0] - start < 10.0 or told[0] - start > 25.0):
+			return "the sailor called it at %s, changed at %.0f" % [told, start]
+		w.clock.tick_count += 5 * 70
+		s.speed = 6.0
+		for i in 30:
+			w.clock.tick_count += 5
+			w.sensors._hear(w, s, 12.0, 3.0)
+		if told.size() != (1 if listens else 2):
+			return "after he left: %s" % str(told)
+	return ""
+
+
+## While she runs fast, or with charges just gone off, she is all but deaf to a boat working up to full speed.
+func test_an_escort_in_a_hurry_does_not_hear_us() -> String:
+	var heard := []
+	for speed: float in [5.0, 15.0, 5.5]:
+		var w := SimWorld.create("first_contact", {"seed": 4, "date": "1941-10-20", "strays": false, "requests": []})
+		w.ships.clear()
+		w._add_ship({"id": "x", "ship": "orsa", "bearing_deg": 90.0, "range_m": 1000.0})
+		w.boat.depth = 60.0
+		w.boat.noise_db = 112.0
+		var s: SimShip = w.ships[0]
+		s.x = w.boat.x + 1000.0
+		s.y = w.boat.y
+		s.speed = speed
+		if speed == 5.5:
+			w.ordnance.reverb_until = INF
+		var count := 0
+		for i in 1000:
+			s.state = "steady"
+			s.rest_until = INF
+			s._listen_for_boat(w)
+			count += int(s.heard_now)
+		heard.append(count)
+	return "" if heard[0] > 30 and heard[1] * 10 < heard[0] and heard[2] * 10 < heard[0] else "heard in 1000 s: %s" % str(heard)

@@ -6,11 +6,14 @@ extends SimObject
 const LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ"
 const FADING_S := 75.0
 const LOST_S := 420.0
+const HELD_DEG := 6.0        ## trained by hand this close to her, the bearing settles finer
+const LISTENER_S := 60.0     ## a player who trained the hydrophone this lately is still listening
 const CERTAIN := 0.85        ## below this she is only what she looks like
 
 var hydrophone_bearing := 0.0
 var hydrophone_wanted := 0.0
 var sweep := true
+var trained_s := -INF        ## when a player last trained it by hand
 var dwell_s := 0.0
 var scope := ""              ## "", "search" or "attack"
 var scope_wanted := ""
@@ -99,6 +102,10 @@ func _beam_loss(w: SimWorld, off_deg: float) -> float:
 	return minf(26.0, 12.0 * pow(off_deg / w.boat.spec().hydrophone.beam_deg, 2.0))
 
 
+func player_listens(w: SimWorld) -> bool:
+	return not sweep and w.clock.time_s() - trained_s < LISTENER_S
+
+
 func _listening(w: SimWorld) -> bool:
 	return w.boat.works("hydrophone") and w.boat.depth > w.boat.spec().draught_m - 1.0
 
@@ -124,9 +131,10 @@ func _work_hydrophone(w: SimWorld) -> void:
 					hydrophone_wanted = bearing
 					dwell_s = 5.0
 		else:
-			var heard := excess - _beam_loss(w, absf(SimUnits.wrap180(bearing - hydrophone_bearing)))
+			var off := absf(SimUnits.wrap180(bearing - hydrophone_bearing))
+			var heard := excess - _beam_loss(w, off)
 			if heard > -1.0 and w.rng.randf() < 0.55 / (1.0 + exp(-heard)):
-				_hear(w, s, heard, 1.6)
+				_hear(w, s, heard, 1.0 if off < HELD_DEG else 1.6)
 	if sweep:
 		dwell_s -= 1.0
 		if dwell_s <= 0.0:
@@ -146,6 +154,8 @@ func _hear(w: SimWorld, s: SimShip, excess: float, bearing_err: float) -> void:
 
 
 ## The operator counts her propeller. Working up or easing down is a sign to weigh, not proof of what she knows.
+## A sailor comes back to her now and then, and is sure only after a while. When a player is listening nobody reports it for him:
+## he can hear it himself, and has to say so.
 func _count_turns(w: SimWorld, c: Dictionary, s: SimShip) -> void:
 	var counted: float = c.get("turns", -1.0)
 	if counted < 0.0 or c.listen_s < 45.0:
@@ -154,7 +164,17 @@ func _count_turns(w: SimWorld, c: Dictionary, s: SimShip) -> void:
 	var change := s.speed - counted
 	if absf(change) < maxf(1.0, counted * 0.1):
 		c.turns = lerpf(counted, s.speed, 0.004)
+		c.erase("doubt_until_s")
 		return
+	if player_listens(w):
+		c.turns = s.speed
+		c.erase("doubt_until_s")
+		return
+	if not c.has("doubt_until_s"):
+		c.doubt_until_s = w.clock.time_s() + w.rng.randf_range(10.0, 16.0)
+	if w.clock.time_s() < c.doubt_until_s:
+		return
+	c.erase("doubt_until_s")
 	c.turns = s.speed
 	if change > 0.0:
 		c.wary = true
@@ -531,12 +551,20 @@ func hydrophone_view(w: SimWorld) -> Dictionary:
 			var source := 122.0 if s.sinking > 0.0 else s.noise_db()
 			var before := sounds.size()
 			_add_sound(w, sounds, w.bearing_to(s), w.distance_to(s), source, kind, s.speed * s.spec().noise.rpm_per_kn, s.spec().noise.blades)
+			if sounds.size() > before:
+				sounds[-1].merge({"key": s.sound_key(w), "trait": s.oddity if s.oddity != "" else "even"})
 			if sounds.size() > before and kind == s.spec().noise.kind and s.spec().noise.has("voice"):
 				sounds[-1].voice = s.spec().noise.voice
 			if s.pinging:
+				before = sounds.size()
 				_add_sound(w, sounds, w.bearing_to(s), w.distance_to(s), 128.0, "asdic_ping", 0.0, 0)
+				if sounds.size() > before:
+					sounds[-1].merge({"key": s.sound_key(w) + "p", "trait": "even"})
 		for t in w.ordnance.torpedoes:
+			var before := sounds.size()
 			_add_sound(w, sounds, w.bearing_to_point(t.x, t.y), w.distance_to_point(t.x, t.y), SimOrdnance.TORPEDO_DB, "torpedo", 1200.0, 4)
+			if sounds.size() > before:
+				sounds[-1].merge({"key": "t%d" % (hash([w.seed_value, t.id]) % 1000000), "trait": "even"})
 	return {"works": w.boat.works("hydrophone"), "bearing_deg": hydrophone_bearing, "auto_sweep": sweep, "own_noise": clampf(own_noise / 18.0, 0.0, 1.0), "sounds": sounds}
 
 
