@@ -10,6 +10,7 @@ signal connection_text(text: String)
 signal join_failed(reason: String)
 signal vote_changed
 signal host_link_changed
+signal connection_check_changed(report: Dictionary)
 signal join_requested(id: int, player_name: String)  ## The host is asked to let somebody in
 signal join_request_ended(id: int)
 signal page_shared(from_name: String, page_id: String)
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_link("options_changed", func() -> void: options_changed.emit())
 	_link("speed_vote_changed", func() -> void: vote_changed.emit())
 	_link("host_link_changed", func(_status: String, _text: String) -> void: host_link_changed.emit())
+	_link("connection_check_changed", func(report: Dictionary) -> void: connection_check_changed.emit(report))
 	_link("join_failed", func(reason: String) -> void: join_failed.emit(reason))
 	_link("page_shared", func(who: String, page: String) -> void: page_shared.emit(who, page))
 	_link("join_requested", func(id: int, player_name: String) -> void: join_requested.emit(id, player_name))
@@ -105,6 +107,19 @@ func me() -> Dictionary:
 
 func is_alone() -> bool:
 	return roster().size() <= 1
+
+
+## Whether this copy can test the way to the others. It can't while a game is open.
+func can_check_connection() -> bool:
+	return Net.has_method("check_connection") and state() == "offline"
+
+
+func check_connection() -> void:
+	_call("check_connection")
+
+
+func stop_connection_check() -> void:
+	_call("stop_connection_check")
 
 
 ## How the router took the request to let friends in: {status, text, port}. Host only.
