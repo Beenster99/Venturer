@@ -1,0 +1,33 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled, ambient_light_disabled;
+#include "res://world/ocean/sea.gdshaderinc"
+// Houses, boathouses, jetties and lighthouses ashore. Vertex colour a = 1 takes the house's own paint, 0.5 is glass.
+uniform sampler2D ground_tex : filter_linear_mipmap, repeat_enable;
+uniform float snow_line = 420.0;
+varying vec3 w;
+varying vec3 n;
+varying vec3 local;
+varying flat vec4 paint;
+
+void vertex() {
+	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	w.y -= earth_drop(w.xz);
+	n = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	local = VERTEX;
+	paint = INSTANCE_CUSTOM;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
+}
+
+void fragment() {
+	vec3 nn = normalize(n);
+	vec3 col = COLOR.a > 0.8 ? paint.rgb : COLOR.rgb;
+	float stain = texture(ground_tex, vec2(local.x + local.z, local.y) / 11.0).g;
+	float board = nn.y < 0.3 && COLOR.a > 0.8 && paint.a > 0.5 ? 0.90 + 0.10 * step(0.18, fract((local.x + local.z) * 4.0)) : 1.0;
+	col *= (0.80 + 0.35 * stain) * board;
+	if (nn.y > 0.4 && snow_line < 300.0) col = mix(col, vec3(0.74, 0.78, 0.83), 0.55 + 0.35 * smoothstep(0.3, 0.5, stain));
+	vec3 ray = w - CAMERA_POSITION_WORLD;
+	float under = 0.65 + 0.35 * smoothstep(0.0, 2.5, local.y);
+	vec3 lit = col * (sky_ambient(nn) * under + sea_sun_col.rgb * clamp(dot(nn, sea_sun_dir.xyz), 0.0, 1.0));
+	if (COLOR.a > 0.3 && COLOR.a < 0.8) lit = col * 0.3 * sky_ambient(nn) + sky_light(reflect(normalize(ray), nn), 3.0) * 0.18;
+	ALBEDO = mix(through_air(lit, ray), sky_light(ray, 1.0), 1.0 - smoothstep(0.0, 0.22, air_clear(length(ray))));
+}

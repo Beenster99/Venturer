@@ -4,15 +4,14 @@ extends Node3D
 ## so the land is always in the same place on every machine.
 
 const NEAR_M := 9000.0           ## with the shore this near, a stretch of it is drawn finely
-const PATCH := Vector2(5200.0, 3000.0)
-const CELL := 26.0
 
 var _shape: CoastShape
 var _far: ShaderMaterial
 var _close: ShaderMaterial
-var _patch: MeshInstance3D
+var _detail: CoastDetail
+var amount := 1.0                 ## how much stands on the land near by, 0.25 on low to 1.4 on ultra
+var _patch: Node3D
 var _patch_at := INF              # how far along the coast the fine stretch lies
-var _patch_in := 0.0
 var _next := {}                   # the stretch being worked out
 var _job := -1
 var _hamlet: Node3D
@@ -33,7 +32,9 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 		return
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/coast/coast.gdshader")
-	m.set_shader_parameter("noise_tex", load("res://world/sky/cloud_shape.res"))
+	_detail = CoastDetail.new(shape, 1.0 if dry > 0.5 else 0.0, amount)
+	m.set_shader_parameter("ground_tex", CoastDetail.GROUND)
+	m.set_shader_parameter("mean_line", shape.distance)
 	m.set_shader_parameter("snow_line", shape.snow_line)
 	m.set_shader_parameter("dry", dry)
 	m.set_shader_parameter("hole", Vector4(0, 0, 0, 0))
@@ -43,7 +44,7 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	_close.set_shader_parameter("fine", 1.0)
 	# The skerries and shore finely, the mountains behind them more coarsely.
 	_strip(-4200.0, 2000.0, 41, 190.0, 34000.0, m)
-	_strip(1500.0, 14500.0, 40, 330.0, 52000.0, m)
+	_strip(1500.0, 14500.0, 66, 200.0, 52000.0, m)
 
 
 func _strip(near: float, far: float, rows: int, step: float, half: float, m: ShaderMaterial) -> void:
@@ -55,7 +56,7 @@ func _strip(near: float, far: float, rows: int, step: float, half: float, m: Sha
 		for i in cols:
 			var p := _shape.place((i - cols / 2) * step, s)
 			points[j * cols + i] = Vector3(p.x, maxf(_shape.height(p.x, p.y), -12.0), -p.y)
-	var mesh := _knit(points, cols, rows)
+	var mesh := knit(points, cols, rows)
 	if mesh:
 		add_child(_hang(mesh, m))
 
@@ -69,7 +70,7 @@ func _hang(mesh: ArrayMesh, m: ShaderMaterial) -> MeshInstance3D:
 	return n
 
 
-static func _knit(points: PackedVector3Array, cols: int, rows: int) -> ArrayMesh:
+static func knit(points: PackedVector3Array, cols: int, rows: int) -> ArrayMesh:
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
 	var index := PackedInt32Array()
@@ -97,7 +98,7 @@ static func _knit(points: PackedVector3Array, cols: int, rows: int) -> ArrayMesh
 
 ## Height of the land or the water's edge at a place in the patrol area, east and north; 0 with no coast.
 func ground(x_m: float, y_m: float) -> float:
-	return maxf(_shape.height(x_m, y_m), 0.0) if _shape else 0.0
+	return maxf(_detail.height(x_m, y_m), 0.0) if _shape else 0.0
 
 
 ## Where the shore runs at a distance along the coast, looking inland from a place off it: metres inland of the mean line.
@@ -110,31 +111,78 @@ func shore_at(along: float, from: float) -> float:
 	return INF
 
 
-## Works out a fine stretch of shore. Runs beside the game, so it touches nothing but what it is given.
-static func _refine(shape: CoastShape, along: float, inland: float, out: Dictionary) -> void:
-	var cols := int(PATCH.x / CELL) + 1
-	var rows := int(PATCH.y / CELL) + 1
-	var points := PackedVector3Array()
-	points.resize(cols * rows)
-	for j in rows:
-		for i in cols:
-			var p := shape.place(along + (i - cols / 2) * CELL, inland + (j - rows / 2) * CELL)
-			points[j * cols + i] = Vector3(p.x, maxf(shape.height(p.x, p.y), -12.0), -p.y)
-	out.mesh = _knit(points, cols, rows)
-
-
 func _lay(out: Dictionary) -> void:
 	if _patch:
 		_patch.queue_free()
 		_patch = null
 	_patch_at = out.along
-	_patch_in = out.inland
 	if out.mesh == null:
 		_far.set_shader_parameter("hole", Vector4.ZERO)
 		return
 	_patch = _hang(out.mesh, _close)
 	add_child(_patch)
-	_far.set_shader_parameter("hole", Vector4(out.along, out.inland + _shape.distance, PATCH.x * 0.5 - CELL, PATCH.y * 0.5 - CELL))
+	var line := Image.create_from_data(out.line.size(), 1, false, Image.FORMAT_RF, (out.line as PackedFloat32Array).to_byte_array())
+	_far.set_shader_parameter("shore_tex", ImageTexture.create_from_image(line))
+	_far.set_shader_parameter("hole", Vector4(out.along, CoastDetail.HALF - 20.0, CoastDetail.FROM + 20.0, CoastDetail.TO - 20.0))
+	var farms: Array[Vector4] = out.farms.duplicate()
+	while farms.size() < CoastDetail.MOST_FARMS:
+		farms.append(Vector4.ZERO)
+	_close.set_shader_parameter("farms", farms)
+	if not out.trees.is_empty():
+		var quad := QuadMesh.new()
+		var trees := _many(quad, "tree")
+		trees.material_override.set_shader_parameter("tree_tex", preload("res://world/coast/trees.png"))
+		trees.material_override.set_shader_parameter("face_tex", preload("res://world/coast/trees_n.png"))
+		trees.material_override.set_shader_parameter("winter", 1.0 - smoothstep(300.0, 480.0, _shape.snow_line))
+		_fill(trees.multimesh, out.trees, out.kinds)
+	for thing: CoastDetail.Thing in out.things:
+		var houses := _many(CoastDetail.model(thing), "house")
+		var at: Array[Transform3D] = []
+		var paint := PackedColorArray()
+		for h: Array in out.things[thing]:
+			at.append(h[0])
+			paint.append(h[1])
+		_fill(houses.multimesh, at, paint)
+
+
+func _many(mesh: Mesh, shader: String) -> MultiMeshInstance3D:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_custom_data = true
+	m.mesh = mesh
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = m
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.extra_cull_margin = 200.0
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://world/coast/%s.gdshader" % shader)
+	mat.set_shader_parameter("snow_line", _shape.snow_line)
+	mat.set_shader_parameter("ground_tex", CoastDetail.GROUND)
+	n.material_override = mat
+	_patch.add_child(n)
+	return n
+
+
+static func _fill(m: MultiMesh, at: Array[Transform3D], data: PackedColorArray) -> void:
+	m.instance_count = at.size()
+	var all := PackedFloat32Array()
+	all.resize(at.size() * 16)
+	var k := 0
+	for i in at.size():
+		var t := at[i]
+		for r in 3:
+			all[k] = t.basis.x[r]
+			all[k + 1] = t.basis.y[r]
+			all[k + 2] = t.basis.z[r]
+			all[k + 3] = t.origin[r]
+			k += 4
+		var c := data[i]
+		all[k] = c.r
+		all[k + 1] = c.g
+		all[k + 2] = c.b
+		all[k + 3] = c.a
+		k += 4
+	m.buffer = all
 
 
 func step(origin_x: float, origin_z: float) -> void:
@@ -154,12 +202,12 @@ func step(origin_x: float, origin_z: float) -> void:
 	var along := here.dot(_shape._along)
 	if absf(along - _patch_at) < 900.0:
 		return
-	_next = {"along": along, "inland": -_shape._bays.get_noise_1d(along) * 2600.0 + PATCH.y * 0.5 - 1400.0}
+	_next = {"along": snappedf(along, _detail.cell())}      # the same corners, so the same trees, as last time
 	if _patch_at == INF:
-		_refine(_shape, _next.along, _next.inland, _next)      # still loading
+		_detail.work_out(_next)      # still loading
 		_lay(_next)
 	else:
-		_job = WorkerThreadPool.add_task(_refine.bind(_shape, _next.along, _next.inland, _next))
+		_job = WorkerThreadPool.add_task(_detail.work_out.bind(_next))
 
 
 func _exit_tree() -> void:
@@ -206,6 +254,6 @@ func settle(place: Variant) -> void:
 		var part: Node3D = model.parts[name]
 		var at := part.position
 		var p := _shape.place(where.x + at.z, where.y + at.x)
-		var y := _shape.height(p.x, p.y) if name.begins_with("hut") else 0.0
+		var y := _detail.height(p.x, p.y) if name.begins_with("hut") else 0.0
 		part.position = Vector3(p.x, y, -p.y)
 		part.rotation.y = turn

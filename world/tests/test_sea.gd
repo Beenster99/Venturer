@@ -406,3 +406,35 @@ func test_a_night_landing_is_drawn() -> String:
 		wrong = "the flare never goes out"
 	sea.queue_free()
 	return wrong
+
+
+func test_the_land_close_to_keeps_the_true_shore() -> String:
+	var shape := CoastShape.new({"distance_m": 4000.0, "bearing_deg": 90.0, "skerries": 0.5, "fjords": 0.5, "snow_line_m": 250.0}, 7)
+	var detail := CoastDetail.new(shape, 0.0, 1.0)
+	for i in 4000:
+		var x := 2000.0 + (i * 37) % 4000
+		var y := -3000.0 + (i * 101) % 6000
+		var rules := shape.height(x, y)
+		var drawn := detail.height(x, y)
+		if (rules > 0.0) != (drawn > 0.0) or (rules < 3.0 and rules != drawn):
+			return "the shore moved at %d, %d: %.1f against %.1f" % [x, y, drawn, rules]
+		if absf(rules - drawn) > 45.0:
+			return "a hill of %.0f m is drawn as %.0f m" % [rules, drawn]
+	var one := {"along": 0.0}
+	var two := {"along": 480.0}
+	var low := {"along": 0.0}
+	detail.work_out(one)
+	detail.work_out(two)
+	CoastDetail.new(shape, 0.0, 0.25).work_out(low)
+	for t: Transform3D in one.trees:
+		if t.origin.y < 2.0:
+			return "a tree stands in the sea"
+	if low.trees.size() > one.trees.size() * 0.6 or low.mesh.surface_get_array_len(0) > one.mesh.surface_get_array_len(0) * 0.5:
+		return "low detail costs too much"
+	var seen := {}
+	for t: Transform3D in two.trees:
+		seen[t.origin.round()] = true
+	var both := 0
+	for t: Transform3D in one.trees:
+		both += 1 if seen.has(t.origin.round()) else 0
+	return "" if both > one.trees.size() * 0.7 else "only %d of %d trees stay as the boat moves on" % [both, one.trees.size()]

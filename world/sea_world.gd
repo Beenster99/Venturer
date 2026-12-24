@@ -61,6 +61,7 @@ func _ready() -> void:
 	add_child(fx)
 	bed.amount = {"low": 0.35, "medium": 0.7, "high": 1.0, "ultra": 1.5}.get(_setting("graphics/detail", "high"), 1.0)
 	add_child(bed)
+	coast.amount = {"low": 0.25, "medium": 0.5, "high": 1.0, "ultra": 1.4}.get(_setting("graphics/detail", "high"), 1.0)
 	add_child(deep)
 	add_child(coast)
 	deep.setup(quality)
