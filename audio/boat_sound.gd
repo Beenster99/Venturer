@@ -498,6 +498,11 @@ func _on_event(event: Dictionary) -> void:
 			if _phones.active:
 				Audio.play("phones_explosion")
 			Audio.cue("hit")
+		"folboat":
+			if e.get("state", "") == "lost":
+				Audio.play("rifle_far", _direction(bearing) * 8.0 + Vector3.UP * 1.5)
+			elif e.get("state", "") == "away":
+				_paddle_off()
 		"waypoint_reached":
 			_chatter.going_home = e.get("last", false)
 		"contact_sunk":
@@ -527,6 +532,13 @@ func _on_event(event: Dictionary) -> void:
 			Audio.ui("hint")
 		"ended":
 			_finish(e.get("outcome", {}))
+
+
+## The folboat leaves the fore casing, stroke by stroke, and is soon out of hearing.
+func _paddle_off() -> void:
+	for stroke in 9:
+		await get_tree().create_timer(randf_range(0.95, 1.2)).timeout
+		Audio.play("paddle", _acoustics.bridge_at + Vector3(2.0 + stroke * 0.8, 0.3, -5.0 - stroke * 1.5), -1.6 * stroke)
 
 
 func _place(e: Dictionary) -> Vector3:

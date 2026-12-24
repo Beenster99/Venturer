@@ -152,6 +152,20 @@ def write_lines():
     pieces(n, [("Six", "#6"), ("men aboard.", "men aboard")])
 
 
+def landings():
+    """Agents put ashore by folboat, and what is seen on the beach."""
+    n = "lookout"
+    line("lieutenant", "Casing party on deck. Folboat up.", says="Casing party on deck. Fole boat up.")
+    for t in ("Folboat away.", "Folboat back aboard."):
+        line(n, t, says=t.replace("Folboat", "Fole boat"))
+    line(n, "All ashore."); line(n, "Nobody was there."); line(n, "Nobody was there, and they would not stay.")
+    for i in (1, 2, 3):
+        pieces(n, [("She has", "she has"), (SMALL[i], f"#{i}"), ("with her.", "with her")])
+    bearings(n, ["Shots ashore!", "Bearing"], "!", URGENT, count=1); bearings(n, ["A flare ashore,", "bearing"], count=1); bearings(n, ["A light ashore,", "bearing"], count=1)
+    for c in "AKRUVND":
+        pieces(n, [("It is flashing the letter", "it is flashing the letter"), (c + ".", key(c) + " $")])
+
+
 def example(template, slot, i):
     """Something to say in a gap, so that the words around it are spoken as part of a sentence."""
     if slot == "b":
@@ -262,7 +276,7 @@ def jobs():
 
 
 if __name__ == "__main__":
-    write_lines(); wordings(); tense(); second_takes(); chatter()
+    write_lines(); wordings(); tense(); second_takes(); chatter(); landings()
     out, most = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
     have = set()
     for f in glob.glob(f"{out}/*_*.json"):
