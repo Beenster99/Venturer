@@ -114,6 +114,7 @@ func obey(order: Dictionary) -> void:
 		"hands":  # work a station through its real controls
 			var plays: String = order.job
 			hands = load("res://net/tests/errand.gd" if plays.begins_with("errand") else "res://net/tests/mender.gd" if plays in ["repair", "home"]
+				else "res://net/tests/gun_hands.gd" if plays.begins_with("gun")
 				else "res://player/rehearsal.gd").new()
 			hands.job = order.job
 			hands.haste = plays == "errand"

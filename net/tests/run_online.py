@@ -379,6 +379,26 @@ def test_attack(s):
     assert boat["alive"]
 
 
+def test_gun(s):
+    """One friend works the deck gun and the other passes the shells, and sees them at it."""
+    s.players = [Player(s, n, extra=["--whole-game"]) for n in ("Ann", "Bob")]
+    h, b = s.players
+    h.order(do="situation", name="deep_water", seed=3, changes={"ships": [], "traffic": []})
+    h.call("host_session", {})
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1)
+    b.call("join_session", s.code)
+    h.until(lambda r: len(r["roster"]) == 2)
+    for p in s.players: p.call("set_ready", True)
+    h.call("start_patrol", {"seed": 3})
+    for p in s.players: p.state("in_patrol", 40)
+    for p in s.players: p.order(do="speed", rate=3)
+    h.order(do="hands", job="gun"); b.order(do="hands", job="gun_load")
+    for p in (h, b):
+        done = p.wait(lambda m: "finished" in m, 100)
+        assert done["problem"] == "", (p.name, done["problem"])
+
+
 def whole_game(s, *names):
     """Complete copies of the game, with their menus and the boat."""
     s.players += [Player(s, n, extra=["--whole-game"]) for n in names]
