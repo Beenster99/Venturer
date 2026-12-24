@@ -51,6 +51,7 @@ var _repeat := 0.0
 var _turning_s := 0.0     ## how long a dial has been turned without letting go
 var _step_ease := 0.0
 var _scope := "search"
+var _pushed := 0.0           ## how long the climber has been pushing at a shut hatch; below zero while he gets his breath
 var _climbing := false      ## holding the ladder; everything in reach can still be used
 var _to_ladder := 0.0       ## seconds of turning to face the rungs
 var _glass: BoatControl = null
@@ -339,6 +340,7 @@ func _climb(delta: float) -> void:
 		feet.y = maxf(feet.y, stations.lower_hatch + 0.12)
 	if before + head <= stations.upper_hatch + 0.01 and not _hatch_open("conning_tower_bridge"):
 		feet.y = minf(feet.y, stations.upper_hatch - head)
+	_put_a_shoulder_to(delta, before, before + way * CLIMB_SPEED * delta - feet.y)
 	var ease := 1.0 - exp(-delta * 7.0)
 	feet.x = lerpf(feet.x, rung.x, ease)
 	feet.z = lerpf(feet.z, rung.z, ease)
@@ -355,6 +357,16 @@ func _climb(delta: float) -> void:
 		feet.y = 0.02
 		_climbing = false
 	global_position = Vector3(feet.x, maxf(feet.y, 0.02), feet.z)
+
+
+## Climbing on against a shut hatch, or down on to one, opens it. If it must stay shut the refusal says why.
+func _put_a_shoulder_to(delta: float, height: float, held_back: float) -> void:
+	_pushed = _pushed + delta if absf(held_back) > 0.0001 else minf(_pushed, 0.0)
+	if _pushed < 0.7:
+		return
+	_pushed = -2.5
+	var id := "conning_tower_bridge" if height > stations.lower_hatch + 1.0 else "control_room_conning_tower"
+	Net.send_command("door", {"door": id, "shut": false})
 
 
 ## The sea closes over the bridge: whoever is still up there comes down the ladder with the watch.

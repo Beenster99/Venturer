@@ -23,6 +23,7 @@ var _player: LocalPlayer
 var _stations: Node
 var _captain := Captain.new()
 var _cells := {}
+var _deck := 0.0               ## the height of the deck walked on: the control room, or the open bridge
 var _pressed := {}
 var _failed := ""
 var _trouble := {}
@@ -366,8 +367,13 @@ func _look_towards(point: Vector3) -> float:
 # ---------------------------------------------------------------- Walking
 
 func _fits(cell: Vector2i, probe: PhysicsShapeQueryParameters3D) -> bool:
-	probe.transform.origin = Vector3(cell.x * CELL, 0.95, cell.y * CELL)
-	return _player.get_world_3d().direct_space_state.intersect_shape(probe, 1).is_empty()
+	var at := Vector3(cell.x * CELL, _deck + 0.95, cell.y * CELL)
+	probe.transform.origin = at
+	var space := _player.get_world_3d().direct_space_state
+	if not space.intersect_shape(probe, 1).is_empty():
+		return false
+	# Up on the bridge there is a hatch to fall through.
+	return _deck < 1.0 or not space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 1.3, 1)).is_empty()
 
 
 func _learn_the_deck() -> void:
@@ -490,7 +496,7 @@ func _try_to_reach(id: String) -> bool:
 	var steps := _distances()
 	var spots := []
 	for cell: Vector2i in steps:
-		var eye := Vector3(cell.x * CELL, LocalPlayer.STAND_EYE, cell.y * CELL)
+		var eye := Vector3(cell.x * CELL, _deck + LocalPlayer.STAND_EYE, cell.y * CELL)
 		var to := shape.global_position - eye
 		var flat := Vector2(to.x, to.z).length()
 		if to.length() > LocalPlayer.REACH - 0.15 or flat < 0.4:
