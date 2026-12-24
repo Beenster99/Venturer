@@ -6,7 +6,7 @@ extends VBoxContainer
 signal board_wanted(id: String)
 
 const STORES := [["battery", "Battery"], ["air_quality", "Air to breathe"], ["hp_air", "High-pressure air"], ["fuel", "Fuel"]]
-const TUBE_WORDS := {"empty": "empty", "loading": "loading", "loaded": "loaded", "opening": "opening", "ready": "ready"}
+const TUBE_WORDS := {"empty": "empty", "loading": "loading", "loaded": "loaded", "opening": "opening", "ready": "ready", "service": "drawn back"}
 
 var _section: BoatSection
 var _bars: Dictionary = {}        ## id -> Bar
@@ -184,7 +184,7 @@ class DepthDrawing extends Control:
 		draw_string(VTheme.font("book_bold"), by, words, HORIZONTAL_ALIGNMENT_LEFT, -1, VTheme.size(20), ink)
 
 
-## Every tube as a round door: hollow when empty, filling while it is loaded, solid when full, and ringed when it can fire.
+## Every tube as a round door: hollow when empty, filling while it is loaded, nearly hollow while its torpedo is drawn back, solid when full, and ringed when it can fire.
 class TubeDrawing extends Control:
 	var tubes: Array = []
 
@@ -201,7 +201,7 @@ class TubeDrawing extends Control:
 		for i in tubes.size():
 			var t: Dictionary = tubes[i]
 			var at := Vector2((i % across + 0.5) * step.x, 18.0 + (i / across) * step.y)
-			var full: float = {"empty": 0.0, "loading": t.get("progress", 0.0)}.get(t.state, 1.0)
+			var full: float = {"empty": 0.0, "loading": t.get("progress", 0.0), "service": 0.25}.get(t.state, 1.0)
 			draw_circle(at, 13.0, Color(ink, 0.10), true, -1, true)
 			if full > 0.0:
 				draw_circle(at, 11.0 * sqrt(full), ink, true, -1, true)
