@@ -182,6 +182,7 @@ func _moor(w: SimWorld, data: Dictionary, beach: Dictionary, rng: RandomNumberGe
 		var guard: Array = kinds.escort.filter(func(id: String) -> bool: return SimData.ship(id).max_speed_kn < 20.0)
 		if not guard.is_empty():
 			w._add_ship({"id": "anchorage guard", "ship": guard[rng.randi() % guard.size()], "bearing_deg": SimUnits.bearing(off.x, off.y), "range_m": off.length(), "course_deg": SimUnits.bearing(side.x, side.y), "beat_m": 6000.0, "speed_kn": 7.0, "zigzag": false})
+			SimErrands.start_clear(w)
 
 
 ## Anchors them side by side off the beach, the first where the water is deepest.
