@@ -60,7 +60,8 @@ func _process(delta: float) -> void:
 		var label: PanelContainer = _labels[place]
 		var at: Vector3 = label.get_meta("at")
 		# Level with the eye there is no place on the screen for it, and asking for one is an error.
-		label.visible = camera.to_local(at).z < -camera.near
+		# The camera glides between physics steps, so its drawn place counts and not the node's.
+		label.visible = (at * camera.get_camera_transform()).z < -camera.near
 		if not label.visible:
 			continue
 		var spot := camera.unproject_position(at) - Vector2(label.size.x * 0.5, label.size.y + 26)
