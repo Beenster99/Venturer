@@ -2,6 +2,7 @@ extends "res://net/tests/mender.gd"
 ## Pretend players who carry out what the staff asks, only through the real controls. The host's copy does the thinking
 ## (skipper.gd) and passes the orders on through a file, as a captain would by voice.
 ## job "errand" does everything, "errand_helm" works the control room, "errand_bridge" the bridge, the periscope and the tubes.
+## "errand_third" is there for company: he walks about, listens on the hydrophone and agrees to the clock.
 
 const BY_HELM := ["crash_dive", "dive", "surface", "depth", "helm", "telegraph", "silent_running", "propulsion", "end_patrol"]
 const BY_BRIDGE := ["pick_up", "folboat_launch", "report_contact", "gun_target", "gun", "signal_lamp", "look"]
@@ -21,6 +22,7 @@ var _read := 0.0
 var _step_wait := 0.0
 var _not_before := {}
 var _stumbles := 0
+var _turn := 0
 var _told := 5.0
 var _held := {}                ## the player's seconds spent slower than wanted, by the reason the clock gives
 
@@ -39,7 +41,7 @@ func play() -> String:
 	await _wait(1.0)
 	_learn_the_deck()
 	_say("aboard")
-	if job != "errand_helm":
+	if job not in ["errand_helm", "errand_third"]:
 		await _prepare()
 	var known := {}
 	while _failed == "":
@@ -170,6 +172,8 @@ func _do_something() -> bool:
 	if _orders.is_empty():
 		return false
 	var wants: Dictionary = _orders.get("wants", {})
+	if job == "errand_third":
+		return await _keep_company()
 	if _orders.get("attacking", false):
 		_captain.look(Net.snapshot)
 		var target := _captain.quarry()
@@ -334,12 +338,30 @@ func _look_ashore(bearing: float) -> void:
 	await _switch("periscope", false)
 
 
+## Something small every minute, in a different part of the boat each time.
+func _keep_company() -> bool:
+	if _clock < _not_before.get("company", 0.0):
+		return false
+	_not_before["company"] = _clock + 60.0
+	_turn += 1
+	match _turn % 3:
+		0:
+			await _set_to("hydrophone_train", float(_turn * 47 % 360))
+		1:
+			await _switch("hydrophone_sweep", _turn % 2 == 0)
+		2:
+			await _press("chart_table")
+			await _wait(3.0)
+			await _tap("station_exit")
+	return true
+
+
 # ---------------------------------------------------------------- The clock
 
 func _see_to_the_clock() -> bool:
 	var clock: Dictionary = Net.snapshot.clock
 	var wanted := int(_orders.get("rate", 1))
-	if job == "errand_bridge":
+	if job in ["errand_bridge", "errand_third"]:
 		if UI.hud.time_strip.has_request() and _clock >= _not_before.get("clock", 0.0):
 			await _tap("accept")
 			_not_before["clock"] = _clock + 1.0
@@ -417,7 +439,8 @@ func _climb(key: String, done: Callable) -> bool:
 			_key(key, 0.0)
 			return true
 	_key(key, 0.0)
-	_trouble_with("the ladder led nowhere: at %.1f m, lower hatch %s, upper hatch %s" % [_player.global_position.y,
-		_player._hatch_open("control_room_conning_tower"), _player._hatch_open("conning_tower_bridge")])
+	_trouble_with("the ladder led nowhere: at %.1f m, lower hatch %s, upper hatch %s, %s, mode %d, %s" % [_player.global_position.y,
+		_player._hatch_open("control_room_conning_tower"), _player._hatch_open("conning_tower_bridge"),
+		"holding on" if _player._climbing else "standing", _player.mode, "busy" if _player._busy() else "free"])
 	await _wait(3.0)
 	return false

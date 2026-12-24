@@ -123,7 +123,9 @@ func obey(order: Dictionary) -> void:
 				hands.near = true
 			root.add_child(hands)
 			hands.step.connect(func(text: String) -> void: say({"step": text}))
-			say({"finished": order.job, "problem": await hands.play()})
+			var mine := hands
+			say({"finished": order.job, "problem": await mine.play()})
+			mine.queue_free()
 		"ui":  # what a press in the menus does: "campaign.order", "top._press_go"
 			var ui := root.get_node("UI")
 			var way: PackedStringArray = order.call.split(".")

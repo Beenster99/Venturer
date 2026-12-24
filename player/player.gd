@@ -349,7 +349,7 @@ func _climb(delta: float) -> void:
 	if _step_wait <= 0.0:
 		_step_wait = 0.56
 		_sound("step", feet)
-	if feet.y >= stations.bridge_deck:
+	if feet.y >= stations.bridge_deck and way > 0.0:  # taking hold up here must not let go again
 		var out := stations._interior.find_child("Climb_bridge", true, false) as Node3D
 		feet = out.global_position + Vector3.UP * 0.02
 		_climbing = false

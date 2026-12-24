@@ -199,7 +199,8 @@ func play() -> String:
 		await get_tree().process_frame
 	await _wait(1.0)
 	if near and Net._world is SimWorld:
-		put_in_her_way(Net._world, "stern" if "--stern" in OS.get_cmdline_user_args() else "bow")
+		if not put_in_her_way(Net._world, "stern" if "--stern" in OS.get_cmdline_user_args() else "bow"):
+			return "there is no large ship to lie in wait for"
 		await _wait(1.0)
 	_learn_the_deck()
 	_say("aboard, with %.1f square metres of deck to walk on" % (_cells.size() * CELL * CELL))
@@ -245,18 +246,18 @@ func play() -> String:
 	return _failed
 
 
-## Moves the boat to some three kilometres ahead of the largest merchant ship and off to one side of her track, dived, with
-## that end of the boat towards the track. Everything after that is up to the crew.
-static func put_in_her_way(w: SimWorld, facing := "bow") -> void:
+## Moves the boat to some three kilometres ahead of a large merchant ship and off to one side of her track, dived, with
+## that end of the boat towards the track. Everything after that is up to the crew. The largest ship with room for it is
+## taken. Returns false when there is none.
+static func put_in_her_way(w: SimWorld, facing := "bow") -> bool:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = w.sim_seed * 77 if "sim_seed" in w else 77
-	var prey: SimShip = null
-	for ship: SimShip in w.ships:
-		if ship.spec().type == "merchant" and ship.spec().get("worth", 1) > 20 \
-				and (prey == null or ship.spec().displacement_t > prey.spec().displacement_t):
-			prey = ship
-	if prey == null:
-		return
+	var ships := w.ships.filter(func(s: SimShip) -> bool: return s.spec().type == "merchant" and s.spec().get("worth", 1) > 20 and s.speed > 1.0)
+	ships.sort_custom(func(a: SimShip, b: SimShip) -> bool: return a.spec().displacement_t > b.spec().displacement_t)
+	return ships.any(func(prey: SimShip) -> bool: return _lie_ahead_of(w, prey, facing, dice))
+
+
+static func _lie_ahead_of(w: SimWorld, prey: SimShip, facing: String, dice: RandomNumberGenerator) -> bool:
 	var along := Vector2(sin(deg_to_rad(prey.heading)), cos(deg_to_rad(prey.heading)))
 	for attempt in 80:
 		var side := 1.0 if dice.randf() < 0.5 else -1.0
@@ -267,7 +268,8 @@ static func put_in_her_way(w: SimWorld, facing := "bow") -> void:
 		w.boat.y = at.y
 		w.boat.heading = SimUnits.wrap360(prey.heading - 90.0 * side + (180.0 if facing == "stern" else 0.0) + dice.randf_range(-20.0, 20.0))
 		w.boat.heading_order = w.boat.heading
-		return
+		return true
+	return false
 
 
 func _say(text: String) -> void:
@@ -688,14 +690,24 @@ func _attack(target: Dictionary) -> void:
 		_salvo["marks_used"] = _marks
 		await _work_out_angle()
 	f = Net.snapshot.solution
-	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.get("salvo_chance", f.hit_chance) > _good_enough(target) * (1.0 if ControlTable.salvo(Net.snapshot).size() > 1 else 0.5) and f.torpedo_run_m < 2500.0 \
+	# After hours of waiting a crew takes a longer shot than it would at first.
+	var hungry := _now() > 3600.0
+	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.torpedo_run_m < (3500.0 if hungry else 2500.0) \
+			and f.get("salvo_chance", f.hit_chance) > (_good_enough(target) - (0.1 if hungry else 0.0)) * (1.0 if ControlTable.salvo(Net.snapshot).size() > 1 else 0.5) \
 			and not ControlTable.salvo(Net.snapshot).is_empty():
 		if await _press("fire"):
-			_say("fire on the angle: %.0f s to go, run %.0f m, chance of a hit %.0f%%" % [f.time_to_fire_s, f.torpedo_run_m, f.get("salvo_chance", f.hit_chance) * 100.0])
+			f = Net.snapshot.solution
+			var ordered := _now()
+			var heading: float = Net.snapshot.boat.heading_deg
+			var expected: float = f.time_to_fire_s if f.time_to_fire_s != null else 0.0
+			_say("fire on the angle: %.0f s to go, run %.0f m, chance of a hit %.0f%%" % [expected, f.torpedo_run_m, f.get("salvo_chance", f.hit_chance) * 100.0])
 			for i in 90:
 				if _fired > 0 or Net.snapshot.solution.fire_order == null:
 					break
 				await _wait(1.0)
+			f = Net.snapshot.solution
+			_say("No. 1 %s after %.0f s; since the order the boat has turned %.0f degrees, and the chance is %.0f%%" % ["left" if _fired > 0 else "was held", _now() - ordered,
+				absf(wrapf(Net.snapshot.boat.heading_deg - heading, -180.0, 180.0)), f.get("salvo_chance", f.hit_chance) * 100.0])
 
 
 ## Hold out for a good shot while she is still coming on, and take a fair one before she draws away.
