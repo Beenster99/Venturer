@@ -46,6 +46,14 @@ func _add(path: String, node_name: String) -> Node:
 func _on_snapshot() -> void:
 	if sea and not Net.scene.is_empty():
 		sea.apply_scene(Net.scene)
+		if interior.has_method("set_daylight"):
+			_shine_down_the_hatch(sea.sky.state.sun_elevation_deg)
+
+
+## Blue before sunrise, warm at low sun, near white at noon.
+func _shine_down_the_hatch(sun_deg: float) -> void:
+	var warm := Color(0.45, 0.6, 1.0).lerp(Color(1.0, 0.72, 0.48), smoothstep(-6.0, 3.0, sun_deg))
+	interior.call("set_daylight", warm.lerp(Color(0.93, 0.96, 1.0), smoothstep(5.0, 30.0, sun_deg)), smoothstep(-8.0, 40.0, sun_deg))
 
 
 func _on_event(event: Dictionary) -> void:
