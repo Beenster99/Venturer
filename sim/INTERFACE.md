@@ -40,7 +40,7 @@ clockwise from north; relative bearings end `_rel_deg` (-180 to 180, starboard p
 `clock`: `time_s` since start, `date` "1942-05-14", `time_of_day_h`, `multiplier`, `max_multiplier`, `limit_reason`, `steps`,
 `votes` {player: wanted multiplier}, `paused`, `pause_votes` [player]. Steps are 1, 5, 15, 30, 60.
 The clock drops to 1 once when a contact is new or back after 15 minutes, comes inside 3 km, or turns towards us; the crew may then agree to go faster again. `max_multiplier` is 15 with a contact on the plot, 5 with one inside 9 km, and 1 only with a warship inside
-4 km, weapons in the water, aircraft in sight, or while we are hunted. A contact nobody has heard or seen for 3 minutes does not count.
+4 km, weapons in the water, aircraft in sight, or while we are hunted. A boat lying low (well below periscope depth and quiet) may go to 5 in spite of a warship near by or a recent hunt, once 90 seconds have passed with no ping, charge or attack; the next one brings back real time. A contact nobody has heard or seen for 3 minutes does not count.
 
 `boat`: `class_id`, `name`, `x_m`, `y_m`, `heading_deg`, `turn_rate_dps`, `speed_kn`, `depth_m`, `depth_rate_mps`, `pitch_deg`,
 `roll_deg`, `surfaced`, `bottomed`, `at_periscope_depth`, `periscope_depth_m`, `under_keel_m`, `test_depth_m`, `rudder_deg`, `ordered_heading_deg` (null when
@@ -61,6 +61,8 @@ steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_plan
 `weapons`: `tubes` [{`id`,`name`,`kind` "internal"/"external",`facing` "bow"/"stern",`state` "empty","loading","loaded","opening","ready",`progress`,`seconds_left`,
 `torpedo`,`run_depth_m`}], `reloads`, `running` [{`id`,`fired_s`,`run_s`,`result`}], `gun` {`manned`,`rounds`,`target`,
 `firing`,`ready`}. `result` is "running" until the crew hears an explosion or the time runs out ("hit","missed").
+Each of `running` also has `from_x_m`, `from_y_m`, `course_deg` (as aimed), `speed_kn`, `range_m`, and `x_m`, `y_m`: where it is by the stopwatch, or was when it was heard to hit.
+Only our own are listed, for 15 minutes from firing. A torpedo that strays or stops is plotted as if it had not. These seven are missing for torpedoes in a patrol saved by an older version.
 
 `hydrophone`: `works`, `bearing_deg`, `auto_sweep`, `own_noise` 0..1 (how much the boat masks), `sounds` [{`bearing_deg`,
 `strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm`, `blades`, sometimes `voice`}]. `voice` names a ship's own recording ("uboat", "cruiser"). `kind` is
@@ -296,7 +298,7 @@ No two patrols are meant to be alike. `SimWorld.create(area, {"strays": false})`
   minutes later, and nobody aboard can know whether she will.
 - **First looks.** Below `identity` 0.85 a contact's `description` ends "by the look of her" and can be wrong; so can `matches`. Two good looks from fairly close settle it, and `contact_identified` comes again with `corrected: true` if the crew was
   mistaken. By ear the crew can tell an engine and a size, not a flag. A submarine trap (`disguise`) passes for a coaster until she shows her guns.
-- **Captains.** Each ship's officer has his own patience, nerve, eyes and way of taking fright. Some hunters stop their engines and wait in silence after seeming to give up.
+- **Captains.** Each ship's officer has his own patience, nerve, eyes and way of taking fright. Some hunters stop their engines and wait in silence after seeming to give up. One who has heard nothing for five minutes has lost us, and every time that happens she gives the hunt less time; seeing us or a torpedo makes her as keen as ever.
 - **Weather.** `environment` changes slowly during a patrol, with squalls and fog banks now and then. The barometer usually moves half an hour or more before the sky does.
 - **Wireless.** Base sends to boats no deeper than about periscope depth; a deep boat gets it late. About three signals in ten are mistaken. Nothing marks which. Show `place` as a report with its time and error, never as a contact.
 - **Mines.** Real rows on wires at one depth each, from 4 to 40 m. `mines_reported` is what the chart shows: some fields are not on it, some marks are misplaced, and some have nothing under them. Under a mine the boat only scrapes its wire.
