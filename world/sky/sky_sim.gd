@@ -29,7 +29,8 @@ var _sky_mat := ShaderMaterial.new()
 var _live: ImageTexture
 var _live_img := Image.create_empty(16, 1, false, Image.FORMAT_RGBAF)
 var _params := PackedFloat32Array()
-var _drift := Vector2.ZERO
+var _drift_x := 0.0           # how far the wind has carried the clouds, in metres
+var _drift_z := 0.0
 var _row := 0
 var _mirror_steps := 20       # how closely the clouds that the sea mirrors are drawn
 var _bands := 64              # rows of that picture renewed each frame
@@ -86,8 +87,10 @@ static func direction(elevation_deg: float, azimuth_deg: float) -> Vector3:
 func step(delta: float) -> void:
 	_sky_time += delta
 	var wind_to := deg_to_rad(state.wind_deg + 180.0)
-	_drift -= Vector2(sin(wind_to), -cos(wind_to)) * (4.0 + state.wind_kn * 0.5) * delta
-	_drift = Vector2(fposmod(_drift.x, 7800.0 * 1150.0 * 34.0 / 50.0), fposmod(_drift.y, 7800.0 * 1150.0 * 34.0 / 50.0))
+	# Plain numbers and never folded back. A Vector2 holds millions of metres only to the half metre, so the small
+	# steps of a fast computer were lost, or threw the whole sky from one place to another and back every frame.
+	_drift_x -= sin(wind_to) * (4.0 + state.wind_kn * 0.5) * delta
+	_drift_z += cos(wind_to) * (4.0 + state.wind_kn * 0.5) * delta
 	_light()
 	if _ready_gpu:
 		var sun := direction(state.sun_elevation_deg, state.sun_azimuth_deg)
@@ -173,7 +176,7 @@ func _light() -> void:
 		amb_low.x, amb_low.y, amb_low.z, 0.0,
 		night_sky.x, night_sky.y, night_sky.z, haze_amount,
 		clouds.x, clouds.y, clouds.z, clouds.w,
-		_drift.x, _drift.y, aurora * (1.0 - moon_up * 0.4), fmod(_sky_time, 100000.0),
+		_drift_x, _drift_z, aurora * (1.0 - moon_up * 0.4), fmod(_sky_time, 100000.0),
 		haze_col.r, haze_col.g, haze_col.b, haze_height])
 	for i in 9:
 		_live_img.set_pixel(i, 0, Color(_params[i * 4], _params[i * 4 + 1], _params[i * 4 + 2], _params[i * 4 + 3]))
