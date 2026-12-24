@@ -152,6 +152,9 @@ func _process(delta: float) -> void:
 		_watch_wait = 1.0
 		_keep_the_target_in_sight()
 	_draw_only_who_can_be_seen()
+	var at_the_gun := _gun_crew()
+	if at_the_gun != null:
+		at_the_gun.step(delta, Net.snapshot)
 
 
 func _draw_only_who_can_be_seen() -> void:
@@ -223,6 +226,8 @@ func _on_pose(peer_id: int, data: PackedByteArray) -> void:
 
 ## Loose things slide with the boat and jump with a near miss.
 func _on_event(event: Dictionary) -> void:
+	if event.get("type") == "gun_fired" and event.get("by", "us") == "us" and _gun_crew() != null:
+		_gun_crew().fired(event.get("bearing_deg", 0.0))
 	if event.get("type") != "charge_explosion":
 		return
 	var shock: float = event.get("shock", 0.0)
@@ -235,6 +240,10 @@ func _on_event(event: Dictionary) -> void:
 	for body in get_tree().get_nodes_in_group("loose"):
 		if body is RigidBody3D:
 			body.apply_central_impulse(Vector3(randf_range(-1, 1), randf_range(0.5, 1.6), randf_range(-1, 1)) * body.mass * shock * 2.5)
+
+
+func _gun_crew() -> GunCrew:
+	return GunCrew.of(stations.bridge.people()) if stations != null and stations.bridge != null else null
 
 
 func _physics_process(_delta: float) -> void:
