@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+albedo_color = Color(0.95, 0.88, 0.72, 1)
+roughness = 0.9
+emission_enabled = true
+emission = Color(1, 0.72, 0.42, 1)
+emission_energy_multiplier = 1.6
+cull_mode = 2

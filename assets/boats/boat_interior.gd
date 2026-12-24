@@ -3,12 +3,12 @@ extends Node3D
 ## A walkable boat interior: its lamps, periscopes and the way it shakes. Nothing here changes the game's rules.
 
 const RAISE_SECONDS := 1.5  # the sim sets the pace; this only smooths between its reports
-const LAMP_GLOW := {"white": 6.0, "chart": 6.0, "red": 5.0, "dial": 3.0}
+const LAMP_GLOW := {"white": 6.0, "chart": 6.0, "red": 5.0, "dial": 3.0, "shade": 1.6}
 ## Share of full brightness that each kind of lamp gives in each lighting state.
 const LEVELS := {
-	"white": {"white": 1.0, "chart": 1.0, "dial": 1.0, "red": 0.0},
-	"red": {"white": 0.0, "chart": 0.0, "dial": 0.9, "red": 1.0},
-	"emergency": {"white": 0.0, "chart": 0.35, "dial": 0.5, "red": 0.28},
+	"white": {"white": 1.0, "chart": 1.0, "shade": 1.0, "dial": 1.0, "red": 0.0},
+	"red": {"white": 0.0, "chart": 0.0, "shade": 0.0, "dial": 0.9, "red": 1.0},
+	"emergency": {"white": 0.0, "chart": 0.35, "shade": 0.12, "dial": 0.5, "red": 0.28},
 }
 const DIM_AMBER := Color(1.0, 0.42, 0.16)
 

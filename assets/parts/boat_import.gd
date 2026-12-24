@@ -1,6 +1,6 @@
 @tool
 extends EditorScenePostImport
-## Turns a boat mesh made by assets/parts/build/kit.py into a working interior: shared materials, control and gauge
+## Turns a boat mesh made by assets/parts/make/kit.py into a working interior: shared materials, control and gauge
 ## metadata, pointing areas, collision, markers and lamps. The notes the kit left on each node say what it is.
 
 const MATERIALS := "res://assets/parts/materials/%s.tres"
@@ -67,8 +67,17 @@ func _convert(node: Node3D, scene: Node, room: StaticBody3D) -> void:
 		shape.shape = box
 		area.add_child(shape)
 		shape.owner = scene
-	if node is GeometryInstance3D and (notes.has("control_id") or notes.has("gauge") or notes.has("scope")):
-		node.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+	if not node is GeometryInstance3D:
+		return
+	# Only the light stand-ins cast shadows. A moving part that took part in the bounce light would make all of it
+	# be worked out again every frame.
+	if notes.has("shadow"):
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		return
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if notes.has("control_id") or notes.has("gauge") or notes.has("scope") or notes.has("scope_part"):
+		node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 
 
 func _paint(node: MeshInstance3D) -> void:
@@ -117,6 +126,8 @@ func _lamp(node: Node3D, notes: Dictionary, scene: Node) -> void:
 		light = omni
 	light.name = "Light"
 	light.position = Vector3(0, 0, notes.offset) if kind != "dial" else Vector3(0, -0.03, 0)
+	if notes.has("drop"):
+		light.position = Vector3(0, -float(notes.drop), 0)
 	light.light_energy = notes.energy
 	light.light_color = Color(1.0, 0.10, 0.04) if kind == "red" else Color(1.0, 0.84, 0.66)
 	light.light_size = 0.03

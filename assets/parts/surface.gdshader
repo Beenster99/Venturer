@@ -37,7 +37,8 @@ vec4 tri(sampler2D tex, vec3 p, vec3 w) {
 }
 
 void fragment() {
-	vec3 n = normalize(object_normal);
+	// Normals can cancel out across a thin edge; a length of nothing would poison the reflection probes.
+	vec3 n = dot(object_normal, object_normal) > 1e-6 ? normalize(object_normal) : vec3(0.0, 1.0, 0.0);
 	vec3 w = pow(abs(n), vec3(6.0));
 	w /= w.x + w.y + w.z;
 	vec3 p = object_pos / texture_size_m;
@@ -47,7 +48,8 @@ void fragment() {
 	vec3 ny = texture(normal_tex, p.xz).xyz * 2.0 - 1.0;
 	vec3 nz = texture(normal_tex, p.xy).xyz * 2.0 - 1.0;
 	nx.xy *= normal_strength; ny.xy *= normal_strength; nz.xy *= normal_strength;
-	vec3 bent = normalize(vec3(0.0, nx.y, nx.x) * w.x + vec3(ny.x, 0.0, ny.y) * w.y + vec3(nz.xy, 0.0) * w.z + n);
+	vec3 bent = vec3(0.0, nx.y, nx.x) * w.x + vec3(ny.x, 0.0, ny.y) * w.y + vec3(nz.xy, 0.0) * w.z + n;
+	bent = dot(bent, bent) > 1e-6 ? normalize(bent) : n;
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(bent, 0.0)).xyz);
 
 	vec4 broad = tri(noise_tex, object_pos * 0.55 + 0.37 * COLOR.b, w);
@@ -86,7 +88,7 @@ void fragment() {
 	color *= 1.0 - wet * 0.12;
 
 	ALBEDO = color;
-	ROUGHNESS = clamp(rough, 0.06, 1.0);
+	ROUGHNESS = clamp(rough, 0.08, 1.0);
 	METALLIC = clamp(metal, 0.0, 1.0);
 	SPECULAR = 0.5;
 	AO = mix(1.0, COLOR.r, 0.9);
@@ -94,5 +96,15 @@ void fragment() {
 	if (sheen > 0.0) {
 		RIM = sheen;
 		RIM_TINT = 0.7;
+	}
+	// A sliver of a triangle can arrive with undefined values. One such pixel in a reflection probe spreads white and
+	// black over everything the probe lights, so it is painted plain instead.
+	float sum = dot(ALBEDO, vec3(1.0)) + dot(NORMAL, vec3(1.0)) + ROUGHNESS + METALLIC + AO;
+	if (isnan(sum) || isinf(sum)) {
+		ALBEDO = base_color * 0.3;
+		NORMAL = vec3(0.0, 0.0, 1.0);
+		ROUGHNESS = 1.0;
+		METALLIC = 0.0;
+		AO = 1.0;
 	}
 }
