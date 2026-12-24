@@ -179,6 +179,9 @@ func _pace_wanted() -> int:
 		return 1 if nearest < 4000.0 else 5
 	if s.requests.folboat == "getting ready" or s.weapons.gun.manned or _skipper.wants.has("pick_up") or _skipper.wants.has("report_contact"):
 		return 5
+	for o: Dictionary in s.sea.objects:
+		if o.kind == "raft" and s.boat.surfaced and s.requests.list.any(func(r: Dictionary) -> bool: return r.kind == "rescue" and r.result == null):
+			return 1 if o.range_m < 700.0 else 5      # she must be laid alongside with the way off her
 	if nearest < 6000.0:
 		return 15
 	for r: Dictionary in s.requests.list:
