@@ -35,6 +35,7 @@ const ALL := {
 	"klaxon_bridge": {"station": "", "name": "Klaxon", "verb": "Dive the boat", "kind": "press", "order": ["klaxon"]},
 	"signal_lamp": {"station": "", "name": "Signal lamp", "verb": "Switch", "kind": "toggle", "read": "periscope.lamp",
 		"order": ["signal_lamp", "on"], "off": "Dark", "on": "Lit, and seen from far off"},
+	"heaving_line": {"station": "", "name": "Heaving line", "verb": "Throw it to the raft", "kind": "press", "order": ["pick_up"]},
 	"klaxon": {"station": "helm", "name": "Klaxon", "verb": "Crash dive", "kind": "press", "order": ["crash_dive"]},
 
 	# Ballast and engineering
@@ -319,6 +320,15 @@ static func ratio(entry: Dictionary, v: Variant) -> float:
 
 
 ## The reading as the crew would say it.
+## The nearest raft the crew has seen, or nothing.
+static func raft(state: Dictionary) -> Dictionary:
+	var nearest := {}
+	for o: Dictionary in state.get("sea", {}).get("objects", []):
+		if o.kind == "raft" and (nearest.is_empty() or o.range_m < nearest.range_m):
+			nearest = o
+	return nearest
+
+
 static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := false) -> String:
 	if entry.has("tube"):
 		var t := tube(state, entry.tube)
@@ -358,6 +368,13 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 		if entry.order[0] == "fire_on_angle" and state.get("solution", {}).get("fire_order") != null:
 			return "Standing by. Use again to hold fire"
 		return "No tubes ready" if n == 0 else "%d %s ready" % [n, "torpedo" if n == 1 else "torpedoes"]
+	if entry.has("order") and entry.order[0] == "pick_up":
+		var found := raft(state)
+		if found.is_empty():
+			return "No raft in sight"
+		if found.get("picking_up", 0.0) > 0.0:
+			return "Hauling them in, %d%%. Hold her still" % roundi(found.picking_up * 100.0)
+		return "The raft is alongside" if found.alongside else "The raft is too far off, bearing %03d" % (roundi(found.bearing_deg) % 360)
 	return ""
 
 
@@ -417,6 +434,12 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 				Net.command_refused.emit(order, "The target lies astern, and no stern tube is ready." if firing_end(state) == "stern" else "No bow tubes are ready. Open a bow cap first.")
 				return
 			Net.send_command(order, {"tubes": tubes, "interval_s": 5.0})
+		elif order == "pick_up":
+			var found := raft(state)
+			if found.is_empty():
+				Net.command_refused.emit(order, "There is no raft in sight to throw it to.")
+			else:
+				Net.send_command(order, {"object": found.id})
 		elif order == "observe":
 			mark(state)
 		else:
