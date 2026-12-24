@@ -35,6 +35,7 @@ var battery := SimBattery.new()
 var rooms := SimRooms.new()
 var route := SimRoute.new()
 var tubes := SimWeapons.new()
+var gunnery := SimGunnery.new()
 var ordnance := SimOrdnance.new()
 var air := SimAir.new()
 var sensors := SimSensors.new()
@@ -57,7 +58,7 @@ const UNHEARD_S := 180.0      ## a contact not heard or seen for so long holds n
 const MINDED_S := 900.0       ## and after so long away she is news again
 
 const SAVE_FORMAT := 3        ## raise it whenever an older save would no longer make sense
-const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "ordnance", "air", "sensors", "fire_control", "advice", "weather", "flotsam", "wireless", "requests"]
+const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "gunnery", "ordnance", "air", "sensors", "fire_control", "advice", "weather", "flotsam", "wireless", "requests"]
 
 
 static func scenario_ids() -> PackedStringArray:
@@ -129,6 +130,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	boat.air = _pick(b.get("air", 0.95))
 	boat.hp_air = _pick(b.get("hp_air", 1.0))
 	tubes.setup(boat.spec_id, boat.fit, carried.get("torpedoes", {}))
+	gunnery.setup(self)
 	if not carried.is_empty():
 		_carry(carried)
 	if b.get("surfaced", false):
@@ -340,6 +342,7 @@ func tick() -> void:
 	for s: SimShip in ships:
 		s.step(dt)
 	air.step(self, dt)
+	gunnery.step(self, dt)
 	ordnance.step(self, dt)
 	fire_control.step(self)
 	if clock.tick_count % 5 == 0:
@@ -445,6 +448,9 @@ func _limit_time() -> void:
 	if not ordnance.charges.is_empty() or t - last_blast_s < 60.0 or not ordnance.known_torpedoes().is_empty():
 		most = 1
 		reason = "Weapons are in the water"
+	elif gunnery.firing_lately(self):
+		most = 1
+		reason = "The gun is firing"
 	elif not air.in_sight(self).is_empty():
 		most = 1
 		reason = "Aircraft in sight"
@@ -803,6 +809,7 @@ static func from_save(save: Dictionary) -> SimWorld:
 	world.from_state(save.world)
 	for part in _PARTS:
 		world.get(part).from_state(save.parts.get(part, {}))
+	world.gunnery.fit(world)
 	for state in save.ships:
 		var s := _new_ship(state.spec_id)
 		s.from_state(state)

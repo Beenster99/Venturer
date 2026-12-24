@@ -27,6 +27,9 @@ func step(w: SimWorld, dt: float) -> void:
 		var ahead: float = p.speed * SimUnits.KN_TO_MPS * dt
 		p.x += sin(deg_to_rad(p.heading)) * ahead
 		p.y += cos(deg_to_rad(p.heading)) * ahead
+		if p.state == "falling":
+			p.height = maxf(0.0, p.height - 22.0 * dt)
+			continue
 		p.height = move_toward(p.height, LOW_M if p.state == "attack" else PATROL_M, 7.0 * dt)
 		if p.state == "attack" and Vector2(p.goal_x - p.x, p.goal_y - p.y).length() < ahead * 0.5 + 12.0:
 			_over_the_spot(w, p)
@@ -40,6 +43,12 @@ func step_second(w: SimWorld) -> void:
 			_arrive(w)
 	for i in range(planes.size() - 1, -1, -1):
 		var p: Dictionary = planes[i]
+		if p.state == "falling":
+			p.seen_s = t
+			if p.height <= 0.0:
+				planes.remove_at(i)
+			continue
+		p.shaken = maxf(0.0, p.get("shaken", 0.0) - 0.02)
 		_look(w, p)
 		_be_seen(w, p)
 		if p.state == "circle" and t > p.until_s:
@@ -99,7 +108,9 @@ func _look(w: SimWorld, p: Dictionary) -> void:
 func _over_the_spot(w: SimWorld, p: Dictionary) -> void:
 	if w.clock.time_s() - p.saw_s < BOMBS_HOLD_S:
 		var spread := 28.0
-		if w.boat.spec().has("light_gun") and w.boat.surfaced():
+		if w.gunnery.manned("light"):
+			spread = lerpf(28.0, 75.0, p.get("shaken", 0.0))  # as well as the gunner makes him duck
+		elif w.boat.spec().has("light_gun") and w.boat.surfaced():
 			spread = 55.0  # she is shooting back
 			if w.rng.randf() < 0.3:
 				p.bombs = 0
@@ -110,6 +121,20 @@ func _over_the_spot(w: SimWorld, p: Dictionary) -> void:
 		var setting: float = SimData.weapon(plan.weapon).settings_m[0]
 		w.ordnance.drop(w, p.goal_x + w.rng.randfn(0.0, spread), p.goal_y + w.rng.randfn(0.0, spread), plan.weapon, setting, 2.0)
 	_circle(w, p)
+
+
+## A bullet or a shell in her. One that is badly hurt goes home, and one hurt worse does not get there.
+func struck(w: SimWorld, p: Dictionary, damage: float) -> void:
+	var before: float = p.get("hurt", 0.0)
+	p.hurt = before + damage
+	if p.hurt >= 1.0 and p.state != "falling":
+		p.state = "falling"
+		p.bombs = 0
+		w.raise("aircraft_shot_down", "notice", "She is on fire! She's going in!", {"bearing_deg": w.bearing_to_point(p.x, p.y), "range_m": w.distance_to_point(p.x, p.y)})
+	elif before < 0.45 and p.hurt >= 0.45 and p.state != "leave":
+		p.bombs = 0
+		p.state = "leave"
+		w.raise("aircraft_driven_off", "notice", "She has turned away, trailing smoke!", {"bearing_deg": w.bearing_to_point(p.x, p.y)})
 
 
 func _circle(w: SimWorld, p: Dictionary) -> void:
@@ -158,4 +183,4 @@ func snapshot(w: SimWorld) -> Array:
 
 func scene(w: SimWorld) -> Array:
 	return planes.map(func(p: Dictionary) -> Dictionary: return {"id": p.id, "type": p.type, "x_m": p.x, "y_m": p.y, "height_m": p.height,
-		"heading_deg": p.heading, "speed_kn": p.speed, "seen": w.clock.time_s() - p.seen_s < 5.0})
+		"heading_deg": p.heading, "speed_kn": p.speed, "smoking": p.get("hurt", 0.0) >= 0.45, "falling": p.state == "falling", "seen": w.clock.time_s() - p.seen_s < 5.0})

@@ -1,0 +1,34 @@
+{
+  "id": "oerlikon_20mm",
+  "name": "20 mm Oerlikon",
+  "rate_per_min": 450,
+  "drum": 60,
+  "rounds": 900,
+  "change_s": 8,
+  "muzzle_mps": 820,
+  "reach_m": 1000,
+  "plane_damage": 0.07,
+  "damage": 0.0035,
+  "elevation_deg": [
+    -8,
+    85
+  ],
+  "train_arc_deg": 180,
+  "train_rate_dps": 70,
+  "elevate_rate_dps": 60,
+  "summary": "One man in the shoulder rests, and a drum of 60. It can bring an aircraft down that comes close enough.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Oerlikon_20_mm_cannon"
+  ],
+  "estimated": [
+    "rounds",
+    "change_s",
+    "reach_m",
+    "plane_damage",
+    "damage",
+    "elevation_deg",
+    "train_arc_deg",
+    "train_rate_dps",
+    "elevate_rate_dps"
+  ]
+}
