@@ -12,6 +12,7 @@ var _out := ""
 var _preset := "ultra"
 var _views: Array[RID] = []
 var _picture := false
+var _boat_depth := -1.0        # held here while a view of her from outside is timed
 
 
 func _ready() -> void:
@@ -47,7 +48,7 @@ func _ready() -> void:
 			await _one(s, o.has("parts"))
 	var boat := Array(places).filter(func(s: String) -> bool: return s in BOAT)
 	if not boat.is_empty():
-		await _aboard(boat)
+		await _aboard(boat, o.has("parts"))
 	print("BENCH done")
 	get_tree().quit()
 
@@ -70,7 +71,7 @@ func _one(s: String, parts: bool) -> void:
 		await get_tree().process_frame
 
 
-func _aboard(places: Array) -> void:
+func _aboard(places: Array, parts: bool) -> void:
 	Net.host_game(true)
 	Game.start_patrol({"seed": 1, "scenario_id": "first_contact"})
 	while Game.state != &"PATROL":
@@ -87,8 +88,10 @@ func _aboard(places: Array) -> void:
 	var player: LocalPlayer = get_tree().root.find_children("*", "LocalPlayer", true, false)[0]
 	var stations: Node = get_tree().root.find_child("Stations", true, false)
 	_views = [get_tree().root.get_viewport_rid(), Game.patrol.sea_view.get_viewport_rid()]
-	var world: SimWorld = Net._world
 	for s: String in places:
+		_boat_depth = {"bridge": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0}.get(s, -1.0)
+		if s == "bridge":
+			await _run_for(3.0)      # the sea has to run off the bridge first
 		match s:
 			"control_room", "red":
 				player.place(Transform3D(Basis.IDENTITY, Vector3(0.35, 0, 3.2)))
@@ -98,16 +101,13 @@ func _aboard(places: Array) -> void:
 				player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -22.0)))
 			"bridge":
 				player.place(Transform3D(Basis.IDENTITY, (stations._interior.find_child("Climb_bridge", true, false) as Node3D).global_position + Vector3.UP * 0.05))
-			"under":
-				world.boat.depth = 28.0
 		if s == "red":
 			Game.patrol.interior.set_lighting("red", true)
 		if s in ["outside", "under"]:
 			stations.outside.look()
-			for part: Array in [["_yaw", 140.0], ["_pitch", 9.0], ["_distance", 90.0], ["_distance_now", 90.0]]:
+			for part: Array in [["_yaw", 140.0], ["_pitch", 9.0 if s == "outside" else -4.0], ["_distance", 90.0], ["_distance_now", 90.0]]:
 				stations.outside.set(part[0], part[1])
 		if s == "periscope":
-			world.boat.depth = 9.0
 			Net.send_command("periscope", {"raise": "search"})
 			stations.outside.close()
 			stations.periscope.look()
@@ -115,8 +115,60 @@ func _aboard(places: Array) -> void:
 		await _measure(s, "")
 		if s == "outside" or s == "under":
 			stations.outside.close()
+		elif parts and s in ["control_room", "engine_room", "stowage", "red"]:
+			await _room_parts(s)
 	Game.go_to_menu()
 	await _run_for(1.0)
+
+
+func _process(_delta: float) -> void:
+	if _boat_depth >= 0.0 and Net._world:
+		Net._world.boat.depth = _boat_depth
+
+
+## Tries each part of a room's picture another way, one at a time, and puts it back.
+func _room_parts(s: String) -> void:
+	var rs := RenderingServer
+	var view := get_tree().root
+	var patrol: Node = Game.patrol
+	var env: Environment = null
+	for w: WorldEnvironment in patrol.interior.find_children("*", "WorldEnvironment", true, false):
+		env = w.environment
+	var lamps: Array = patrol.interior.find_children("*", "Light3D", true, false).filter(func(l: Light3D) -> bool: return l.shadow_enabled)
+	var again := func() -> void: Settings._apply_quality()
+	var tries := [
+		["half size bounce light", func() -> void: rs.gi_set_use_half_resolution(true), again],
+		["low bounce light", func() -> void: rs.voxel_gi_set_quality(RenderingServer.VOXEL_GI_QUALITY_LOW), again],
+		["half size SSIL", func() -> void: rs.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50, 300), again],
+		["half size SSIL and bounce", func() -> void:
+			rs.environment_set_ssil_quality(RenderingServer.ENV_SSIL_QUALITY_HIGH, true, 0.5, 4, 50, 300)
+			rs.gi_set_use_half_resolution(true), again],
+		["shadow filter 3", func() -> void: rs.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM), again],
+		["shadow filter 2", func() -> void: rs.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_LOW), again],
+		["no lamp shadows", func() -> void:
+			for l: Light3D in lamps: l.shadow_enabled = false,
+			func() -> void:
+				for l: Light3D in lamps: l.shadow_enabled = true],
+		["no people", func() -> void: patrol.crew.visible = false, func() -> void: patrol.crew.visible = true],
+		["MSAA 2x", func() -> void: view.msaa_3d = Viewport.MSAA_2X, again],
+		["no MSAA", func() -> void: view.msaa_3d = Viewport.MSAA_DISABLED, again],
+		["TAA", func() -> void:
+			view.msaa_3d = Viewport.MSAA_DISABLED
+			view.use_taa = true, again],
+		["no SSIL, SSAO, SSR", func() -> void:
+			env.ssil_enabled = false
+			env.ssao_enabled = false
+			env.ssr_enabled = false, again],
+		["no fog", func() -> void: env.volumetric_fog_enabled = false, again],
+	]
+	for each: Array in tries:
+		(each[1] as Callable).call()
+		await _report("", s, each[0])
+		if _picture and _out != "":
+			await RenderingServer.frame_post_draw
+			get_tree().root.get_texture().get_image().save_png(_out.path_join("%s-%s-%s.png" % [s, _preset, String(each[0]).replace(" ", "-").replace(",", "")]))
+		(each[2] as Callable).call()
+		await _run_for(0.4)
 
 
 func _run_for(seconds: float) -> void:
