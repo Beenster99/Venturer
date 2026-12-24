@@ -34,6 +34,7 @@ func _ready() -> void:
 	add_child(_text)
 
 
+var words: Subtitles       ## What it has to stay clear of
 var above := 210.0        ## Its distance from the bottom
 var beside := false        ## At the left, so the glass of the periscope stays clear
 var _narrow := false
@@ -73,8 +74,15 @@ func _process(_delta: float) -> void:
 	if visible and size.y > get_combined_minimum_size().y + 1.0:
 		reset_size()
 	if visible:       # Its size follows the words, and the anchors alone let it creep up and to one side
-		position.y = roundf(get_parent_area_size().y - (124.0 if UI.panel else above) - size.y)
+		position.y = roundf(get_parent_area_size().y - maxf(124.0 if UI.panel else above, _over_words()) - size.y)
 		position.x = 40.0 if beside else roundf((get_parent_area_size().x - size.x) * 0.5)
+
+
+## What the crew say may stand higher than usual, and the hint then stands above it.
+func _over_words() -> float:
+	if words == null or beside or UI.panel or not words.get_children().any(func(line: Control) -> bool: return line.visible):
+		return 0.0
+	return get_parent_area_size().y - words.position.y + 14.0
 
 
 func _fill(text: String) -> void:

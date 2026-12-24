@@ -7,11 +7,16 @@ const SPEAKERS := {"lieutenant": "First lieutenant", "hydrophone": "Hydrophone",
 const NOT_SPOKEN := ["time_changed", "hull_creak", "charge_explosion", "shell_splash", "objective_done", "ended"]
 
 
+const FROM_BOTTOM := 60.0
+
+var clear_of: Array[Control] = []     ## The notices in the corner, which a long line would run under
+
+
 func _init() -> void:
 	set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
 	grow_horizontal = GROW_DIRECTION_BOTH
 	grow_vertical = GROW_DIRECTION_BEGIN
-	offset_bottom = -60
+	offset_bottom = -FROM_BOTTOM
 	alignment = BoxContainer.ALIGNMENT_END
 	add_theme_constant_override("separation", 5)
 	mouse_filter = MOUSE_FILTER_IGNORE
@@ -25,7 +30,16 @@ func _process(_delta: float) -> void:
 	var aside := 300.0 if UI.panel != null else 0.0
 	if not is_equal_approx(position.x + size.x * 0.5 - get_parent_area_size().x * 0.5, aside):
 		position.x = get_parent_area_size().x * 0.5 + aside - size.x * 0.5
+	position.y = get_parent_area_size().y - bottom_for(size.x) - size.y
 
+
+## How far up the words end: above any notice in the corner that the widest line would reach.
+func bottom_for(width: float) -> float:
+	var up := FROM_BOTTOM
+	for other: Control in clear_of:
+		if other.is_visible_in_tree() and position.x + width + 12.0 > other.position.x:
+			up = maxf(up, get_parent_area_size().y - other.position.y + 8.0)
+	return up
 
 func _ready() -> void:
 	Audio.overheard.connect(overhear)
