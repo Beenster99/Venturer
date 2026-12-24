@@ -49,6 +49,18 @@ static func _ask(c: SimCampaign, area: String, kind: String, days: Array, more: 
 	c.raise("request_received", "notice", text, {"request": r.id, "area": area, "theatre": c.theatre_of(area)})
 
 
+## For testing: that kind of request at once, whoever the crew are. Returns why not, or "".
+static func ask_now(c: SimCampaign, kind: String, area: String) -> String:
+	if not kind in SimRequests.KINDS:
+		return "There is no such request."
+	for id: String in c.area_ids():
+		var arrives: int = c.day + c.passage_days(id)
+		if (area == "" or area == id) and c.theatre_of(id) == c.theatre and c.closed_reason(id, c.date_on(arrives)) == "" and SimRequests.possible(kind, SimData.scenario(id), c.date_on(arrives)):
+			_ask(c, id, kind, [c.day, c.day + 21], {"people": 2, "level": c.level()})
+			return ""
+	return "That cannot be asked there at this time of year."
+
+
 static func find(c: SimCampaign, id: String) -> Dictionary:
 	for r: Dictionary in c.requests:
 		if r.id == id:

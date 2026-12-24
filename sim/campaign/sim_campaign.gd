@@ -3,7 +3,7 @@ extends SimObject
 ## The war between patrols, 1940 to 1945: the date, the boats of the flotilla, what the staff believes, and what the
 ## last patrol left behind. The host owns it, as it owns SimWorld at sea. See "Campaign" in sim/INTERFACE.md.
 ##
-## There are no missions. The crew reads what is known, decides where to go, in what and when, and lives with it.
+## The crew chooses its own work. It reads what is known, decides where to go, in what and when, and lives with it.
 
 signal event_raised(event: Dictionary)
 
@@ -24,6 +24,7 @@ const COMMANDS := {
 	"sail": {"area": TYPE_STRING}, "wait": {"days": TYPE_FLOAT}, "move": {"theatre": TYPE_STRING}, "take_boat": {"boat": TYPE_STRING},
 	"refit": {"refit": TYPE_STRING}, "unfit": {"refit": TYPE_STRING}, "load": {"torpedoes": TYPE_DICTIONARY}, "name_boat": {"name": TYPE_STRING},
 	"embark": {"request": TYPE_STRING}, "disembark": {},
+	"debug_level": {"level": TYPE_FLOAT}, "debug_request": {"kind": TYPE_STRING},
 }
 const OK := {"ok": true, "reason": ""}
 
@@ -45,6 +46,8 @@ var patrol: Dictionary = {}         ## {area, sailed_day, arrived_day, passage}
 var log: Array = []
 var names_used := {}                ## class -> how many of its names are taken
 var next_event := 1
+var debugged := false               ## somebody has used the debug menu on it
+var any_date := false               ## boats and refits may be had before their time, for testing
 var requests: Array = []            ## what the staff would like done, see SimStaff
 var next_request := 1
 
@@ -200,7 +203,7 @@ func _boat_reason(b: Dictionary) -> String:
 	var kind: Dictionary = SimData.record("campaign", "flotilla").classes[b.class_id]
 	if b.lost:
 		return "Lost with this crew. A new boat is building."
-	if date() < kind.from:
+	if date() < kind.from and not any_date:
 		return "The first of her class joins the flotilla in %s %s." % [MONTHS[int(kind.from.get_slice("-", 1)) - 1], kind.from.left(4)]
 	if standing < kind.standing:
 		return "She is given to crews with more to show for themselves."
@@ -345,12 +348,36 @@ func command(name: String, args: Dictionary = {}) -> Dictionary:
 			if party.is_empty():
 				return _no("We have no passengers.")
 			party.aboard = false
+		"debug_level": return _debug_level(args.level, args.get("any_date", false) == true)
+		"debug_request":
+			var trouble := SimStaff.ask_now(self, args.kind, str(args.get("area", "")))
+			if trouble != "":
+				return _no(trouble)
+			debugged = true
 		"name_boat":
 			var wanted: String = args.name.strip_edges().left(24)
 			if boat().is_empty() or wanted == "":
 				return _no("She needs a name.")
 			boat().name = wanted if wanted.begins_with("H.M.") else "H.M. Submarine " + wanted
 	return OK
+
+
+## For testing. 0 is a new crew and 1 the best there can be, rested and with everything open to them.
+func _debug_level(level: float, dates_too: bool) -> Dictionary:
+	if level < 0.0 or level > 1.0:
+		return _no("From 0 to 1.")
+	debugged = true
+	any_date = dates_too
+	standing = STANDING[-1][0] * level
+	tired = 0.0
+	for job: String in JOBS:
+		crew[job] = lerpf(0.3, 1.0, level)
+	return OK
+
+
+## How far the crew has come, 1 to 5: what the staff thinks them fit to be asked.
+func level() -> int:
+	return maxi(1, STANDING.filter(func(s: Array) -> bool: return standing >= s[0]).size())
 
 
 func _no(reason: String) -> Dictionary:
@@ -421,7 +448,7 @@ func _refit_reason(b: Dictionary, id: String, on: bool) -> String:
 		return "She has it already." if on else "She does not have it."
 	if not on:
 		return "" if r.removable else "It cannot be undone."
-	if date() < r.from:
+	if date() < r.from and not any_date:
 		return "Not to be had yet."
 	return "The dockyard is keeping it for crews with more to show for themselves." if standing < r.standing else ""
 
@@ -568,7 +595,7 @@ func snapshot() -> Dictionary:
 		"theatres": theatres.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": theatres[id].name, "port": port_on(id, date()).name, "move_days": 0 if id == theatre else MOVE_DAYS}),
 		"areas": area_ids().map(_area_view), "reports": intelligence.snapshot(self), "requests": SimStaff.snapshot(self), "boat": null if boat().is_empty() else _boat_view(boat()), "boats": boats.map(_boat_line),
 		"refits": _refit_views(), "crew": crew.merged({"patrols": patrols, "tired": tired}), "depot": depots[theatre].duplicate(), "next_delivery": date_on(delivery_day),
-		"standing": {"value": standing, "text": words},
+		"standing": {"value": standing, "text": words, "level": level(), "levels": STANDING.size(), "next_at": STANDING[level()][0] if level() < STANDING.size() else null}, "debugged": debugged,
 		"patrol": null if patrol.is_empty() else {"area": patrol.area, "sailed": date_on(patrol.sailed_day), "arrives": date_on(patrol.arrived_day)}, "log": log.duplicate(true)}
 
 
