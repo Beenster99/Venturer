@@ -117,6 +117,8 @@ func _ready() -> void:
 		await _connection()
 	if "sections" in _only:
 		await _sections()
+	if "tab" in _only:
+		await _tab()
 	if "asked-line" in _only:
 		await _asked_line()
 	if _want("patrol-hud"):
@@ -310,7 +312,7 @@ func _words() -> void:
 	Net.snapshot_changed.disconnect(hud._on_snapshot)
 	hud.contact_log._chip_text.text = "B: Orsa-class torpedo boat, by the look of her, bearing 356°"
 	hud.contact_log.chip().show()
-	hud.prompt._fill("Press {key:contact_log} for the chart and the contact log, wherever you are in the boat.")
+	hud.prompt._fill("Press {key:contact_log} for the state of the boat, the chart and the common orders, wherever you are in the boat.")
 	hud.prompt.show()
 	hud.subtitles.say("First lieutenant", "Contact A: Ankara, supply ship, by the look of her.")
 	hud.subtitles.say("First lieutenant", "Now I see her. Contact B: Orsa-class torpedo boat, by the look of her.")
@@ -337,6 +339,43 @@ func _asked_line() -> void:
 	await get_tree().create_timer(3.0).timeout
 	await _shot("asked-line-far")
 	UI.close_panel()
+	get_tree().root.disable_3d = false
+
+
+## The sheet on Tab: a quiet boat, the same with faults, and the pictures of the boat and of the listening.
+func _tab() -> void:
+	UI._close_all()
+	Net.leave()
+	Net.host_game(true)
+	Game.start_patrol({"seed": 3})
+	while Game.state != &"PATROL":
+		await get_tree().process_frame
+	get_tree().root.disable_3d = true
+	Net.send_command("periscope_depth", {})
+	Net.send_command("telegraph", {"order": "slow"})
+	Net.send_command("hydrophone_sweep", {"on": true})
+	var sea: Object = Net.get_world()
+	sea._add_ship({"id": "one", "ship": "cargo_steamer", "bearing_deg": 70.0, "range_m": 5200.0, "course_deg": 250.0, "speed_kn": 9.0, "zigzag": false})
+	sea._add_ship({"id": "two", "ship": "orsa", "bearing_deg": 330.0, "range_m": 6000.0, "course_deg": 100.0, "speed_kn": 14.0, "zigzag": false})
+	var heard := 0
+	for i in 400:
+		heard += 0 if Net.snapshot.get("contacts", []).is_empty() else 1
+		Net.send_command("time_vote", {"multiplier": 30 if heard == 0 else 5})
+		await get_tree().create_timer(0.5).timeout
+		if heard > 160:
+			break
+	print("contacts ", Net.snapshot.contacts.size(), " time ", Net.snapshot.clock.time_s)
+	UI.toggle_map()
+	await _shot("tab-situation")
+	(UI.panel as ChartPanel).show_picture("listening")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("tab-listening")
+	_break_things()
+	await get_tree().create_timer(0.8).timeout
+	(UI.panel as ChartPanel).show_picture("boat")
+	await get_tree().create_timer(1.0).timeout
+	await _shot("tab-boat")
+	UI.toggle_map()
 	get_tree().root.disable_3d = false
 
 

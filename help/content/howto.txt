@@ -1,0 +1,247 @@
+@ howto-controls | howto | Working the controls | how to use controls hold turn press mouse wheel hands key outline help
+# The idea
+
+Every wheel, lever and valve that you can use has a line round it when you look at it, and a few words beside the aiming point say what it is and how it stands now. Look a moment longer and they say more. There are four kinds.
+
+| Kind | How to use it |
+| A switch or valve | Press {key:interact}. The words say what a press would do |
+| A lever with steps, such as the telegraph | Press {key:interact} for the next step, or {key:control_increase} and {key:control_decrease} to go either way |
+| A wheel or dial, such as the course | Hold {key:interact} and move the mouse, or press {key:control_increase} and {key:control_decrease} |
+| A job, such as a leak or a fire | Hold {key:interact} until it is done |
+
+# When you need something
+
+- {key:contact_log} opens [[situation|the situation sheet]] from anywhere, with the chart and the common orders.
+- {key:station_exit} steps back from a sight, a board or the periscope.
+- {key:station_names} shows the names of the stations round you.
+- {key:handbook} opens this book at the page for what you are looking at.
+- {key:push_to_talk} talks to your crew.
+
+Take hold of a control and that job is yours. The crew page of the in-game menu gives it back to the sailors.
+
+~ situation first-patrol crew
+
+
+@ situation | howto | The situation sheet | tab sitrep status overview summary orders shortcuts jobs listening picture boat state
+Press {key:contact_log} anywhere in the boat. Everyone in the crew has the same sheet, and any of you can give any order on it. It shows only what the crew knows, and it does not say what to do about the enemy.
+
+# On the left, three pictures
+
+- **Chart.** Where you are, the depths, the ships you know of, your route and your torpedoes. See [[station-chart|the chart]].
+- **The boat.** Every compartment with its water, fire and power, then battery, air, fuel, hull, tubes and the noise you make. The drawing in the middle shows how deep you are between the surface and the sea bed.
+- **Listening.** What the hydrophone has heard. On the left is a ring round the boat, where a longer, brighter mark is a louder sound. On the right are the last ten minutes, newest at the top. Click in either to point the hydrophone there. See [[station-hydrophone|the hydrophone]].
+
+# On the right, the pages
+
+- **Situation.** What is going on, the jobs that wait aboard, and the common orders.
+- **Contact log.** Each ship, with how sure every figure is and how old.
+- **Route.** To plan a way and have the helmsman follow it.
+- **Requests.** What others have asked of you, if anybody has.
+
+# Put a job right from here
+
+1. Read *Jobs aboard*. The gravest is at the top, and red means that it cannot wait.
+2. Press the button beside it: *Send a party*, *Pump it out*, *Restore it*.
+3. The line then says that a party is at it. It goes when the job is done.
+
+# Give an order from here
+
+1. Find the row: *Speed*, *Course*, *Depth*, *Routine* or *Watch*.
+2. Press the button. The sailors carry it out just as if you had stood at the station. A dark button is the order that holds now.
+3. A pale button cannot be used at the moment. *Charge*, for one, needs the surface.
+
+~ howto-controls station-chart station-hydrophone boat-damage
+
+
+@ howto-dive | howto | Diving and surfacing | dive surface submerge come up go down steps crash periscope depth
+# The idea
+
+She dives by letting water into her tanks and driving herself under. She comes up by driving to the surface and blowing the water out again. Both take a while, and while they last you are slow, noisy and easy to see. So look and listen before you do either.
+
+# Dive
+
+1. Call everybody down from the bridge and the gun.
+2. Check on the chart that there is enough water. You need {boat.periscope_depth_m|depth} at the very least.
+3. Press {key:contact_log} and choose *Dive to periscope depth*. It takes about {boat.dive_time_s|time}.
+4. In an emergency press the **Klaxon** instead. That is a crash dive.
+5. Set the depth you want at **Depth to keep**.
+6. When she is level, slow down. Look at *The boat* on the sheet: if she is heavy or light, see [[station-ballast|trim]].
+
+# Come up
+
+1. Slow down and listen all round. Turn a little, to hear what was astern.
+2. Come to periscope depth. Look all round the horizon, and up.
+3. Choose *Surface* on the sheet. The planes drive her up and a little air lifts her through.
+4. Send somebody up the ladder to look out.
+5. Set *Main propulsion* to the main engines. Fresh air comes in by itself through the hatch.
+
+> She cannot dive again quickly just after she has come up. Allow for it.
+
+~ boat-depth station-ballast station-planes shallow-water
+
+
+@ howto-find | howto | Finding a ship, and learning about her | search find contact track identify listen look patrol steps
+# The idea
+
+You will hear a ship long before you see her. The ear gives a direction, time gives a rough range, and the eye settles what she is. Each step costs a little more than the last, in battery, in time or in the chance of being seen. You can stop at any of them.
+
+# 1. Listen
+
+1. Dive, stay above the cold layer if there is one, and ring for *Slow ahead* or less. Below the layer you hear less, just as others hear less of you.
+2. Start the **All-round sweep**, then press {key:contact_log} and choose *Listening*.
+3. If ten minutes bring nothing, move a few miles and listen again. The route on the chart and a [[time|faster clock]] help.
+
+# 2. Hold on to the sound
+
+1. When a mark appears, click on it, or turn the **Hydrophone wheel** to where it is loudest.
+2. The crew give her a letter and say what they hear. Slow, heavy beats are a merchant ship. Fast, light ones are a warship. See [[recognition|telling ships apart]].
+3. Go back to the sweep now and then, so that no second ship surprises you.
+
+# 3. Learn where she is going
+
+1. Take her bearing every two or three minutes for a quarter of an hour. On the chart the long wedge gets shorter.
+2. If the bearing never moves and the range stays unknown, alter course by 60 degrees for some minutes. Seen from another place, the lines cross.
+3. Open the contact log and read the margin of error beside each figure, not only the figure.
+
+# 4. Look, if you want to know more
+
+1. Come to periscope depth and slow to 3 knots.
+2. Turn the eyepiece to her bearing with the periscope still down.
+3. Raise it, [[station-periscope|take a reading]], and lower it.
+4. Do it again three or four minutes later. Now you have her course and speed.
+
+What you do about her is for the crew to settle. The log, [[judging|judging a contact]] and the state of your own boat are what you have to go on.
+
+~ station-hydrophone station-periscope judging howto-approach others-at-sea
+
+
+@ howto-approach | howto | Getting into position on a ship | approach intercept close attack position ahead track steps
+# The idea
+
+Nearly every ship is faster than you are under water, so you cannot chase her. You go to a place that she is going to pass, get there first, and wait. The place to aim for is 1,000 to 2,000 yards to one side of her track, looking at her side.
+
+# Work out the place
+
+1. Get her course and speed from [[howto-find|two readings]].
+2. Press {key:contact_log} and find her on the chart. The line from her mark shows the way she is going.
+3. On the **Route** page, click a point 1,500 yards to one side of that line, well ahead of her.
+4. Choose *dived* and a speed. The page gives the time to get there, and the battery it takes.
+5. In that time she covers about 100 yards a minute for every 3 knots. Is she still short of your point? If not, move it further along her track and look again.
+
+# Go there
+
+1. Press **Follow this route**, and order the speed you chose.
+2. Slow down every ten minutes or so, look or listen, and bring her course up to date. Zigzagging ships are only steady on average.
+3. If she has turned, move the point. If she has turned away for good, that approach is over.
+
+On the surface at night you are much faster. You are also much easier to find.
+
+# Get ready to wait
+
+1. Be there some minutes early, and slow to 2 knots.
+2. Turn the bow to point a little ahead of where she will pass.
+3. Listen all round for escorts you have not counted.
+4. Look at the depth of water and choose the way you would leave.
+
+> You can turn away at any moment up to the shot, and after it.
+
+~ station-chart attack howto-fire firing
+
+
+@ howto-fire | howto | Firing torpedoes | attack shoot fire torpedo steps salvo solution angle hit
+# The idea
+
+Three things have to come together: tubes that are ready, a fresh angle, and a boat that holds still. With three players it goes well with one at the periscope, one at the calculator and tubes, and one steering.
+
+# Ten minutes before
+
+1. On the torpedo board, set the **running depth**: about 10 feet for a large merchant ship. A coaster or an escort may draw only 8 or 9 feet, so set 6.
+2. Press **Make ready** for three or four tubes, and wait until they say *ready*. It takes about {boat.tube_ready_s|time}.
+3. Set the **Salvo** to the same number.
+
+# Two minutes before
+
+1. Slow to 2 or 3 knots at periscope depth, and steady her course.
+2. Raise the attack periscope, take a reading, lower it.
+3. At the calculator, press the **Plot repeater**, then the **Fruit machine**.
+4. Read the board: the angle, the time until she reaches it, and how good the figures are.
+5. If her speed is doubtful, take one more reading and work it out again.
+
+# The shot
+
+1. Press the **Firing order**. It waits until she crosses the angle and fires by itself.
+2. Hold the course until the last torpedo has gone. If she turns first, press it again to hold fire, take a new reading and start from there.
+3. Press {key:contact_log}. The chart shows the torpedoes running and how far they have to go.
+
+# Afterwards
+
+1. Turn off the track and change your depth. The wakes lead back to where you fired from.
+2. Slow down when you are clear, and listen.
+3. Reload when it is quiet enough. It can be heard, and it stops under silent routine.
+
+~ station-calculator station-torpedo firing howto-evade
+
+
+@ howto-evade | howto | Shaking off a hunt | evade escape escort depth charge silent hide asdic steps hunted
+# The idea
+
+An escort hears well when it creeps and hardly at all when it runs. So you are quiet when it is quiet, and you move when it moves. Every minute without an echo makes the place it has to search larger, and in the end it has other things to do.
+
+# When you hear it coming
+
+1. Go down. Set **Depth to keep** well below periscope depth, but not deeper than {boat.test_depth_m|depth}.
+2. If the crew have found a cold layer, go below it. *The boat* on the sheet shows where it lies.
+3. Turn your bow or stern towards it, so that the echo is small.
+4. Order **Silent routine**, on the sheet or in the control room, and ring for *Silent*. Stop the pumps and the compressor.
+
+# When it attacks
+
+1. Listen on its bearing. Quick pings, getting quicker, mean that it has you. Then its propellers speed up.
+2. When it runs over you, or when you hear splashes, ring for full ahead and put the rudder hard over with the **Steering wheel**. Quiet does not help now.
+3. Change depth by 50 feet or more at the same time.
+4. Half a minute after the last explosion, ring for *Silent* again and steer a new course.
+
+# Between attacks
+
+1. Press {key:contact_log}. Send parties to the leaks. If you are making noise, *The boat* says what causes it.
+2. When it runs, use a little speed to get away from the place. When it slows down, creep.
+3. Watch battery and air. They say how long you can go on.
+
+# When it has gone quiet
+
+1. Stay as you are for at least twenty minutes. It may be lying there listening.
+2. Sweep all round. Turn, and sweep again for what was astern.
+3. Come to periscope depth, look all round, and only then change the routine.
+
+> Lying deep and quiet, the clock may run at up to 5 times, even with an escort about.
+
+~ hunt hide depth-charges boat-noise boat-damage
+
+
+@ howto-home | howto | Keeping her going, and getting home | charge battery air fuel home return end patrol transit routine steps
+# The idea
+
+A patrol runs on battery, air, fuel and torpedoes. The first two come back whenever you can spend some hours on the surface, and the dark is the usual time for it.
+
+# Charge the battery
+
+1. Choose a stretch of water away from the coast and from the ships you know of. After dark is best.
+2. [[howto-dive|Come up]] and put somebody on the bridge.
+3. On the sheet, under *Routine*, press **Charge**. A flat battery takes about {boat.battery.charge_hours|hours}.
+4. If high-pressure air is low, run the **compressor** as well. You are loud already.
+5. Ask for a [[time|faster clock]]. It drops back by itself when something is sighted.
+6. Before you dive, let the battery fans run for a while if the last part of the charge gave off gas.
+
+# Travel a long way
+
+1. Lay a [[station-chart|route]] and look at what would be left at the end.
+2. Press **Follow this route**, and order the speed and depth.
+3. Speed the clock up. Look at the sheet every hour or so of the boat’s time.
+
+# Go home
+
+1. When you have had enough, get clear of anybody who is looking for you.
+2. Put right what could stop you on the way: leaks first, then motors and planes.
+3. Open the menu with {key:menu} and choose **Set course for home**. That ends the patrol for the whole crew and writes the report.
+
+~ boat-speed boat-air station-engines navigation time

@@ -294,11 +294,10 @@ func open_panel(id: String, page := "route") -> void:
 		"torpedo", "tubes": panel = TorpedoPanel.new()
 		_: return
 	_panel_root.add_child(panel)
-	hud.control_label.hide()
-	hud.names.hide()
+	hud.show_labels()
 	hud.keys.hide()
 	var ways := FooterHints.new()
-	ways.entries = [["station_exit", "Step back"], ["contact_log", "Put the chart away" if id == "chart" else "Chart and contact log"], ["handbook", "Handbook"]]
+	ways.entries = [["station_exit", "Step back"], ["contact_log", "Put the chart away" if id == "chart" else "Situation and chart"], ["handbook", "Handbook"]]
 	panel.add_child(ways)
 	Kit.appear(panel, 0.15)
 	sound("page")
@@ -307,13 +306,19 @@ func open_panel(id: String, page := "route") -> void:
 
 
 ## The shared chart and the contact log, from anywhere in the boat. The player stands still meanwhile.
-func toggle_map(page := "contacts") -> void:
+func toggle_map(page := "situation") -> void:
 	if panel is ChartPanel:
 		close_panel()
 		return
 	open_panel("chart", page)
 	_map_open = true
 	HintPrompt.learned("log")
+
+
+## A board reached from the chart in the hand. The player still stands where they were.
+func open_from_map(id: String) -> void:
+	open_panel(id)
+	_map_open = true
 
 
 func is_panel_open() -> bool:

@@ -5,11 +5,11 @@ The patrol lasts as long as you like. When you have done enough and nobody is hu
 
 # The first ten minutes
 
-1. **Look at the chart.** Press {key:contact_log} anywhere in the boat, or go to the table in the control room. It shows where you are, how deep the water is, and everything the crew knows about other ships.
+1. **Look at the chart.** Press {key:contact_log} anywhere in the boat, or go to the table in the control room. [[situation|This sheet]] shows where you are, how the boat is, everything the crew knows about other ships, and buttons for the common orders.
 2. **Listen.** Someone sits at the hydrophone and turns it slowly all the way round. You will hear a ship long before you can see her.
 3. **Come to periscope depth**, {boat.periscope_depth_m|depth}, and slow down. Take a short look along the bearing of the sound.
 4. **Work out where she is going.** Two or three readings a few minutes apart give her range, course and speed.
-5. **Read the contact log.** It lies beside the chart: every report, how sure it is, and how old. See [[judging|judging a contact]].
+5. **Read the contact log**, on the same sheet as the chart: every report, how sure it is, and how old. See [[judging|judging a contact]].
 
 What you do next is up to you. Follow her to learn more, close in, stand off, slip away, and change your mind whenever the picture changes. The game never asks you to pick.
 
@@ -19,9 +19,13 @@ You never have to work every station yourself. The boat has {boat.crew} sailors 
 
 You never have to do sums, either. The chart keeps your position, and the torpedo calculator finds the firing angle once you give it good readings.
 
+# Where to read how
+
+*Stations* in this book has a page for each place in the boat: the idea first, then the steps. *Step by step* takes whole jobs that need several stations: [[howto-find|finding a ship]], [[howto-approach|getting into position]], [[howto-fire|firing]], [[howto-evade|shaking off a hunt]] and [[howto-home|keeping her going and getting home]].
+
 > Press {key:handbook} at any station and this book opens on the page for it.
 
-~ judging crew time station-chart
+~ howto-controls situation howto-find crew time
 
 
 @ where-and-when | start | Where to go, and stopping for the night | patrol area map season weather intelligence save resume continue later training trip

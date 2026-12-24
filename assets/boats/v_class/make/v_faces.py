@@ -31,5 +31,5 @@ def again(old, new):
 
 
 BLACK = dict(shallow=lambda: D.dial(900, 0, 100, 10, 2, ink="black", unit="DEPTH IN FEET", num=.11, seed=103), deep=lambda: D.dial(700, 0, 350, 50, 10, ink="black", unit="DEPTH IN FEET", num=.105, seed=102), speed=lambda: D.dial(420, 0, 16, 2, .5, ink="black", unit="KNOTS", title="SPEED", num=.15, seed=104),
-             trim=lambda: D.dial(560, -20, 20, 5, 1, a0=-110, a1=110, ink="black", fmt=lambda v: f"{abs(v):g}", unit="DEGREES", title="TRIM ANGLE", num=.13, seed=105), heavy=lambda: D.dial(420, -10, 10, 5, 1, a0=-110, a1=110, ink="black", fmt=lambda v: f"{abs(v):g}", title="HEAVY   LIGHT", unit="TONS", num=.14, seed=106),
+             trim=lambda: D.dial(560, -20, 20, 5, 1, a0=-110, a1=110, ink="black", fmt=lambda v: f"{abs(v):g}", unit="DEGREES", title="TRIM ANGLE", mid=[("BOW DOWN        BOW UP", .12, .085)], num=.13, seed=105), heavy=lambda: D.dial(420, -10, 10, 5, 1, a0=-110, a1=110, ink="black", fmt=lambda v: f"{abs(v):g}", title="LIGHT   HEAVY", unit="TONS", num=.14, seed=106),
              battery=lambda: D.dial(800, 0, 100, 10, 2, ink="black", title="MAIN BATTERY", unit="PER CENT CHARGE", num=.115, seed=108, reds=[(0, 20, (168, 40, 26))]), ballast=lambda: D.dial(800, 0, 1, .25, .05, ink="black", labels=["EMPTY", "¼", "½", "¾", "FULL"], title="MAIN BALLAST", unit="FLOODED", num=.13, seed=109))

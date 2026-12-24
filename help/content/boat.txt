@@ -103,7 +103,20 @@ The sun warms the top of the sea. Where it meets the cold water below, sound ben
 
 
 @ boat-damage | boat | Damage and repairs | leak flood pump repair party team flooding compartment equipment broken
-The damage board shows the whole boat in section. Choose a compartment to see what is wrong in it. You have {boat.repair_teams} repair parties to send.
+# The idea
+
+Water is the worst of it. A leak makes her heavy, a heavy boat sinks, and the deeper she is the faster it comes in. You have {boat.repair_teams} repair parties, so the skill is in choosing what they do first.
+
+# Put things right
+
+1. Open the **Damage board** in the control room, or by telephone from any compartment. The jobs are also listed on the sheet you open with {key:contact_log}, each with its own button.
+2. Choose a compartment in the picture of the boat to see what is wrong there.
+3. Press **Send** beside the leak or the broken machine. A second party makes it quicker. *Recall* frees one.
+4. Start the pump for that compartment, on the board or at its **Bilge pump** wheel. Only a room with water in it can be pumped.
+5. Shut the **Watertight doors** on both sides if the water is winning.
+6. To help, go there yourself and hold {key:interact} on the leak, the fire or the machine.
+
+# What to do first
 
 1. **Stop the worst leak first.** Water makes her heavy, and she sinks deeper, which makes the leak worse.
 2. **Then pump.** Pumping before a leak is closed only slows it. Pumps are loud.
@@ -118,13 +131,18 @@ A flooded boat needs speed to keep her depth. If she still sinks, pump trim wate
 
 > Depth makes every leak faster. If it is safe, come shallower while you work.
 
-~ boat-fire station-ballast boat-depth depth-charges
+~ boat-fire station-ballast boat-depth depth-charges situation
 
 
 @ boat-fire | boat | Fire, smoke, power and doors | burning smoke breaker electrical fuse bulkhead watertight door shut
 # Fire
 
-Fires start mostly in the engine and motor rooms, where there is oil and heavy current. A repair party sent to a burning compartment fights the fire first, then the leak. You can also go in and help.
+Fires start mostly in the engine and motor rooms, where there is oil and heavy current. A repair party sent to a burning compartment fights the fire first, then the leak.
+
+1. Send a party to the compartment from the damage board.
+2. Take part if you like: go in and hold {key:interact} on a **Fire extinguisher**. It puts out a fire while it is still small.
+3. Shut the doors round it, to keep the smoke where it is.
+4. When the fire is out, press **Restore power** for that compartment.
 
 # Smoke
 

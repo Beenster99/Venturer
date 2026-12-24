@@ -10,6 +10,7 @@ const NOT_SPOKEN := ["time_changed", "hull_creak", "charge_explosion", "shell_sp
 
 const FROM_BOTTOM := 60.0
 
+var to_the_side := false
 var clear_of: Array[Control] = []     ## The notices in the corner, which a long line would run under
 
 
@@ -28,7 +29,7 @@ func _init() -> void:
 func _process(_delta: float) -> void:
 	for line: Control in get_children():      # Only the newest, or they would hide the page that is being read
 		line.visible = UI.panel == null or line == get_child(-1)
-	var aside := 300.0 if UI.panel != null else 0.0
+	var aside := 300.0 if UI.panel != null else (560.0 if to_the_side else 0.0)
 	if not is_equal_approx(position.x + size.x * 0.5 - get_parent_area_size().x * 0.5, aside):
 		position.x = get_parent_area_size().x * 0.5 + aside - size.x * 0.5
 	position.y = get_parent_area_size().y - bottom_for(size.x) - size.y

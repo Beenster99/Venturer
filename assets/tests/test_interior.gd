@@ -100,6 +100,30 @@ func _telegraph_faces_can_move(id: String) -> String:
 	return ", ".join(problems)
 
 
+func test_planes_turn_right_to_rise() -> String:
+	return await _each(_planes_turn_right_to_rise)
+
+
+## Rise is on the right of every planes dial, and the wheels turn that way for it, in the control room and aft.
+func _planes_turn_right_to_rise(id: String) -> String:
+	var boat: Node3D = _boat(id)
+	var problems := PackedStringArray()
+	var needles := 0
+	for node: Node3D in boat.find_children("*", "Node3D", true, false):
+		var dial: bool = node.get_meta("gauge", "") in ["boat.fore_planes_deg", "boat.after_planes_deg"]
+		if dial:
+			needles += 1
+			if node.get_meta("rises", "") != "right":
+				problems.append("%s does not say which way is rise" % node.name)
+		if dial or node.get_meta("control_id", "") in ["fore_planes", "after_planes", "after_planes_hand"]:
+			if node.get_meta("max_deg") >= node.get_meta("min_deg"):
+				problems.append("%s turns left to rise" % node.name)
+	if needles != 3:
+		problems.append("%d planes dials" % needles)
+	boat.free()
+	return ", ".join(problems)
+
+
 func test_every_surface_is_painted() -> String:
 	return await _each(_every_surface_is_painted)
 
