@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/he115/he115.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/he115/he115_ao.png" id="3"]
+[node name="He115" type="Node3D"]
+script = ExtResource("1")
+ship_id = "he115"
+length_m = 17.3
+beam_m = 22.28
+draught_m = 3.9
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"top": {"paint": Color(0.125, 0.155, 0.135, 1), "camo": Color(0.085, 0.115, 0.105, 1), "camo_on": 1.0, "camo_shape": Vector4(0.05, 0.05, 0.4, 0.5), "salt": 0.0, "wear": 0.12, "rough": 0.6},
+"cowl": {"paint": Color(0.125, 0.155, 0.135, 1), "camo": Color(0.085, 0.115, 0.105, 1), "camo_on": 1.0, "camo_shape": Vector4(0.05, 0.05, 0.4, 0.5), "salt": 0.0, "wear": 0.2, "rough": 0.55},
+"belly": {"paint": Color(0.44, 0.54, 0.58, 1), "salt": 0.0, "wear": 0.12, "rough": 0.55},
+"floats": {"paint": Color(0.44, 0.54, 0.58, 1), "salt": 0.0, "wear": 0.3, "rough": 0.5},
+"blade": {"paint": Color(0.05, 0.06, 0.05, 1), "wear": 0.0},
+"black": {"paint": Color(0.03, 0.03, 0.03, 1), "wear": 0.1},
+"white": {"paint": Color(0.68, 0.68, 0.66, 1), "wear": 0.1}
+}

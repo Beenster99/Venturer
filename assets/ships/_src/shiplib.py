@@ -37,6 +37,16 @@ class Ship:
             for f in faces:
                 for i in range(1, len(f) - 1): vol += np.dot(c[f[0]], np.cross(c[f[i]], c[f[i + 1]]))
             if vol < 0: faces = [tuple(reversed(f)) for f in faces]
+        seen, twins = set(), []; faces = [tuple(f) for f in faces]
+        for f in faces:        # a thin sheet seen from both sides: its back gets points of its own, 4 mm off, or Blender throws it away
+            if frozenset(f) in seen: twins.append(f)
+            seen.add(frozenset(f))
+        if twins:
+            verts = [np.array(p) for p in verts]; faces = [f for f in faces if f not in twins]
+            for f in twins:
+                p = np.array([verts[i] for i in f]); nrm = sum(np.cross(p[i] - p[0], p[i + 1] - p[0]) for i in range(1, len(p) - 1)); nrm = nrm / max(np.linalg.norm(nrm), 1e-9)
+                faces.append(tuple(range(len(verts), len(verts) + len(f)))); verts.extend(p + nrm * .004)
+            verts = np.array(verts)
         b = len(g['v'])
         g['v'].extend(verts.tolist())
         for f in faces:
@@ -141,13 +151,13 @@ class Ship:
             sh = .22 * t * t
             ring = [(x + t * ln / 2, y + b * math.cos(a), z + k + (.95 + sh - k) * (1 - max(math.sin(a), 0) ** .7)) for a in np.linspace(0, math.pi, 9)]
             rings.append(ring)
-        self.loft(rings, mat, cap=False, closed=False); self.loft([list(reversed(r)) for r in rings], mat, cap=False, closed=False)
+        self.loft(rings, mat, cap=False, closed=False); self.loft([[(px, y + (py - y) * .985, pz + .006) for px, py, pz in reversed(r)] for r in rings], mat, cap=False, closed=False)
         top = []
         for i in range(13):
             t = i / 12 * 2 - 1; b = beam / 2 * (1 - abs(t) ** 2.6) + .02; sh = .22 * t * t
             top.append([(x + t * ln / 2, y + b * s, z + .95 + sh + (.28 * (1 - abs(s)) * (1 - t * t) if cover else -.25 * (1 - abs(s)))) for s in np.linspace(-1, 1, 7)])
         self.loft(top, 'canvas' if cover else 'wood', cap=False, closed=False)
-        self.loft([list(reversed(r)) for r in top], 'canvas', cap=False, closed=False)
+        self.loft([[(px, py, pz - .006) for px, py, pz in reversed(r)] for r in top], 'canvas', cap=False, closed=False)
 
     def davits(self, x, y, z, sgn, ln=7.0, h=3.0):
         for e in (-.33, .33):

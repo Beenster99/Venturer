@@ -180,3 +180,32 @@ func test_northern_winter_is_accepted() -> String:
 	var ok: bool = sea.coast.get_child_count() == 2 and sea.sky.state.aurora > 0.3 and sea._cold == 1.0 and sea._rain != null
 	sea.queue_free()
 	return "" if ok else "coast, northern lights, cold water or snow missing"
+
+
+func test_aircraft_flies_leans_and_leaves() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var plane := {"id": "p1", "type": "he115", "x_m": 900.0, "y_m": 0.0, "height_m": 250.0, "heading_deg": 0.0, "speed_kn": 130.0, "seen": false}
+	var scene := {"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 4.5}, "ships": [], "aircraft": [plane], "environment": {}}
+	sea.apply_scene(scene)
+	await tree.process_frame
+	var v: PlaneView = sea._planes.p1
+	var wrong := ""
+	if absf(v.position.y - 250.0) > 2.0 or absf(v.position.x - 900.0) > 2.0:
+		wrong = "the aircraft is at %s" % v.position
+	v.receive({"id": "p1", "x_m": 1000.0, "y_m": 200.0, "height_m": 250.0, "heading_deg": 60.0, "speed_kn": 130.0, "seen": false}, 5.0)
+	for i in 40:
+		v.step(0.1, 0.0, 0.0, Vector3.ZERO)
+	if v.rotation.z > -0.2:
+		wrong = "turning right without leaning right (%.2f)" % v.rotation.z
+	sea.set_view(&"outside")
+	await tree.process_frame
+	if v.visible:
+		wrong = "the outside view shows an aircraft nobody has seen"
+	scene.aircraft = []
+	sea.apply_scene(scene)
+	if not sea._planes.is_empty():
+		wrong = "the aircraft stayed after it had gone"
+	sea.queue_free()
+	return wrong

@@ -26,6 +26,7 @@ var _bridge := Transform3D(Basis.IDENTITY, Vector3(0, 7.45, -1.53))
 var _bridge_fov := 70.0
 var _outside := {"yaw": 140.0, "pitch": 12.0, "distance": 110.0}
 var _ships: Dictionary = {}
+var _planes: Dictionary = {}
 var _torpedoes: Dictionary = {}
 var _charges: Dictionary = {}
 var _have_scene := false
@@ -135,6 +136,7 @@ func apply_scene(scene: Dictionary) -> void:
 			set_coast(CoastShape.new(land, scene.seed) if not land.is_empty() else null)
 	_sync_boat(String(boat.get("class_id", "t_class")))
 	_sync_ships(scene.get("ships", []))
+	_sync_planes(scene.get("aircraft", []))
 	_sync_torpedoes(scene.get("torpedoes", []))
 	_sync_charges(scene.get("charges", []))
 	if not _have_scene:
@@ -327,6 +329,25 @@ func _sync_ships(list: Array) -> void:
 			_ships.erase(id)
 
 
+## aircraft: [{id, type, x_m, y_m, height_m, heading_deg, speed_kn, seen}], bank_deg optional.
+func _sync_planes(list: Array) -> void:
+	var here := {}
+	for p: Dictionary in list:
+		here[p.id] = true
+		if _planes.has(p.id):
+			(_planes[p.id] as PlaneView).receive(p, _span)
+		else:
+			var v := PlaneView.new()
+			add_child(v)
+			v.setup(p)
+			v.receive(p, 0.1)
+			_planes[p.id] = v
+	for id: Variant in _planes.keys():
+		if not here.has(id):
+			(_planes[id] as PlaneView).queue_free()
+			_planes.erase(id)
+
+
 func _sync_torpedoes(list: Array) -> void:
 	var here := {}
 	for t: Dictionary in list:
@@ -416,6 +437,9 @@ func _process(delta: float) -> void:
 		s.trail.visible = show
 		if show and s.position.y > -8.0:
 			hulls.append({"pos": Vector2(s.position.x, s.position.z), "yaw": s.heading, "length": s.model.length_m, "beam": s.model.beam_m, "speed_mps": s.speed})
+	for p: PlaneView in _planes.values():
+		p.step(delta, _origin_x, _origin_z, camera.position)
+		p.visible = _view != &"outside" or p.seen
 	for t: Dictionary in _torpedoes.values():
 		t.x += t.vx * delta
 		t.z += t.vz * delta

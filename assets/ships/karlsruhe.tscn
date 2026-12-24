@@ -1,0 +1,20 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/karlsruhe/karlsruhe.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/karlsruhe/karlsruhe_ao.png" id="3"]
+[node name="Karlsruhe" type="Node3D"]
+script = ExtResource("1")
+ship_id = "karlsruhe"
+length_m = 174.0
+beam_m = 16.6
+draught_m = 6.0
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.43, 0.46, 0.48, 1), "plates": 1.0, "boot_top": 0.5, "wear": 0.6, "rough": 0.56},
+"paint": {"paint": Color(0.54, 0.56, 0.56, 1), "wear": 0.4, "rough": 0.56},
+"funnel": {"paint": Color(0.54, 0.56, 0.56, 1), "wear": 0.7},
+"trim": {"paint": Color(0.44, 0.46, 0.46, 1)},
+"wood": {"paint": Color(0.42, 0.35, 0.26, 1), "planks": 1.0, "wear": 0.4, "rough": 0.82},
+"boat": {"paint": Color(0.52, 0.54, 0.54, 1), "wear": 0.3}
+}

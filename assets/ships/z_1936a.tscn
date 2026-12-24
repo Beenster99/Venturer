@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/z_1936a/z_1936a.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/z_1936a/z_1936a_ao.png" id="3"]
+[node name="Z1936A" type="Node3D"]
+script = ExtResource("1")
+ship_id = "z_1936a"
+length_m = 127.0
+beam_m = 12.0
+draught_m = 3.9
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.47, 0.5, 0.52, 1), "camo": Color(0.22, 0.255, 0.29, 1), "camo_on": 1.0, "camo_shape": Vector4(0.010, 0.02, 0.30, 0.60), "plates": 1.0, "boot_top": 0.4, "wear": 0.75, "rough": 0.56},
+"paint": {"paint": Color(0.47, 0.5, 0.52, 1), "camo": Color(0.22, 0.255, 0.29, 1), "camo_on": 1.0, "camo_shape": Vector4(0.010, 0.02, 0.30, 0.60), "wear": 0.55, "rough": 0.58},
+"funnel": {"paint": Color(0.47, 0.5, 0.52, 1), "camo": Color(0.22, 0.255, 0.29, 1), "camo_on": 1.0, "camo_shape": Vector4(0.010, 0.02, 0.30, 0.60), "wear": 0.8},
+"trim": {"paint": Color(0.376, 0.4, 0.416, 1)},
+"boat": {"paint": Color(0.46, 0.48, 0.48, 1), "wear": 0.4}
+}

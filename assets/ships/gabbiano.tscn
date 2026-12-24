@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/gabbiano/gabbiano.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/gabbiano/gabbiano_ao.png" id="3"]
+[node name="Gabbiano" type="Node3D"]
+script = ExtResource("1")
+ship_id = "gabbiano"
+length_m = 64.4
+beam_m = 8.71
+draught_m = 2.5
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.5, 0.52, 0.52, 1), "camo": Color(0.2, 0.26, 0.29, 1), "camo_on": 1.0, "camo_shape": Vector4(0.02, 0.03, 0.72, 0.56), "plates": 1.0, "boot_top": 0.4, "wear": 0.75, "rough": 0.56},
+"paint": {"paint": Color(0.5, 0.52, 0.52, 1), "camo": Color(0.2, 0.26, 0.29, 1), "camo_on": 1.0, "camo_shape": Vector4(0.02, 0.03, 0.72, 0.56), "wear": 0.55, "rough": 0.58},
+"funnel": {"paint": Color(0.5, 0.52, 0.52, 1), "camo": Color(0.2, 0.26, 0.29, 1), "camo_on": 1.0, "camo_shape": Vector4(0.02, 0.03, 0.72, 0.56), "wear": 0.8},
+"trim": {"paint": Color(0.4, 0.416, 0.416, 1)},
+"boat": {"paint": Color(0.46, 0.48, 0.48, 1), "wear": 0.4}
+}

@@ -65,6 +65,21 @@ class Warship(Ship):
         self.add([(x, self.half(x, z) * s, z) for z, s in ((zl, 1), (zh, 1), (zh, -1), (zl, -1))], [(0, 1, 2, 3)], 'paint', False)
         for y in (-.55, .55): self.box(x - .06, x, y * self.half(x, zl) - .35, y * self.half(x, zl) + .35, zl + .2, zl + 1.95, 'trim')
 
+    def bulkhead(self, x, low, high, doors=(-.45, .45)):
+        """A plain wall across the ship where one deck stands higher than the next."""
+        zl, zh = low(x), high(x); self.add([(x, self.half(x, z) * s, z) for z, s in ((zl, 1), (zh, 1), (zh, -1), (zl, -1))], [(0, 1, 2, 3), (3, 2, 1, 0)], 'paint', False)
+        for y in doors: self.box(x - .06, x + .06, y * self.half(x, zl) - .35, y * self.half(x, zl) + .35, zl + .2, zl + 1.95, 'trim')
+
+    def hatch(self, x0, x1, half, z, coaming=.9):
+        self.box(x0, x1, -half, half, z, z + coaming, 'paint'); n = max(3, int((x1 - x0) / 1.5))
+        self.loft([[(x, half + .05, z + coaming - .05), (x, half * .5, z + coaming + .16), (x, 0, z + coaming + .22), (x, -half * .5, z + coaming + .16), (x, -half - .05, z + coaming - .05)] for x in np.linspace(x0 - .05, x1 + .05, n)], 'canvas', cap=False, closed=False)
+        for x in np.linspace(x0 + .8, x1 - .8, n): self.rod((x, -half - .06, z + coaming + .1), (x, half + .06, z + coaming + .1), .035, 'metal', seg=5)
+
+    def derrick(self, foot, head, mast_top, r=.17):
+        """A cargo boom with its tackle back to the masthead."""
+        self.rod(foot, head, r, 'mast', r1=r * .6, seg=10); self.wires((head, mast_top), r=.018); f = np.array(foot, float); h = np.array(head, float); self.rod(h - [0, 0, .1], h - [0, 0, .7], .12, 'metal', seg=6)
+        self.wires((h - [0, 0, .7], f + [0, 0, .6]), r=.014)
+
     def scuttles(self, xs, z, r=.16):
         for x in xs:
             for s in (1, -1): zz = z(x) if callable(z) else z; self.porthole(x, s * self.half(x, zz), zz, s, r=r, nx=(self.half(x, zz) - self.half(x + .5, zz)) * 2)
@@ -134,7 +149,7 @@ class Warship(Ship):
         for i in range(len(prof) - 1): q([P(i, -1), P(i, 1), P(i + 1, 1), P(i + 1, -1)])
         if back: q([(x + face * rear, y - w[-1], z + foot), (x + face * rear, y + w[-1], z + foot), P(len(prof) - 1, 1), P(len(prof) - 1, -1)])
         e = math.radians(el); d = np.array([face * math.cos(e), 0, math.sin(e)])
-        for o in ((0,) if not twin else (-twin, twin)):
+        for o in (twin if isinstance(twin, tuple) else (-twin, twin) if twin else (0,)):
             c = np.array([x, y + o, z + axis]); b = barrel; lb = max(p[0] for p in prof)
             self.lathe(c - d * ln * .2, [(b * 1.7, 0), (b * 2.3, .05), (b * 2.3, ln * .17), (b * 1.8, ln * .2), (b * 1.8, ln * .2 + lb * .9), (b * 1.45, ln * .2 + lb * 1.05), (b * 1.25, ln * .65), (b, ln * 1.14), (b * 1.18, ln * 1.15), (b * 1.18, ln * 1.195), (b * .6, ln * 1.2)], 'gun', 16, d)
             self.lathe(c + d * ln * 1.001, [(b * .55, 0), (.001, .001)], 'dark', 10, d, False)
