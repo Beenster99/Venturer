@@ -94,6 +94,10 @@ func test_every_control() -> String:
 				problems.append("%s sent a malformed order: %s" % [id, refusal])
 		if control.words(false).is_empty() and control.entry.kind != "press":
 			problems.append(id + " has no reading")
+		if control.entry.has("panel"):
+			if player.mode != LocalPlayer.Mode.PANEL or not UI.is_panel_open():
+				problems.append(id + " did not open its board")
+			player.leave_station()
 		if player.mode != LocalPlayer.Mode.WALK:
 			problems.append(id + " did not let go")
 	await _close()

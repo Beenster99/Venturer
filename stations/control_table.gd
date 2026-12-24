@@ -78,7 +78,8 @@ const ALL := {
 		"step": 0.5, "read": "solution.inputs.speed_kn", "order": ["solution_set", "speed_kn"], "unit": "speed"},
 	"solution_plot": {"station": "attack", "name": "Plot repeater", "verb": "Copy the plot", "kind": "press",
 		"order": ["solution_from_plot"]},
-	"solve": {"station": "attack", "name": "Fruit machine", "verb": "Work out angle", "kind": "press", "order": ["solve"]},
+	"solve": {"station": "attack", "name": "Fruit machine", "verb": "Work out angle", "kind": "press", "order": ["solve"],
+		"panel": "torpedo"},
 	"torpedo_depth": {"station": "attack", "name": "Torpedo depth", "verb": "Set", "kind": "dial", "lo": 1.2192, "hi": 12.8016,
 		"step": 0.6096, "read": "weapons.tubes.0.run_depth_m", "order": ["torpedo_depth", "depth_m"], "unit": "depth"},
 	"salvo_size": {"station": "attack", "name": "Salvo", "verb": "Set", "kind": "detent", "options": [1, 2, 3, 4, 5, 6, 8, 10],
@@ -215,6 +216,15 @@ static func salvo(state: Dictionary) -> Array:
 	return out
 
 
+## Takes the bearing, range and angle of the ship on the crosswire. The ship you mark is the ship you aim at.
+static func mark(state: Dictionary) -> void:
+	Net.send_command("observe")
+	var ship: Variant = state.get("periscope", {}).get("on_contact")
+	var solution: Dictionary = state.get("solution", {})
+	if ship != null and ship != solution.get("contact") and solution.get("fire_order") == null:
+		Net.send_command("solution_target", {"contact": ship})
+
+
 ## Carries out a control's new value. v is ignored for a press.
 static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 	if entry.has("tube"):
@@ -242,6 +252,8 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 				Net.command_refused.emit(order, "No tubes are ready. Open a bow cap first.")
 				return
 			Net.send_command(order, {"tubes": tubes, "interval_s": 5.0})
+		elif order == "observe":
+			mark(state)
 		else:
 			Net.send_command(order)
 	elif entry.has("send"):
