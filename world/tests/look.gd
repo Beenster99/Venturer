@@ -22,13 +22,13 @@ func _ready() -> void:
 		if s.has("scene"):
 			w.call("apply_scene", s.scene)
 			w.sky.refresh()
-		for ev: Dictionary in s.get("events", []):
-			w.call("play_event", ev)
 		w.set_view("eye")
 		if s.has("coast"):
 			w.set_coast(CoastShape.new(s.coast, 7))
 			if s.has("scene"):
 				w.apply_scene(s.scene)      # lights and huts stand on the land
+		for ev: Dictionary in s.get("events", []):
+			w.call("play_event", ev)
 		if s.has("bridge"):
 			var b: Dictionary = s.bridge
 			w.set_view("bridge")

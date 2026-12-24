@@ -32,6 +32,7 @@ var _lamplit := false
 var _planes: Dictionary = {}
 var _objects: Dictionary = {}
 var _shore_lights: Dictionary = {}
+var _targets: Dictionary = {}
 var _mines: Dictionary = {}
 var _torpedoes: Dictionary = {}
 var _charges: Dictionary = {}
@@ -150,6 +151,7 @@ func apply_scene(scene: Dictionary) -> void:
 	_sync_objects(scene.get("objects", []))
 	_sync_mines(scene.get("mines", []))
 	_sync_shore(scene.get("shore_lights", []), scene.get("anchorage"))
+	_sync_targets(scene.get("shore_targets", []))
 	_sync_torpedoes(scene.get("torpedoes", []))
 	_sync_charges(scene.get("charges", []))
 	if not _have_scene:
@@ -164,6 +166,9 @@ func set_terrain(terrain: SimTerrain) -> void:
 
 ## Land in sight, or none.
 func set_coast(shape: CoastShape) -> void:
+	for t: ShoreTarget in _targets.values():
+		t.queue_free()
+	_targets.clear()
 	coast.build(shape, 1.0 - _cold)
 
 
@@ -197,11 +202,24 @@ func play_event(event: Dictionary) -> void:
 			if near and event.get("by", "us") == "us":
 				at = Vector2(near.position.x, near.position.z) + Vector2(randf_range(-8, 8), randf_range(-8, 8))
 			fx.gun_flash(Vector3(at.x, y + _drop(at), at.y), Vector3.UP, 170.0)
+		"shore_shell":
+			var at := _place(event)
+			var mark: ShoreTarget = _targets.get(event.get("request", ""))
+			if event.get("hit", false) and mark:
+				at = Vector2(mark.x - _origin_x, mark.z - _origin_z) + at.normalized() * -8.0 + Vector2(randf_range(-9, 9), randf_range(-9, 9))
+			var land := _ground_at(at)
+			if land > 1.0:
+				_blast_ashore(at, 0.7 if event.get("hit", false) else 0.5)
+			else:
+				fx.shell_splash(Vector3(at.x, _drop(at), at.y), 102.0)
+		"shore_explosion":
+			var at := _place(event)
+			_blast_ashore(at, 1.5)
 		"sighting":
 			if event.get("kind", "") == "flare":
 				var at := _place(event) + Vector2(_origin_x, _origin_z)
 				var n := ShoreLight.new()
-				n.fire(at, coast.ground(at.x, -at.y) + 2.0)
+				n.fire(at, coast.ground(at.x, -at.y) + 2.0, event.get("red", false))
 				add_child(n)
 				_shore_lights["flare %d" % n.get_instance_id()] = n
 		"gun_fired":
@@ -217,6 +235,17 @@ func _place(e: Dictionary) -> Vector2:
 	var b := deg_to_rad(e.get("bearing_deg", 0.0))
 	var r: float = e.get("range_m", e.get("distance_m", 300.0))
 	return Vector2(sin(b), -cos(b)) * r
+
+
+func _blast_ashore(at: Vector2, size: float) -> void:
+	var up := _ground_at(at) + 3.0
+	fx.shore_blast(Vector3(at.x, up + _drop(at), at.y), size)
+	coast.light_up(Vector3(at.x + _origin_x, up + 6.0 * size, at.y + _origin_z), size)
+
+
+## Height of the land at a place given from our boat, 0 at sea.
+func _ground_at(at: Vector2) -> float:
+	return coast.ground(at.x + _origin_x, -(at.y + _origin_z))
 
 
 func _drop(at: Vector2) -> float:
@@ -445,6 +474,29 @@ func _sync_shore(list: Array, place: Variant) -> void:
 	coast.settle(place)
 
 
+## shore_targets: [{id, kind, x_m, y_m, heading_deg, health}]
+func _sync_targets(list: Array) -> void:
+	var here := {}
+	var changed := false
+	for t: Dictionary in list:
+		here[t.id] = true
+		if _targets.has(t.id):
+			(_targets[t.id] as ShoreTarget).receive(t)
+			continue
+		var n := ShoreTarget.new()
+		add_child(n)
+		n.setup(t, fx, coast.snow_line())
+		_targets[t.id] = n
+		changed = true
+	for id: Variant in _targets.keys():
+		if not here.has(id):
+			(_targets[id] as ShoreTarget).queue_free()
+			_targets.erase(id)
+			changed = true
+	if changed:
+		coast.make_room(list)
+
+
 ## mines: [{x_m, y_m, depth_m}], moored below the surface. They never move, so their place is their name.
 func _sync_mines(list: Array) -> void:
 	var here := {}
@@ -625,6 +677,8 @@ func _process(delta: float) -> void:
 		if n.over:
 			n.queue_free()
 			_shore_lights.erase(id)
+	for t: ShoreTarget in _targets.values():
+		t.step(delta, _origin_x, _origin_z, coast.ground(t.x, -t.z))
 	var lamplight := PackedVector4Array()
 	var nearest := INF
 	for s: ShipView in _ships.values():

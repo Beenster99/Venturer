@@ -207,7 +207,7 @@ void fragment() {
 			float far = length(to_lamp);
 			vec3 lh = normalize(v + to_lamp / far);
 			float lf = 0.02 + 0.98 * pow(1.0 - max(dot(v, lh), 0.0), 5.0);
-			glitter += vec3(1.0, 0.66, 0.34) * lamps[i].w * lf * beckmann(lh, n, max(var, 0.0012)) / (4.0 * max(c, 0.12) * (1.0 + far * far));
+			glitter += (lamps[i].w < 0.0 ? vec3(1.0, 0.09, 0.04) : vec3(1.0, 0.66, 0.34)) * abs(lamps[i].w) * lf * beckmann(lh, n, max(var, 0.0012)) / (4.0 * max(c, 0.12) * (1.0 + far * far));
 		}
 		col = mix(body, refl, fr) + glitter;
 

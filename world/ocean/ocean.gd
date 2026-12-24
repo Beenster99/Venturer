@@ -106,7 +106,7 @@ func set_ships(ships: Array) -> void:
 	_mat.set_shader_parameter("ship_count", n)
 
 
-## Shore lamps that glint on the water: Vector4(x, y, z, brightness), six at most.
+## Shore lamps that glint on the water: Vector4(x, y, z, brightness), six at most. A brightness below 0 is a red light.
 func set_lamps(lamps: PackedVector4Array) -> void:
 	_mat.set_shader_parameter("lamp_count", mini(lamps.size(), 6))
 	lamps.resize(6)
