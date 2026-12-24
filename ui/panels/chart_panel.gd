@@ -138,7 +138,7 @@ func _write_side(facts: Array, trip: Array, legs: Array, totals: Array, followin
 func _how_to() -> String:
 	if Settings.using_pad:
 		return "Move the cross with the left stick. %s adds a point and %s removes one. Up and down on the D-pad zoom." % [FooterHints.menu_key("ui_accept"), Settings.key_name("decline")]
-	return "Click to add a point, drag to move it, right-click to remove it. Drag the sea to move the chart. The wheel zooms."
+	return "Click to add a point, drag to move it, right-click to remove it." + (" Drag the sea to move the chart. The wheel zooms." if _points.is_empty() else "")
 
 
 func _write_route(legs: Array, totals: Array, following: bool, sums: bool) -> void:
