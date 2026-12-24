@@ -21,7 +21,7 @@ const CONTROLS := {
 	"depth_order": ["Depth to keep", TURN, "The planesmen hold the depth you set", "station-planes"],
 	"main_vents": ["Main vents", USE, "Open to flood the tanks and dive", "station-ballast"],
 	"blow_main": ["Main blow", USE, "Blows the tanks with air to surface. Loud", "station-ballast"],
-	"q_tank": ["Q tank", USE, "Extra weight for a fast dive. Blow it once you are deep", "station-ballast"],
+	"q_tank": ["Q tank", USE, "Extra weight for a fast dive. Flooded by hand, it stays full until somebody blows it", "station-ballast"],
 	"trim_pump": ["Trim pump", TURN, "Moves water to balance the boat", "station-ballast"],
 	"silent_running": ["Silent routine", USE, "Quiets the boat. Loading stops and repairs slow", "boat-noise"],
 	"periscope": ["Search periscope", USE, "Wide view for searching sea and sky", "station-periscope"],
