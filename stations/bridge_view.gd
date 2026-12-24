@@ -4,7 +4,7 @@ extends SeaWindow
 ## boat; the player walks about in the interior's still frame, on a hidden copy of the same bridge.
 
 const SCENE := "res://assets/boats/%s/bridge.tscn"
-const HEAD_OUT_M := 6.05     ## with the eye above this, the player is out in the open
+var head_out_m := 6.05       ## with the eye above this, the player is out in the open
 
 var deck: Node3D             ## the hidden copy, solid and with controls that can be pointed at
 var _drawn: Node3D

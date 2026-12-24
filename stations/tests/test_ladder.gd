@@ -41,18 +41,19 @@ func test_ladder() -> String:
 	set_doors[0] = true
 	await _wait(0.3)
 	await _hold("move_forward", 5.0)
-	if player.global_position.y < 3.5 or player.global_position.y > 4.05:
-		problems.append("the shut upper hatch should stop the climb near 4.0 m, not at %.2f" % player.global_position.y)
+	var under: float = stations.upper_hatch - LocalPlayer.STAND_HEIGHT
+	if player.global_position.y < under - 0.5 or player.global_position.y > under + 0.05:
+		problems.append("the shut upper hatch should stop the climb near %.1f m, not at %.2f" % [under, player.global_position.y])
 	Net.snapshot.boat.surfaced = true
 	set_doors[1] = true
 	await _wait(0.3)
 	var up := func() -> void: Net.snapshot.boat.merge({"surfaced": true, "depth_m": 4.0}, true)
 	Net.snapshot_changed.connect(up)
 	await _hold_until("move_forward", func() -> bool: return not player._climbing)
-	if player._climbing or absf(player.global_position.y - 5.85) > 0.08:
+	if player._climbing or absf(player.global_position.y - stations.bridge_deck) > 0.08:
 		problems.append("not standing on the bridge but at %s" % player.global_position)
 	await _hold("move_forward", 0.6)
-	if absf(player.global_position.y - 5.85) > 0.08:
+	if absf(player.global_position.y - stations.bridge_deck) > 0.08:
 		problems.append("fell from the bridge to %s" % player.global_position)
 	for id: String in ["ladder_bridge", "lookout_starboard", "klaxon_bridge", "door_conning_tower_bridge"]:
 		var control: BoatControl = stations.controls[id]
@@ -60,6 +61,7 @@ func test_ladder() -> String:
 			else (control.part.find_children("*", "CollisionShape3D", true, false)[0] as Node3D).global_position
 		var seen := false
 		for at: Vector3 in [Vector3(0.62, 5.87, 0.62), Vector3(-0.62, 5.87, 0.5), Vector3(0.62, 5.87, -1.3), Vector3(0.0, 5.87, -1.3), Vector3(0.7, 5.87, 1.05)]:
+			at.y += stations.bridge_deck - 5.85
 			await _look_from(at, to)
 			seen = seen or player.focused == control
 		if not seen:
@@ -67,7 +69,7 @@ func test_ladder() -> String:
 	problems.append_array(await _sweep_with_glasses())
 	Net.snapshot_changed.disconnect(up)
 	await _wait(0.6)
-	if player.global_position.y > 4.0 or not player._climbing:
+	if player.global_position.y > stations.bridge_deck - 1.0 or not player._climbing:
 		problems.append("left on the bridge as she dived, at %s" % player.global_position)
 	await _hold_until("move_back", func() -> bool: return not player._climbing)
 	if player._climbing or player.global_position.y > 0.1:

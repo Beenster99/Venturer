@@ -200,7 +200,7 @@ func _on_pose(peer_id: int, data: PackedByteArray) -> void:
 		hand = stations.controls.values()[pose.control].part.global_position
 	var figure: CrewFigure = _friends[peer_id]
 	var home: Node = self
-	if pose.at.y + CrewFigure.EYE_M > BridgeView.HEAD_OUT_M and stations != null and stations.bridge.people() != null:
+	if stations != null and pose.at.y + CrewFigure.EYE_M > stations.bridge.head_out_m and stations.bridge.people() != null:
 		home = stations.bridge.people()
 		hand = Vector3.INF
 	if figure.get_parent() != home:

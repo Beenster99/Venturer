@@ -5,7 +5,7 @@ const DOORS := ["tube_space_stowage", "stowage_messes", "wardroom_control_room",
 
 
 func _room() -> Node3D:
-	return load("res://assets/boats/t_class/interior.tscn").instantiate()
+	return load("res://assets/boats/%s/interior.tscn" % boat).instantiate()
 
 
 func _open() -> void:
@@ -25,13 +25,21 @@ func _fits(at: Vector3) -> bool:
 	_probe.transform.origin = at + Vector3.UP * (0.03 + body.height / 2.0)
 	var clear := player.get_world_3d().direct_space_state.intersect_shape(_probe, 1).is_empty()
 	body.height = 1.72
-	return clear and absf(at.z + 23.2) < 0.7
+	return clear and absf(at.z - _ends("tube_space")) < 0.7
+
+
+## Where a compartment ends, going aft.
+func _ends(name: String) -> float:
+	for c: Dictionary in stations._interior.get_node("Rooms").compartments:
+		if c.name == name:
+			return c.z
+	return INF
 
 
 ## The control room has its own test, and the conning tower is reached by the ladder.
 func _skips(id: String) -> bool:
 	var at: Vector3 = stations.controls[id].part.global_position
-	return id.begins_with("periscope") or (at.z > -4.8 and at.z < 4.6) or at.y > 2.4
+	return id.begins_with("periscope") or (at.z > _ends("wardroom") and at.z < 4.6) or at.y > 2.2
 
 
 func test_walking() -> String:
@@ -58,7 +66,7 @@ func test_doors() -> String:
 			if opening.door == "Door_" + id:
 				way = Vector3(opening.x, 0.05, opening.z)
 		if way == Vector3.ZERO:
-			way = Vector3(0.46, 0.05, -23.2)
+			way = Vector3(0.46 if boat == "t_class" else 0.0, 0.05, _ends("tube_space"))
 		await _face(door)
 		player._use()
 		await _wait(1.8)

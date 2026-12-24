@@ -6,6 +6,7 @@ var patrol: Node3D
 var stations: Node
 var player: LocalPlayer
 var refusals: Array = []
+var boat := "t_class"
 
 
 func _room() -> Node3D:
@@ -16,7 +17,8 @@ func _open() -> void:
 	Net.host_game(true)
 	var game := tree.root.get_node("Game")
 	Net.patrol_starting.disconnect(game.load_patrol)
-	Net.start_patrol({"seed": 4})
+	Net.start_patrol({"seed": 4, "boat_id": boat})
+	game.session = {"boat_id": boat}
 	Net.patrol_starting.connect(game.load_patrol)
 	Net.report_loaded()
 	await tree.process_frame

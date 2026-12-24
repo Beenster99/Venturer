@@ -66,6 +66,12 @@ class Captain extends SimTestCrew:
 		orders[order] = args
 		return true
 
+	## The chart is on the host's side; a friend's captain steers without it.
+	func _steer(course: float, order: String) -> void:
+		var wanted := SimUnits.wrap360(snappedf(course, 4.0))
+		_order("helm", {"heading_deg": off_shore(Net._world, wanted) if Net._world is SimWorld else wanted})
+		_order("telegraph", {"order": order})
+
 
 ## Returns "" when a torpedo hit, otherwise the step that failed.
 func play() -> String:
@@ -202,9 +208,10 @@ func _gain() -> float:
 
 
 func _look_towards(point: Vector3) -> float:
-	var to := point - _player.camera.global_position
-	var right := rad_to_deg(wrapf(_player.yaw - atan2(-to.x, -to.z), -PI, PI))
-	var up := rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()) - _player.pitch)
+	# Judged from the eye itself, which leans with the boat.
+	var to := _player.camera.global_transform.affine_inverse() * point
+	var right := rad_to_deg(atan2(to.x, -to.z))
+	var up := rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length()))
 	var gain := _gain()
 	_look(right * gain, up * gain, 135.0)
 	return maxf(absf(right), absf(up))
@@ -475,7 +482,9 @@ func _attack(target: Dictionary) -> void:
 	var due: float = _salvo.get("look_at", 0.0)
 	if _now() >= due and target.range_m < 16000.0:
 		await _take_a_look(target)
-		_salvo["look_at"] = _now() + clampf(target.range_m / 45.0, 28.0, 120.0)
+		var until: Variant = Net.snapshot.solution.time_to_fire_s
+		var next := clampf(target.range_m / 45.0, 20.0, 120.0)
+		_salvo["look_at"] = _now() + (next if until == null else clampf(until - 45.0, 10.0, next))
 	if target.range_m > CLOSE_M or _failed != "":
 		return
 	if not _salvo.get("caps", false):
@@ -487,17 +496,24 @@ func _attack(target: Dictionary) -> void:
 	f = Net.snapshot.solution
 	if f.contact != target.id:
 		return
-	if _now() - float(_salvo.get("solved_at", -99.0)) > 25.0:
-		_salvo["solved_at"] = _now()
+	# Figures from an old look are no use: each angle is worked out from a fresh mark.
+	if _salvo.get("marks_used", 0) < _marks:
+		_salvo["marks_used"] = _marks
 		await _work_out_angle()
 	f = Net.snapshot.solution
-	if f.time_to_fire_s != null and f.time_to_fire_s < 60.0 and f.hit_chance > (0.38 if f.torpedo_run_m > 1600.0 and _now() - _captain._firing_since < 500.0 else 0.24) and f.torpedo_run_m < 3600.0:
+	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.get("salvo_chance", f.hit_chance) > _good_enough(target) and f.torpedo_run_m < 3600.0:
 		if await _press("fire"):
-			_say("fire on the angle: %.0f s to go, run %.0f m, chance of a hit %.0f%% each" % [f.time_to_fire_s, f.torpedo_run_m, f.hit_chance * 100.0])
+			_say("fire on the angle: %.0f s to go, run %.0f m, chance of a hit %.0f%%" % [f.time_to_fire_s, f.torpedo_run_m, f.get("salvo_chance", f.hit_chance) * 100.0])
 			for i in 90:
 				if _fired > 0 or Net.snapshot.solution.fire_order == null:
 					break
 				await _wait(1.0)
+
+
+## Hold out for a good shot while she is still coming on, and take a fair one before she draws away.
+func _good_enough(target: Dictionary) -> float:
+	var ahead := absf(wrapf(target.bearing_deg + 180.0 - target.course_deg, -180.0, 180.0))
+	return 0.5 if ahead < 60.0 else (0.4 if ahead < 80.0 else 0.28)
 
 
 ## Copies the plot, works out the angle, and reads the torpedo board that opens.
@@ -509,6 +525,9 @@ func _work_out_angle() -> void:
 		_failed = "the torpedo board did not open"
 		return
 	await _wait(1.0)
+	var f: Dictionary = Net.snapshot.solution
+	if f.time_to_fire_s != null:
+		_say("worked out: fire in %.0f s, run %.0f m, chance of a hit %.0f%%" % [f.time_to_fire_s, f.torpedo_run_m, f.get("salvo_chance", f.hit_chance) * 100.0])
 	await _tap("station_exit")
 	await _wait(0.3)
 	if UI.is_panel_open() or _player.mode != LocalPlayer.Mode.WALK:
