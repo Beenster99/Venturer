@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/boats/v_class/exterior/v_class.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/boats/v_class/exterior/v_class_ao.png" id="3"]
+[node name="Exterior" type="Node3D"]
+script = ExtResource("1")
+ship_id = "v_class"
+length_m = 62.3
+beam_m = 4.9
+draught_m = 4.65
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"all": {"wear": 0.55, "salt": 0.35},
+"hull": {"paint": Color(0.170, 0.190, 0.205, 1), "under": Color(0.045, 0.047, 0.05, 1), "boot": Color(0.03, 0.032, 0.035, 1), "plates": 1.0, "boot_top": 0.15, "wear": 0.5, "rough": 0.5},
+"casing": {"paint": Color(0.162, 0.180, 0.195, 1), "plates": 0.6, "wear": 0.5, "rough": 0.55},
+"paint": {"paint": Color(0.184, 0.205, 0.221, 1), "wear": 0.55, "rough": 0.55},
+"deck": {"paint": Color(0.07, 0.078, 0.085, 1), "wear": 0.5, "rough": 0.7},
+"duffel": {"paint": Color(0.36, 0.28, 0.17, 1), "rough": 0.95, "wear": 0.0},
+"oilskin": {"paint": Color(0.06, 0.06, 0.055, 1), "rough": 0.45, "wear": 0.0}
+}

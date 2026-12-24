@@ -283,5 +283,5 @@ def smooth(t): t = min(max(t, 0), 1); return t * t * (3 - 2 * t)
 def interp(x, xs, ys): return float(np.interp(x, xs, ys))
 def rounded(x0, x1, w, nose, tail, n=12):
     """Plan outline with elliptical ends, starboard side from aft to forward and then back down the port side."""
-    st = [(x0 + tail * (1 - math.sin(a)), w * math.sin(a)) for a in np.linspace(0, math.pi / 2, n)] + [(x1 - nose + nose * math.sin(a), w * math.cos(a)) for a in np.linspace(0, math.pi / 2, n)]
+    st = [(x0 + tail * (1 - math.cos(a)), w * math.sin(a)) for a in np.linspace(0, math.pi / 2, n)] + [(x1 - nose + nose * math.sin(a), w * math.cos(a)) for a in np.linspace(0, math.pi / 2, n)]
     return st + [(x, -y) for x, y in reversed(st[1:-1])]
