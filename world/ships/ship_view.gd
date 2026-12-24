@@ -37,7 +37,7 @@ var _rest := {}
 ## Where smoke leaves the funnel, by ship: metres from amidships (aft positive) and height.
 const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2), "hermes": Vector3(0, 15.4, -7.4),
 	"m35": Vector3(0, 11.4, -6.2), "prinz_eugen": Vector3(0, 24.4, -7.5), "ore_steamer": Vector3(0, 20.3, 2.0),
-	"z_1936a": Vector3(0, 15.5, -12.7), "gabbiano": Vector3(0, 9.7, 2.3), "karlsruhe": Vector3(0, 20.3, -28.8)}
+	"z_1936a": Vector3(0, 15.5, -12.7), "gabbiano": Vector3(0, 9.7, 2.3), "karlsruhe": Vector3(0, 20.3, -28.8), "trawler": Vector3(0, 9.4, 4.4)}
 
 
 func setup(ship: Dictionary, fx: SeaFx) -> void:
