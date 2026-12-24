@@ -31,16 +31,16 @@ func _ready() -> void:
 		get_tree().root.add_child(rehearsal)
 		var problem: String = await rehearsal.play()
 		print("REHEARSAL ", "OK" if problem == "" else "FAILED: " + problem)
-		get_tree().quit(0 if problem == "" else 1)
+		Game.quit(0 if problem == "" else 1)
 	elif args.has("smoke"):
 		await get_tree().create_timer(5.0).timeout
 		var ok: bool = Net.snapshot.get("clock", {}).get("time_s", 0.0) > 1.0
 		Game.go_to_menu()
 		await get_tree().create_timer(0.5).timeout
 		print("SMOKE ", "OK" if ok else "FAILED")
-		get_tree().quit(0 if ok else 1)
+		Game.quit(0 if ok else 1)
 	elif args.has("shot"):
 		await get_tree().create_timer(float(args.get("after", "3"))).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(args.shot)
-		get_tree().quit()
+		Game.quit()

@@ -6,10 +6,13 @@ var state: StringName = &"BOOT"
 var session: Dictionary = {}
 var patrol: Node3D = null
 var _keep: Array[Resource] = []
+var _fetching := false
+var _quitting := false
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
 	UI.start_requested.connect(start_patrol)
 	UI.leave_requested.connect(go_to_menu)
 	Net.patrol_starting.connect(load_patrol)
@@ -69,6 +72,7 @@ func load_patrol(new_session: Dictionary) -> void:
 		if file.ends_with(".tscn"):
 			paths.append("res://assets/ships/" + file)
 	paths = paths.filter(func(p: String) -> bool: return ResourceLoader.exists(p))
+	_fetching = true
 	for i in paths.size():
 		# One thread only: with sub-threads, parts of the interior can wait for each other for ever.
 		ResourceLoader.load_threaded_request(paths[i], "", false)
@@ -77,6 +81,9 @@ func load_patrol(new_session: Dictionary) -> void:
 			UI.set_loading((i + float(progress[0])) / paths.size() * 0.9, _label(paths[i]))
 			await get_tree().process_frame
 		_keep.append(ResourceLoader.load_threaded_get(paths[i]))
+		if _quitting:
+			break
+	_fetching = false
 	if state != &"LOADING":
 		return
 	UI.set_loading(0.93, "Taking stations")
@@ -98,9 +105,30 @@ func interior_path() -> String:
 	return "res://assets/boats/%s/interior.tscn" % session.boat_id
 
 
-func quit() -> void:
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if _quitting:
+			get_tree().quit()  # Asked twice: go at once.
+		else:
+			quit()
+
+
+## Frees the patrol and lets the drawing finish with it before the engine shuts down, because
+## closing in the middle of a patrol can crash or hang. The saves are made by those who heard the request.
+func quit(code: int = 0) -> void:
+	_quitting = true
+	await get_tree().process_frame
+	var was := state
+	_set_state(&"MENU")
+	while _fetching:
+		await get_tree().process_frame
+	_drop_patrol()
+	if was == &"PATROL":
+		UI.leave_patrol()
 	Net.leave()
-	get_tree().quit()
+	for i in 10:
+		await get_tree().process_frame
+	get_tree().quit(code)
 
 
 func _set_state(next: StringName) -> void:
