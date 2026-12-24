@@ -52,7 +52,7 @@ class Captain extends SimTestCrew:
 			return prey
 		var best := {}
 		for c: Dictionary in _s.get("contacts", []):
-			if _escort_odds(c) < 0.45 and (best.is_empty() or c.range_m < best.range_m):
+			if _escort_odds(c) < 0.45 and not _let_go(c) and (best.is_empty() or c.range_m < best.range_m):
 				best = c
 		return best
 
