@@ -26,7 +26,7 @@ func _walk_everywhere() -> void:
 		todo.append(Vector2i(roundi(spawn.origin.x / CELL), roundi(spawn.origin.z / CELL)))
 	while not todo.is_empty():
 		var cell: Vector2i = todo.pop_back()
-		if cells.has(cell) or absi(cell.x) > 25 or absi(cell.y) > 90 or not _fits(Vector3(cell.x * CELL, 0.03, cell.y * CELL)):
+		if cells.has(cell) or absi(cell.x) > 25 or absi(cell.y) > 280 or not _fits(Vector3(cell.x * CELL, 0.03, cell.y * CELL)):
 			continue
 		cells[cell] = true
 		for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:

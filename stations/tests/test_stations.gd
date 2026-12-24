@@ -71,7 +71,7 @@ func test_every_control() -> String:
 	var problems := []
 	for id: String in stations.controls:
 		var control: BoatControl = stations.controls[id]
-		if _skips(id):
+		if _skips(id) or not control.usable():
 			continue
 		await _face(control)
 		if player.focused != control:
@@ -80,6 +80,14 @@ func test_every_control() -> String:
 		if control.entry.kind == "surface":
 			continue
 		refusals.clear()
+		if control.entry.kind == "work":
+			player._use()
+			var at_work := player.mode == LocalPlayer.Mode.HOLD
+			await _wait(0.1)
+			player._unuse()
+			if not at_work or control.words(false).is_empty():
+				problems.append(id + " cannot be worked at")
+			continue
 		var was: Variant = control.current()
 		player._use()
 		if control.entry.kind in ["dial", "detent"]:

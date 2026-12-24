@@ -4,7 +4,8 @@ extends RefCounted
 ## The boat's scene says where a control is and how it moves; this says what it means.
 ##
 ## kind: "dial" turns through values, "detent" clicks between positions, "toggle" is on or off, "press" does one thing,
-## "surface" is somewhere to look or work.
+## "surface" is somewhere to look or work, "work" is a job done for as long as it is held, and "show" only moves by itself.
+## "with" holds the parts of the order that never change, such as which side.
 
 const TELEGRAPH_NAMES := {
 	"full_astern": "Full astern", "slow_astern": "Slow astern", "stop": "Stop", "silent": "Silent", "slow": "Slow ahead",
@@ -89,6 +90,21 @@ const ALL := {
 	"tubes_external": {"station": "attack", "name": "External tubes", "verb": "Make ready", "kind": "toggle", "tubes": "external",
 		"off": "Shut", "on": "Ready"},
 
+	# Engine and motor rooms
+	"battery_group": {"station": "", "name": "Battery grouping", "kind": "show", "shows": "grouped"},
+	"battery_vent": {"station": "", "name": "Battery ventilation", "kind": "show", "shows": "charging"},
+	"induction": {"station": "", "name": "Air induction valve", "kind": "show", "shows": "breathing"},
+	"main_breaker": {"station": "engineering", "name": "Main breaker", "verb": "Switch", "kind": "toggle", "power": "motor_room",
+		"order": ["breaker", "on"], "with": {"compartment": "motor_room"}, "off": "Off", "on": "On"},
+
+	# After ends
+	"hand_steering": {"like": "helm_wheel"},
+	"steering_change": {"station": "helm", "name": "Steering gear", "verb": "Change to", "kind": "toggle", "read": "systems.hand_steering",
+		"order": ["hand_gear", "on"], "with": {"gear": "steering"}, "off": "Power", "on": "By hand"},
+	"after_planes_hand": {"station": "helm", "name": "After planes, hand gear", "verb": "Use", "kind": "toggle", "read": "systems.hand_planes",
+		"order": ["hand_gear", "on"], "with": {"gear": "after_planes"}, "off": "Power", "on": "By hand"},
+
+	"reload_tackle": {"station": "attack", "name": "Loading tackle", "verb": "Hold to haul", "kind": "work", "load": 0},
 	"handbook": {"station": "", "name": "Handbook", "verb": "Open", "kind": "surface", "handbook": true},
 }
 
@@ -101,9 +117,117 @@ static func find(id: String) -> Dictionary:
 		var n := int(id.trim_prefix("tube_"))
 		return {"station": "attack", "name": "No. %d tube" % n, "verb": "Work", "kind": "toggle", "tube": n, "off": "", "on": "Ready"}
 	if id.begins_with("pump_"):
-		return {"station": "engineering", "name": "Bilge pump", "verb": "Switch", "kind": "toggle", "pump": id.trim_prefix("pump_"),
-			"off": "Stopped", "on": "Pumping"}
+		var room := id.trim_prefix("pump_")
+		return {"station": "engineering", "name": "Bilge pump", "verb": "Switch", "kind": "toggle",
+			"pump": SimCommands.OLD_NAMES.get(room, room), "off": "Stopped", "on": "Pumping"}
+	for side: String in SimCommands.SHAFTS:
+		if id.ends_with("_" + side):
+			var found := _machine(id.trim_suffix("_" + side), side)
+			if not found.is_empty():
+				return found
+	return _fitting(id)
+
+
+## The engines, clutches and motors, one of each on either side.
+static func _machine(what: String, side: String) -> Dictionary:
+	var at := "machinery." + side
+	var called := side.capitalize()
+	match what:
+		"diesel":
+			return {"station": "engineering", "name": called + " diesel", "verb": "Start or stop", "kind": "toggle", "read": at + ".on",
+				"order": ["diesel", "on"], "with": {"side": side}, "off": "Stopped", "on": "Running", "engine": side}
+		"engine_clutch":
+			return {"station": "engineering", "name": called + " engine clutch", "verb": "Work", "kind": "toggle", "read": at + ".clutch",
+				"order": ["engine_clutch", "in"], "with": {"side": side}, "off": "Out", "on": "In"}
+		"motor":
+			return {"station": "engineering", "name": called + " motor", "verb": "Set", "kind": "detent", "options": ["charge", "off", "drive"],
+				"names": {"charge": "Charging the battery", "off": "Off", "drive": "Driving the shaft"}, "read": at + ".motor",
+				"order": ["main_motor", "mode"], "with": {"side": side}}
+		"diesel_throttle":
+			return {"station": "", "name": called + " fuel wheel", "kind": "show", "read": at + ".engine_rpm", "full": 460.0}
+		"exhaust":
+			return {"station": "", "name": called + " exhaust valve", "kind": "show", "shows": "breathing"}
 	return {}
+
+
+## What is found in every compartment, and the doors between them.
+static func _fitting(id: String) -> Dictionary:
+	if id.begins_with("door_"):
+		var hatch := "tower" in id
+		return {"station": "", "name": "Hatch" if hatch else "Watertight door", "verb": "Open or shut", "kind": "toggle",
+			"read": "damage.doors." + id.trim_prefix("door_"), "is": false, "send": [true, false], "order": ["door", "shut"],
+			"with": {"door": id.trim_prefix("door_")}, "off": "Shut", "on": "Open", "ease": 3.2}
+	if id.begins_with("tube_door_") or id.begins_with("tube_drain_"):
+		var n := int(id.get_slice("_", 2))
+		var door := id.begins_with("tube_door_")
+		return {"station": "attack", "name": "No. %d tube %s" % [n, "rear door" if door else "drain"], "verb": "Hold to load",
+			"kind": "work", "load": n, "stages": ["rig", "haul"] if door else ["drain"], "ease": 3.0}
+	if id.begins_with("leak_"):
+		return {"station": "", "name": "Flange", "verb": "Hold to tighten", "kind": "work", "leak": id.trim_prefix("leak_").rstrip("0123456789").trim_suffix("_")}
+	if id.begins_with("extinguisher_"):
+		return {"station": "", "name": "Fire extinguisher", "verb": "Hold to use", "kind": "work", "fire": id.trim_prefix("extinguisher_")}
+	if id.begins_with("telephone_"):
+		return {"station": "", "name": "Telephone", "verb": "Ask for reports", "kind": "surface", "panel": "damage"}
+	return {}
+
+
+static func room(state: Dictionary, id: String) -> Dictionary:
+	for c: Dictionary in state.get("damage", {}).get("compartments", []):
+		if c.id == id:
+			return c
+	return {}
+
+
+## The tube a loading job is about. The tackle serves whichever is being loaded, or else the first empty one.
+static func tube_to_load(entry: Dictionary, state: Dictionary) -> Dictionary:
+	if entry.load > 0:
+		return tube(state, entry.load)
+	var empty := {}
+	for t: Dictionary in state.get("weapons", {}).get("tubes", []):
+		if t.kind != "internal":
+			continue
+		if t.state == "loading":
+			return t
+		if empty.is_empty() and t.state in ["empty", "fired"]:
+			empty = t
+	return empty
+
+
+## Called when a job is taken in hand and once a second while it is held.
+static func work(entry: Dictionary, state: Dictionary, begun: bool) -> void:
+	var target := ""
+	if entry.has("load"):
+		var t := tube_to_load(entry, state)
+		if t.get("state", "") in ["empty", "fired"] and begun:
+			Net.send_command("tube_load", {"tube": t.id})
+		elif t.get("state", "") == "loading":
+			target = "tube_%d" % t.id
+	elif entry.has("leak") and room(state, entry.leak).get("leak_tps", 0.0) > 0.0:
+		target = entry.leak
+	elif entry.has("fire") and room(state, entry.fire).get("fire", 0.0) > 0.0:
+		target = entry.fire
+	if target != "":
+		Net.send_command("lend_hand", {"target": target})
+
+
+static func _work_words(entry: Dictionary, state: Dictionary) -> String:
+	if entry.has("load"):
+		var t := tube_to_load(entry, state)
+		match t.get("state", ""):
+			"empty", "fired":
+				var left: int = state.get("weapons", {}).get("reloads", 0)
+				return "No. %d is empty. %s" % [t.id, "%d %s left" % [left, "spare" if left == 1 else "spares"]]
+			"loading":
+				var doing: String = {"drain": "draining", "rig": "rigging the tackle", "haul": "hauling the torpedo in",
+					"shut": "shutting the rear door"}.get(t.get("stage"), "loading")
+				return "No. %d: %s, %d%%" % [t.id, doing, roundi(t.progress * 100.0)]
+			"":
+				return "Nothing to load"
+		return "Loaded"
+	var c := room(state, entry.get("leak", entry.get("fire", "")))
+	if entry.has("leak"):
+		return "Leaking" if c.get("leak_tps", 0.0) > 0.0 else "Tight"
+	return "Fire here" if c.get("fire", 0.0) > 0.0 else "Full"
 
 
 ## Follows a dotted path such as "weapons.tubes.0.run_depth_m". Null when any part is missing.
@@ -140,6 +264,14 @@ static func value(entry: Dictionary, state: Dictionary) -> Variant:
 			if c.id == entry.pump:
 				return c.pump
 		return false
+	if entry.has("power"):
+		return room(state, entry.power).get("power", true)
+	if entry.has("shows"):
+		return 1.0 if _shows(entry.shows, state) else 0.0
+	if entry.has("stages"):
+		return 1.0 if tube(state, entry.load).get("stage") in entry.stages else 0.0
+	if entry.has("leak"):
+		return 0.0 if room(state, entry.leak).get("leak_tps", 0.0) > 0.0 else 1.0
 	if entry.has("desk"):
 		return entry.options.find(Net.get_desk(entry.desk, entry.default))
 	if not entry.has("read"):
@@ -159,6 +291,18 @@ static func value(entry: Dictionary, state: Dictionary) -> Variant:
 	return float(found) if found is float or found is int else entry.get("lo", 0.0)
 
 
+## Fittings the sailors see to themselves, whose position follows from what the boat is doing.
+static func _shows(what: String, state: Dictionary) -> bool:
+	match what:
+		"charging":
+			return reading(state, "systems.charging") == true
+		"grouped":
+			return reading(state, "boat.telegraph") in ["half", "full", "full_astern"]
+		"breathing":
+			return reading(state, "machinery.port.on") == true or reading(state, "machinery.starboard.on") == true
+	return false
+
+
 ## A position from 0 to 1 for the moving part.
 static func ratio(entry: Dictionary, v: Variant) -> float:
 	match entry.kind:
@@ -168,6 +312,8 @@ static func ratio(entry: Dictionary, v: Variant) -> float:
 			return float(v) / maxf(1.0, entry.options.size() - 1)
 		"dial":
 			return clampf(inverse_lerp(entry.lo, entry.hi, v), 0.0, 1.0)
+		"show", "work":
+			return clampf(float(v) / entry.get("full", 1.0), 0.0, 1.0)
 	return 0.0
 
 
@@ -185,7 +331,11 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 		return ""
 	match entry.kind:
 		"toggle":
+			if entry.has("engine") and reading(state, "machinery.%s.diesel" % entry.engine) == "starting":
+				return "Starting"
 			return entry.on if v else entry.off
+		"work":
+			return _work_words(entry, state)
 		"detent":
 			var option: Variant = entry.options[clampi(v, 0, entry.options.size() - 1)]
 			return entry.names[option] if entry.has("names") else str(option)
@@ -256,9 +406,7 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 			mark(state)
 		else:
 			Net.send_command(order)
-	elif entry.has("send"):
-		Net.send_command(entry.order[0], {entry.order[1]: entry.send[1 if v else 0]})
-	elif entry.kind == "detent":
-		Net.send_command(entry.order[0], {entry.order[1]: entry.options[v]})
 	else:
-		Net.send_command(entry.order[0], {entry.order[1]: v})
+		var args: Dictionary = entry.get("with", {}).duplicate()
+		args[entry.order[1]] = entry.send[1 if v else 0] if entry.has("send") else (entry.options[v] if entry.kind == "detent" else v)
+		Net.send_command(entry.order[0], args)

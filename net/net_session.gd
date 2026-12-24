@@ -35,7 +35,7 @@ const STATION_NAMES := {
 	"helm": "Helm and depth", "sensors": "Hydrophone and chart", "attack": "Periscope and attack", "engineering": "Engineering"}
 const STATION_JOBS := {
 	"helm": ["helm", "depth"], "sensors": ["hydrophone", "plot"], "attack": ["periscope", "tubes"],
-	"engineering": ["trim", "repair"]}
+	"engineering": ["trim", "repair", "engines"]}
 
 const STATE_INTERVAL := 0.2
 const HISTORY := 40
@@ -47,7 +47,8 @@ const GIVE_BACK_S := 30.0      ## with full help from the crew, a job left alone
 const JOB_ORDERS := {
 	"rudder": "helm", "helm": "helm", "planes": "depth", "depth": "depth", "trim_pump": "trim", "hydrophone_train": "hydrophone",
 	"hydrophone_sweep": "hydrophone", "periscope": "periscope", "periscope_train": "periscope", "periscope_zoom": "periscope",
-	"observe": "periscope", "tube_load": "tubes", "tube_ready": "tubes", "bilge_pump": "repair"}
+	"observe": "periscope", "tube_load": "tubes", "tube_ready": "tubes", "bilge_pump": "repair", "diesel": "engines", "engine_clutch": "engines",
+	"main_motor": "engines"}
 const CH_STATE := 1
 const CH_POSE := 2
 const CH_VOICE := 3
