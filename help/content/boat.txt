@@ -27,7 +27,7 @@ Under water she runs on electric motors and a battery. On the surface she runs o
 
 # Charging
 
-The diesels need air, so she charges on the surface. A flat battery takes about {boat.battery.charge_hours|hours} to fill. Diesels are the loudest thing aboard, and on the surface anyone can see you. The last part of a charge is slow: a battery that is nearly full takes in less and less.
+The diesels need air, so she charges on the surface. The last part of a charge also gives off gas, which the battery fans clear. A flat battery takes about {boat.battery.charge_hours|hours} to fill. Diesels are the loudest thing aboard, and on the surface anyone can see you. The last part of a charge is slow: a battery that is nearly full takes in less and less.
 
 [[station-engines|Engines and main motors]] explains how the two shafts are worked.
 

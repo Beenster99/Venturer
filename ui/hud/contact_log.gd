@@ -4,7 +4,7 @@ extends Control
 ## with the reports as they came in. It records evidence only. What to do about it is the players' business.
 
 const REPORTS := ["contact_new", "contact_lost", "contact_regained", "contact_identified", "contact_sunk", "torpedo_fired", "torpedo_hit",
-	"torpedo_missed", "torpedo_incoming", "spotted", "leak", "surfaced", "dived"]
+	"torpedo_missed", "torpedo_incoming", "spotted", "leak", "surfaced", "dived", "aircraft_sighted"]
 const BEHAVIOUR := {"zigzag": "Contact %s is zigzagging.", "closing": "Contact %s is getting closer.", "opening": "Contact %s is drawing away.",
 	"stopped": "Contact %s has stopped or nearly stopped.", "attacking": "Contact %s is running in towards us.", "steady": "Contact %s is holding a steady course."}
 const KEPT := 60

@@ -137,7 +137,11 @@ Look along the line she is steering. Pick a place ahead of her, 1,000 to 2,000 y
 
 
 @ station-engines | stations | Engines and main motors | diesel clutch motor charge battery shaft switchboard propulsion hand steering
-She has two shafts. Each has a diesel engine, a clutch, and an electric motor on the same line.
+She has two shafts. How they are driven depends on her class.
+
+# T and S class: engines on the shafts
+
+Each shaft has a diesel engine, a clutch, and an electric motor on the same line.
 
 | To do this | Diesel | Clutch | Motor |
 | Run on the battery | Stopped | Out | Drive |
@@ -145,6 +149,26 @@ She has two shafts. Each has a diesel engine, a clutch, and an electric motor on
 | Charge the battery | Running | In | Charge |
 
 A diesel takes a moment to start, and it runs only on the surface. If she dives, the engines stop and the motors take over.
+
+# U and V class: electric drive
+
+There are no clutches. The diesels turn only generators, and the motors always turn the propellers, above water and below. One engine can feed both shafts. With both motors out of action she cannot move at all, even on the surface.
+
+# Air for the engines
+
+A diesel breathes in through the **induction valve** and out through its **exhaust valve**. Both have to be shut before she goes under. The sailors open them with the engines, and shut them one by one before the vents open, so a dive from diesels takes a few seconds longer than one from motors.
+
+- With the induction shut, the engines can breathe through the bridge hatch, if the hatch and the doors down to the engine room are open. The draught also clears smoke.
+- With no air, or with an exhaust shut, an engine chokes and stops.
+- If you have switched off the sailors' help with the engines, nobody shuts the valves for you. One left open under water floods the engine room.
+
+# The two halves of the battery
+
+**Grouped up**, the battery gives full speed, but wastes some current at slower speeds. **Grouped down**, it lasts longer, and gives only about six tenths of her full speed under water. Changing over stops the motors for about 8 seconds and can be heard. The sailors change it when the telegraph goes to full or comes back from it. Otherwise they leave it as you set it.
+
+# Gas from the battery
+
+The last part of a charge gives off hydrogen. The fans clear it in some minutes, but under water they can be heard. If much gas is left, a near miss or a fire can set it off. You can stop a charge early, run the fans, or dive with the gas still there.
 
 # Who does the work
 
@@ -172,6 +196,8 @@ If the power gear fails, the rudder and after planes can be worked by hand from 
 
 - **Fire on the angle** waits until the target reaches the angle, then fires by itself. You can cancel.
 - **Fire now** sends them at once.
+
+The S class has one tube that fires astern. When the target lies behind her, the angle is worked out for that tube, and the board says so.
 
 She loses weight at the bow as each torpedo leaves. The sailors flood tanks to make up for it, and the planes need watching for a few seconds.
 
