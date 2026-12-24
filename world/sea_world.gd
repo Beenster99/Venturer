@@ -232,7 +232,7 @@ func play_event(event: Dictionary) -> void:
 				var from := Vector3(0, 5.0, 0)
 				if _boat and _boat.model.parts.has("gun"):
 					from = _boat.transform * ((_boat.model.parts["gun"] as Node3D).position + Vector3(0, 1.2, 0))
-				fx.gun_flash(from + dir * 4.6, dir, 102.0)
+				fx.gun_flash(from + dir * 3.7, dir, 102.0)
 
 
 # --- Reading the sim ---------------------------------------------------------

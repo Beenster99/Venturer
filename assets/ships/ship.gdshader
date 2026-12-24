@@ -27,6 +27,8 @@ uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float dissolve = 0.0;
 uniform float wash = 0.0;             // metres a second through the water, for the foam that climbs her side
 uniform float half_len = 45.0;
+uniform float edges = 0.0;            // paint rubbed off the corners; needs the worn edges in the green of ao_tex
+uniform float tread = 0.0;            // raised lozenges of a tread plate, on what lies level
 uniform float growth = 0.0;           // weed, silt and shells on a wreck
 
 const float LAMPLIGHT = 0.03;
@@ -47,7 +49,8 @@ void fragment() {
 	vec3 to = wp - CAMERA_POSITION_WORLD;
 	float dist = length(to);
 	float px = dist * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y); // metres per pixel
-	float ao = texture(ao_tex, UV).r;
+	vec2 baked = texture(ao_tex, UV).rg;
+	float ao = baked.r;
 	vec3 col = paint;
 	float side = 1.0 - abs(on.y);
 	if (camo_on > 0.5) {
@@ -108,8 +111,45 @@ void fragment() {
 	float rust = smoothstep(0.70, 1.0, run * 0.65 + patch_n * 0.45) * side;
 	rust = max(rust, smoothstep(0.78, 0.98, small * 0.4 + mid * 0.65) * 0.7);
 	if (masonry > 0.0) rust *= 0.25;
+	float tiny = 0.5;
+	bool close_to = px < 0.004;
+	if (close_to) {
+		// An arm's length off, a stain has a broken edge and paint a grain.
+		tiny = n3(op / 0.23, clamp(log2(px * 300.0), 0.0, 5.0));
+		float show = 1.0 - smoothstep(0.0015, 0.004, px);
+		rust = mix(rust, smoothstep(0.30, 0.62, rust + (tiny - 0.5) * 0.9) * min(rust * 2.0, 1.0), show);
+		col *= 1.0 + (tiny - 0.5) * 0.18 * wear * show;
+		r += (tiny - 0.5) * 0.16 * show;
+	}
+	float bare = 0.0;
+	if (edges > 0.0) {
+		bare = smoothstep(0.35, 0.75, baked.g * (0.55 + 0.9 * small) + (tiny - 0.5) * 0.5) * smoothstep(0.35, 0.8, ao) * edges * (1.0 - metal);
+		col = mix(col, vec3(0.24, 0.245, 0.25), bare * 0.7);
+		r = mix(r, 0.36, bare * 0.7);
+		col += baked.g * metal * 0.12;
+	}
+	vec3 lozenge = vec3(0.0);
+	if (tread > 0.0 && on.y > 0.7) {
+		// Short bars, each square to its neighbours.
+		vec2 at = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * op.xz / 0.034;
+		vec2 cell = floor(at);
+		vec2 q = fract(at) - 0.5;
+		if (mod(cell.x + cell.y, 2.0) > 0.5) q = vec2(q.y, -q.x);
+		float shape = length(vec2(max(abs(q.x) - 0.26, 0.0), q.y) / vec2(1.0, 1.0));
+		float seen = (1.0 - smoothstep(0.004, 0.013, px)) * tread;
+		float w = max(0.05, px / 0.034);
+		float up = 1.0 - smoothstep(0.13 - w, 0.13 + w, shape);
+		float rim = up * (1.0 - up) * 4.0 * sign(q.y);
+		vec2 lean = mod(cell.x + cell.y, 2.0) > 0.5 ? vec2(-rim, 0.0) : vec2(0.0, rim);
+		lean = lean * mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071));
+		lozenge = vec3(lean.x, 0.0, lean.y) * 0.55 * seen;
+		// Boots polish the tops, and dirt lies between.
+		float worn = up * smoothstep(0.35, 0.7, mid * 0.7 + small * 0.4);
+		col = mix(col * mix(1.0, 0.72, seen * (1.0 - up)), vec3(0.20, 0.205, 0.21), worn * 0.45 * seen);
+		r = mix(r, 0.40, worn * 0.6 * seen);
+	}
 	rust = clamp(rust * wear * (0.35 + 1.2 * (1.0 - ao)), 0.0, 1.0);
-	vec3 rust_col = mix(vec3(0.17, 0.065, 0.028), vec3(0.22, 0.10, 0.045), small);
+	vec3 rust_col = mix(vec3(0.105, 0.050, 0.028), vec3(0.155, 0.080, 0.042), small);
 	col = mix(col, masonry > 0.0 ? col * 0.6 : rust_col, rust * (1.0 - metal));
 	r = mix(r, 0.9, rust);
 	if (op.y < boot_top + 3.0 && boot_top > -50.0) {
@@ -168,6 +208,7 @@ void fragment() {
 	METALLIC = metal * smoothstep(-0.6, 0.0, above);
 	SPECULAR = 0.45 * smoothstep(-0.6, 0.0, above);
 	if (masonry > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
+	if (tread > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(lozenge, 0.0)).xyz);
 	if (plates > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, bump.z, 0.0)).xyz);
 
 	// Light from the sky all round, and from the sea below.

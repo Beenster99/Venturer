@@ -135,7 +135,7 @@ for sgn in (1, -1):
 
 # ---- bridge ----
 wall = S.wall
-base = rounded(37.0, 49.5, 1.32, 1.5, 3.2); G = 3.55
+base = rounded(37.0, 49.5, 1.32, 1.5, 3.2, 20); G = 3.55
 S.prism(base, 1.7, G, 'paint', top='deck')
 wall(base, G - .02, [interp(x, [37, 41, 45, 46, 48, 49.5], [3.6, 3.95, 3.95, 4.1, 4.3, 4.3]) for x, y in base], 'paint')
 S.part('bridge')          # everything above the bridge floor, so that a finer one can take its place for people standing on it
@@ -170,23 +170,25 @@ S.part('bridge')
 S.lathe((44.6, 0, F), [(.16, 0), (.12, .1), (.12, .95), (.2, 1.0), (.2, 1.16), (.1, 1.2)], 'metal', 16); S.lathe((44.0, .55, F), [(.05, 0), (.05, 1.15), (.12, 1.28), (.12, 1.3)], 'brass', 12); S.lathe((44.0, -.55, F), [(.05, 0), (.05, 1.15), (.12, 1.28), (.12, 1.3)], 'brass', 12)
 S.lathe((45.0, .5, 5.25), [(.10, 0), (.12, .12), (.12, .2)], 'lamp', 12, (1, 0, 0)); S.lathe((43.4, 0, F - .02), [(.38, 0), (.38, .07), (.3, .1)], 'metal', 20)
 S.part('body')
-# after platform with its light gun
+# after platform with its light gun; guns.py makes the fine ones that are seen near to
+S.part('aa_deck')
 S.deck([(36.4 + 1.35 * math.cos(a), 1.35 * math.sin(a)) for a in np.linspace(0, 2 * pi, 28, endpoint=False)], 3.6, 'deck', .1, 'paint')
 S.rod((36.4, 0, 2.0), (36.4, 0, 3.55), .28, 'paint', seg=14)
 for a in (.7, 2.4, 3.9, 5.6): S.rod((36.4 + .25 * math.cos(a), .25 * math.sin(a), 2.3), (36.4 + 1.2 * math.cos(a), 1.2 * math.sin(a), 3.52), .04, 'paint', seg=6)
 S.rail([(36.4 - 1.3 * math.cos(a), 1.3 * math.sin(a), 3.6) for a in np.linspace(-2.2, 2.2, 13)], step=.9)
-S.part('gun_aa', (36.4, 0, 3.6)); S.gun_aa(36.4, 0, 3.6, barrels=1, ln=1.35, elev=12, face=-1); S.box(36.0, 36.05, -.45, .45, 4.45, 5.3, 'paint'); S.part('body')
+S.part('gun_aa', (36.4, 0, 3.6)); S.gun_aa(36.4, 0, 3.6, barrels=1, ln=1.35, elev=0); S.part('body')
 # ---- four-inch gun in its breastwork ----
-S.lathe((47.6, 0, G - .05), [(.95, 0), (.95, .06), (.6, .1), (.5, .3)], 'metal', 24)
+S.part('gun_deck'); S.lathe((47.6, 0, G - .05), [(.77, 0), (.77, .06), (.58, .1), (.5, .3)], 'metal', 24)
 S.part('gun', (47.6, 0, 3.8))
-S.lathe((47.6, 0, 3.8), [(.5, 0), (.52, .2), (.34, .3)], 'gun', 20); c = np.array([47.6, 0, 4.62]); d = np.array([math.cos(.07), 0, math.sin(.07)])
+S.lathe((47.6, 0, 3.8), [(.5, 0), (.52, .2), (.34, .3)], 'gun', 20); c = np.array([47.6, 0, 4.62]); d = np.array([1.0, 0, 0])
 for y in (-.34, .34): S.box(47.2, 47.95, y - .05, y + .05, 3.95, 4.72, 'gun', taper=0, slope_f=.2, slope_a=.15)
 S.lathe(c - d * 1.0, [(.10, 0), (.24, .04), (.24, .62), (.21, .66), (.21, 1.5), (.155, 1.6), (.125, 2.9), (.098, 4.55), (.12, 4.6), (.12, 4.78), (.06, 4.785)], 'gun', 22, d); S.lathe(c + d * 3.79, [(.055, 0), (.001, .001)], 'dark', 14, d, False)
 S.rod(c + d * -.2 + [0, 0, .28], c + d * 1.0 + [0, 0, .28], .09, 'gun', seg=12); S.rod(c - d * .5 + [0, .45, 0], c + d * .3 + [0, .45, .12], .045, 'gun'); S.rod(c - d * .5 + [0, -.45, 0], c + d * .3 + [0, -.45, .12], .045, 'gun')
 for y in (-.62, .62):
     S.box(47.0, 47.35, y - .16, y + .16, 4.05, 4.1, 'metal'); S.rod((47.2, y * .7, 3.85), (47.2, y, 4.05), .035, 'metal'); S.lathe((47.75, y * .72, 4.45), [(.13, 0), (.13, .03)], 'metal', 14, (0, 1 if y > 0 else -1, 0))
-S.part('body')
+S.part('gun_deck')
 for y in (-.95, .95): S.box(45.55, 46.1, y - .16, y + .16, G, G + .5, 'metal')
+S.part('body')
 # ---- jumping wires with insulators, ensign staff ----
 top = np.array([42.9, 0, 6.8]); aft = np.array([39.4, 0, 6.8])
 wire = S.wire

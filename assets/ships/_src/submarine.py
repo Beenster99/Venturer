@@ -144,13 +144,13 @@ class Submarine(Ship):
         for s in (1, -1): self.wire((b - .5, s * .22, T - .04), (aft, s * (.2 + stern_y), self.top(aft) + .4), .3); self.rod((aft, s * (.2 + stern_y), self.top(aft) - .1), (aft, s * (.2 + stern_y), self.top(aft) + .42), .035, 'metal')
     def ensign(self, x, z): self.part('ensign', (x, 0, z)); self.rod((x, 0, z - .7), (x - .4, 0, z + 1.9), .03, 'metal', seg=6); self.part('body')
     def light_gun(self, x, z, r=1.2, z0=1.5):
-        self.deck([(x + r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * pi, 28, endpoint=False)], z, 'deck', .1, 'paint'); self.rod((x, 0, z0), (x, 0, z - .05), .26, 'paint', seg=14)
+        self.part('aa_deck'); self.deck([(x + r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * pi, 28, endpoint=False)], z, 'deck', .1, 'paint'); self.rod((x, 0, z0), (x, 0, z - .05), .26, 'paint', seg=14)
         for a in (.7, 2.4, 3.9, 5.6): self.rod((x + .25 * math.cos(a), .25 * math.sin(a), z - 1.2), (x + (r - .15) * math.cos(a), (r - .15) * math.sin(a), z - .08), .04, 'paint', seg=6)
-        self.rail([(x - (r - .05) * math.cos(a), (r - .05) * math.sin(a), z) for a in np.linspace(-2.2, 2.2, 13)], step=.9); self.part('gun_aa', (x, 0, z)); self.gun_aa(x, 0, z, barrels=1, ln=1.35, elev=12, face=-1); self.box(x - .4, x - .35, -.4, .4, z + .85, z + 1.6, 'paint'); self.part('body')
+        self.rail([(x - (r - .05) * math.cos(a), (r - .05) * math.sin(a), z) for a in np.linspace(-2.2, 2.2, 13)], step=.9); self.part('gun_aa', (x, 0, z)); self.gun_aa(x, 0, z, barrels=1, ln=1.35, elev=0); self.part('body')
     def deck_gun(self, x, z, k=.76):
         """Three-inch gun on its pedestal; k = size beside the T-class's four-inch."""
-        self.lathe((x, 0, z - .35), [(.85, 0), (.85, .06), (.5, .12), (.42, .4)], 'metal', 24); self.part('gun', (x, 0, z)); g = lambda q: [(a * k, b * k) for a, b in q]
-        self.lathe((x, 0, z), g([(.5, 0), (.52, .2), (.34, .3)]), 'gun', 20); c = np.array([x, 0, z + .82 * k + .12]); d = np.array([math.cos(.07), 0, math.sin(.07)])
+        self.part('gun_deck'); self.lathe((x, 0, z - .35), [(.77, 0), (.77, .06), (.5, .12), (.42, .4)], 'metal', 24); self.part('gun', (x, 0, z)); g = lambda q: [(a * k, b * k) for a, b in q]
+        self.lathe((x, 0, z), g([(.5, 0), (.52, .2), (.34, .3)]), 'gun', 20); c = np.array([x, 0, z + .82 * k + .12]); d = np.array([1.0, 0, 0])
         for y in (-.34 * k, .34 * k): self.box(x - .4 * k, x + .35 * k, y - .05, y + .05, z + .15, c[2] + .1, 'gun', slope_f=.15, slope_a=.1)
         self.lathe(c - d * k, g([(.10, 0), (.24, .04), (.24, .62), (.21, .66), (.21, 1.5), (.155, 1.6), (.12, 2.9), (.09, 4.75), (.11, 4.8), (.11, 4.98), (.06, 4.985)]), 'gun', 22, d); self.lathe(c + d * 3.99 * k, [(.04, 0), (.001, .001)], 'dark', 14, d, False)
         self.rod(c - d * .2 + [0, 0, .21], c + d * .8 + [0, 0, .21], .07, 'gun', seg=12)

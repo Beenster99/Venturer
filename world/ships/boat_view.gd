@@ -196,5 +196,8 @@ func _work_parts(delta: float, boat: Dictionary, speed: float, under: float, nea
 		tube.visible = not near
 	if p.has("watch"):
 		(p.watch as Node3D).visible = under < 0.8 and not near
+	model.arm("oerlikon" in boat.get("refits", []))
+	if p.has("gun_aa"):       # a machine gun goes below before she dives; the Oerlikon stays
+		(p.gun_aa as Node3D).visible = under < 0.8 or model.top_gun_stays()
 	if p.has("ensign"):
 		(p.ensign as Node3D).visible = under < 0.8
