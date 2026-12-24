@@ -382,6 +382,8 @@ func test_the_crew_have_words_for_their_reports() -> String:
 func test_an_alarm_is_said_before_smaller_news() -> String:
 	if VoiceBank.shared() == null:
 		return ""
+	var follow := CrewVoice.subtitles_follow
+	CrewVoice.subtitles_follow = false  # The order matters here, not which of her wordings is said.
 	var crew := CrewVoice.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(crew)
 	crew.report({"type": "depth_reached", "severity": "info", "text": "Depth 100 feet, sir."}, false)
@@ -398,6 +400,7 @@ func test_an_alarm_is_said_before_smaller_news() -> String:
 	crew._process(0.05)
 	var stale := crew._queue.size()
 	crew.free()
+	CrewVoice.subtitles_follow = follow
 	var wanted: Array[String] = ["Depth 100 feet, sir.", "Torpedo running, bearing 090!"]
 	return "" if said == wanted and left == 1 and stale == 0 else "said %s, %d waiting, then %d" % [said, left, stale]
 
