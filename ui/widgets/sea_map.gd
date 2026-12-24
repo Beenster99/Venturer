@@ -98,7 +98,7 @@ func _lay_pins() -> void:
 		if _pins.has(area.id):
 			var button: Button = _pins[area.id]
 			var at := to_px(place(area.lon, area.lat)) + Vector2(30, -button.size.y * 0.5)
-			button.position = at.clamp(Vector2(8, 8), (size - button.size - Vector2(covered + 12, 90)).max(Vector2(8, 8)))
+			button.position = at.clamp(Vector2(34, 8), (size - button.size - Vector2(covered + 12, 90)).max(Vector2(34, 8)))
 
 
 func _make_meshes() -> void:
@@ -187,5 +187,12 @@ func _draw() -> void:
 	for area: Dictionary in areas:
 		var at := to_px(place(area.lon, area.lat))
 		var here: bool = area.id == picked
+		var pin: Button = _pins.get(area.id)
+		if pin and pin.position.distance_to(at + Vector2(30, -pin.size.y * 0.5)) > 1.0:
+			# Out of view: a pointer beside the name shows which way it lies
+			var from := pin.position + Vector2(-16, pin.size.y * 0.5)
+			var way := (at - from).normalized()
+			draw_colored_polygon([from + way * 10, from - way * 7 + way.orthogonal() * 7, from - way * 7 - way.orthogonal() * 7], VTheme.colour("brass", 0.9))
+			continue
 		draw_circle(at, 17.0, VTheme.colour("brass", 0.16 if here else 0.06))
 		draw_arc(at, 17.0, 0, TAU, 40, VTheme.colour("brass", 1.0 if here else 0.6), 3.0 if here else 1.6, true)
