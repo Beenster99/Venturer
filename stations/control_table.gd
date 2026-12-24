@@ -234,12 +234,38 @@ static func work(entry: Dictionary, state: Dictionary, begun: bool) -> void:
 			Net.send_command("tube_load", {"tube": t.id})
 		elif t.get("state", "") == "loading":
 			target = "tube_%d" % t.id
+		elif can_check(entry, t) and not begun:      # a touch does nothing: he has to mean it
+			Net.send_command("torpedo_service", {"tube": t.id})
 	elif entry.has("leak") and room(state, entry.leak).get("leak_tps", 0.0) > 0.0:
 		target = entry.leak
 	elif entry.has("fire") and room(state, entry.fire).get("fire", 0.0) > 0.0:
 		target = entry.fire
 	if target != "":
 		Net.send_command("lend_hand", {"target": target})
+
+
+## Whether a man at this rear door can draw the torpedo back to look it over, or is at it.
+static func can_check(entry: Dictionary, t: Dictionary) -> bool:
+	return entry.load > 0 and "haul" in entry.get("stages", []) and t.get("kind") == "internal" and t.has("checked") \
+		and (t.state == "service" or t.state == "loaded" and not t.checked)
+
+
+static func verb(entry: Dictionary, state: Dictionary) -> String:
+	if entry.get("load", 0) > 0 and can_check(entry, tube(state, entry.load)):
+		return "Hold to work on it" if tube(state, entry.load).state == "service" else "Hold to draw it back and check it"
+	return entry.verb
+
+
+static func _checked_words(t: Dictionary) -> String:
+	var had: String = {"gyro": "The gyro was sticking: cured", "depth": "The depth gear was sticking: cured", "pistol": "The pistol was bad: cured"}.get(t.get("found", ""), "Runs true")
+	return "Checked. " + had
+
+
+static func _service_words(t: Dictionary) -> String:
+	var doing: String = {"draw": "drawing back. Loud", "check": "checking. Quiet", "home": "running home. Loud"}.get(t.get("stage"), "drawn back")
+	if t.get("hands", 0) == 0:
+		doing = "drawn back, and nobody at it"
+	return "No. %d: %s, %d%%%s" % [t.id, doing, roundi(t.progress * 100.0), ". " + _checked_words(t).trim_prefix("Checked. ") if t.checked else ""]
 
 
 static func _work_words(entry: Dictionary, state: Dictionary) -> String:
@@ -253,9 +279,11 @@ static func _work_words(entry: Dictionary, state: Dictionary) -> String:
 				var doing: String = {"drain": "draining", "rig": "rigging the tackle", "haul": "hauling the torpedo in",
 					"shut": "shutting the rear door"}.get(t.get("stage"), "loading")
 				return "No. %d: %s, %d%%" % [t.id, doing, roundi(t.progress * 100.0)]
+			"service":
+				return _service_words(t)
 			"":
 				return "Nothing to load"
-		return "Loaded"
+		return _checked_words(t) if t.get("checked", false) else "Loaded"
 	var c := room(state, entry.get("leak", entry.get("fire", "")))
 	if entry.has("leak"):
 		return "Leaking" if c.get("leak_tps", 0.0) > 0.0 else "Tight"
@@ -299,7 +327,8 @@ static func value(entry: Dictionary, state: Dictionary) -> Variant:
 	if entry.has("power"):
 		return room(state, entry.power).get("power", true)
 	if entry.has("stages"):
-		return 1.0 if tube(state, entry.load).get("stage") in entry.stages else 0.0
+		var t := tube(state, entry.load)
+		return 1.0 if t.get("stage") in entry.stages or t.get("state") == "service" and "haul" in entry.stages else 0.0
 	if entry.has("leak"):
 		return 0.0 if room(state, entry.leak).get("leak_tps", 0.0) > 0.0 else 1.0
 	if entry.get("order", [""])[0] == "gun":
@@ -432,7 +461,7 @@ static func _own_gun_words(gun: Dictionary) -> String:
 	var left := "%d rounds left" % gun.rounds
 	if not gun.works:
 		return "Out of action"
-	if gun.weapon in ["lewis_303", "oerlikon_20mm"]:
+	if SimData.weapon(gun.weapon).has("drum"):
 		return "%s. %d in the drum, %s" % [gun.name, gun.in_drum, left]
 	return "%s. %s, %s" % [gun.name, "Loaded" if gun.loaded else ("Loading, %d%%" % roundi(gun.load * 100.0) if gun.load > 0.0 else "Empty"), left]
 

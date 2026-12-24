@@ -817,7 +817,7 @@ func _look_for_controls() -> void:
 func _show_label() -> void:
 	var next := {}
 	if focused != null:
-		next = {"id": focused.id, "name": focused.title, "verb": focused.entry.verb, "action": "interact",
+		next = {"id": focused.id, "name": focused.title, "verb": ControlTable.verb(focused.entry, Net.snapshot), "action": "interact",
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
 		if mode == Mode.GLASS:
 			next.verb = "Mark target" if _glass.entry.order[0] == "bridge_sight" else "Lower"
