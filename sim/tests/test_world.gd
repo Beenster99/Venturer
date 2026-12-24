@@ -242,6 +242,13 @@ func test_a_boat_lying_low_may_wait_faster_until_the_next_ping() -> String:
 	w._limit_time()
 	if w.clock.max_multiplier != 5:
 		return "x%d while hidden" % w.clock.max_multiplier
+	w.advice.level = "possible"
+	w.sensors.contacts[0].x = w.boat.x + 6000.0
+	w._limit_time()
+	if w.clock.max_multiplier != 15:
+		return "x%d while hidden and nobody near" % w.clock.max_multiplier
+	w.sensors.contacts[0].x = w.boat.x + 3500.0
+	w.advice.level = "hunted"
 	w.boat.noise_db = 118.0
 	w._limit_time()
 	if w.clock.max_multiplier != 1:

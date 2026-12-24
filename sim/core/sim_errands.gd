@@ -11,6 +11,7 @@ const BEACON_M := 600.0
 const BEACON_S := 3600.0
 const PHOTOGRAPH_S := 120.0
 const FAR_M := 19000.0
+const OFF_THE_TRACK_M := [9000.0, 6000.0, 3000.0, 0.0]   ## by level: how far a dinghy lies from where ships are going to pass
 const CLEAR_M := 12000.0          ## no guard starts nearer to the boat than this, if there is water for it
 const HURT := 0.42                ## what is wrong with a ship that somebody has hit before
 const STEAM_S := 1800.0           ## smoke shows over an anchorage this long before a great ship leaves it
@@ -182,10 +183,18 @@ static func _build(r: Dictionary, what: Array, beach: Dictionary, inland: float)
 
 static func _ditch(w: SimWorld, r: Dictionary, rng: RandomNumberGenerator) -> bool:
 	var at := Vector2.ZERO
-	for attempt in 40:
+	var best := -1.0
+	var wanted: float = OFF_THE_TRACK_M[clampi(int(r.level) - 1, 0, OFF_THE_TRACK_M.size() - 1)]
+	for attempt in 60:
 		var way := rng.randf_range(0.0, TAU)
-		at = Vector2(sin(way), cos(way)) * rng.randf_range(6000.0, 11000.0 + r.level * 800.0)
-		if w.terrain.depth_m(at.x, at.y) > 35.0:
+		var spot := Vector2(sin(way), cos(way)) * rng.randf_range(6000.0, 11000.0 + r.level * 800.0)
+		if w.terrain.depth_m(spot.x, spot.y) <= 35.0:
+			continue
+		var clear := minf(_off_every_track(w, spot), wanted)
+		if clear > best:
+			best = clear
+			at = spot
+		if best >= wanted:
 			break
 	var error: float = 1800.0 + 250.0 * r.level
 	r.place = {"x_m": at.x + rng.randfn(0.0, error * 0.5), "y_m": at.y + rng.randfn(0.0, error * 0.5), "error_m": error}
@@ -197,6 +206,22 @@ static func _ditch(w: SimWorld, r: Dictionary, rng: RandomNumberGenerator) -> bo
 	if rng.randf() < 0.18 * (r.level - 1):
 		_watched(w, at, Vector2(0.0, 1.0), rng, 1, "searching %s" % r.id, 1500.0)
 	return true
+
+
+## How near anybody now at sea who could do harm will come to a place, if they hold on as they mean to.
+static func _off_every_track(w: SimWorld, spot: Vector2) -> float:
+	var least := INF
+	for s: SimShip in w.ships:
+		if s.anchored or s.spec().has("protected"):
+			continue
+		var from := Vector2(s.x, s.y)
+		var points: Array = s.route.map(func(p: Array) -> Vector2: return Vector2(p[0], p[1]))
+		if points.is_empty():
+			points = [from + Vector2(sin(deg_to_rad(s.base_course)), cos(deg_to_rad(s.base_course))) * 60000.0]
+		for to: Vector2 in points:
+			least = minf(least, Geometry2D.get_closest_point_to_segment(spot, from, to).distance_to(spot))
+			from = to
+	return least
 
 
 ## The last ship added is on her beat, but nobody begins a patrol under her guns: she starts well off, and comes back to it.

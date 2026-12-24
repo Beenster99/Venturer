@@ -461,12 +461,13 @@ func _limit_time() -> void:
 		if advice.level == "hunted":
 			most = 5
 			reason = "They were hunting for us a few minutes ago"
+		var hidden := _lying_low() and advice.level != "hunted"
 		var news := ""
 		for c in sensors.contacts:
 			if not c.status in ["tracked", "fading"] or t - c.last_s > UNHEARD_S:
 				continue  # nobody has heard or seen her for some minutes, so she holds nobody up
 			var gap := sensors.range_to(self, c)
-			var limit := 5 if gap < 9000.0 else 15
+			var limit := 5 if gap < (4000.0 if hidden else 9000.0) else 15
 			if gap < 4000.0 and advice.is_warship(self, c):
 				limit = 5 if _lying_low() else 1
 			if limit < most:
