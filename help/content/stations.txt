@@ -138,6 +138,20 @@ What her propellers are doing tells you about a ship before her bearing does. On
 
 While you listen to one ship, nobody sweeps for the others. Start the **All-round sweep** again when you have what you need.
 
+# Listening to an escort
+
+Her propellers tell you how well she can hear at this moment.
+
+- **Slowing, or slow:** she is listening. At 5 knots she hears a burst of full speed three times in four from 650 yards, and more than half the time from 1,600.
+- **Fast, 12 knots or more:** her own noise drowns yours. She hears almost nothing.
+- **Just after her charges go off:** for about 25 seconds she is nearly deaf, whatever her speed. So are you.
+
+Escorts that hunt together have different marks, so you can tell which of them is running and which is listening.
+
+> This is about her ears only. Asdic is another matter. From 1942 or 1943 on, depending on her class, an escort can get an echo off you at 10 to 16 knots, however quiet you are.
+
+When no player is at the hydrophone, a sailor sweeps. He calls a change of speed about 20 seconds late, and his bearings are about 3 degrees out, where a player’s are about 1.
+
 # Read what a bearing does
 
 !figure relative : What a changing bearing tells you
@@ -376,5 +390,17 @@ Spares go into the inside tubes only. Each takes about {boat.reload_time_s|time}
 2. To go faster, go forward and hold {key:interact} on the **Tube drain**, then the **Loading tackle**, then the **Tube door**, in the order the work goes: drain, rig, haul, shut.
 
 If you switch off the sailors’ help with the tubes, a tube loads only while a player works at it.
+
+# Check a torpedo
+
+A few torpedoes hide a weakness: a gyro that sticks, a depth gear or a pistol that does not work. Nobody can tell from outside. A check finds it and cures it, and a checked torpedo also runs a little truer. It is up to you whether it is worth the time.
+
+1. Go forward to the **rear door** of a loaded tube and hold {key:interact}.
+2. Keep holding. The torpedo is drawn back, which is loud, then checked, which is quiet, then run home, which is loud again. Alone it takes about 75 seconds.
+3. Let go at any moment, and the work and the noise stop. Hold again to go on. So listen for the word from the hydrophone.
+4. Look at the door. What you found is chalked on it.
+5. Tell the others which tubes are good. The boards do not show it.
+
+Until the torpedo is home again the boards say *Drawn back*, and that tube cannot fire.
 
 ~ torpedoes firing howto-fire station-calculator

@@ -58,7 +58,7 @@ Both sides sent out harmless-looking steamers with hidden guns. A [[ship-decoy_s
 
 An escort cannot do everything at once, and that is your chance.
 
-1. **It runs fast** towards the last place it saw or heard you. While it runs it is almost deaf.
+1. **It runs fast** towards the last place it saw or heard you. While it runs, at 12 knots or more, it hears almost nothing. Its asdic may still find you, in the later years most of all.
 2. **It slows down to listen**, or sends out asdic pulses. This is when you must be quiet.
 3. **It charges in** to drop. In the last 200 yards or so it loses you, because its asdic beam passes over the top.
 

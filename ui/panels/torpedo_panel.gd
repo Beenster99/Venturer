@@ -3,7 +3,8 @@ extends BoardPanel
 ## The torpedo board: every tube, what is in it, and orders to load, make ready or shut.
 
 const STAGES := {"drain": "Draining the tube", "rig": "Rigging the gear", "haul": "Hauling in", "shut": "Shutting the door"}
-const STATES := {"empty": "Empty", "loading": "Loading", "loaded": "Loaded, cap shut", "opening": "Bow cap opening", "ready": "Ready to fire", "fired": "Fired"}
+const STATES := {"empty": "Empty", "loading": "Loading", "loaded": "Loaded, cap shut", "opening": "Bow cap opening", "ready": "Ready to fire", "fired": "Fired",
+	"service": "Drawn back"}
 
 var _body: VBoxContainer
 
@@ -98,7 +99,7 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 				act.disabled = t.kind != "internal" or weapons.get("reloads", 0) <= 0
 				act.pressed.connect(func() -> void: order("tube_load", {"tube": t.id}))
 			_:
-				act.text = "Opening" if t.state == "opening" else "Loading"
+				act.text = {"opening": "Opening", "service": "Not ready"}.get(t.state, "Loading")
 				act.disabled = true
 		line.add_child(act)
 		_body.add_child(line)
