@@ -325,6 +325,28 @@ def test_chatty_loading(s):
     h.state("in_patrol", 15); a.state("in_patrol", 15)
 
 
+def test_campaign(s):
+    """Between patrols the crew shares the campaign, comes back to the lobby together and sails again."""
+    h, a, b, relay = patrol(s, delay=0.05, loss=0.03)
+    seats = [(x["name"], x["station"]) for x in h.report()["roster"]]
+    for turn in range(2):
+        marks = [p.mark() for p in (h, a, b)]
+        h.call("return_to_lobby")
+        for p, m in zip((h, a, b), marks): p.state("lobby", 20, m)
+        assert [(x["name"], x["station"]) for x in a.report()["roster"]] == seats
+        log = [{"day": i, "text": f"{turn} " + "patrol " * 40} for i in range(130)]  # about 40 KB
+        h.call("set_options", {"campaign": {"day": turn, "log": log}})
+        for p in (a, b): p.until(lambda r: r["options"].get("campaign", {}).get("log") == log)
+        before = b.report()["voices"]
+        a.order(do="send", on=True); b.until(lambda r: sum(r["voices"].values()) > sum(before.values()) + 50); a.order(do="send", on=False)
+        marks = [p.mark() for p in (h, a, b)]
+        h.call("start_patrol", {"seed": 6, "campaign_options": {"date": f"1941-03-0{turn + 2}"}})
+        for p, m in zip((h, a, b), marks): p.state("in_patrol", 40, m)
+        r = a.until(lambda r: r["snapshot"].get("clock"))
+        assert f"1941-03-0{turn + 2}" in json.dumps(r["snapshot"]["clock"]), r["snapshot"]["clock"]
+        assert "campaign_options" not in r["options"] and "campaign_options" not in h.report()["options"]
+
+
 ATTACK_SEED = int(os.environ.get("ATTACK_SEED", "7"))
 
 

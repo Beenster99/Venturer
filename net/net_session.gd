@@ -79,6 +79,7 @@ var _solo := false
 var _host_link := {"status": "", "text": "", "port": 0}
 var _loaded_session := ""               # the patrol this machine already has in memory
 var _options := {}
+var _campaign_options := {}   # host only: what the campaign brings to this patrol, passed on to the sim as it is
 var _progress_sent := -1000
 var _resume := {}              ## a saved patrol about to go on, known to the host alone
 var _seats: Array[Dictionary] = []      # host only, the authority
@@ -352,7 +353,9 @@ func start_patrol(session: Dictionary = {}) -> void:
 	if _state != "lobby":
 		return
 	_options.merge(session, true)
-	_options.erase("resume")  # friends need only the area and the seed
+	for key: String in ["resume", "campaign_options"]:
+		_options.erase(key)  # friends need only the area and the seed
+	_campaign_options = session.get("campaign_options", {})
 	_resume = session.get("resume", {})
 	if not _resume.is_empty():
 		_options.merge(_resume.get("session", {}), true)
@@ -411,6 +414,7 @@ func return_to_lobby() -> void:
 	for key in ["seed", "resume_title"]:
 		_options.erase(key)
 	_resume = {}
+	_campaign_options = {}
 	for i in range(_seats.size() - 1, -1, -1):
 		_seats[i].ready = false
 		if not _seats[i].connected:
@@ -716,6 +720,7 @@ func _start_world() -> void:
 			var about := {"boat": _options.boat_id, "seed": _options.seed, "difficulty": _options.difficulty, "aids": _options.aids}
 			if str(_options.get("date", "")) != "":
 				about["date"] = _options.date
+			about.merge(_campaign_options, true)
 			_world = script.call("create", _options.scenario_id, about)
 		else:
 			_world = script.call("from_save", _resume.get("state", {}))

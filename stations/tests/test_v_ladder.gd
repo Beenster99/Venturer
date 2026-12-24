@@ -1,0 +1,6 @@
+extends "res://stations/tests/test_ladder.gd"
+## Up to the V-class bridge and back.
+
+
+func _init() -> void:
+	boat = "v_class"

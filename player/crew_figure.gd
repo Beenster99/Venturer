@@ -94,7 +94,7 @@ func _draw_friend(delta: float) -> void:
 	# The head turns first; the feet follow when it has gone far enough, or when they walk.
 	var walking := Vector2(moved.x, moved.z).length() > 0.25
 	var off := wrapf(pose.yaw - rotation.y, -PI, PI)
-	if walking or absf(off) > 0.9 or _hand != Vector3.INF:
+	if walking or absf(off) > 0.9 or _hand != Vector3.INF or pose.mode == LocalPlayer.Mode.GLASS:
 		rotation.y += off * (1.0 - exp(-delta * 7.0))
 	var local := Basis(Vector3.UP, rotation.y).inverse() * moved
 	body.speed = -local.z
@@ -106,6 +106,8 @@ func _draw_friend(delta: float) -> void:
 	if pose.mode == LocalPlayer.Mode.PERISCOPE:
 		body.look_pitch = 0.0
 		body.hands = [_in_front(-0.27, 1.38, 0.34), _in_front(0.27, 1.38, 0.34)]
+	elif pose.mode == LocalPlayer.Mode.GLASS:
+		body.hands = [_in_front(-0.12, 1.50, 0.42), _in_front(0.12, 1.50, 0.42)]
 	elif pose.mode == LocalPlayer.Mode.PANEL:
 		body.look_pitch = -0.6
 		body.hands = [null, _in_front(0.16, 1.02, 0.42)]
