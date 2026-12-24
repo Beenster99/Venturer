@@ -49,9 +49,9 @@ class Room:
         """A gauge whose needle stays put. Returns the height of its face."""
         g, z = gauge(d, self.uv[name], rim, **k); self.put(g, m); self.put(needle(d*.36, needle_mat), m @ T(0, 0, z) @ R("z", turn)); return z
 
-    def pointer(self, path, m, part, lo, hi, vlo, vhi):
+    def pointer(self, path, m, part, lo, hi, vlo, vhi, **meta):
         """A needle the game moves, driven by a value in the crew's snapshot."""
-        return self.node("Needle_"+path.replace(".", "_")+f"_{len(self.nodes)}", m, None, part, gauge=path, axis=[0, 0, 1], min_deg=lo, max_deg=hi, min_value=vlo, max_value=vhi)
+        return self.node("Needle_"+path.replace(".", "_")+f"_{len(self.nodes)}", m, None, part, gauge=path, axis=[0, 0, 1], min_deg=lo, max_deg=hi, min_value=vlo, max_value=vhi, **meta)
 
     def control(self, cid, title, m, part, area, lo=0.0, hi=90.0, axis=(0, 0, 1), slide=None, parent=None, kind="lever", name=None, **meta):
         """Something the crew works. area = (centre, size) of what they point at, in the control's own space."""
