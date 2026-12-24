@@ -191,8 +191,8 @@ static func _watched(w: SimWorld, at: Vector2, out: Vector2, rng: RandomNumberGe
 ## The better the crew, the worse the coasts they are sent to.
 static func guard_coast(w: SimWorld, r: Dictionary, beach: Dictionary, rng: RandomNumberGenerator) -> void:
 	r.guard = maxf(r.guard, rng.randf_range(0.0, 0.15 * (r.level - 1)))
-	if rng.randf() < 0.17 * (r.level - 1):
-		_watched(w, Vector2(beach.x, beach.y), beach.out, rng, 1 + int(rng.randf() < 0.1 * (r.level - 2)), "coast guard %s" % r.id, rng.randf_range(4200.0, 6000.0))
+	if rng.randf() < 0.11 * (r.level - 1):
+		_watched(w, Vector2(beach.x, beach.y), beach.out, rng, 1, "coast guard %s" % r.id, rng.randf_range(4200.0, 6000.0))
 
 
 static func _great_ship_at_anchor(w: SimWorld, r: Dictionary, beach: Dictionary, asked_ship: String, rng: RandomNumberGenerator) -> void:
@@ -209,11 +209,13 @@ static func _great_ship_at_anchor(w: SimWorld, r: Dictionary, beach: Dictionary,
 	if plain and there:
 		berths.append(kind)
 	var fast := serving("escort", w.theatre, w.month()).filter(func(id: String) -> bool: return SimData.ship(id).max_speed_kn >= 25.0)
-	if there and not fast.is_empty():
+	if there and not fast.is_empty() and rng.randf() < 0.6:
 		berths.append(fast[rng.randi() % fast.size()])
 	w.requests.moor(w, berths, beach, rng, 0)
-	_watched(w, Vector2(beach.x, beach.y), beach.out, rng, 1 + int(rng.randf() < 0.5), "anchorage guard", 4200.0)
-	r.text = "%s been lying in the anchorage marked on your chart. She will not stay there for ever. The approach is narrow water, and it is watched. We would give a great deal to be rid of her." % (capital(r.ship_name) + " has")
+	# Whoever keeps watch in these waters is needed at the anchorage, so there are not two watches to get by.
+	w.ships = w.ships.filter(func(s: SimShip) -> bool: return not s.id.begins_with("patrol "))
+	_watched(w, Vector2(beach.x, beach.y), beach.out, rng, int(rng.randf() < 0.65), "anchorage guard", 4200.0)
+	r.text = "%s been lying in the anchorage marked on your chart. She will not stay there for ever. The approach is narrow water, and may well be watched. We would give a great deal to be rid of her." % (capital(r.ship_name) + " has")
 
 
 # --- at sea -----------------------------------------------------------------

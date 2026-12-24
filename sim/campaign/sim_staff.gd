@@ -64,7 +64,7 @@ static func _ask(c: SimCampaign, area: String, kind: String, days: Array, more: 
 		"survey": "An army may need to know a beach in the patrol area “%s”. We should like it photographed by day and sounded by night, %s. The man with the lead line can be aboard an hour after he is sent for." % [name, when],
 		"raid": "Two men with charges are to be landed behind a railway bridge in the patrol area “%s”, %s, and brought back again. They can be aboard an hour after they are sent for." % [name, when],
 		"report": "%s may come out through the patrol area “%s” %s. The fleet has to know if she does. Report her first, and do as you like about her afterwards." % [her, name, when],
-		"harbour": "%s has been lying at anchor in the patrol area “%s”, and may still be there %s. It is narrow water and watched. We would give a great deal to be rid of her." % [her, name, when],
+		"harbour": "%s has been lying at anchor in the patrol area “%s”, and may still be there %s. It is narrow water and may well be watched. We would give a great deal to be rid of her." % [her, name, when],
 	}[kind]
 	var r := {"id": "Q%d" % c.next_request, "kind": kind, "area": area, "dated": c.date(), "source": SimErrands.table()[kind].source, "text": text, "days": days, "people": people, "aboard": false, "result": null, "level": int(more.get("level", 1)), "ship": ship}
 	c.next_request += 1

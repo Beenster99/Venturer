@@ -199,7 +199,7 @@ func step_second(w: SimWorld) -> void:
 		# A merchant ship cannot raise steam in time to matter. An escort is under way in some minutes.
 		speed_order = 0.0
 		heading_order = heading
-		if is_escort() and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 400.0:
+		if is_escort() and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 900.0:
 			anchored = false
 		elif _spec.type == "warship" and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 1200.0:
 			anchored = false  # she kept steam up, and will not wait for a second attack
@@ -281,6 +281,8 @@ func _listen_for_boat(w: SimWorld) -> void:
 		if pinging and distance < sensors.active_range_m and distance > dead_zone and boat.depth > 6.0:
 			var aspect := lerpf(0.3, 1.0, absf(sin(deg_to_rad(w.bearing_to(self) - boat.heading))))
 			var chance: float = 0.34 * skill * aspect * (1.0 - distance / sensors.active_range_m) * (0.06 if w.below_layer(boat.depth) else 1.0)
+			# In shallow water the bottom answers as well, and a boat lying on it is one lump among many.
+			chance *= clampf(w.chart_depth(boat.x, boat.y) / 90.0, 0.35, 1.0) * (0.4 if boat.bottomed else 1.0)
 			if w.rng.randf() < chance:
 				_fix(w, 30.0 + distance * 0.04, 0.8)
 				depth_guess = clampf(boat.depth * 0.8 + w.rng.randfn(0.0, 24.0), 15.0, 110.0)

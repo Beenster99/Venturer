@@ -316,7 +316,7 @@ Show the text, the facts and the result as they stand, and no advice.
 - **survey**: the beach through the periscope by daylight, from within 3,700 m for two minutes, and the folboat by night for soundings. Either half counts alone.
 - **raid**: the folboat lands two men who need 75 minutes ashore. Their charges go off when they are on the way back, and then every ship near comes to look.
 - **report**: a great warship may pass. `report_contact` tells base. What the crew does afterwards is its own affair.
-- **harbour**: a great ship at anchor, or two loaded merchantmen where there are no great ships, with guards outside. An alarmed warship gets under way after 20 minutes.
+- **harbour**: a great ship at anchor, or two loaded merchantmen where there are no great ships, mostly with a guard outside. Asdic finds a boat less well in shallow water, and least of all when she lies on the bottom. An alarmed warship gets under way after 20 minutes.
 - What is asked depends on the crew's level, 1 to 5, in `data/sea/requests.json`: look, landing, rescue and uboat from 1; fetch, ship and shell from 2; beacon and survey from 3; raid and report from 4; harbour from 5. Earlier kinds go on
   being asked. With `level` come guarded coasts, more escorts, shorter windows in the calendar, and more points; from level 4 one area can have two requests at once.
 - Nobody is sent to land where there are fewer than four hours of darkness. A sentry ashore may see a boat on the surface close in, and then fires a flare and tells every ship.
