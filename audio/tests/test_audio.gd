@@ -209,3 +209,20 @@ func test_every_compartment_knows_its_own_middle() -> String:
 		if a.room_at(a.middle(id)) != id:
 			return id
 	return "" if a.room_at(a.middle("torpedo_stowage")) == "stowage" else "old names"
+
+
+func test_events_with_unknown_details_are_survived() -> String:
+	var sound := (load("res://audio/boat_sound.tscn") as PackedScene).instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sound)
+	var before: Dictionary = Net.snapshot
+	Net.snapshot = {"boat": {"heading_deg": 0.0}}
+	var reached := []
+	for type: String in ["torpedo_missed", "torpedo_hit", "asdic_ping", "charge_splash", "charge_explosion", "hull_creak", "leak", "equipment_damaged", "gun_fired", "shell_splash", "torpedo_incoming", "fire_started"]:
+		sound._on_event({"type": type, "bearing_deg": null, "strength": null, "range_m": null, "distance_m": null, "above_m": null, "shock": null, "compartment": null, "equipment": null, "by": null})
+		reached.append(type)
+	# A runtime error abandons the call, so check that a sound really came out of the last one.
+	var alarm := Audio._placed.any(func(p: AudioStreamPlayer3D) -> bool: return p.get_meta("id", "") == "alarm")
+	var pinged := Audio._placed.any(func(p: AudioStreamPlayer3D) -> bool: return p.get_meta("id", "") == "asdic")
+	sound.free()
+	Net.snapshot = before
+	return "" if alarm and pinged else "alarm %s, asdic %s" % [alarm, pinged]
