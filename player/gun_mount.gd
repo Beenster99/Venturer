@@ -35,14 +35,21 @@ static func of(inside: Node3D, gun: String) -> GunMount:
 		mount.node = boat.model.parts[PIVOTS[gun]]
 		mount.rest_deg = -rad_to_deg(mount.node.rotation.y)
 		mount.train = mount.rest_deg
-		mount._elevate = mount._child("elevate")
-		mount._recoil = mount._child("recoil")
-		mount._drum = mount._child("drum")
-		if mount._recoil != null:
-			mount._recoil_rest = mount._recoil.position
 		known[gun] = mount
 		boat.set_meta("gun_mounts", known)
+	(known[gun] as GunMount)._find_parts()
 	return known[gun]
+
+
+## The parts are looked for again when they are gone: a refit puts another light gun on the same mounting.
+func _find_parts() -> void:
+	if is_instance_valid(_elevate) and _elevate.is_inside_tree():
+		return
+	_elevate = _child("elevate")
+	_recoil = _child("recoil")
+	_drum = _child("drum")
+	if _recoil != null:
+		_recoil_rest = _recoil.position
 
 
 func _child(called: String) -> Node3D:

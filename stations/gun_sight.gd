@@ -2,6 +2,7 @@ class_name GunSight
 extends CanvasLayer
 ## What the gunner sees over the picture: the cross or the ring of the sight, the range that is set, the load, and how the last shot fell.
 
+const PLATE := Color(0.03, 0.05, 0.06, 0.55)      # dark enough to read against a bright cloud
 const INK := Color(0.93, 0.90, 0.80)
 const DARK := Color(0.03, 0.03, 0.03, 0.85)
 const GOOD := Color(0.98, 0.78, 0.36)
@@ -115,6 +116,11 @@ func _draw_words(at: Vector2, scale_to: float) -> void:
 		lines.append([_gunner.spot, 24, GOOD])
 	var font := VTheme.font("sans")
 	var y := at.y
+	var plate := Vector2.ZERO
+	for line: Array in lines:
+		var size := roundi(line[1] * maxf(scale_to, 0.7))
+		plate = Vector2(maxf(plate.x, font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x), plate.y + size * 1.35)
+	_face.draw_rect(Rect2(at, plate).grow_individual(14.0 * scale_to, 4.0 * scale_to, 14.0 * scale_to, 12.0 * scale_to), PLATE)
 	for line: Array in lines:
 		var size := roundi(line[1] * maxf(scale_to, 0.7))
 		y += size * 1.35
@@ -122,6 +128,6 @@ func _draw_words(at: Vector2, scale_to: float) -> void:
 		_face.draw_string_outline(font, from, line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0, 0, 0.65))
 		_face.draw_string(font, from, line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, line[2])
 	if not ready and now.get("load", 0.0) > 0.0:
-		var bar := Rect2(at.x, y + 12.0 * scale_to, 140.0 * scale_to, 5.0 * scale_to)
+		var bar := Rect2(at.x, y + 18.0 * scale_to, 140.0 * scale_to, 5.0 * scale_to)
 		_face.draw_rect(bar.grow(2.0), Color(0, 0, 0, 0.5))
 		_face.draw_rect(Rect2(bar.position, Vector2(bar.size.x * now.load, bar.size.y)), INK)
