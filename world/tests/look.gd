@@ -74,10 +74,12 @@ func _ready() -> void:
 			w.call("play_event", ev)
 		w.bed.finish(w.camera.position)
 		w.ocean.time = s.get("t", 100.0)
-		if s.has("aim"):      # {part, train, up}: a gun laid by hand
+		if s.has("aim"):      # {part, train, up, sight}: a gun laid by hand, seen through its sight if that gives a field of view
 			var gun: Node3D = w._boat.model.parts[s.aim.part]
 			gun.rotation.y = -deg_to_rad(s.aim.train)
 			(gun.get_node("elevate") as Node3D).rotation.x = deg_to_rad(s.aim.up)
+			if s.aim.has("sight"):
+				w.set_bridge(w.on_deck().global_transform.affine_inverse() * (gun.get_node("elevate/eye") as Node3D).global_transform, s.aim.sight)
 		Engine.time_scale = s.get("rush", 1.0)
 		for i in int(s.get("frames", 12)):
 			await RenderingServer.frame_post_draw

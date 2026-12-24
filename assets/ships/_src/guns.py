@@ -218,11 +218,11 @@ class Fine(Ship):
             arc = [(-.99 + .13 * math.cos(a), s * .19, B - .03 + .15 * math.sin(a)) for a in np.linspace(-1.9, 1.9, 22)]; self.tube(arc, [.012] + [.024] * 20 + [.012], 'rubber', 12); self.tube([(p[0] + .022, p[1], p[2]) for p in arc[3:-3]], .009, 'gun', 8)
             self.bend([(-.48, s * .055, B - .055), (-.48, s * .16, B - .055), (-.48, s * .16, B - .09)], .010, 'gun', 8, .03); self.lathe((-.48, s * .16, B - .215), [(.014, 0), (.020, .010), (.021, .06), (.017, .11), (.011, .125)], 'wood', 14)
         self.bend([(-.455, .16, B - .10), (-.43, .16, B - .115), (-.44, .16, B - .155)], .0045, 'steel', 6, .02); g = [(-1.03, .20 * math.cos(a), B - .17 - .10 * math.sin(a)) for a in np.linspace(0, pi, 14)]; self.tube([(-1.03, .19, B - .16)] + g[1:-1] + [(-1.03, -.19, B - .16)], .008, 'leather', 6)
-        # cartwheel sight and its peep
-        z = B + .235; self.bend([(.12, -.05, B + .05), (.12, -.20, B + .08), (.12, -.250, B + .12), (.12, -.250, z - .11)], .008, 'steel', 8, .03); f = lambda a, r: (.12, -.250 + r * math.cos(a), z + r * math.sin(a))
-        for r in (.115, .078, .040, .012): self.tube([f(a, r) for a in np.linspace(0, 2 * pi, 40 if r > .05 else 20, endpoint=False)], .0030 if r < .11 else .0042, 'steel', 6, True)
-        for k in range(8): a = 2 * pi * k / 8; self.tube([f(a, .012), f(a, .115)], .0020, 'steel', 5)
-        self.bend([(-.46, -.05, B + .05), (-.46, -.20, B + .09), (-.46, -.250, B + .14), (-.46, -.250, z - .021)], .0045, 'steel', 8, .03); self.tube([(-.46, -.250 + .021 * math.cos(a), z + .021 * math.sin(a)) for a in np.linspace(0, 2 * pi, 20, endpoint=False)], .0020, 'steel', 6, True); self.part('body')
+        # cartwheel sight and its peep. Both are held from the side, and no spoke stands upright: tracer falls straight down from the point of aim and must be seen
+        z = B + .235; self.bend([(.12, -.05, B + .05), (.12, -.088, B + .08), (.12, -.088, z), (.12, -.134, z)], .0065, 'steel', 8, .025); f = lambda a, r: (.12, -.250 + r * math.cos(a), z + r * math.sin(a))
+        for r in (.115, .078, .040, .012): self.tube([f(a, r) for a in np.linspace(0, 2 * pi, 40 if r > .05 else 20, endpoint=False)], .0011 if r < .11 else .0019, 'steel', 6, True)
+        for k in range(8): a = 2 * pi * (k + .5) / 8; self.tube([f(a, .012), f(a, .115)], .0009, 'steel', 5)
+        self.bend([(-.46, -.05, B + .05), (-.46, -.150, B + .09), (-.46, -.150, z), (-.46, -.229, z)], .0032, 'steel', 8, .03); self.tube([(-.46, -.250 + .021 * math.cos(a), z + .021 * math.sin(a)) for a in np.linspace(0, 2 * pi, 20, endpoint=False)], .0009, 'steel', 6, True); self.part('body')
         self.marks = {'muzzle': ('elevate', (1.567, 0, B)), 'eye': ('elevate', (-.66, -.250, z)), 'breech': ('elevate', (-.158, 0, D)), 'grip_l': ('elevate', (-.48, -.16, B - .15)), 'grip_r': ('elevate', (-.48, .16, B - .15)), 'layer': (None, (-1.12, 0, 0)), 'loader': (None, (-.35, .72, 0))}
 
     def vickers(self, H=1.36):
@@ -243,10 +243,10 @@ class Fine(Ship):
         self.part('drum', (-.09, 0, B + .085)); self.nest['drum'] = 'elevate'; D = B + .048; self.turn((-.09, 0, D), [(.03, -.006), (.148, 0), (.155, .006), (.155, .016), (.150, .022), (.150, .050), (.146, .058), (.10, .064), (.045, .068), (.040, .078), (.012, .080)], 'gun', (0, 0, 1), 48)
         for k in range(24): a = 2 * pi * k / 24; self.tube([(-.09 + r * math.cos(a), r * math.sin(a), D + h) for r, h in ((.052, .067), (.10, .0645), (.144, .058), (.1505, .046), (.1505, .024))], .0032, 'gun', 5)
         self.bend([(-.12, 0, D + .070), (-.12, 0, D + .095), (-.06, 0, D + .095), (-.06, 0, D + .070)], .0055, 'leather', 8, .015); self.part('elevate'); z = B + .20; f = lambda a, r: (.12, r * math.cos(a), z + r * math.sin(a))
-        self.bend([(.12, .034, B + .02), (.12, .055, B + .05), (.12, .055, z - .11), (.12, 0, z - .072)], .0055, 'steel', 8, .025); self.tube([(-.35, 0, B + .04), (-.35, 0, z - .013)], .005, 'steel', 8)
-        for r in (.070, .035, .008): self.tube([f(a, r) for a in np.linspace(0, 2 * pi, 32, endpoint=False)], .0026 if r > .05 else .0018, 'steel', 6, True)
-        for k in range(4): a = pi / 2 * k; self.tube([f(a, .008), f(a, .070)], .0015, 'steel', 5)
-        self.tube([(-.35, .013 * math.cos(a), z + .013 * math.sin(a)) for a in np.linspace(0, 2 * pi, 18, endpoint=False)], .0028, 'steel', 6, True); self.part('body')
+        self.bend([(.12, .034, B + .02), (.12, .105, B + .05), (.12, .105, z), (.12, .070, z)], .0045, 'steel', 8, .02); self.bend([(-.35, .02, B + .04), (-.35, .070, B + .05), (-.35, .070, z), (-.35, .014, z)], .0035, 'steel', 8, .02)
+        for r in (.070, .035, .008): self.tube([f(a, r) for a in np.linspace(0, 2 * pi, 32, endpoint=False)], .0014 if r > .05 else .0008, 'steel', 6, True)
+        for k in range(4): a = pi / 2 * (k + .5); self.tube([f(a, .008), f(a, .070)], .0007, 'steel', 5)
+        self.tube([(-.35, .013 * math.cos(a), z + .013 * math.sin(a)) for a in np.linspace(0, 2 * pi, 18, endpoint=False)], .0008, 'steel', 6, True); self.part('body')
         self.marks = {'muzzle': ('elevate', (.668, 0, B)), 'eye': ('elevate', (-.50, 0, z)), 'breech': ('elevate', (-.09, 0, D)), 'grip_l': ('elevate', (-.475, -.062, B - .06)), 'grip_r': ('elevate', (-.475, .062, B - .06)), 'layer': (None, (-.72, 0, 0)), 'loader': (None, (-.30, .55, 0))}
 
     # ---- output: shade in one channel, worn edges in the other ----
