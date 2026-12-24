@@ -556,8 +556,8 @@ func _explosion(bearing: float, distance: float, above: float, shock: float) -> 
 		_chatter.shout("shock", randf_range(1.4, 2.4))
 		Audio.play("charge_near", from, lerpf(-6.0, 1.0, shock))
 		Audio.play("rattle", _near_ear(1.2), lerpf(-10.0, 3.0, shock))
-		if shock > 0.6:
-			Audio.play("glass", _near_ear(1.6))
+		if shock >= 0.45:  # From here the lamps burst too: BURST_FROM in assets/boats/boat_lamps.gd.
+			Audio.play("glass", _near_ear(1.6), lerpf(-6.0, 0.0, clampf(inverse_lerp(0.45, 0.65, shock), 0.0, 1.0)))
 		await get_tree().create_timer(randf_range(0.9, 1.8)).timeout
 		_creak(shock)
 		return
