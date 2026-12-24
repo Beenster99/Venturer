@@ -56,6 +56,14 @@ class Captain extends SimTestCrew:
 				best = c
 		return best
 
+	## With nobody to attack: the nearest ship whose name is still a guess. A second look may show that she was misjudged.
+	func doubtful() -> Dictionary:
+		var best := {}
+		for c: Dictionary in _live_contacts():
+			if c.identity < 0.85 and c.range_m < 9000.0 and (best.is_empty() or c.range_m < best.range_m):
+				best = c
+		return best
+
 	## The mean course is averaged once for each second that passed, however long the hands were busy.
 	func approach(target: Dictionary) -> void:
 		orders.clear()
@@ -108,6 +116,11 @@ func play() -> String:
 			_met_at = _now()  # the time to give up counts from the first sign of her
 		if target.is_empty() or target.range_m > CLOSE_M:
 			await _pace(15.0)
+		if target.is_empty() and _fired == 0 and job != "helm" and _now() >= _salvo.get("look_at", 0.0):
+			var doubt := _captain.doubtful()
+			if not doubt.is_empty():
+				_salvo["look_at"] = _now() + 90.0
+				await _take_a_look(doubt)
 		if _fired == 0:
 			if job != "attack":
 				await _steer_for(target)
