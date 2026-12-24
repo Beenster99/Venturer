@@ -24,7 +24,7 @@ var _beam: MeshInstance3D
 var _pitch := 0.0
 var _roll := 0.0
 var _heave := 0.0
-var _flash_seen := -1.0
+var _flash_seen := 0.0
 var _foam_t := 0.0
 var _wobble := randf() * 10.0
 var _diver := false            # a U-boat: she can go under
@@ -35,7 +35,8 @@ var _turns := 0.0
 var _rest := {}
 
 ## Where smoke leaves the funnel, by ship: metres from amidships (aft positive) and height.
-const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2)}
+const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2), "hermes": Vector3(0, 15.4, -7.4),
+	"m35": Vector3(0, 11.4, -6.2), "prinz_eugen": Vector3(0, 24.4, -7.5)}
 
 
 func setup(ship: Dictionary, fx: SeaFx) -> void:
@@ -51,7 +52,7 @@ func setup(ship: Dictionary, fx: SeaFx) -> void:
 	trail.life = 260.0
 	trail.start_width = model.beam_m * 0.75
 	trail.end_width = model.beam_m * 2.6
-	_funnel = fx.funnel_smoke(ship.ship_id == "ankara")
+	_funnel = fx.funnel_smoke(ship.ship_id == "ankara", clampf(model.length_m / 100.0, 0.8, 2.0))
 	_funnel.position = FUNNEL.get(ship.ship_id, Vector3(0, 12, 0))
 	add_child(_funnel)
 	for s: float in [-1.0, 1.0]:
@@ -63,6 +64,8 @@ func setup(ship: Dictionary, fx: SeaFx) -> void:
 	_under = float(ship.get("depth_m", 0.0))
 	for name: String in model.parts:
 		_rest[name] = (model.parts[name] as Node3D).position
+	if ship.get("gun_flash_s") != null:
+		_flash_seen = maxf(float(ship.gun_flash_s), 0.0)      # shots from before we met are over
 	_from = ship
 	_to = ship
 	_take(1.0)
@@ -225,21 +228,29 @@ func _searchlight(delta: float) -> void:
 		(model.parts.searchlight as Node3D).rotation.y = rel
 
 
+## The sim gives the moment of her latest shot. Every gun that can bear turns on us; a big ship uses her lighter battery.
 func _gun() -> void:
-	var t: float = _to.get("gun_flash_s", -1.0) if _to.get("gun_flash_s") != null else -1.0
-	if t < 0.0:
-		_flash_seen = -1.0
+	var t := float(_to.get("gun_flash_s", -99.0)) if _to.get("gun_flash_s") != null else -99.0
+	if t <= _flash_seen:
 		return
-	if _flash_seen < 0.0 or t < _flash_seen:
-		var rel := Vector3(-global_position.x, 0, -global_position.z)
-		var brg := atan2(rel.x, -rel.z) - heading
-		var fore := cos(brg) > -0.1
-		var gun: Node3D = model.parts.get("gun_fore" if fore and model.parts.has("gun_fore") else "gun_aft")
-		if gun:
-			gun.rotation.y = -brg if fore else -(brg - PI)
-			var dir := rel.normalized()
-			_fx.gun_flash(gun.global_position + dir * 5.4 + Vector3(0, 0.9, 0), dir + Vector3(0, 0.12, 0), 100.0)
 	_flash_seen = t
+	var rel := Vector3(-global_position.x, 0, -global_position.z)
+	var brg := wrapf(atan2(rel.x, -rel.z) - heading, -PI, PI)
+	var dir := rel.normalized()
+	var light := model.parts.keys().any(func(n: String) -> bool: return n.begins_with("flak_"))
+	var fired := 0
+	for name: String in model.parts:
+		if not name.begins_with("flak_" if light else "gun_") or name == "gun_aa":
+			continue
+		var aft := name.contains("_aft")
+		var gun: Node3D = model.parts[name]
+		# The ship's own upperworks are in the way of the guns at the far end, and of the light guns on the far side.
+		if (cos(brg) < -0.6 and not aft) or (cos(brg) > 0.6 and aft) or (light and signf(sin(brg)) * gun.position.x < 0.0):
+			continue
+		gun.rotation.y = -(brg - PI) if aft else -brg
+		if fired < 3:
+			_fx.gun_flash(gun.global_position + dir * 5.4 + Vector3(0, 0.9, 0), dir + Vector3(0, 0.12, 0), 100.0)
+		fired += 1
 
 
 func leave() -> void:

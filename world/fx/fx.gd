@@ -197,9 +197,9 @@ func burning(size: float) -> Node3D:
 	return n
 
 
-func funnel_smoke(diesel: bool) -> GPUParticles3D:
-	return emitter("smoke", {"count": 70, "life": 20.0, "speed": [2.0, 4.0], "spread": 9.0, "gravity": wind * 0.05 + Vector3(0, 0.03, 0), "drag": [0.05, 0.2],
-		"size": [1.6, 24.0], "color": Color(0.16, 0.16, 0.17, 0.20) if diesel else Color(0.09, 0.085, 0.08, 0.36), "color_end": Color(0.35, 0.35, 0.36, 0.06), "radius": 0.7, "rough": 1.0})
+func funnel_smoke(diesel: bool, size := 1.0) -> GPUParticles3D:
+	return emitter("smoke", {"count": 70, "life": 20.0, "speed": [2.0 * size, 4.0 * size], "spread": 9.0, "gravity": wind * 0.05 + Vector3(0, 0.03, 0), "drag": [0.05, 0.2],
+		"size": [1.6 * size, 24.0 * size], "color": Color(0.16, 0.16, 0.17, 0.20) if diesel else Color(0.09, 0.085, 0.08, 0.36), "color_end": Color(0.35, 0.35, 0.36, 0.06), "radius": 0.7 * size, "rough": 1.0})
 
 
 func bow_spray(beam: float) -> GPUParticles3D:
