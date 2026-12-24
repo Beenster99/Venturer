@@ -404,8 +404,8 @@ def test_whole_campaign(s):
     b.until(lambda r: r["options"]["campaign"]["day"] == seen["day"] + 3)
     assert not b.ui("campaign.order", "wait", {"days": 3}), "a friend gave the campaign an order"
     me = b.report()["id"]
-    b.call("set_desk", f"point_{me}", {"area": "first_contact"})  # a friend points at the chart
-    h.until(lambda r: r["desk"].get(f"point_{me}") == {"area": "first_contact"})
+    b.call("set_desk", f"point_{me}", "first_contact")  # a friend points at the chart
+    h.until(lambda r: r["desk"].get(f"point_{me}") == "first_contact")
     b.call("set_ready", True); h.until(lambda r: seat(r, "Bob")["ready"])
     h.ui("top._press_go")
     for p in (h, b): p.state("in_patrol", 60)
