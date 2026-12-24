@@ -5,7 +5,6 @@ extends MeshInstance3D
 var sim := WaveSim.new()
 var time := 0.0
 var _mat := ShaderMaterial.new()
-var _bound := false
 var _origin := Vector2.ZERO
 var _boils: Array[Dictionary] = []
 
@@ -35,8 +34,7 @@ func step(delta: float, origin_x: float, origin_z: float, cam: Camera3D) -> void
 	time += delta
 	_origin = Vector2(fposmod(origin_x, 521.0 * 89.0), fposmod(origin_z, 521.0 * 89.0))
 	sim.step(time, delta)
-	if sim.ready and not _bound:
-		_bound = true
+	if sim.ready:
 		RenderingServer.global_shader_parameter_set("sea_disp", sim.displacement)
 		RenderingServer.global_shader_parameter_set("sea_slope", sim.slopes)
 	var l := sim.patch_len
