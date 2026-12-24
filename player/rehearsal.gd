@@ -37,6 +37,9 @@ var _salvo := {}
 class Captain extends SimTestCrew:
 	var orders := {}
 	var _thought := -INF
+	var _running := -1.0         ## the course being run to head her off, or -1
+	var _run_until := 0.0
+	var _run_for := 0.0          ## the course she was on when the run was chosen
 	var _thinking_of := ""
 	var _averaging := ""
 	var _averaged_at := 0.0
@@ -99,15 +102,25 @@ class Captain extends SimTestCrew:
 		var plan := _plan(target)
 		if not plan.is_empty():
 			_firing = plan.heading
+			_running = -1.0
 			_order("helm", {"heading_deg": plan.heading})
 			_order("telegraph", {"order": "half" if absf(SimUnits.wrap180(plan.heading - _s.boat.heading_deg)) > 6.0 else "slow"})
 			return
 		_firing = -1.0
 		if _now - _thought < 60.0 and _thinking_of == target.id:
 			return
+		if _running >= 0.0 and _thinking_of == target.id:
+			# A run is seen through, unless she has made a real change of course.
+			if _now < _run_until and absf(SimUnits.wrap180(target.course_deg - _run_for)) < 30.0:
+				return
+			if target.range_m < 3000.0:
+				return
 		_thought = _now
 		_thinking_of = target.id
-		var run_off := AttackCourse.ambush(_s.boat, target, _ends(), _radius())
+		var run_off := AttackCourse.ambush(_s.boat, target, _ends(), _radius(), _running)
+		_running = run_off.get("heading", -1.0)
+		_run_until = _now + run_off.get("leg_s", 0.0)
+		_run_for = target.course_deg
 		if run_off.is_empty():
 			_approach(target)
 		else:
@@ -139,10 +152,12 @@ class Captain extends SimTestCrew:
 		if _firing >= 0.0:
 			for facing: String in ends:
 				var held := AttackCourse.weigh(_s.boat, target, _firing, facing, radius)
+				if not held.is_empty():
+					AttackCourse.allow_for_error(held, _s.boat, target, radius)
 				if not held.is_empty() and held.worth > 0.12 and held.worth * 1.35 + 0.05 > plan.get("worth", 0.0):
 					return held
 		var worth: float = plan.get("worth", 0.0)
-		return plan if (worth > 0.4 and plan.run_m < 2300.0) or (target.range_m < 2500.0 and worth > 0.1) else {}
+		return plan if (worth > 0.4 and plan.run_m < 2300.0) or ((target.range_m < 3400.0 or (_running >= 0.0 and _now >= _run_until)) and worth > 0.1) else {}
 
 	func _radius() -> float:
 		return SimData.boat(_s.boat.class_id).turning_radius_submerged_m

@@ -194,7 +194,7 @@ def test_code_only(s):
     text = json.dumps(s.box.topics)
     assert s.code.replace("-", "") not in text and "127.0" not in text and str(s.port) not in text
     h.call("leave_session")
-    assert "ended" in a.wait(lambda m: "failed" in m)["failed"]
+    assert "closed the crew" in a.wait(lambda m: "failed" in m)["failed"]
     a.call("join_session", s.code)
     assert "gone home" in a.wait(lambda m: "gone home" in m.get("failed", ""))["failed"]
 

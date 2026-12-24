@@ -13,18 +13,36 @@ const STEADY_KN := 2.6
 
 ## The best heading: {heading, facing, turned_s, wait_s, run_m, worth}. Empty when no heading brings her across.
 static func best(boat: Dictionary, target: Dictionary, facings: Array, radius_m: float, every_deg := 6.0, step_s := STEP_S) -> Dictionary:
-	var found := {}
+	var plans := []
 	for i in int(360.0 / every_deg):
 		for facing: String in facings:
 			var plan := weigh(boat, target, i * every_deg, facing, radius_m, step_s)
-			if not plan.is_empty() and (found.is_empty() or plan.worth > found.worth):
-				found = plan
+			if not plan.is_empty():
+				plans.append(plan)
+	plans.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.worth > b.worth)
+	var found := {}
+	for plan: Dictionary in plans.slice(0, 12):
+		allow_for_error(plan, boat, target, radius_m, step_s)
+		if found.is_empty() or plan.worth > found.worth:
+			found = plan
 	return found
 
 
+## A heading is worth holding only if it still serves when her course is not quite what the plot says.
+static func allow_for_error(plan: Dictionary, boat: Dictionary, target: Dictionary, radius_m: float, step_s := STEP_S) -> void:
+	var total: float = plan.worth
+	var off := clampf(float(target.course_err_deg) * 0.7, 5.0, 18.0)
+	for side: float in [-1.0, 1.0]:
+		var other := target.duplicate()
+		other.course_deg += off * side
+		total += weigh(boat, other, plan.heading, plan.facing, radius_m, step_s).get("worth", 0.0)
+	plan.worth = total / 3.0
+
+
 ## Where to go first when no heading serves from here: run off at a fair speed, then turn and wait for her.
-## Returns {heading, leg_s, worth}, or nothing when she cannot be headed off.
-static func ambush(boat: Dictionary, target: Dictionary, facings: Array, radius_m: float) -> Dictionary:
+## Returns {heading, leg_s, worth}, or nothing when she cannot be headed off. `running` is the course already being run, or
+## -1: another has to be clearly better, since every change of mind costs minutes of turning.
+static func ambush(boat: Dictionary, target: Dictionary, facings: Array, radius_m: float, running := -1.0) -> Dictionary:
 	var found := {}
 	var her_course := deg_to_rad(target.course_deg)
 	var her_way := Vector2(sin(her_course), cos(her_course)) * float(target.speed_kn) * SimUnits.KN_TO_MPS
@@ -44,6 +62,8 @@ static func ambush(boat: Dictionary, target: Dictionary, facings: Array, radius_
 			if plan.is_empty() or plan.run_m > 2200.0:
 				continue
 			var worth: float = plan.worth * exp(-leg / 2500.0)
+			if running >= 0.0 and absf(SimUnits.wrap180(course - running)) < 20.0:
+				worth *= 1.6
 			if worth > found.get("worth", 0.05):
 				found = {"heading": course, "leg_s": leg, "worth": worth}
 	return found
