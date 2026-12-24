@@ -15,6 +15,9 @@ uniform float rough = 0.62;
 uniform float metal = 0.0;
 uniform float plates = 0.0;           // strength of plate seams
 uniform float planks = 0.0;           // wooden deck planking
+uniform float masonry = 0.0;          // height of a course of stone; 0 = not stone
+uniform float ragged = 0.0;           // 0 = sawn blocks, 1 = rough field stone
+uniform float snow = 0.0;             // snow lying on level surfaces
 uniform float glow = 0.0;
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
@@ -69,15 +72,38 @@ void fragment() {
 		col *= 0.88 + 0.24 * fract(sin(idx * 12.9898 + floor(op.z / 4.0 + fract(idx * 0.37)) * 4.1) * 43758.5);
 		col *= 1.0 - (1.0 - smoothstep(0.0, w, 0.085 - e)) * min(0.012 / w, 1.0) * 0.6 * planks;
 	}
+	float block = 0.5;
+	if (masonry > 0.0) {
+		// Courses on a wall, setts underfoot.
+		bool flat_top = abs(on.y) > 0.7;
+		float along = abs(on.x) > abs(on.z) || flat_top ? op.z : op.x;
+		float up = flat_top ? op.x : op.y;
+		vec2 stray = (vec2(n3(op / 2.3 + 0.17, 0.0), n3(op / 2.3 + 0.61, 0.0)) - 0.5) * ragged * 0.5;
+		float row = floor(up / masonry + stray.x);
+		float len = masonry * (flat_top ? 1.5 : 2.1) * (0.8 + 0.5 * fract(sin(row * 91.7) * 437.5));
+		vec2 at = vec2(along / len + row * 0.47 + stray.y, up / masonry + stray.x);
+		vec2 e = (0.5 - abs(fract(at) - 0.5)) * vec2(len, masonry);
+		float hold = mix(0.010, 0.022, ragged);
+		float w = max(hold, px * 0.8);
+		float joint = (1.0 - smoothstep(0.3 * w, w, min(e.x, e.y))) * min(hold / w * 1.4, 1.0);
+		block = fract(sin(dot(floor(at), vec2(12.99, 78.23))) * 43758.5);
+		float seen = 1.0 - smoothstep(0.15, 0.5, px / masonry);
+		col *= 1.0 + (block - 0.5) * mix(0.22, 0.55, ragged) * seen;
+		col *= 1.0 - joint * 0.42;
+		// Weather eats the soft stone and streaks it below every ledge.
+		col *= 1.0 - 0.28 * smoothstep(0.45, 0.95, n3(vec3(op.x / 1.7, op.y / 19.0, op.z / 1.7), 0.0)) * side;
+		bump.xy = (vec2(small, n3(op / 1.1 + 0.4, clamp(log2(px * 60.0), 0.0, 5.0))) - 0.5) * 0.35 * seen;
+	}
 	// Rust runs down from edges and fittings, and gathers where water sits.
 	float thread = n3(vec3(op.x / 0.61, op.y / 13.0, op.z / 0.61), clamp(log2(px * 110.0), 0.0, 5.0));
 	float run = clamp(mix(0.5, thread, 0.8) * 0.62 + n3(vec3(op.x / 4.3, op.y / 31.0, op.z / 4.3), 0.0) * 0.40 + (small - 0.5) * 0.1, 0.0, 1.0);
 	float patch_n = n3(op / 11.0 + 0.7, 0.0);
 	float rust = smoothstep(0.70, 1.0, run * 0.65 + patch_n * 0.45) * side;
 	rust = max(rust, smoothstep(0.78, 0.98, small * 0.4 + mid * 0.65) * 0.7);
+	if (masonry > 0.0) rust *= 0.25;
 	rust = clamp(rust * wear * (0.35 + 1.2 * (1.0 - ao)), 0.0, 1.0);
 	vec3 rust_col = mix(vec3(0.17, 0.065, 0.028), vec3(0.22, 0.10, 0.045), small);
-	col = mix(col, rust_col, rust * (1.0 - metal));
+	col = mix(col, masonry > 0.0 ? col * 0.6 : rust_col, rust * (1.0 - metal));
 	r = mix(r, 0.9, rust);
 	if (op.y < boot_top + 3.0 && boot_top > -50.0) {
 		float edge = boot_top + (mid - 0.5) * 0.05;
@@ -90,6 +116,11 @@ void fragment() {
 		col = mix(col, vec3(0.022, 0.033, 0.020), weed * 0.5);
 		col = mix(col, under * (0.7 + 0.6 * mid), 1.0 - smoothstep(-0.75, -0.65, op.y));
 		col = mix(col, vec3(0.42), smoothstep(0.55, 0.8, run) * smoothstep(0.0, 0.3, op.y - boot_top) * (1.0 - smoothstep(0.3, 1.1, op.y - boot_top)) * 0.25 * wear * salt);
+	}
+	if (snow > 0.0) {
+		float lies = smoothstep(0.55, 0.8, on.y + (small - 0.5) * 0.3) * smoothstep(1.0 - snow, 1.12 - snow, mid * 0.6 + big * 0.4 + 0.2);
+		col = mix(col, vec3(0.74, 0.78, 0.83), lies);
+		r = mix(r, 0.9, lies);
 	}
 	// Rain and spray darken and shine.
 	float rain = sea_air.z;
@@ -109,6 +140,7 @@ void fragment() {
 	ROUGHNESS = clamp(r + (small - 0.5) * 0.12, 0.05, 1.0);
 	METALLIC = metal * smoothstep(-0.6, 0.0, wp.y);
 	SPECULAR = 0.45 * smoothstep(-0.6, 0.0, wp.y);
+	if (masonry > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
 	if (plates > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, bump.z, 0.0)).xyz);
 
 	// Light from the sky all round, and from the sea below.
@@ -117,7 +149,11 @@ void fragment() {
 	vec3 wv = normalize(to);
 	vec3 rr = reflect(wv, wn);
 	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-wv, wn), 0.0, 1.0), 5.0) * (1.0 - ROUGHNESS * 0.85);
-	vec3 mirror = (rr.y > 0.0 ? sky_light(rr, 1.0 + ROUGHNESS * 5.0) : sea_deep.rgb * sea_amb.rgb * 3.0 + sky_light(vec3(rr.x, 0.15, rr.z), 5.0) * 0.12);
+	// A dull surface sees sea and sky together, so its horizon is soft.
+	float soft = 0.004 + 0.5 * ROUGHNESS * ROUGHNESS;
+	vec3 sea_seen = sea_deep.rgb * sea_amb.rgb * 3.0 + sky_light(vec3(rr.x, 0.15, rr.z), 5.0) * 0.12;
+	vec3 mirror = mix(sea_seen, sky_light(vec3(rr.x, max(rr.y, 0.0), rr.z), 1.0 + ROUGHNESS * 5.0), smoothstep(-soft, soft, rr.y));
+	if (masonry > 0.0) mirror *= 0.2; // stone hardly shines, even at a glance along it
 	mirror *= smoothstep(-0.25, 0.05, wp.y); // no shine under water
 	vec3 f0 = mix(vec3(fr), ALBEDO, metal);
 	EMISSION = paint * glow + (dry * (1.0 - metal * 0.7) * amb * sunk + mirror * f0) * ao;

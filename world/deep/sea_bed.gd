@@ -26,7 +26,7 @@ var _feature_cell := Vector2i(1 << 20, 0)
 var _origin := Vector2.ZERO
 
 const GONE := {"dissolve": 2.0}      ## people, lamps and canvas do not last
-const WRECKS := {"ankara": 0.42, "orsa": 0.35}
+const WRECKS := {"ankara": 0.42, "orsa": 0.35, "trawler": 0.30}
 
 
 func _init() -> void:
@@ -262,9 +262,9 @@ func _feature(f: Dictionary) -> Node3D:
 	root.rotation.y = -deg_to_rad(f.heading_deg)
 	match f.kind:
 		"wreck":
-			var id := "orsa" if f.size_m < 62.0 else "ankara"
+			var id := "trawler" if f.size_m < 50.0 else ("orsa" if f.size_m < 66.0 else "ankara")
 			var ship: ShipModel = (load("res://assets/ships/%s.tscn" % id) as PackedScene).instantiate()
-			ship.paint = {"all": {"paint": Color(0.17, 0.11, 0.075), "camo_on": 0.0, "wear": 1.0, "growth": 1.0, "boot_top": -100.0, "rough": 0.95, "metal": 0.0, "planks": 0.0}, "paint": {"paint": Color(0.17, 0.11, 0.075)}, "uniform": GONE, "skin": GONE, "cap": GONE, "lamp": GONE, "glass": GONE, "canvas": GONE}
+			ship.paint = _drowned(Color(0.17, 0.11, 0.075))
 			var s: float = f.size_m / ship.length_m
 			ship.scale = Vector3.ONE * s
 			# Lying over on one side, bow or stern dug in, partly swallowed by the bottom.
@@ -285,7 +285,33 @@ func _feature(f: Dictionary) -> Node3D:
 			root.add_child(_strew(rng, f.size_m * 0.45, 60, 0.4, 2.2, x, z, root.rotation.y))
 		_:
 			root.add_child(_strew(rng, f.size_m, int(12 + f.size_m), 0.6, 4.2, x, z, root.rotation.y))
+			if rng.randf() < 0.09:
+				_lost_aircraft(root, rng, f.size_m)
+	# Fish gather round anything that stands up from the bottom, and most of all round wrecks.
+	for i in (3 if f.kind == "wreck" else rng.randi_range(0, 1)):
+		var fish := Shoal.new()
+		fish.gather(rng, rng.randf_range(12.0, 26.0))
+		fish.position.y = rng.randf_range(4.0, 7.0) + i * 3.0
+		root.add_child(fish)
 	return root
+
+
+func _drowned(rust: Color) -> Dictionary:
+	var d := {"all": {"paint": rust, "camo_on": 0.0, "wear": 1.0, "growth": 1.0, "boot_top": -100.0, "rough": 0.95, "metal": 0.0, "planks": 0.0}, "paint": {"paint": rust}}
+	for gone: String in ["uniform", "skin", "cap", "lamp", "glass", "canvas"]:
+		d[gone] = GONE
+	return d
+
+
+## A floatplane that did not come home, one wing in the silt.
+func _lost_aircraft(root: Node3D, rng: RandomNumberGenerator, spread: float) -> void:
+	var plane: ShipModel = (load("res://assets/ships/he115.tscn") as PackedScene).instantiate()
+	plane.paint = _drowned(Color(0.15, 0.15, 0.13))
+	plane.rotation = Vector3(deg_to_rad(rng.randf_range(-12.0, -5.0)), rng.randf() * TAU, deg_to_rad(rng.randf_range(9.0, 16.0)))
+	plane.position = Vector3(spread * 0.5 + 12.0, 2.3, 0)
+	var at := plane.position.rotated(Vector3.UP, root.rotation.y) + root.position
+	plane.position.y += _height(at.x, at.z) - root.position.y
+	root.add_child(plane)
 
 
 func _strew(rng: RandomNumberGenerator, spread: float, count: int, least: float, most: float, x: float, z: float, turn: float) -> Node3D:
