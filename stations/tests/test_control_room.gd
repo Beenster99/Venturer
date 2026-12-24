@@ -86,10 +86,12 @@ func test_periscope() -> String:
 	await _open()
 	var problems := []
 	for which in ["search", "attack"]:
+		Engine.time_scale = 5.0  # the masts take their usual time by the boat's clock
 		Net.send_command("periscope", {"raise": "none"})
 		await _wait(5.0)
 		Net.send_command("periscope", {"raise": which})
 		await _wait(6.0)
+		Engine.time_scale = 1.0
 		var end := "_attack" if which == "attack" else ""
 		for id: String in ["periscope_mark" + end, "periscope_train" + end]:
 			await _face(stations.controls[id])
@@ -101,6 +103,21 @@ func test_periscope() -> String:
 		player.leave_station()
 	await _close()
 	return ", ".join(problems)
+
+
+## A player alone sets a course and walks off to look through the periscope: the turn must go on.
+func test_turn_goes_on() -> String:
+	await _open()
+	Net.set_station("helm")
+	await _wait(0.5)
+	var course := fposmod(roundf(Net.snapshot.boat.heading_deg) + 90.0, 360.0)
+	Net.send_command("helm", {"heading_deg": course})
+	await _wait(0.5)
+	Net.set_station("attack")
+	await _wait(1.5)
+	var after: Variant = Net.snapshot.boat.ordered_heading_deg
+	await _close()
+	return "" if after != null and absf(after - course) < 0.5 else "ordered %s, but the sailors steer %s" % [course, after]
 
 
 func test_poses() -> String:
