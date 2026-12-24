@@ -61,6 +61,8 @@ steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_plan
 `weapons`: `tubes` [{`id`,`name`,`kind` "internal"/"external",`facing` "bow"/"stern",`state` "empty","loading","loaded","opening","ready",`progress`,`seconds_left`,
 `torpedo`,`run_depth_m`}], `reloads`, `running` [{`id`,`fired_s`,`run_s`,`result`}], `gun` {`manned`,`rounds`,`target`,
 `firing`,`ready`}. `result` is "running" until the crew hears an explosion or the time runs out ("hit","missed").
+Each of `running` also has `from_x_m`, `from_y_m`, `course_deg` (as aimed), `speed_kn`, `range_m`, and `x_m`, `y_m`: where it is by the stopwatch, or was when it was heard to hit.
+Only our own are listed, for 15 minutes from firing. A torpedo that strays or stops is plotted as if it had not. These seven are missing for torpedoes in a patrol saved by an older version.
 
 `hydrophone`: `works`, `bearing_deg`, `auto_sweep`, `own_noise` 0..1 (how much the boat masks), `sounds` [{`bearing_deg`,
 `strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm`, `blades`, sometimes `voice`}]. `voice` names a ship's own recording ("uboat", "cruiser"). `kind` is

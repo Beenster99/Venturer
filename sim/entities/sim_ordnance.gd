@@ -27,7 +27,8 @@ func launch(w: SimWorld, tube_id: int) -> void:
 		"depth": w.boat.depth, "set_depth": maxf(0.5, w.tubes.run_depth + w.rng.randfn(0.0, kind.depth_error_m)), "kind": kind.id,
 		"run": 0.0, "fails": fails, "seen_by": [], "from_x": w.boat.x, "from_y": w.boat.y, "side": "ours", "heard": true})
 	var expected: float = w.fire_control.run_seconds()
-	watched.append({"id": id, "fired_s": w.clock.time_s(), "run_s": expected, "result": "running"})
+	watched.append({"id": id, "fired_s": w.clock.time_s(), "run_s": expected, "result": "running",
+		"x": w.boat.x + sin(rad) * ahead, "y": w.boat.y + cos(rad) * ahead, "course": SimUnits.wrap360(rad_to_deg(rad)), "kind": kind.id, "heard_s": -1.0})
 	w.raise("torpedo_fired", "notice", "%s fired." % w.tubes.tube_spec(tube_id).name, {"tube": tube_id, "torpedo": id})
 
 
@@ -164,6 +165,7 @@ func _hit(w: SimWorld, t: Dictionary, s: SimShip, kind: Dictionary) -> void:
 	for r in watched:
 		if r.id == t.id:
 			r.result = "hit"
+			r.heard_s = w.clock.time_s()
 	var distance := w.distance_to(s)
 	w.raise("torpedo_hit", "notice", "Torpedo hit!", {"torpedo": t.id, "range_m": distance, "bearing_deg": w.bearing_to(s)})
 	reverb_until = maxf(reverb_until, w.clock.time_s() + 12.0)
@@ -200,5 +202,19 @@ func _explode(w: SimWorld, c: Dictionary, kind: Dictionary) -> void:
 	w.raise("charge_explosion", "alarm" if shock > 0.15 else "warning", "", {"bearing_deg": w.bearing_to_point(c.x, c.y), "distance_m": distance, "above_m": above, "shock": shock})
 
 
+## Our own torpedoes as the plot has them: course as aimed, speed as set, and the stopwatch. Nobody can see whether one has
+## strayed or stopped, so nothing here gives that away.
 func crew_view(w: SimWorld) -> Array:
-	return watched.filter(func(r: Dictionary) -> bool: return r.fired_s > w.clock.time_s() - 900.0).duplicate(true)
+	var list: Array = []
+	for r: Dictionary in watched:
+		if r.fired_s <= w.clock.time_s() - 900.0:
+			continue
+		var one := {"id": r.id, "fired_s": r.fired_s, "run_s": r.run_s, "result": r.result}
+		if r.has("course"):
+			var kind := SimData.weapon(r.kind)
+			var ran_s: float = (r.heard_s if r.heard_s >= 0.0 else w.clock.time_s()) - r.fired_s
+			var run := minf(ran_s * kind.speed_kn * SimUnits.KN_TO_MPS, kind.range_m)
+			one.merge({"from_x_m": r.x, "from_y_m": r.y, "course_deg": r.course, "speed_kn": kind.speed_kn, "range_m": kind.range_m,
+				"x_m": r.x + sin(deg_to_rad(r.course)) * run, "y_m": r.y + cos(deg_to_rad(r.course)) * run})
+		list.append(one)
+	return list

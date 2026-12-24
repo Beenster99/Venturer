@@ -114,3 +114,32 @@ func test_a_ship_that_is_late_is_noticed() -> String:
 		if said.size() != int(slow):
 			return "said %d times of a %s ship" % [said.size(), "slow" if slow else "punctual"]
 	return ""
+
+
+## The plot shows our own torpedoes by course and stopwatch, never what really became of them, and never theirs.
+func test_our_torpedoes_are_plotted_by_the_stopwatch() -> String:
+	var w := SimWorld.create("first_contact", {"seed": 1, "strays": false, "requests": []})
+	w.ships.clear()
+	w.boat.heading = 90.0
+	w.ordnance.launch(w, 1)
+	var from := Vector2(w.boat.x, w.boat.y)
+	var real: Dictionary = w.ordnance.torpedoes[0]
+	real.heading = 97.0
+	for i in 5 * 60:
+		w.ordnance.step(w, 0.2)
+		w.clock.tick_count += 1
+	w.ordnance.torpedoes.append(real.merged({"id": "T9", "side": "enemy"}, true))
+	var seen: Array = w.snapshot().weapons.running
+	if seen.size() != 1:
+		return "%d on the plot" % seen.size()
+	var t: Dictionary = seen[0]
+	var run := Vector2(t.x_m - t.from_x_m, t.y_m - t.from_y_m)
+	if absf(run.length() - t.speed_kn * 0.5144 * 60.0) > 5.0 or absf(run.y) > 1.0 or absf(t.course_deg - 90.0) > 0.01:
+		return "after a minute it is plotted at %s" % run
+	if Vector2(t.from_x_m, t.from_y_m).distance_to(from) > 60.0:
+		return "it started somewhere else"
+	w.ordnance.watched[0].result = "hit"
+	w.ordnance.watched[0].heard_s = w.clock.time_s()
+	w.clock.tick_count += 5 * 100
+	var later: Dictionary = w.ordnance.crew_view(w)[0]
+	return "" if absf(later.x_m - t.x_m) < 0.01 else "it ran on after it hit"
