@@ -65,6 +65,9 @@ class Errand extends SimErrandCrew:
 	func step() -> void:
 		var due := world.clock.time_s() >= _next_s
 		super()
+		if due and world.boat.bottomed and not world.boat.surfaced():
+			world.command("depth", {"depth_m": maxf(world.boat.depth - 15.0, 14.0)}, player)      # she does not steam through the mud
+			world.command("telegraph", {"order": "slow"}, player)
 		if due:
 			attacking = aim in ["attack", "defend"] and not _prey().is_empty()
 
