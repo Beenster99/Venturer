@@ -282,7 +282,7 @@ func _ballast(w: SimWorld, dt: float) -> void:
 	if blower:
 		main_ballast = maxf(0.0, main_ballast - dt / (b.main_blow_s * 2.0))
 		blowing = blowing and depth > _spec.awash_depth_m
-	elif rising and not blowing and depth < _spec.periscope_depth_m + 3.0 and hp_air > 0.0 and works("hp_air"):
+	elif rising and not blowing and (depth < _spec.periscope_depth_m + 3.0 or telegraph == "stop" and absf(speed) < 1.2) and hp_air > 0.0 and works("hp_air"):
 		blowing = true
 	if rising and main_ballast <= 0.0:
 		rising = false
@@ -301,6 +301,9 @@ func _ballast(w: SimWorld, dt: float) -> void:
 		var excess := weight_excess() if not surfaced() else trim_t + water_t()
 		if bottomed and (rising or auto_depth and depth_order < depth - 2.0):
 			excess += LIFT_OFF_T  # lying on the bottom she must be made light before she will leave it
+		elif not surfaced() and auto_depth and absf(speed) < 1.2:
+			# With no way on her the planes do nothing, so the pump must hold her: she is made lighter as she sinks.
+			excess += heave * 12.0 + clampf((depth - depth_order) * 0.1, -1.5, 1.5)
 		trim_pump = "out" if excess > 0.6 else ("in" if excess < -0.6 else trim_pump)
 		if absf(excess) < 0.3:
 			trim_pump = "forward" if trim_moment < -0.06 else ("aft" if trim_moment > 0.06 else "off")
@@ -360,10 +363,11 @@ func _work_planes(way: float) -> void:
 	var going_down := clampf(error * 0.045, -1.1, 1.3) - heave
 	var pace := maxf(absf(way), 0.6)
 	var steep := 10.0 if absf(error) > 12.0 else 5.0
-	pitch_bias = clampf(pitch_bias - error * 0.0004, -3.0, 3.0) if absf(error) < 6.0 else pitch_bias * 0.995
-	var wanted := clampf(-rad_to_deg(asin(clampf(going_down / pace, -0.5, 0.5))), -steep, steep) + pitch_bias
+	var sense := signf(way) if way != 0.0 else 1.0  # going astern, bow up takes her down
+	pitch_bias = clampf(pitch_bias - error * 0.0004 * sense, -3.0, 3.0) if absf(error) < 6.0 else pitch_bias * 0.995
+	var wanted := clampf(-rad_to_deg(asin(clampf(going_down / pace, -0.5, 0.5))) * sense, -steep, steep) + pitch_bias
 	var push := (wanted - pitch) * 5.0 + wanted * 1.6
-	fore_order = clampf(push, -PLANE_LIMIT, PLANE_LIMIT) * (signf(way) if way != 0.0 else 1.0)
+	fore_order = clampf(push, -PLANE_LIMIT, PLANE_LIMIT) * sense
 	after_order = fore_order
 
 
