@@ -37,6 +37,8 @@ const ALL := {
 		"order": ["signal_lamp", "on"], "off": "Dark", "on": "Lit, and seen from far off"},
 	"heaving_line": {"station": "", "name": "Heaving line", "verb": "Throw it", "kind": "press", "order": ["pick_up"]},
 	"folboat": {"station": "", "name": "Folding canoe", "verb": "Send it ashore", "kind": "press", "order": ["folboat_launch"]},
+	"gun_pipe": {"station": "", "name": "Voice pipe to the gun", "verb": "Order", "kind": "detent", "options": ["below", "manned", "firing"],
+		"order": ["gun", "man"]},
 	"klaxon": {"station": "helm", "name": "Klaxon", "verb": "Crash dive", "kind": "press", "order": ["crash_dive"]},
 
 	# Ballast and engineering
@@ -287,6 +289,9 @@ static func value(entry: Dictionary, state: Dictionary) -> Variant:
 		return 1.0 if tube(state, entry.load).get("stage") in entry.stages else 0.0
 	if entry.has("leak"):
 		return 0.0 if room(state, entry.leak).get("leak_tps", 0.0) > 0.0 else 1.0
+	if entry.get("order", [""])[0] == "gun":
+		var gun: Dictionary = state.get("weapons", {}).get("gun", {})
+		return 0 if not gun.get("manned", false) else (2 if gun.firing else 1)
 	if entry.has("desk"):
 		return entry.options.find(Net.get_desk(entry.desk, entry.default))
 	if not entry.has("read"):
@@ -330,6 +335,55 @@ static func raft(state: Dictionary) -> Dictionary:
 
 
 const BY_CANOE := ["landing", "fetch", "survey", "raid"]
+
+
+## The ships and the targets ashore that can be seen: [{id, name, bearing_deg, range_m}].
+static func _all_marks(state: Dictionary) -> Array:
+	var boat: Dictionary = state.get("boat", {})
+	var seen := []
+	for c: Dictionary in state.get("contacts", []):
+		if c.status == "tracked" and "sight" in c.get("sources", []):
+			seen.append({"id": c.id, "name": c.description if c.get("description", "") != "" else "contact %s" % c.id,
+				"bearing_deg": c.bearing_deg, "range_m": c.range_m})
+	for r: Dictionary in state.get("requests", {}).get("list", []):
+		var there: Variant = r.get("target")
+		if there != null and there.seen and there.state != "destroyed" and r.get("place") != null and boat.has("x_m"):
+			var way := Vector2(r.place.x_m - boat.x_m, r.place.y_m - boat.y_m)
+			seen.append({"id": r.id, "name": there.name, "bearing_deg": SimUnits.bearing(way.x, way.y), "range_m": way.length()})
+	return seen
+
+
+## What the gun's crew would fire at: of all that can be seen, the one nearest to where the bridge sight points.
+static func gun_mark(state: Dictionary) -> Dictionary:
+	var sight: float = state.get("periscope", {}).get("bearing_deg", 0.0)
+	var best := {}
+	var least := INF
+	for one: Dictionary in _all_marks(state):
+		var off := absf(SimUnits.wrap180(one.bearing_deg - sight))
+		if off < least:
+			least = off
+			best = one
+	return best
+
+
+static func _gun_words(v: int, state: Dictionary, metric: bool) -> String:
+	var gun: Dictionary = state.get("weapons", {}).get("gun", {})
+	var left := "%d %s left" % [gun.get("rounds", 0), "round" if gun.get("rounds", 0) == 1 else "rounds"]
+	if v == 0:
+		return "The gun's crew is below. %s" % left if state.get("boat", {}).get("surfaced", false) else "The gun is under water"
+	if not gun.get("ready", false):
+		return "Closing up at the gun"
+	var mark := gun_mark(state)
+	if v == 2 and gun.get("firing", false):
+		mark = {}
+		for one: Dictionary in _all_marks(state):
+			if one.id == gun.get("target"):
+				mark = one
+		return "Firing at the %s. %s" % [mark.name, left] if not mark.is_empty() else "Cannot see what to fire at. %s" % left
+	if mark.is_empty():
+		return "Closed up. Nothing in sight to fire at. %s" % left
+	return "Closed up. On the %s, bearing %03d, %s. %s" % [mark.name, roundi(mark.bearing_deg) % 360,
+		"%.0f m" % mark.range_m if metric else "%.0f yards" % SimUnits.yards(mark.range_m), left]
 
 
 ## The errand the canoe would go on: the one whose people are aboard, otherwise the nearest that is not yet done.
@@ -396,6 +450,8 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 		"glass":
 			return "Bearing and a closer look"
 		"detent":
+			if entry.order[0] == "gun":
+				return _gun_words(v, state, metric)
 			var option: Variant = entry.options[clampi(v, 0, entry.options.size() - 1)]
 			return entry.names[option] if entry.has("names") else str(option)
 		"dial":
@@ -500,6 +556,16 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 			mark(state)
 		else:
 			Net.send_command(order)
+	elif entry.get("order", [""])[0] == "gun":
+		var on := gun_mark(state) if v == 2 else {}
+		if v == 2 and on.is_empty():
+			Net.command_refused.emit("gun_target", "There is nothing in sight to fire at.")
+		if state.get("weapons", {}).get("gun", {}).get("manned", false) != (v > 0):
+			Net.send_command("gun", {"man": v > 0})
+		if not on.is_empty():
+			Net.send_command("gun_target", {"contact": on.id, "fire": true})
+		elif v == 1 and state.get("weapons", {}).get("gun", {}).get("firing", false):
+			Net.send_command("gun_target", {"contact": state.weapons.gun.target, "fire": false})
 	elif entry.has("order") and entry.order[0] == "depth" and v < SimData.boat(state.get("boat", {}).get("class_id", "t_class")).awash_depth_m:
 		Net.send_command("surface")  # the dial turned right up means the same
 	else:

@@ -89,6 +89,57 @@ func test_the_canoe_goes_ashore_and_comes_back() -> String:
 	return "\n     ".join(problems)
 
 
+## The voice pipe on the bridge calls the gun's crew up, and they shell what the bridge sight points at, ashore or afloat.
+func test_the_gun_shells_a_target_ashore() -> String:
+	var staff: Object = load("res://sim/tests/test_requests.gd").new()
+	var world: SimWorld = staff._asked("shell")
+	staff._run(world, 2.0)
+	var r: Dictionary = world.requests.list[0]
+	r.battery = false
+	var out := deg_to_rad(world.terrain.coast().bearing_deg + 180.0)
+	staff._put(world, r.target.x + sin(out) * 1500.0, r.target.y + cos(out) * 1500.0)
+	world.clock.start_unix += 3600 * 12 - int(world.clock.time_of_day_h() * 3600.0)
+	Net.world_factory = func(_options: Dictionary) -> Object: return world
+	await _open()
+	Net.world_factory = Callable()
+	var pipe: BoatControl = stations.controls.get("gun_pipe")
+	var problems := []
+	if pipe == null:
+		problems.append("there is no voice pipe to the gun on the bridge")
+	else:
+		await _wait(0.5)
+		if not pipe.words(false).begins_with("The gun's crew is below"):
+			problems.append("at first it says \"%s\"" % pipe.words(false))
+		pipe.tap()
+		await _wait(1.5)
+		if not pipe.words(false).begins_with("Closing up at the gun") or not world.tubes.gun_manned:
+			problems.append("with the crew called up it says \"%s\"" % pipe.words(false))
+		staff._run(world, 90.0)
+		await _wait(1.5)
+		if not pipe.words(false).begins_with("Closed up. On the " + r.target.name):
+			problems.append("with it in sight it says \"%s\"" % pipe.words(false))
+		pipe.tap()
+		await _wait(1.5)
+		if not pipe.words(false).begins_with("Firing at the " + r.target.name):
+			problems.append("after the order to fire it says \"%s\"" % pipe.words(false))
+		pipe.turn(-1.0)
+		await _wait(2.0)
+		if world.tubes.gun_firing or not world.tubes.gun_manned:
+			problems.append("they did not cease fire and stand by")
+		pipe.turn(1.0)
+		await _wait(1.5)
+		staff._run(world, 1300.0)
+		await _wait(1.5)
+		if r.target.health > 0.0:
+			problems.append("it still stands: %.2f" % r.target.health)
+		pipe.tap() if pipe.current() == 2 else pipe.turn(-1.0)
+		await _wait(1.5)
+		if world.tubes.gun_manned:
+			problems.append("the gun's crew stayed on deck")
+	await _close()
+	return "\n     ".join(problems)
+
+
 func test_every_boat_has_one_within_reach() -> String:
 	var problems := []
 	for boat_id: String in ["t_class", "s_class", "u_class", "v_class"]:
@@ -100,6 +151,9 @@ func test_every_boat_has_one_within_reach() -> String:
 		CanoeBag.stow(bridge)
 		if bridge.get_node_or_null("CanoeBag") == null:
 			problems.append(boat_id + " has no canoe")
+		GunPipe.fit(bridge)
+		if bridge.get_node_or_null("GunPipe") == null:
+			problems.append(boat_id + " has no voice pipe to the gun")
 		bridge.free()
 	return ", ".join(problems)
 
