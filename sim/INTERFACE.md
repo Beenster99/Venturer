@@ -115,6 +115,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 
 | type | extra |
 |---|---|
+| `propeller_change` | `contact`, `bearing_deg`, `change` "faster" or "slower": the operator counts her turns. Speeding up also marks her `wary` until somebody looks at her |
 | `contact_new`, `contact_lost`, `contact_regained`, `contact_identified`, `contact_sunk` | `contact`, `bearing_deg` |
 | `order_ack` | `command` |
 | `depth_reached`, `heading_reached`, `surfaced`, `dived`, `bottomed` | |
@@ -266,7 +267,7 @@ On the bridge: `bridge_sight` {`bearing_deg`} then `observe` marks the ship near
 sooner and further); `klaxon` sounds the alarm (event `klaxon`) and crash-dives; `signal_lamp` {`on`} can be seen a long way off by anybody (`periscope.lamp`).
 
 `hit_chance` is for one torpedo and `solution.salvo_chance` that at least one of a salvo hits (the tubes on order, or all that are ready, 5 s apart). They share one aim, so they mostly hit or miss
-together. Both fall when she is seen to be alarmed (`contacts[].wary`, `solution.wary`). `sim/crew/run_shots.gd` compares them with what the torpedoes do.
+together. Both are for the moment she crosses the angle, and count how good the copied bearing was and how long nobody has looked at her. Both fall when she is seen or heard to be alarmed (`contacts[].wary`, `solution.wary`). `sim/crew/run_shots.gd` compares them with what the torpedoes do.
 
 ## What else is at sea
 

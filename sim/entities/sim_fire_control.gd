@@ -4,6 +4,7 @@ extends SimObject
 ## we fire? Torpedoes run straight, so the boat is pointed first and fires as the target crosses.
 
 const STALE_S := 120.0
+const SOON_S := 40.0
 
 var target := ""
 var range_m := 0.0
@@ -21,6 +22,7 @@ var astern := false          ## worked out for a stern tube, because she lies ab
 var range_err := 0.3
 var course_err := 30.0
 var speed_err := 3.0
+var bearing_err := 0.4       ## how good the bearing was when the figures were copied
 var order := {}              ## {tubes, interval_s, next_s, started, armed_s}
 
 
@@ -52,6 +54,7 @@ func set_inputs(w: SimWorld, new_range: float, new_course: float, new_speed: flo
 	range_err = c.range_err
 	course_err = c.course_err
 	speed_err = c.speed_err
+	bearing_err = c.bearing_err
 	fix_x = w.boat.x + sin(deg_to_rad(bearing)) * range_m
 	fix_y = w.boat.y + cos(deg_to_rad(bearing)) * range_m
 	input_at = w.clock.time_s()
@@ -164,10 +167,12 @@ func salvo_chance(w: SimWorld, count: int, interval: float) -> float:
 
 
 ## How likely she is to be still on this course when they arrive. Measured with run_shots.gd.
+## Without eyes on her the crew has only the figures it copied, and an alarmed ship soon makes nonsense of them.
 func _holds_on(w: SimWorld, run: float, c: Dictionary) -> float:
+	var unseen: float = 999.0 if c.is_empty() else w.clock.time_s() - c.last_sight_s
 	if c.get("wary", false) or w.advice.level in ["hunted", "under_attack"]:
-		return clampf(1.25 - run / 1500.0, 0.25, 0.9)
-	return 1.0 - 0.1 * smoothstep(400.0, 900.0, run)
+		return clampf(1.25 - run / 1500.0, 0.25, 0.9) * lerpf(1.0, 0.55, smoothstep(3.0, 25.0, unseen))
+	return (1.0 - 0.1 * smoothstep(400.0, 900.0, run)) * lerpf(1.0, 0.88, smoothstep(20.0, 90.0, unseen))
 
 
 func _chance(w: SimWorld, spread: float) -> float:
@@ -183,11 +188,13 @@ func _chance(w: SimWorld, spread: float) -> float:
 		var likely: Array = w.sensors.matches(w, c)
 		size = SimData.ship(likely[0].ship_id).length_m
 	var track := deg_to_rad(course - w.boat.heading)
-	var drift := w.clock.time_s() - input_at
+	# What counts is the moment she crosses the angle, not now. If that is far off there is time for another look.
+	var wait := 0.0 if order.get("started", false) else clampf(time_to_fire(w), 0.0, SOON_S)
+	var drift := w.clock.time_s() - input_at + wait
 	var time: float = run / (kind.speed_kn * SimUnits.KN_TO_MPS)
 	var speed_part: float = speed_err * SimUnits.KN_TO_MPS * absf(sin(track)) * time
 	var course_part: float = speed * SimUnits.KN_TO_MPS * absf(cos(track)) * deg_to_rad(course_err) * time
-	var aim_part := run * deg_to_rad(1.1)
+	var aim_part := run * deg_to_rad(sqrt(0.4 + bearing_err * bearing_err * 0.25))
 	if not watched(w):
 		speed_part += speed_err * SimUnits.KN_TO_MPS * absf(sin(track)) * drift
 		course_part += speed * SimUnits.KN_TO_MPS * absf(cos(track)) * deg_to_rad(course_err) * drift

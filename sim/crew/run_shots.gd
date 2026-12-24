@@ -1,12 +1,13 @@
 extends SceneTree
 ## Compares the hit chance the board shows with what the torpedoes then do. A competent attack, over and over:
 ## in position abeam of the target's track, three periscope marks, solve, four fired as she crosses the angle.
-##   godot --headless --script res://sim/crew/run_shots.gd -- [scenario=first_contact] [ranges=1000,1500,2200] [runs=40] [seed=1] [marks=3] [blind=0] [boat=s_class] [stern=0]
+##   godot --headless --script res://sim/crew/run_shots.gd -- [scenario=first_contact] [ranges=1000,1500,2200] [runs=40] [seed=1] [marks=3] [blind=0] [boat=s_class] [stern=0] [copy=0] [telegraph=silent]
 ## `blind` is how many seconds before firing the periscope goes down and stays down.
+## `copy` is how many seconds pass, with the periscope down, between marking her and copying the plot.
 
 
 func _initialize() -> void:
-	var options := {"scenario": "first_contact", "ranges": "1000,1500,2200", "runs": "40", "seed": "1", "marks": "3", "blind": "0", "boat": "", "stern": "0"}
+	var options := {"scenario": "first_contact", "ranges": "1000,1500,2200", "runs": "40", "seed": "1", "marks": "3", "blind": "0", "boat": "", "stern": "0", "copy": "0", "telegraph": "silent"}
 	for arg in OS.get_cmdline_user_args():
 		if "=" in arg:
 			options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
@@ -14,7 +15,7 @@ func _initialize() -> void:
 	for wanted: String in options.ranges.split(","):
 		var groups := {false: [], true: []}
 		for i in int(options.runs):
-			var shot := attack(options.scenario, int(options.seed) + i, float(wanted), int(options.marks), float(options.blind), options.boat, options.stern == "1")
+			var shot := attack(options.scenario, int(options.seed) + i, float(wanted), int(options.marks), float(options.blind), options.boat, options.stern == "1", int(options.copy), options.telegraph)
 			if not shot.is_empty():
 				groups[shot.alarmed].append(shot)
 		for alarmed: bool in groups:
@@ -36,7 +37,7 @@ static func tally(list: Array) -> Dictionary:
 
 
 ## One attack from `abeam` metres off her track. Empty when no shot was possible.
-static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted: int = 3, blind_s: float = 0.0, boat: String = "", stern: bool = false) -> Dictionary:
+static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted: int = 3, blind_s: float = 0.0, boat: String = "", stern: bool = false, copy_s: int = 0, telegraph: String = "silent") -> Dictionary:
 	var data: Dictionary = SimData.scenario(scenario).duplicate(true)
 	data.traffic = []
 	var w := SimWorld.create(scenario, {"strays": false, "seed": seed_value, "scenario_data": data, "boat": boat if boat != "" else data.boat_id})
@@ -53,7 +54,7 @@ static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted
 	w.boat.heading_order = w.boat.heading
 	w.boat.speed = 2.0
 	w.assist.periscope = false
-	w.command("telegraph", {"order": "silent"})
+	w.command("telegraph", {"order": telegraph})
 	w.command("torpedo_depth", {"depth_m": 4.0})
 	for id in tubes:
 		w.command("tube_ready", {"tube": id, "ready": true})
@@ -74,6 +75,10 @@ static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted
 		w.sensors.scope_wanted_bearing = bearing
 		if up and (second % 60 == 12 or (nearly and second % 10 == 0)) and w.command("observe").ok:
 			marks += 1
+			if copy_s > 0:
+				w.command("periscope", {"raise": "none"})
+				for i in 5 * copy_s:
+					w.tick()
 			w.command("solution_target", {"contact": w.sensors.id_for(prey.id)})
 			w.command("solution_from_plot")
 			w.command("solve")
@@ -83,7 +88,7 @@ static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted
 		for i in 5:
 			w.tick()
 			if shot.is_empty() and w.stats.fired > 0:
-				shot = {"shown": w.fire_control.hit_chance(w), "salvo_shown": w.fire_control.salvo_chance(w, tubes.size(), 5.0), "fired": tubes.size(), "alarmed": prey.alarmed_at >= 0.0, "at_s": w.clock.time_s(), "age_s": w.clock.time_s() - w.fire_control.input_at}
+				shot = {"shown": w.fire_control.hit_chance(w), "salvo_shown": w.fire_control.salvo_chance(w, tubes.size(), 5.0), "fired": tubes.size(), "known": w.sensors.contact_for(prey.id).get("wary", false), "alarm_age_s": w.clock.time_s() - prey.alarmed_at, "alarmed": prey.alarmed_at >= 0.0, "at_s": w.clock.time_s(), "age_s": w.clock.time_s() - w.fire_control.input_at}
 		if not shot.is_empty() and w.clock.time_s() > shot.at_s + 230.0:
 			shot.hits = w.ordnance.hits
 			return shot

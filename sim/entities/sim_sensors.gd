@@ -139,9 +139,27 @@ func _hear(w: SimWorld, s: SimShip, excess: float, bearing_err: float) -> void:
 	c.listen_s += 3.0
 	c.loudness = lerpf(c.loudness, excess, 0.2)
 	c.loud_slow = lerpf(c.loud_slow, excess, 0.012)
+	_count_turns(w, c, s)
 	var known: float = c.listen_s
 	_measure(w, c, s, bearing_err, maxf(0.2, 0.55 * exp(-known / 420.0)), maxf(14.0, 70.0 * exp(-known / 330.0)), maxf(1.1, 4.5 * exp(-known / 150.0)), 0.07)
 	_learn(w, c, minf(0.45, 0.1 + known / 700.0), 0.03)
+
+
+## The operator counts her propeller. Working up or easing down is a sign to weigh, not proof of what she knows.
+func _count_turns(w: SimWorld, c: Dictionary, s: SimShip) -> void:
+	var counted: float = c.get("turns", -1.0)
+	if counted < 0.0 or c.listen_s < 45.0:
+		c.turns = s.speed if counted < 0.0 else lerpf(counted, s.speed, 0.3)
+		return
+	var change := s.speed - counted
+	if absf(change) < maxf(1.0, counted * 0.1):
+		c.turns = lerpf(counted, s.speed, 0.004)
+		return
+	c.turns = s.speed
+	if change > 0.0:
+		c.wary = true
+	w.raise("propeller_change", "notice", "Contact %s: her propellers are %s." % [c.id, "speeding up" if change > 0.0 else "slowing down"],
+			{"contact": c.id, "bearing_deg": c.bearing, "change": "faster" if change > 0.0 else "slower"})
 
 
 # --- periscope and lookouts -------------------------------------------------
@@ -321,6 +339,14 @@ func _get_or_make(w: SimWorld, s: SimShip, source: String, bearing_err: float) -
 ## steadily wrong until better information arrives, the way a real plot is.
 func _measure(w: SimWorld, c: Dictionary, s: SimShip, bearing_err: float, range_err: float, course_err: float, speed_err: float, weight: float) -> void:
 	var bearing := w.bearing_to(s) + w.rng.randfn(0.0, bearing_err * 0.5)
+	if c.placed:
+		# A rough bearing hardly moves a plot that rests on a good one. One far outside its error means the plot is wrong.
+		var off := SimUnits.wrap180(bearing - c.bearing)
+		var known: float = c.bearing_err
+		if absf(off) < (known + bearing_err) * 1.5:
+			var share := known * known / (known * known + bearing_err * bearing_err)
+			bearing = c.bearing + off * share
+			bearing_err = maxf(0.3, bearing_err * sqrt(share))
 	var distance := w.distance_to(s)
 	c.luck_r = c.luck_r * 0.999 + w.rng.randfn(0.0, 0.03)
 	c.luck_c = c.luck_c * 0.999 + w.rng.randfn(0.0, 0.03)
@@ -359,8 +385,8 @@ func _reckon(w: SimWorld, c: Dictionary) -> void:
 	c.range_err = minf(1.0, c.range_err + (0.15 + c.speed_err * 0.5) / distance * 0.5)
 	c.course_err = minf(110.0, c.course_err + 0.03)
 	c.speed_err = minf(6.0, c.speed_err + 0.003)
-	if w.clock.time_s() - c.last_s > 10.0:
-		c.bearing_err = minf(60.0, c.bearing_err + rad_to_deg(way * 0.25 / distance))
+	var astray: float = c.speed_err * SimUnits.KN_TO_MPS + way * minf(1.0, deg_to_rad(c.course_err)) * 0.5
+	c.bearing_err = minf(60.0, c.bearing_err + rad_to_deg(astray / distance))
 
 
 func _learn(w: SimWorld, c: Dictionary, most: float, pace: float) -> void:
