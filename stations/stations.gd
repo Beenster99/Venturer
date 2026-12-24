@@ -112,7 +112,7 @@ func _rig_guns() -> void:
 		return
 	for id: String in ["deck", "light"]:
 		var mount := GunMount.of(bridge.people(), id)
-		if mount == null:
+		if mount == null or id == "light" and mount._child("eye") == null:      # the plain model has nowhere to look from
 			continue
 		for use: String in ["%s_gun" % id, "%s_gun_load" % id]:
 			var place := Node3D.new()
