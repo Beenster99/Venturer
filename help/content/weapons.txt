@@ -63,6 +63,10 @@ A ship whose lookouts have seen something may turn at any moment. The board says
 - You carry {boat.gun.rounds} rounds.
 - Clear the deck before you dive. That costs time you may not have.
 
+# From the bridge
+
+The voice pipe to the gun does it all. One pull calls the crew up. The next opens fire on whatever the bridge sight points nearest to, a ship or a [[shore-targets|target ashore]]. Turned back, it ceases fire, and then sends them below.
+
 One shell hole in the pressure hull can stop you from diving. Never exchange fire with a warship.
 
 ~ defend run

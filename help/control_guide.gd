@@ -52,7 +52,9 @@ const CONTROLS := {
 	"lighting": ["Lighting", TURN, "White, or red so that eyes stay used to the dark", "station-periscope"],
 	"handbook": ["Handbook", USE, "", "contents"],
 	"folboat": ["Folboat", USE, "Launches the canoe from the casing, with the boat on the surface", "landings"],
-	"heaving_line": ["Heaving line", USE, "Takes the men off a raft lying alongside", "rafts"],
+	"signal_lamp": ["Signal lamp", USE, "Can be seen from far off, by friends and by anybody else", "marker-light"],
+	"gun_pipe": ["Voice pipe to the gun", USE, "Calls the gun’s crew up, then opens fire where the bridge sight points. Turned back, it ceases fire and sends them below", "gun"],
+	"heaving_line": ["Heaving line", USE, "Takes the men off a raft or a folboat lying alongside", "rafts"],
 	"klaxon": ["Diving klaxon", USE, "Crash dive: everyone below, vents open, full ahead", "boat-depth"],
 }
 

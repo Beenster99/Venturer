@@ -12,6 +12,7 @@ var subtitles: Subtitles
 var cues: SoundCues
 var names: StationNames
 var keys: ViewKeys
+var talking: MicChip
 var training: TrainingCard      ## Only on the training trip
 var station: StringName = &""   ## The place whose controls the player last looked at, such as "periscope" or "chart"
 var view := ""
@@ -49,10 +50,11 @@ func _make() -> void:
 	control_label = ControlLabel.new()
 	names = StationNames.new()
 	keys = ViewKeys.new()
+	talking = MicChip.new()
 	training = TrainingCard.new() if Library.data("scenarios", Game.session.get("scenario_id", "")).get("training", false) else null
 	if training:
 		add_child(training)
-	for part: Control in [names, keys, cues, control_label, prompt, subtitles, warnings, time_strip, contact_log]:
+	for part: Control in [names, keys, cues, control_label, prompt, subtitles, warnings, time_strip, contact_log, talking]:
 		add_child(part)
 
 

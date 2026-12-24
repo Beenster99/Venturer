@@ -226,7 +226,7 @@ The request names a spot and an hour. The lamp on the bridge does the work, so t
 @ shore-targets | tactics | Shelling the shore | gun shell bombard railway factory oil tank battery coast target ashore
 The deck gun reaches a railway, an oil tank or a workshop near the beach. The staff sometimes names one.
 
-- **It has to be seen first.** Until somebody has seen the building, the gun has nothing to point at. After that it can be chosen at the gun like a ship.
+- **It has to be seen first.** Until somebody has seen the building, the gun has nothing to point at. After that it can be chosen at the gun like a ship, or by pointing the bridge sight at it and using the voice pipe.
 - **It does not move,** so the range stays good once the shells are falling right. The boat rolls all the same.
 - **Shells are few.** They are the same ones you might want for a ship later.
 
