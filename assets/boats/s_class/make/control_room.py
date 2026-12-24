@@ -60,7 +60,7 @@ def l_solid(c, s, yaw=0.0):
     w = _where(np.array(c, float)); k = np.linalg.norm(w[:3, 0]); RM.solid((w @ np.append(c, 1))[:3], [q*k for q in s], yaw+math.degrees(math.atan2(-w[2, 0], w[0, 0])))
 
 
-C.put, C.node, C.solid, C.nodes, C.HR, C.Z0, C.Z1, C.ZF, C.ZA, C.AFTER_SCOPE, C.EXTERNAL, C.rnd = l_put, l_node, l_solid, RM.nodes, HR, Z0, Z1, Z0, Z1, AFT, False, RM.rnd
+C.put, C.node, C.solid, C.nodes, C.HR, C.Z0, C.Z1, C.ZF, C.ZA, C.AFTER_SCOPE, C.EXTERNAL, C.rnd = l_put, l_node, l_solid, RM.nodes, HR, Z0, Z1, Z0, Z1, AFT, True, RM.rnd
 
 
 # ---------- fittings of her own ----------

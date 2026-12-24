@@ -38,7 +38,7 @@ def wardroom():
     Lc = 1.90; m = frame((1.56, 0, z1-Lc/2-.02), (-1, 0, 0)); put(bunk(Lc-.04, .64, 60, "blanket"), m @ T(0, .66, 0)); k = Part(); k.add("orange_wood", box(Lc, .56, .60, .004), T(0, .28, .34)); [k.add("wood", box(Lc/3-.03, .22, .014, .004), T((i-1)*Lc/3, y, .647)) for i in range(3) for y in (.15, .41)]; [k.add("brass", box(.07, .02, .010, .002), T((i-1)*Lc/3, y+.04, .658)) for i in range(3) for y in (.15, .41)]; put(k, m)
     add("orange_wood", box(Lc, .11, .026, .004), m @ T(0, .71, .65)); add("brass", sweep([(-Lc/2, 1.88, .70), (Lc/2, 1.88, .70)], .008, 8), m); [put(cloth(w, 1.18, 5, .03, "cloth_green", 61+i, .05), m @ T(x, 1.87, .70)) for i, (x, w) in enumerate(((Lc/2-.2, .34), (-Lc/2+.16, .28)))]; s = m @ T(0, 1.22, -.02); add("orange_wood", box(1.2, .022, .16, .003), s @ T(-.2, 0, .08)); x = -.74
     while x < .3: w = .02+RM.rnd.random()*.03; h = .15+RM.rnd.random()*.06; put(book(.12, h, w, "book_"+("red", "blue", "navy", "green")[int(RM.rnd.random()*4)]), s @ T(x, .011+h/2, .08) @ R("y", 90)); x += w+.004
-    RM.phone("wardroom", m @ T(.55, 1.24, .04)); put(sheet(uv["n_letter"], .15, .197, 41), m @ T(-.2, .86, .42) @ R("y", 24)); RM.dial(.16, "compass", m @ T(.80, 1.48, .12), 0, "bronze"); RM.dial(.16, "depth", m @ T(.62, 1.52, .10), 60, "bronze")
+    RM.phone("wardroom", frame((PX0-.018, 1.38, z0+.16), (1, 0, 0))); put(sheet(uv["n_letter"], .15, .197, 41), m @ T(-.2, .86, .42) @ R("y", 24)); RM.dial(.16, "compass", m @ T(.80, 1.48, .12), 0, "bronze"); RM.dial(.16, "depth", m @ T(.62, 1.52, .10), 60, "bronze")
     add("orange_wood", box(.60, 1.90, .04, .004), T(1.16, .95, z1-Lc-.05)); solid((1.4, 1, z0+.25), (1.0, 2.2, .5))
 
 
