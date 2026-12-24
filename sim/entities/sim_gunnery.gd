@@ -37,7 +37,7 @@ func fit(w: SimWorld) -> void:
 
 func _find(w: SimWorld) -> void:
 	_deck = SimData.weapon(w.boat.spec().gun.id)
-	_light = SimData.weapon("oerlikon_20mm" if w.boat.spec().has("light_gun") else "lewis_303")
+	_light = SimData.weapon("oerlikon_20mm" if w.boat.spec().has("light_gun") else "vickers_k")
 
 
 func weapon(id: String) -> Dictionary:

@@ -175,7 +175,7 @@ func test_the_fall_of_shot_is_told_from_what_is_seen() -> String:
 func test_aircraft_that_come_in_are_met_by_the_light_gun() -> String:
 	var ends := {}
 	for fit: Dictionary in [{}, {"name": "Test", "refits": ["oerlikon"]}]:
-		var name := "lewis" if fit.is_empty() else "oerlikon"
+		var name := "vickers" if fit.is_empty() else "oerlikon"
 		ends[name] = {"down": 0, "driven": 0, "bombed": 0}
 		for turn in 24:
 			var w := _world("t_class", fit)
@@ -200,7 +200,7 @@ func test_aircraft_that_come_in_are_met_by_the_light_gun() -> String:
 			ends[name].down += int("aircraft_shot_down" in told)
 			ends[name].driven += int("aircraft_driven_off" in told)
 			ends[name].bombed += int(w.ordnance.charges_dropped > 0)
-	if ends.oerlikon.driven < 6 or ends.oerlikon.down > 14 or ends.oerlikon.bombed < 3 or ends.lewis.driven > 6 or ends.lewis.bombed < 16:
+	if ends.oerlikon.driven < 6 or ends.oerlikon.down > 14 or ends.oerlikon.bombed < 3 or ends.vickers.driven > 6 or ends.vickers.bombed < 16:
 		return str(ends)
 	return ""
 
@@ -221,4 +221,4 @@ func test_guns_are_saved_and_older_saves_get_them() -> String:
 		return "it never came down"
 	save.parts.erase("gunnery")
 	var old := SimWorld.from_save(save)
-	return "" if old.snapshot(["weapons"]).weapons.guns.light.in_drum == 97 else "no guns after an older save"
+	return "" if old.snapshot(["weapons"]).weapons.guns.light.in_drum == 96 else "no guns after an older save"
