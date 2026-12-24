@@ -272,3 +272,40 @@ func test_the_level_can_be_set_for_testing() -> String:
 		return "forgotten when saved"
 	c.command("debug_level", {"level": 0.0})
 	return "" if c.level() == 1 and not c.command("debug_level", {"level": 2.0}).ok else "cannot be put back"
+
+
+## New crews are asked for simple things. The rest comes as they show what they can do, and none of it goes away.
+func test_what_is_asked_grows_with_the_level() -> String:
+	var kinds := {}
+	for level: float in [0.0, 1.0]:
+		var c := _campaign({"date": "1942-01-01", "theatre": "norway"})
+		c.command("debug_level", {"level": level})
+		c.requests.clear()
+		var seen := {}
+		for i in 8:
+			c.command("wait", {"days": 50})
+			for r: Dictionary in c.requests:
+				seen[r.kind] = seen.get(r.kind, 0) + 1
+				if int(SimErrands.table()[r.kind].level) > c.level():
+					return "%s was asked of a crew at level %d" % [r.kind, c.level()]
+		kinds[level] = seen
+	if kinds[0.0].size() < 3 or kinds[1.0].size() < 9 or not kinds[1.0].has("harbour"):
+		return str(kinds)
+	return ""
+
+
+func test_any_request_can_be_had_for_testing() -> String:
+	for kind: String in SimRequests.KINDS:
+		var c := _campaign({"date": "1942-02-20", "theatre": "norway"})
+		var said := c.command("debug_request", {"kind": kind})
+		if not said.ok:
+			return "%s: %s" % [kind, said.reason]
+		var r: Dictionary = c.requests[-1]
+		if SimErrands.table()[kind].get("passengers", false) and not c.command("embark", {"request": r.id}).ok:
+			return "%s: nobody comes aboard" % kind
+		if not c.command("sail", {"area": r.area}).ok:
+			return "cannot sail for %s" % kind
+		var w := SimWorld.create(r.area, c.patrol_options())
+		if w.requests.request(r.id).is_empty():
+			return "%s is forgotten at sea" % kind
+	return ""

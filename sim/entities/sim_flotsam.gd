@@ -84,6 +84,13 @@ func float_canoe(w: SimWorld, people: int) -> void:
 	next_id += 1
 
 
+## A dinghy somebody has asked us to look for. Returns its id.
+func float_raft(at: Vector2, people: int, who: String, heading: float) -> String:
+	objects.append({"id": "F%d" % next_id, "kind": "raft", "x": at.x, "y": at.y, "heading": heading, "people": people, "who": who, "seen_s": -INF, "told_near": false})
+	next_id += 1
+	return objects[-1].id
+
+
 func canoe() -> Dictionary:
 	for o: Dictionary in objects:
 		if o.kind == "folboat":
@@ -178,6 +185,7 @@ func _haul_in(w: SimWorld) -> void:
 	if o.kind == "folboat":
 		w.requests.canoe_aboard(w)
 		return
+	SimErrands.raft_aboard(w, w.requests, o)
 	if o.people == 0:
 		w.raise("picked_up", "notice", "Nobody. Only a water breaker and a torn blanket.", {"object": o.id, "people": 0, "who": o.who})
 		return

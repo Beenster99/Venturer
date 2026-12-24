@@ -1,10 +1,10 @@
 extends SceneTree
 ## Simulated crews try to do what the staff asks, to see whether it can be done and what it costs.
-##   godot --headless --script res://sim/crew/run_requests.gd -- [kind=landing] [runs=4] [area=] [seed=1] [bold=0] [date=] [boat=t_class] [log]
+##   godot --headless --script res://sim/crew/run_requests.gd -- [kind=landing] [runs=4] [area=] [seed=1] [bold=0] [date=] [boat=t_class] [level=1] [log] [events]
 
 
 func _initialize() -> void:
-	var options := {"kind": "landing", "runs": "4", "area": "", "seed": "1", "bold": "0", "date": "", "boat": "t_class"}
+	var options := {"kind": "landing", "runs": "4", "area": "", "seed": "1", "bold": "0", "date": "", "boat": "t_class", "level": "1"}
 	for arg in OS.get_cmdline_user_args():
 		if "=" in arg:
 			options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
@@ -12,8 +12,12 @@ func _initialize() -> void:
 		if not SimData.scenario(area).seabed.has("coast") or options.area != "" and area != options.area:
 			continue
 		for i in int(options.runs):
-			var w := SimWorld.create(area, {"seed": int(options.seed) + i, "date": options.date, "boat": options.boat, "requests": [{"id": "Q1", "kind": options.kind, "people": 2}]})
+			var w := SimWorld.create(area, {"seed": int(options.seed) + i, "date": options.date, "boat": options.boat, "requests": [{"id": "Q1", "kind": options.kind, "people": 2, "level": int(options.level)}]})
 			var crew := SimErrandCrew.new(w)
+			if "events" in OS.get_cmdline_user_args():
+				w.event_raised.connect(func(e: Dictionary) -> void:
+					if e.severity != "info" and e.text != "" or e.type in ["folboat", "gun_hit"]:
+						print("      %5d %s %s" % [w.clock.time_s(), e.type, e.text]))
 			crew.careful = options.bold != "1"
 			while w.outcome.is_empty() and w.clock.time_s() < 20.0 * 3600.0:
 				for t in 5:

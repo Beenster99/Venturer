@@ -33,13 +33,41 @@ func step() -> void:
 	_next_s = _now + 1.0
 	_engineering()
 	var r: Dictionary = asked[0]
-	if r.place == null or r.result != null and stage != "away":
+	if r.kind in ["ship", "uboat", "report"]:
+		_lie_in_wait(r)
+		return
+	if r.place == null or r.result != null and stage != "away" and r.kind not in ["survey", "shell", "harbour"]:
 		_turn_for_home()
 		return
-	if r.kind == "look":
-		_look_in(r)
-	else:
-		_to_the_beach(r)
+	match r.kind:
+		"look":
+			_look_in(r)
+		"rescue":
+			_search(r)
+		"shell":
+			_bombard(r)
+		"beacon":
+			_show_a_light(r)
+		"harbour":
+			if world.stats.fired > 0 or stage == "waiting" and _now - _since > 5400.0:
+				_turn_for_home()
+			elif world.distance_to_point(r.place.x_m, r.place.y_m) > 3600.0:
+				_look_in(r)
+			else:
+				if stage == "going":
+					stage = "waiting"
+					_since = _now
+				super()
+		"survey":
+			if _s.environment.daylight > 0.3 and not r.facts.any(func(f: String) -> bool: return "photographed" in f):
+				_look_in(r)
+			elif stage != "away" and world.requests.party.is_empty():
+				_turn_for_home()
+			else:
+				_since = maxf(_since, 1.0)
+				_to_the_beach(r)
+		_:
+			_to_the_beach(r)
 
 
 func _say(text: String) -> void:
@@ -90,7 +118,7 @@ func _to_the_beach(r: Dictionary) -> void:
 		if not world.boat.surfaced():
 			world.command("surface", {}, player)
 			return
-		var right := false
+		var right: bool = r.kind in ["survey", "raid"]
 		var wrong := false
 		for fact: String in r.facts:
 			right = right or fact.ends_with("the letter %s." % r.letter)
@@ -118,7 +146,7 @@ func _to_the_beach(r: Dictionary) -> void:
 		for o: Dictionary in _s.sea.objects:
 			if o.kind == "folboat" and o.alongside and o.picking_up <= 0.0 and _now - _since > 600.0:
 				world.command("pick_up", {"object": o.id}, player)
-		if _now - _since > 9000.0:
+		if _now - _since > (9000.0 if r.kind != "raid" else 13000.0):
 			_say("no folboat")
 			_turn_for_home()
 
@@ -141,4 +169,85 @@ func _look_in(r: Dictionary) -> void:
 		_since = _now
 		_say("off the anchorage")
 	if there and _now - _since > 3600.0:
+		_turn_for_home()
+
+
+## Has the ordinary crew hunt whatever comes by, and tells base about a great ship before anything else.
+func _lie_in_wait(r: Dictionary) -> void:
+	if r.kind == "report" and r.result == null:
+		for c: Dictionary in _s.contacts:
+			if "Heavy cruiser" in c.description or "Battleship" in c.description or "Light cruiser" in c.description:
+				if not world.boat.surfaced():
+					world.command("surface", {}, player)
+				if world.command("report_contact", {"contact": c.id}, player).ok:
+					_say("reported %s" % c.description)
+				return
+	if r.result != null or _now > 13.0 * 3600.0:
+		_turn_for_home()
+		return
+	super.step()
+
+
+## Out from the place given, in a widening square, as anybody would.
+func _search(r: Dictionary) -> void:
+	for o: Dictionary in _s.sea.objects:
+		if o.kind == "raft":
+			if o.alongside:
+				world.command("telegraph", {"order": "stop"}, player)
+				if o.picking_up <= 0.0:
+					world.command("pick_up", {"object": o.id}, player)
+			else:
+				world.command("helm", {"heading_deg": o.bearing_deg}, player)
+				world.command("telegraph", {"order": "half" if o.range_m > 500.0 else "slow"}, player)
+			return
+	if not world.boat.surfaced():
+		world.command("surface", {}, player)
+	world.command("propulsion", {"mode": "diesel"}, player)
+	world.command("telegraph", {"order": "half"}, player)
+	var step_of := int(_since)
+	var ring := 1500.0 * (1 + step_of / 4)
+	var corner: Vector2 = [Vector2(1, 1), Vector2(-1, 1), Vector2(-1, -1), Vector2(1, -1)][step_of % 4]
+	if _go_to(r.place.x_m + corner.x * ring * 0.7, r.place.y_m + corner.y * ring * 0.7, 400.0):
+		_since += 1.0
+	if _since > 14.0:
+		_say("not found")
+		_turn_for_home()
+
+
+## In at dusk or by day, near enough for the gun, and out again before anybody comes.
+func _bombard(r: Dictionary) -> void:
+	var off := Vector2(r.place.x_m, r.place.y_m) + _seaward * 2600.0
+	var near := world.distance_to_point(off.x, off.y) < 500.0
+	if stage == "going":
+		if world.boat.surfaced() and world.distance_to_point(off.x, off.y) < 7000.0:
+			world.command("dive", {}, player)
+		world.command("telegraph", {"order": "half" if world.boat.surfaced() else "slow"}, player)
+		if _go_to(off.x, off.y, 500.0) or near:
+			stage = "waiting"
+			_since = _now
+			world.command("surface", {}, player)
+			_say("off the target")
+		return
+	world.command("telegraph", {"order": "slow"}, player)
+	world.command("helm", {"heading_deg": world.bearing_to_point(r.place.x_m, r.place.y_m) + 90.0}, player)
+	if world.boat.surfaced():
+		world.command("gun", {"man": true}, player)
+		if r.target.seen:
+			world.command("gun_target", {"contact": r.id, "fire": true}, player)
+	if r.target.state == "destroyed" or _s.weapons.gun.rounds == 0 or _now - _since > 2400.0:
+		_say("%s, %d rounds left" % [r.target.state, _s.weapons.gun.rounds])
+		_turn_for_home()
+
+
+func _show_a_light(r: Dictionary) -> void:
+	if world.boat.surfaced() and _now < r.window.from_s - 600.0 and world.distance_to_point(r.place.x_m, r.place.y_m) < 7000.0:
+		world.command("dive", {}, player)
+	world.command("telegraph", {"order": "half" if world.boat.surfaced() else "slow"}, player)
+	_go_to(r.place.x_m, r.place.y_m, 300.0)
+	if _now > r.window.from_s - 400.0:
+		if not world.boat.surfaced():
+			world.command("surface", {}, player)
+		elif _now > r.window.from_s:
+			world.command("signal_lamp", {"on": true}, player)
+	if _now > r.window.to_s + 10.0:
 		_turn_for_home()

@@ -12,6 +12,8 @@ var waiting: Array = []       ## sent, but we were too deep
 var received: Array = []      ## {id, t, text, place}
 var next_id := 1
 var on := false
+var sent_s := -INF            ## when we last sent something
+var reported: Array = []      ## contacts we have told base about
 
 
 func setup(w: SimWorld, wanted: bool) -> void:
@@ -93,6 +95,25 @@ func _seen_at(w: SimWorld, kind: String, x: float, y: float, course: float, knot
 	var from_us: String = sources[w.rng.randi() % sources.size()]
 	return {"what": kind, "text": "%s %s at %02d%02d, steering about %03d, %d knots." % [from_us, kind, int(at), int(fposmod(at, 1.0) * 60.0), roundi(course) % 360, maxi(4, roundi(knots))],
 		"place": {"x_m": x, "y_m": y, "error_m": error * 1.6, "seen_s": seen, "course_deg": course, "speed_kn": maxf(4.0, knots)}}
+
+
+## Our own signal. Base is glad of it, and so is every direction finder in range.
+func report(w: SimWorld, id: String) -> String:
+	var c := w.sensors.contact(id)
+	if c.is_empty() or c.last_sight_s <= 0.0:
+		return "Nobody has seen her. There is nothing to report yet."
+	if not w.boat.surfaced():
+		return "Surface first. The aerial has to be clear of the water."
+	if w.clock.time_s() < sent_s + 300.0:
+		return "The last signal is hardly away."
+	sent_s = w.clock.time_s()
+	if not id in reported:
+		reported.append(id)
+	w.raise("wireless_sent", "notice", "Signal sent.", {"contact": id})
+	if w.rng.randf() < 0.4:
+		w.signals.append({"at_s": w.clock.time_s() + w.rng.randf_range(200.0, 900.0), "from": "", "x": w.boat.x + w.rng.randfn(0.0, 2500.0), "y": w.boat.y + w.rng.randfn(0.0, 2500.0), "error_m": 4000.0})
+	SimErrands.reported(w, w.requests, c)
+	return ""
 
 
 ## A frightened man will say something. It is not always so.

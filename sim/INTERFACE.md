@@ -96,7 +96,8 @@ and damaged, contacts identified, contacts followed closely enough to report, an
 `sea`: `objects` [{`id`,`kind` ("raft","mine","wreckage"),`bearing_deg`,`range_m`,`text`,`alongside`,`picking_up` 0..1}] that the crew has seen in the last half hour, `mines_reported` [{`points` [[x_m, y_m]],`text`}],
 `signals` [{`id`,`t`,`text`,`place` null or {`x_m`,`y_m`,`error_m`,`seen_s`,`course_deg`,`speed_kn`}}], `barometer_hpa`, `barometer_trend` ("falling","steady","rising").
 
-`requests`: `list` [{`id`,`kind` ("landing","fetch","look","uboat"),`text`,`received_s`,`place` null or {`x_m`,`y_m`,`error_m`},`letter` null or "R",`facts` [sentences],`result` null or a sentence}],
+`requests`: `list` [{`id`,`kind` (twelve, see "Requests"),`text`,`received_s`,`place` null or {`x_m`,`y_m`,`error_m`},`letter` null or "R",`facts` [sentences],`result` null or a sentence,`level` 1..5,`window` null or {`from_s`,`to_s`} patrol time,
+`target` null or {`kind`,`name`,`seen`,`state` null until seen, then "whole","hit","on fire","destroyed"}}],
 `party` null or {`request`,`people`} aboard and waiting to be landed, `folboat` ("aboard","getting ready","away"), `ready` 0..1. See "Requests".
 
 `crew`: `assist` {`helm`,`depth`,`trim`,`hydrophone`,`periscope`,`plot`,`tubes`,`repair`: bool}. True means sailors do that job.
@@ -139,6 +140,9 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `request_received`, `request_news` | `request`: a signal that asks for something; something established or finished about one |
 | `shore_light` | `request`, `bearing_deg`, `letter`: what the light on the beach is flashing, which may not be the letter agreed |
 | `folboat` | `request`, `state` "away","lost","aboard" |
+| `shore_explosion` | `request`, `bearing_deg`, `range_m`: the saboteurs' charges |
+| `shore_shell` | `request`, `bearing_deg`, `range_m`, `hit`: where one of our shells fell ashore |
+| `wireless_sent` | `contact` |
 | `wire_scrape` | (a mine's mooring wire against the hull) |
 | `picked_up` | `object`, `people`, `who` ("airmen","sailors","nobody") |
 | `spotted` | (we have good reason to think the enemy knows) |
@@ -187,7 +191,8 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `gun` | `man`: bool | gun |
 | `gun_target` | `contact`, `fire`: bool | gun |
 | `pick_up` | `object` (a raft lying alongside, `sea.objects[].alongside`, with the boat on the surface at 2.5 knots or less; takes 150 s, and moving off or diving breaks it off) | bridge |
-| `folboat_launch` | `request` (a landing or a fetch; on the surface, at 1.5 knots or less, within 5,000 m, sea state 3.5 or less; takes 240 s) | bridge |
+| `folboat_launch` | `request` (a landing, fetch, survey or raid; on the surface, at 1.5 knots or less, within 5,000 m, sea state 4 or less, 5 with the wind off the land; takes 240 s) | bridge |
+| `report_contact` | `contact`: signal base where she is; surfaced, she must have been seen, five minutes between signals, and the enemy may take a bearing | command |
 | `end_patrol` | (set course for home; a ship already going down counts as sunk; refused with a reason while hunted, with weapons in the water, or with a warship close) | command |
 | `assist` | `job`, `on` | any |
 | `time_vote` | `multiplier` | any |
@@ -303,14 +308,24 @@ Show the text, the facts and the result as they stand, and no advice.
   dark night, 3,000 m with `signal_lamp`). It is in `sea.objects` as `kind` "folboat", and `pick_up` takes it back aboard. It waits an hour and a half for a boat that has gone. How it went is only known when it is back.
 - **look**: an anchorage nobody has a photograph of. The ships there are real, with `anchored` in the scene, and can be attacked. What is made out goes into `facts`.
 - **uboat**: one expected on passage. About three in four are really coming.
+- **rescue**: airmen in a dinghy somewhere near `place`. It is a raft in `sea.objects`, taken aboard with `pick_up`. They burn a red flare (`sighting`, kind "flare", `red` true) when a boat is near.
+- **ship**: one particular ship on passage, mostly escorted. She may not come.
+- **shell**: a building ashore, given in `target`. Once `target.seen`, `gun_target` {`contact`: the request's `id`, `fire`} lays the gun on it. A coastal battery may answer.
+- **beacon**: lie within 900 m of `place` on the surface with `signal_lamp` on during `window`. Every minute counts, and a late or short light is worth something. The lamp is shaded there and shows less far.
+- **survey**: the beach through the periscope by daylight, from within 3,700 m for two minutes, and the folboat by night for soundings. Either half counts alone.
+- **raid**: the folboat lands two men who need 75 minutes ashore. Their charges go off when they are on the way back, and then every ship near comes to look.
+- **report**: a great warship may pass. `report_contact` tells base. What the crew does afterwards is its own affair.
+- **harbour**: a great ship at anchor, or two loaded merchantmen where there are no great ships, with guards outside. An alarmed warship gets under way after 20 minutes.
+- What is asked depends on the crew's level, 1 to 5, in `data/sea/requests.json`: look, landing, rescue and uboat from 1; fetch, ship and shell from 2; beacon and survey from 3; raid and report from 4; harbour from 5. Earlier kinds go on
+  being asked. With `level` come guarded coasts, more escorts, shorter windows in the calendar, and more points; from level 4 one area can have two requests at once.
 - Nobody is sent to land where there are fewer than four hours of darkness. A sentry ashore may see a boat on the surface close in, and then fires a flare and tells every ship.
 - A patrol outside a campaign has a request of its own about half the time. `SimWorld.create(area, {"requests": []})` leaves them out.
-- `scene_state()`: `shore_lights` [{`id`,`x_m`,`y_m`,`letter`,`since_s`}] lit now, `anchorage` null or {`x_m`,`y_m`}, ships have `anchored`, and the folboat in `objects` has `speed_kn`.
+- `scene_state()`: `shore_lights` [{`id`,`x_m`,`y_m`,`letter`,`since_s`}] lit now, `anchorage` null or {`x_m`,`y_m`}, ships have `anchored`, and the folboat in `objects` has `speed_kn`. `shore_targets` [{`id`,`kind` ("viaduct","store","wireless","factory","bridge"),`x_m`,`y_m`,`heading_deg` towards the sea,`health` 1..0}].
 
 For testing, in port: `debug_level` {`level` 0..1, `any_date` optional} sets standing and every skill, rests the crew, and with `any_date` opens boats and refits before their time. `debug_request` {`kind`, `area` optional} has the staff
 ask for that at once. Both mark the campaign `debugged`. `standing` also has `level` 1..`levels` and `next_at` (the standing the next level needs, null at the top). For a single patrol, `SimWorld.create(area, {"requests": [{"id": "Q1", "kind": kind, "level": 1..5}]})`.
 
-In port `campaign.snapshot().requests` is [{`id`,`kind`,`area`,`dated`,`source`,`text`,`window` [from, to],`passed`,`aboard`,`people`,`result`}], newest first. Command `embark` {`request`} takes the people for a landing aboard and `disembark`
+In port `campaign.snapshot().requests` is [{`id`,`kind`,`area`,`dated`,`source`,`text`,`window` [from, to],`passed`,`aboard`,`people`,`result`,`level`,`passengers`}], newest first. Command `embark` {`request`} takes the people for a request with `passengers` aboard and `disembark`
 puts them back ashore; the other kinds need no order. The debrief has `requests` [{`id`,`result`}]. Event `request_received` {`request`,`area`}.
 
 ## Classes of submarine

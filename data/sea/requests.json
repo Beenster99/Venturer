@@ -1,0 +1,22 @@
+{
+  "id": "requests",
+  "kinds": {
+    "look": {"level": 1, "name": "Look into an anchorage", "source": "Naval intelligence", "coast": true},
+    "landing": {"level": 1, "name": "Land agents", "source": "Special operations staff", "coast": true, "night": true, "folboat": true, "passengers": true},
+    "rescue": {"level": 1, "name": "Find downed airmen", "source": "Air-sea rescue", "days": [1, 3]},
+    "uboat": {"level": 1, "name": "Meet a U-boat on passage", "source": "Admiralty submarine tracking room"},
+    "fetch": {"level": 2, "name": "Bring people off a beach", "source": "Special operations staff", "coast": true, "night": true, "folboat": true},
+    "ship": {"level": 2, "name": "Stop one particular ship", "source": "Naval intelligence", "days": [2, 5]},
+    "shell": {"level": 2, "name": "Shell a target ashore", "source": "Flag officer, submarines", "coast": true},
+    "beacon": {"level": 3, "name": "Show a light for a raiding force", "source": "Combined operations", "coast": true, "night": true, "days": [2, 4]},
+    "survey": {"level": 3, "name": "Survey a beach", "source": "Combined operations", "coast": true, "night": true, "folboat": true, "passengers": true},
+    "raid": {"level": 4, "name": "Land saboteurs and bring them back", "source": "Combined operations", "coast": true, "night": true, "folboat": true, "passengers": true},
+    "report": {"level": 4, "name": "Report a great ship", "source": "Admiralty operational intelligence centre", "days": [2, 5]},
+    "harbour": {"level": 5, "name": "Attack a ship at anchor", "source": "Naval intelligence", "coast": true}
+  },
+  "shore_targets": {
+    "mediterranean": [["viaduct", "railway viaduct"], ["store", "fuel store"], ["wireless", "wireless station"]],
+    "norway": [["factory", "fish oil factory"], ["store", "fuel store"], ["wireless", "wireless station"]]
+  },
+  "raid_target": ["bridge", "railway bridge"]
+}

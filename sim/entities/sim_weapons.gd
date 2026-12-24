@@ -149,6 +149,11 @@ func _work_gun(w: SimWorld) -> void:
 	if not gun_firing or gun_progress < 1.0 or gun_rounds <= 0:
 		return
 	gun_wait -= 1.0
+	var ashore := SimErrands.gun_target(w, gun_target)
+	if not ashore.is_empty():
+		if gun_wait <= 0.0:
+			_shell_the_shore(w, gun, ashore)
+		return
 	var contact := w.sensors.contact(gun_target)
 	if gun_wait > 0.0 or contact.is_empty() or contact.last_sight_s < w.clock.time_s() - 20.0:
 		return
@@ -169,6 +174,27 @@ func _work_gun(w: SimWorld) -> void:
 		target.hurt(w, gun.damage * pow(5000.0 / target.spec().displacement_t, 0.4), "gun")
 		w.raise("gun_hit", "notice", "Hit!", {"bearing_deg": bearing, "range_m": distance, "by": "us"})
 	target.alarm(w, w.boat.x, w.boat.y, 100.0)
+	w.alarm_everyone(w.boat.x, w.boat.y, 200.0, 12000.0)
+
+
+## A building does not move, so the gun finds the range, but it is small and the boat is not still.
+func _shell_the_shore(w: SimWorld, gun: Dictionary, r: Dictionary) -> void:
+	var distance := w.distance_to_point(r.target.x, r.target.y)
+	if distance > gun.range_m or r.target.health <= 0.0:
+		return
+	gun_wait = 60.0 / gun.rate_per_min
+	gun_rounds -= 1
+	var bearing := w.bearing_to_point(r.target.x, r.target.y)
+	w.raise("gun_fired", "info", "", {"bearing_deg": bearing, "range_m": distance, "by": "us"})
+	if w.rng.randf() < 0.6 * exp(-distance / gun.effective_m) * (1.0 - w.environment.sea_state * 0.1) * lerpf(0.5, 1.0, w.environment.daylight):
+		w.raise("gun_hit", "notice", "Hit!", {"bearing_deg": bearing, "range_m": distance, "by": "us"})
+		w.raise("shore_shell", "info", "", {"request": r.id, "bearing_deg": bearing, "range_m": distance, "hit": true})
+		SimErrands.shell_hit(w, r, gun.damage)
+	else:
+		w.raise("shore_shell", "info", "", {"request": r.id, "bearing_deg": SimUnits.wrap360(bearing + w.rng.randfn(0.0, 0.8)), "range_m": distance + w.rng.randfn(60.0, 90.0), "hit": false})
+	if w.clock.time_s() - r.alert_s > 3600.0:
+		r.alert_s = w.clock.time_s()
+		w.signals.append({"at_s": w.clock.time_s() + w.rng.randf_range(120.0, 500.0), "from": "", "x": w.boat.x, "y": w.boat.y, "error_m": 900.0})
 	w.alarm_everyone(w.boat.x, w.boat.y, 200.0, 12000.0)
 
 

@@ -201,6 +201,10 @@ func step_second(w: SimWorld) -> void:
 		heading_order = heading
 		if is_escort() and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 400.0:
 			anchored = false
+		elif _spec.type == "warship" and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 1200.0:
+			anchored = false  # she kept steam up, and will not wait for a second attack
+			base_course = SimUnits.wrap360(w.terrain.coast().bearing_deg + 180.0 + (60.0 if hash(id + str(w.seed_value)) % 2 == 0 else -60.0))
+			base_speed = _spec.cruise_speed_kn
 		return
 	if is_escort():
 		_listen_for_boat(w)
@@ -227,7 +231,7 @@ func _look(w: SimWorld) -> void:
 		var aspect := lerpf(0.65, 1.0, absf(sin(deg_to_rad(w.bearing_to(self) - boat.heading))))
 		var reach: float = w.sight_range(11000.0, 1900.0) * aspect * (0.7 + 0.3 * eyes)
 		if w.sensors.lamp:
-			reach = maxf(reach, minf(9000.0, w.environment.visibility_m))  # a lamp shows further than a hull
+			reach = maxf(reach, minf(3000.0 if SimErrands.shaded(w) else 9000.0, w.environment.visibility_m))  # a lamp shows further than a hull
 		chance = 0.07 * clampf(1.3 - distance / reach, 0.0, 1.0) * (1.6 if alert > 0.3 else 1.0)
 		accuracy = 60.0 + distance * 0.05
 	elif w.sensors.eye_height > 0.15 and w.sensors.scope != "":

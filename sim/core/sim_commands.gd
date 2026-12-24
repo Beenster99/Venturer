@@ -65,6 +65,7 @@ const CATALOGUE := {
 	"hand_gear": {"station": "after_ends", "help": "Work the steering or after planes by hand. Slow, but it works when the power gear does not.", "args": {"gear": {"kind": "choice", "options": ["steering", "after_planes"]}, "on": {"kind": "bool"}}},
 	"pick_up": {"station": "bridge", "help": "Take the men off a raft. Lie alongside with the way off her; it takes some minutes.", "args": {"object": {"kind": "text"}}},
 	"folboat_launch": {"station": "bridge", "help": "Get the folding canoe up and send it to the beach. Lie stopped on the surface; it takes some minutes.", "args": {"request": {"kind": "text"}}},
+	"report_contact": {"station": "command", "help": "Signal to base where a ship is and how she steers. The aerial needs the surface, and the enemy can take a bearing of it.", "args": {"contact": {"kind": "text"}}},
 	"end_patrol": {"station": "command", "help": "Set course for home. The patrol is over once we are clear.", "args": {}},
 	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair", "engines"]}, "on": {"kind": "bool"}}},
 	"time_vote": {"station": "any", "help": "Ask for a faster or slower clock.", "args": {"multiplier": {"kind": "number", "min": 1.0, "max": 60.0}}},
@@ -315,8 +316,8 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			w.tubes.gun_manned = args.man
 			w.tubes.gun_firing = w.tubes.gun_firing and args.man
 		"gun_target":
-			if s.contact(args.contact).is_empty():
-				return no("There is no contact by that letter.")
+			if s.contact(args.contact).is_empty() and SimErrands.gun_target(w, args.contact).is_empty():
+				return no("There is no contact by that letter." if w.requests.request(args.contact).is_empty() else "Nobody has it in sight yet.")
 			w.tubes.gun_target = args.contact
 			w.tubes.gun_firing = args.fire
 		"route_set":
@@ -408,6 +409,10 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			var why := w.flotsam.pick_up(w, args.object)
 			if why != "":
 				return no(why)
+		"report_contact":
+			var trouble := w.wireless.report(w, args.contact)
+			if trouble != "":
+				return no(trouble)
 		"end_patrol":
 			return w.head_home()
 		"assist":

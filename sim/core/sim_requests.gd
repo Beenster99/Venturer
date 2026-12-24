@@ -15,7 +15,10 @@ const WAIT_S := 5400.0            ## how long the paddlers lie off for a boat th
 const LAUNCH_WITHIN_M := 5000.0
 const LIGHT_M := 5500.0           ## a shaded torch on a dark night
 const LETTERS := ["A", "K", "R", "U", "V", "N", "D"]
-const KINDS := ["landing", "fetch", "look", "uboat"]
+const KINDS := ["look", "landing", "rescue", "uboat", "fetch", "ship", "shell", "beacon", "survey", "raid", "report", "harbour"]  ## in data/sea/requests.json
+const SURVEY_S := 1800.0
+const RAID_S := 4500.0
+const FUSE_S := 420.0
 const SINGLE := 0.5               ## how often a patrol outside a campaign has one
 
 var list: Array = []              ## see _new
@@ -37,22 +40,16 @@ static func for_patrol(data: Dictionary, seed_value: int, date: String) -> Array
 	if kinds.is_empty():
 		return []
 	var kind: String = kinds[rng.randi() % kinds.size()]
-	var hours := rng.randf_range(1.5, 5.0)
-	var r := {"id": "Q1", "kind": kind, "tell_h": 0.0 if kind in ["landing", "fetch"] else rng.randf_range(0.0, 2.5)}
-	if kind == "landing":
-		r.people = rng.randi_range(1, 3)
-	elif kind == "uboat":
-		r.tell_h = 0.0
-		r.due_h = hours
-		r.real = rng.randf() < 0.75
-	return [r]
+	var needed := int(SimErrands.table()[kind].level)
+	return [{"id": "Q1", "kind": kind, "tell_h": rng.randf_range(0.0, 2.5) if kind in ["look", "rescue", "shell"] else 0.0, "level": rng.randi_range(needed, 5), "people": rng.randi_range(1, 3)}]
 
 
 ## Whether that could be asked for there. Beaches and anchorages need a coast.
 static func possible(kind: String, data: Dictionary, date: String) -> bool:
-	if kind == "uboat":
-		return not data.get("lanes", {}).is_empty() and SimSensors.serves(SimData.ship("type_viic"), data.area.theatre, date.left(7))
-	return data.get("seabed", {}).has("coast") and (kind == "look" or dark_hours(data.get("environment", {}).get("latitude", data.area.lat), date) > 4.0)
+	var needs: Dictionary = SimErrands.table()[kind]
+	if kind in ["uboat", "ship", "report"]:
+		return not data.get("lanes", {}).is_empty() and not SimErrands.serving({"uboat": "submarine", "ship": "merchant", "report": "warship"}[kind], data.area.theatre, date.left(7)).is_empty()
+	return not needs.get("coast", false) or data.get("seabed", {}).has("coast") and (not needs.get("night", false) or dark_hours(data.get("environment", {}).get("latitude", data.area.lat), date) > 4.0)
 
 
 ## Hours when nobody can see a boat close inshore. In a northern summer there are none, and nobody is sent.
@@ -69,13 +66,15 @@ static func sailings(requests: Array, data: Dictionary) -> Array:
 	var found: Array = []
 	for r: Dictionary in requests:
 		if r.kind == "uboat" and r.get("real", false):
-			var lane: Dictionary = data.lanes[_lane(r, data)].duplicate(true)
+			var lane: Dictionary = data.lanes[lane_of(r, data)].duplicate(true)
 			lane.merge({"id": "expected %s" % r.id, "ship": "type_viic", "range_m": SimTraffic.BEYOND_THE_HORIZON, "speed_kn": [10, 12], "homeward": true, "zigzag": false})
 			found.append({"first_h": maxf(0.05, r.due_h - 1.2), "every_h": 1.0e6, "ships": [lane]})
+		elif r.kind in ["ship", "report"] and r.get("real", false):
+			found.append(SimErrands.sailing(r, data.lanes[lane_of(r, data)]))
 	return found
 
 
-static func _lane(r: Dictionary, data: Dictionary) -> String:
+static func lane_of(r: Dictionary, data: Dictionary) -> String:
 	var names: Array = data.lanes.keys()
 	return r.lane if r.get("lane", "") in names else names[hash(r.id) % names.size()]
 
@@ -91,14 +90,16 @@ func setup(w: SimWorld, data: Dictionary, asked: Array) -> void:
 
 func _new(w: SimWorld, data: Dictionary, asked: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var r := {"id": asked.id, "kind": asked.kind, "text": "", "tell_s": float(asked.get("tell_h", 0.0)) * 3600.0, "received_s": -1.0, "place": null, "letter": null, "facts": [], "result": null, "points": 0.0,
-		"x": 0.0, "y": 0.0, "meets": "", "guard": 0.0, "alert_s": -INF, "shown_s": -INF, "looked_s": 0.0, "told": []}
+		"x": 0.0, "y": 0.0, "meets": "", "level": int(asked.get("level", 1)), "window": null, "guard": 0.0, "alert_s": -INF, "shown_s": -INF, "looked_s": 0.0, "told": []}
 	if asked.kind == "uboat":
-		var steer := SimUnits.wrap360(w._pick(data.lanes[_lane(asked, data)].bearing_deg) + 180.0)
+		var steer := SimUnits.wrap360(w._pick(data.lanes[lane_of(asked, data)].bearing_deg) + 180.0)
 		var due: float = asked.due_h * 3600.0
 		var hour := fposmod(w.clock.time_of_day_h() + due / 3600.0, 24.0)
 		var day := "today" if w.clock.time_of_day_h() + due / 3600.0 < 24.0 else "tomorrow"
 		r.text = "A U-boat is expected to pass through your area about %02d00 %s, steering about %03d. We would be glad if she did not arrive." % [roundi(hour) % 24, day, roundi(steer / 10.0) * 10 % 360]
 		return r
+	if asked.kind in ["ship", "report", "rescue"]:
+		return r if SimErrands.begin(w, r, asked, data, {}, rng) else {}
 	var beach := _beach(w, rng)
 	if beach.is_empty():
 		return {}
@@ -107,6 +108,12 @@ func _new(w: SimWorld, data: Dictionary, asked: Dictionary, rng: RandomNumberGen
 	var error := 300.0
 	r.place = {"x_m": beach.x + rng.randfn(0.0, error * 0.5), "y_m": beach.y + rng.randfn(0.0, error * 0.5), "error_m": error}
 	r.guard = rng.randf()
+	if asked.kind not in ["look", "harbour"]:
+		SimErrands.guard_coast(w, r, beach, rng)
+	if asked.kind in ["shell", "beacon", "survey", "raid", "harbour"]:
+		if asked.kind in ["survey", "raid"] and rng.randf() < 0.06 * r.level:
+			r.meets = "enemy"
+		return r if SimErrands.begin(w, r, asked, data, beach, rng) else {}
 	if asked.kind == "look":
 		r.text = "We have no photograph of the anchorage marked on your chart. What lies there?"
 		anchorage = {"x_m": beach.x, "y_m": beach.y}
@@ -168,6 +175,17 @@ func _moor(w: SimWorld, data: Dictionary, beach: Dictionary, rng: RandomNumberGe
 			wanted.append(kinds.merchant[rng.randi() % kinds.merchant.size()])
 		if rng.randf() < 0.4 and not kinds.escort.is_empty():
 			wanted.append(kinds.escort[rng.randi() % kinds.escort.size()])
+	moor(w, wanted, beach, rng, 1)
+	var side := Vector2(beach.out.y, -beach.out.x)
+	if not kinds.escort.is_empty() and rng.randf() < 0.55:
+		var off: Vector2 = Vector2(beach.x, beach.y) + beach.out * 4200.0
+		var guard: Array = kinds.escort.filter(func(id: String) -> bool: return SimData.ship(id).max_speed_kn < 20.0)
+		if not guard.is_empty():
+			w._add_ship({"id": "anchorage guard", "ship": guard[rng.randi() % guard.size()], "bearing_deg": SimUnits.bearing(off.x, off.y), "range_m": off.length(), "course_deg": SimUnits.bearing(side.x, side.y), "beat_m": 6000.0, "speed_kn": 7.0, "zigzag": false})
+
+
+## Anchors them side by side off the beach, the first where the water is deepest.
+func moor(w: SimWorld, wanted: Array, beach: Dictionary, rng: RandomNumberGenerator, first: int) -> void:
 	var side := Vector2(beach.out.y, -beach.out.x)
 	for i in wanted.size():
 		var spot: Vector2 = Vector2(beach.x, beach.y)
@@ -177,12 +195,7 @@ func _moor(w: SimWorld, data: Dictionary, beach: Dictionary, rng: RandomNumberGe
 				break
 		if w.terrain.depth_m(spot.x, spot.y) <= 13.0:
 			continue
-		w._add_ship({"id": "at anchor %d" % (i + 1), "ship": wanted[i], "bearing_deg": SimUnits.bearing(spot.x, spot.y), "range_m": spot.length(), "course_deg": rng.randf_range(0.0, 360.0), "speed_kn": 0.0, "zigzag": false, "anchored": true})
-	if not kinds.escort.is_empty() and rng.randf() < 0.55:
-		var off: Vector2 = Vector2(beach.x, beach.y) + beach.out * 4200.0
-		var guard: Array = kinds.escort.filter(func(id: String) -> bool: return SimData.ship(id).max_speed_kn < 20.0)
-		if not guard.is_empty():
-			w._add_ship({"id": "anchorage guard", "ship": guard[rng.randi() % guard.size()], "bearing_deg": SimUnits.bearing(off.x, off.y), "range_m": off.length(), "course_deg": SimUnits.bearing(side.x, side.y), "beat_m": 6000.0, "speed_kn": 7.0, "zigzag": false})
+		w._add_ship({"id": "at anchor %d" % (i + first), "ship": wanted[i], "bearing_deg": SimUnits.bearing(spot.x, spot.y), "range_m": spot.length(), "course_deg": rng.randf_range(0.0, 360.0), "speed_kn": 0.0, "zigzag": false, "anchored": true})
 
 
 func request(id: String) -> Dictionary:
@@ -202,13 +215,15 @@ func step_second(w: SimWorld) -> void:
 		match r.kind:
 			"landing", "fetch":
 				_shore_light(w, r)
-				_shore_watch(w, r)
+				shore_watch(w, r)
 			"look":
-				_shore_watch(w, r)
-				_look_in(w, r)
+				shore_watch(w, r)
+				look_in(w, r)
 			"uboat":
 				if r.result == null and w.stats.sunk.any(func(id: String) -> bool: return w.ship(id).spec().type == "submarine"):
-					_settle(w, r, "A U-boat was sunk here.", 12.0)
+					settle(w, r, "A U-boat was sunk here.", 12.0)
+			_:
+				SimErrands.step_second(w, self, r)
 	if preparing != "":
 		_prepare(w)
 	if not canoe.is_empty():
@@ -223,24 +238,24 @@ func _receive(w: SimWorld, r: Dictionary) -> void:
 	w.raise("request_received", "notice", ("Signal from base. " if r.tell_s > 0.0 else "") + r.text, {"request": r.id})
 
 
-func _note(w: SimWorld, r: Dictionary, text: String) -> void:
+func note(w: SimWorld, r: Dictionary, text: String) -> void:
 	r.facts.append(text)
 	w.raise("request_news", "info", text, {"request": r.id})
 
 
-func _settle(w: SimWorld, r: Dictionary, text: String, points: float) -> void:
+func settle(w: SimWorld, r: Dictionary, text: String, points: float) -> void:
 	r.result = text
-	r.points = points
+	r.points = points * (1.0 + 0.08 * (r.get("level", 1) - 1))  # harder ones count for more
 	w.raise("request_news", "notice", text, {"request": r.id})
 
 
-func _clock_words(w: SimWorld) -> String:
+func clock_words(w: SimWorld) -> String:
 	var hour := w.clock.time_of_day_h()
 	return "%02d%02d" % [int(hour), int(fposmod(hour, 1.0) * 60.0)]
 
 
 ## Whether somebody aboard can look that way: a man on the bridge, or an eye at a raised periscope turned to it.
-func _eyes_on(w: SimWorld, x: float, y: float) -> bool:
+func eyes_on(w: SimWorld, x: float, y: float) -> bool:
 	if w.boat.surfaced():
 		return true
 	return w.sensors.eye_height > 0.15 and w.sensors.scope != "" and absf(SimUnits.wrap180(w.bearing_to_point(x, y) - w.sensors.scope_bearing)) < w.sensors.half_field()
@@ -254,21 +269,21 @@ func _lit(w: SimWorld, r: Dictionary) -> bool:
 
 
 func _shore_light(w: SimWorld, r: Dictionary) -> void:
-	if not _lit(w, r) or w.clock.time_s() - r.shown_s < 1500.0 or w.distance_to_point(r.x, r.y) > minf(LIGHT_M, w.environment.visibility_m) or not _eyes_on(w, r.x, r.y) or w.rng.randf() > 0.08:
+	if not _lit(w, r) or w.clock.time_s() - r.shown_s < 1500.0 or w.distance_to_point(r.x, r.y) > minf(LIGHT_M, w.environment.visibility_m) or not eyes_on(w, r.x, r.y) or w.rng.randf() > 0.08:
 		return
 	r.shown_s = w.clock.time_s()
 	var bearing := w.bearing_to_point(r.x, r.y)
 	w.raise("shore_light", "notice", "A light ashore, bearing %03d. It is flashing the letter %s." % [roundi(bearing) % 360, r.shows], {"request": r.id, "bearing_deg": bearing, "letter": r.shows})
-	r.facts.append("At %s a light ashore was flashing the letter %s." % [_clock_words(w), r.shows])
+	r.facts.append("At %s a light ashore was flashing the letter %s." % [clock_words(w), r.shows])
 
 
 ## Some beaches are watched well and some hardly at all. A sentry who sees a submarine tells everybody.
-func _shore_watch(w: SimWorld, r: Dictionary) -> void:
+func shore_watch(w: SimWorld, r: Dictionary) -> void:
 	if not w.boat.surfaced() or w.clock.time_s() - r.alert_s < 3600.0:
 		return
 	var gap := w.distance_to_point(r.x, r.y)
 	var reach := w.sight_range(6500.0, 1100.0)
-	if w.sensors.lamp:
+	if w.sensors.lamp and not SimErrands.shaded(w):
 		reach = maxf(reach, 5000.0)
 	if gap > reach or w.rng.randf() > 0.006 * r.guard * clampf(1.2 - gap / reach, 0.0, 1.0):
 		return
@@ -278,9 +293,9 @@ func _shore_watch(w: SimWorld, r: Dictionary) -> void:
 
 
 ## What can be made out at an anchorage goes into the report as it is made out.
-func _look_in(w: SimWorld, r: Dictionary) -> void:
+func look_in(w: SimWorld, r: Dictionary) -> void:
 	var gap := w.distance_to_point(r.x, r.y)
-	if gap > w.sight_range(9000.0, 1300.0) or not _eyes_on(w, r.x, r.y):
+	if gap > w.sight_range(9000.0, 1300.0) or not eyes_on(w, r.x, r.y):
 		return
 	r.looked_s += clampf(1.6 - gap / 6000.0, 0.2, 1.0)
 	var here := w.ships.filter(func(s: SimShip) -> bool: return s.id.begins_with("at anchor"))
@@ -288,12 +303,12 @@ func _look_in(w: SimWorld, r: Dictionary) -> void:
 		var c := w.sensors.contact_for(s.id)
 		if not c.is_empty() and c.identity >= 0.62 and c.last_sight_s > 0.0 and not s.id in r.told:
 			r.told.append(s.id)
-			_note(w, r, "At anchor: %s." % w.sensors.describe(w, c))
+			note(w, r, "At anchor: %s." % w.sensors.describe(w, c))
 	var points: float = 10.0 + 15.0 * (float(r.told.size()) / here.size() if not here.is_empty() else 1.0)
 	if r.result == null and r.looked_s > 90.0:
-		_settle(w, r, _counted(r), points)
-	elif r.result != null and points > r.points:
-		_settle(w, r, _counted(r), points)
+		settle(w, r, _counted(r), points)
+	elif r.result != null and points * (1.0 + 0.08 * (r.get("level", 1) - 1)) > r.points + 0.1:
+		settle(w, r, _counted(r), points)
 
 
 func _counted(r: Dictionary) -> String:
@@ -304,17 +319,18 @@ func _counted(r: Dictionary) -> String:
 
 func launch(w: SimWorld, id: String) -> String:
 	var r := request(id)
-	if r.is_empty() or r.received_s < 0.0 or r.kind not in ["landing", "fetch"]:
+	if r.is_empty() or r.received_s < 0.0 or not SimErrands.table()[r.kind].get("folboat", false):
 		return "Nobody has asked us for that."
 	if not canoe.is_empty():
 		return "The folboat is away already." if canoe.state != "lost" else "We have no folboat left."
-	if r.result != null or r.kind == "landing" and party.is_empty():
-		return "There is nobody to put ashore." if r.kind == "landing" else "That is done."
+	var takes: bool = SimErrands.table()[r.kind].get("passengers", false)
+	if r.result != null and r.kind != "survey" or r.get("sounded", false) or takes and party.get("request", "") != id:
+		return "There is nobody to put ashore." if takes else "That is done."
 	if not w.boat.surfaced():
 		return "Surface first."
 	if absf(w.boat.speed) > MOST_KN:
 		return "Take the way off her first."
-	if w.environment.sea_state > MOST_SEA:
+	if inshore_sea(w) > MOST_SEA:
 		return "There is too much sea. She would fill before they were clear of us."
 	if w.distance_to_point(r.x, r.y) > LAUNCH_WITHIN_M:
 		return "It is too far to paddle. Bring her closer in."
@@ -324,14 +340,24 @@ func launch(w: SimWorld, id: String) -> String:
 	return ""
 
 
+## The sea close under the land. With the wind off the shore it is much quieter there.
+static func inshore_sea(w: SimWorld) -> float:
+	if not w.terrain.has_coast():
+		return w.environment.sea_state
+	return maxf(0.0, w.environment.sea_state - 0.5 - 1.0 * maxf(0.0, cos(deg_to_rad(w.environment.wind_deg - w.terrain.coast().bearing_deg))))
+
+
 func _prepare(w: SimWorld) -> void:
-	if not w.boat.surfaced() or absf(w.boat.speed) > MOST_KN + 1.0:
+	if w.boat.depth > w.boat.spec().awash_depth_m + 3.0 or absf(w.boat.speed) > 4.0:
 		preparing = ""
+		w.raise("order_ack", "notice", "Folboat struck down below again.", {"command": "folboat_launch"})
 		return
+	if not w.boat.surfaced() or absf(w.boat.speed) > MOST_KN + 1.0:
+		return  # wet to the waist, they wait for her to steady
 	ready_s += 1.0
 	if ready_s < PREPARE_S:
 		return
-	var people: int = party.people if request(preparing).kind == "landing" else 0
+	var people: int = party.people if party.get("request", "") == preparing else 0
 	canoe = {"request": preparing, "state": "away", "people": people, "home_x": w.boat.x, "home_y": w.boat.y, "until_s": INF}
 	preparing = ""
 	if people > 0:
@@ -348,7 +374,7 @@ func _paddle(w: SimWorld) -> void:
 		"away":
 			if _paddle_to(w, o, r.x, r.y):
 				canoe.state = "ashore"
-				canoe.until_s = t + ASHORE_S
+				canoe.until_s = t + float({"survey": SURVEY_S, "raid": RAID_S}.get(r.kind, ASHORE_S))
 				o.seen_s = -INF
 				if r.meets == "enemy" or t - r.alert_s < 3600.0 and w.rng.randf() < 0.4:
 					_caught(w, r, o)
@@ -374,7 +400,7 @@ func _paddle(w: SimWorld) -> void:
 
 func _paddle_to(w: SimWorld, o: Dictionary, x: float, y: float) -> bool:
 	var gap := Vector2(x - o.x, y - o.y)
-	var pace: float = PADDLE_MPS * (1.0 - 0.11 * w.environment.sea_state)
+	var pace: float = PADDLE_MPS * (1.0 - 0.11 * minf(inshore_sea(w), 5.0))
 	if gap.length() <= pace:
 		o.speed = 0.0
 		return true
@@ -394,6 +420,12 @@ func _on_the_beach(w: SimWorld, r: Dictionary, o: Dictionary) -> void:
 		if r.meets == "friends" or w.rng.randf() < 0.6:
 			canoe.landed = canoe.people
 			canoe.people = 0
+	elif r.kind == "survey":
+		canoe.sounded = true
+	elif r.kind == "raid":
+		if w.clock.time_s() - r.alert_s > 3600.0 and w.rng.randf() < 0.9:
+			canoe.laid = true
+			r.blast_s = w.clock.time_s() + FUSE_S
 	elif r.meets == "friends":
 		canoe.people = r.people
 	o.people = 1 + int(canoe.people)
@@ -407,7 +439,7 @@ func _caught(w: SimWorld, r: Dictionary, o: Dictionary) -> void:
 	w.signals.append({"at_s": w.clock.time_s() + w.rng.randf_range(60.0, 300.0), "from": "", "x": canoe.home_x, "y": canoe.home_y, "error_m": 1800.0})
 	if w.boat.surfaced() and w.distance_to_point(r.x, r.y) < 7000.0:
 		w.raise("folboat", "alarm", "Shots ashore! Bearing %03d." % (roundi(w.bearing_to_point(r.x, r.y)) % 360), {"request": r.id, "state": "lost", "bearing_deg": w.bearing_to_point(r.x, r.y)})
-		r.facts.append("At %s shots were heard from the beach." % _clock_words(w))
+		r.facts.append("At %s shots were heard from the beach." % clock_words(w))
 
 
 ## They come up the casing and say how it went. Only now does anybody aboard know.
@@ -421,27 +453,42 @@ func canoe_aboard(w: SimWorld) -> void:
 			party = {"request": r.id, "people": back.people}
 		w.raise("folboat", "notice", "Folboat back aboard.", {"request": r.id, "state": "aboard"})
 		return
-	if r.kind == "landing":
+	if r.kind == "survey":
+		party = {}
+		text += "They have their soundings."
+		r.sounded = true
+		SimErrands.surveyed(w, self, r)
+	elif r.kind == "raid":
+		party = {}
+		if back.has("laid"):
+			text += "All three are back."
+			w.raise("folboat", "notice", text, {"request": r.id, "state": "aboard"})
+			settle(w, r, "The %s was blown up, and the men came back." % r.target.name if r.target.health <= 0.0 else "The charges are laid at the %s, and the men are back." % r.target.name, 42.0)
+			return
+		text += "They could not get near it."
+		r.facts.append("At %s the folboat came back. There were too many sentries." % clock_words(w))
+	elif r.kind == "landing":
 		if back.has("landed"):
-			_settle(w, r, "%s put ashore%s." % [["One agent", "Two agents", "Three agents"][clampi(int(back.landed) - 1, 0, 2)], "" if r.meets == "friends" else ", with nobody there to meet them"], 30.0 if r.meets == "friends" else 18.0)
+			settle(w, r, "%s put ashore%s." % [["One agent", "Two agents", "Three agents"][clampi(int(back.landed) - 1, 0, 2)], "" if r.meets == "friends" else ", with nobody there to meet them"], 30.0 if r.meets == "friends" else 18.0)
 			text += "All ashore."
 		else:
 			party = {"request": r.id, "people": back.people}
-			r.facts.append("At %s the folboat came back. Nobody was on the beach, and the agents would not stay." % _clock_words(w))
+			r.facts.append("At %s the folboat came back. Nobody was on the beach, and the agents would not stay." % clock_words(w))
 			text += "Nobody was there, and they would not stay."
 	elif back.people > 0:
-		_settle(w, r, "%s brought off the beach." % (["One of our people", "Two of our people", "Three of our people"][clampi(int(back.people) - 1, 0, 2)]), 32.0)
+		settle(w, r, "%s brought off the beach." % (["One of our people", "Two of our people", "Three of our people"][clampi(int(back.people) - 1, 0, 2)]), 32.0)
 		text += "She has %d with her." % back.people
 	else:
-		r.facts.append("At %s the folboat came back. Nobody was on the beach." % _clock_words(w))
+		r.facts.append("At %s the folboat came back. Nobody was on the beach." % clock_words(w))
 		text += "Nobody was there."
 	w.raise("folboat", "notice", text, {"request": r.id, "state": "aboard"})
 
 
 ## What it was worth in the end, for the patrol's report.
-func achievements() -> Array:
+func achievements(w: SimWorld) -> Array:
 	var found: Array = []
 	for r: Dictionary in list:
+		SimErrands.at_the_end(w, r)
 		if not canoe.is_empty() and canoe.request == r.id and canoe.has("landed") and r.result == null:
 			r.result = "The agents were put ashore, but the folboat was not brought back."
 			r.points = 18.0
@@ -458,7 +505,8 @@ func snapshot() -> Dictionary:
 	var known: Array = []
 	for r: Dictionary in list:
 		if r.received_s >= 0.0:
-			known.append({"id": r.id, "kind": r.kind, "text": r.text, "received_s": r.received_s, "place": r.place.duplicate() if r.place != null else null, "letter": r.letter, "facts": r.facts.duplicate(), "result": r.result})
+			known.append({"id": r.id, "kind": r.kind, "text": r.text, "received_s": r.received_s, "place": r.place.duplicate() if r.place != null else null, "letter": r.letter, "facts": r.facts.duplicate(), "result": r.result,
+				"level": r.get("level", 1), "window": r.get("window"), "target": SimErrands.target_view(r)})
 	return {"list": known, "party": null if party.is_empty() else party.duplicate(),
 		"folboat": "getting ready" if preparing != "" else ("aboard" if canoe.is_empty() else "away"), "ready": clampf(ready_s / PREPARE_S, 0.0, 1.0) if preparing != "" else 0.0}
 

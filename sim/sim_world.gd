@@ -90,6 +90,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	# What the staff asks comes with the campaign. A single patrol may have a request of its own.
 	var asked: Array = options.get("requests", options.campaign.get("requests", []) if options.has("campaign") else (SimRequests.for_patrol(data, seed_value, date) if lively else []))
 	theatre = data.get("area", {}).get("theatre", "")
+	asked = SimErrands.planned(asked, data, date, seed_value)
 	enemy_skill = SKILL.get(difficulty, 0.85) * data.get("skill", 1.0)
 	stakes = data.stakes.duplicate(true)
 	stakes.title = data.title
@@ -478,7 +479,7 @@ func _achievements() -> Array:
 			list.append({"text": "Damaged: %s" % s.spec().name, "points": worth * 0.35})
 	for r: Dictionary in flotsam.rescued:
 		list.append({"text": "Picked up %d %s" % [r.people, r.who if r.who == "airmen" else "enemy sailors"], "points": 10.0 if r.who == "airmen" else 4.0})
-	list.append_array(requests.achievements())
+	list.append_array(requests.achievements(self))
 	var known := 0
 	var followed := 0
 	for c in sensors.contacts:
@@ -727,7 +728,7 @@ func scene_state() -> Dictionary:
 	return {"t": t, "scenario_id": scenario_id, "seed": seed_value, "boat": {"class_id": boat.spec_id, "refits": boat.fit.get("refits", []).duplicate(), "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
 			"speed_kn": boat.speed, "telegraph": boat.telegraph, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes, "rudder_deg": boat.rudder,
 			"periscope": sensors.scope, "periscope_height": sensors.scope_height, "periscope_bearing_deg": sensors.scope_bearing, "blowing": boat.blowing, "main_vents_open": boat.main_vents_open},
-		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "objects": flotsam.scene(self), "mines": flotsam.scene_mines(self), "shore_lights": requests.lights(self), "anchorage": requests.anchorage, "environment": env,
+		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "objects": flotsam.scene(self), "mines": flotsam.scene_mines(self), "shore_lights": requests.lights(self), "anchorage": requests.anchorage, "shore_targets": SimErrands.scene_targets(requests), "environment": env,
 		"sun_elevation_deg": environment.sun_elevation_deg, "sun_azimuth_deg": environment.sun_azimuth_deg}
 
 
