@@ -43,6 +43,7 @@ var _pose_wait := 0.0
 var _step_wait := 0.0
 var _label := {}
 var _repeat := 0.0
+var _turning_s := 0.0     ## how long a dial has been turned without letting go
 var _step_ease := 0.0
 var _scope := "search"
 var _phones: BoatControl = null    # the hydrophone, while its headphones are on
@@ -341,13 +342,15 @@ func _stick(delta: float) -> void:
 		_steer(stick * stick.length() * 1500.0 * delta, _setting("controls/stick_sensitivity", 1.0),
 			_setting("controls/invert_y_stick", false))
 	var way := Input.get_axis("control_decrease", "control_increase")
+	_turning_s = _turning_s + delta if absf(way) > 0.5 else 0.0
 	if absf(way) > 0.5:
 		_repeat -= delta
 		if _repeat <= 0.0 and mode in [Mode.HOLD, Mode.WALK]:
 			_repeat = 0.05
 			var target := held if mode == Mode.HOLD else focused
 			if target != null and target.entry.kind == "dial":
-				target.turn(signf(way))
+				# A long turn runs on faster, so half way round the compass takes about four seconds.
+				target.turn(signf(way) * (3.0 if _turning_s > 1.2 else 1.0))
 
 
 func _move_camera(delta: float) -> void:

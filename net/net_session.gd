@@ -628,9 +628,17 @@ func _crew_changed() -> void:
 		for station: String in empty:
 			if station not in _stand_in_stations:
 				for job: String in STATION_JOBS[station]:
-					_world.call("command", "assist", {"job": job, "on": true}, 1)
+					_give_to_sailor(job)
 		_stand_in_stations = empty
 		_make_stand_in()
+
+
+## Sailors carry on with a standing course: leaving the helm must not stop a turn half way.
+func _give_to_sailor(job: String) -> void:
+	var course: Variant = _world.call("snapshot").get("boat", {}).get("ordered_heading_deg")
+	_world.call("command", "assist", {"job": job, "on": true}, 1)
+	if job == "helm" and course != null:
+		_world.call("command", "helm", {"heading_deg": course}, 1)
 
 
 func _make_stand_in() -> void:
@@ -786,7 +794,7 @@ func _run_world(delta: float) -> void:
 			for job: String in _worked_at.keys():
 				if Time.get_ticks_msec() - int(_worked_at[job]) > GIVE_BACK_S * 1000.0:
 					_worked_at.erase(job)
-					_world.call("command", "assist", {"job": job, "on": true}, 1)
+					_give_to_sailor(job)
 	_state_timer += delta
 	if _state_timer >= STATE_INTERVAL:
 		_state_timer = fmod(_state_timer, STATE_INTERVAL)

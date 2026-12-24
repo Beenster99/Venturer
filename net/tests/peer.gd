@@ -18,17 +18,18 @@ var voice_clock := 0.0
 var voice_seq := 0
 var sending := false
 var answers := {}
+var hands: Node
 
 
 func _initialize() -> void:
 	await process_frame
 	net = root.get_node("Net")
-	var game := root.get_node_or_null("Game")
-	if game != null:
-		net.patrol_starting.disconnect(game.load_patrol)  # these tests are about the network, not the boat
 	var args := {}
 	for arg in OS.get_cmdline_user_args():
 		args[arg.get_slice("=", 0).trim_prefix("--")] = arg.substr(arg.find("=") + 1)
+	var game := root.get_node_or_null("Game")
+	if game != null and not args.has("whole-game"):
+		net.patrol_starting.disconnect(game.load_patrol)  # these tests are about the network, not the boat
 	dir = args.dir
 	me = args.name
 	net.introducer.base_url = args.introducer
@@ -50,6 +51,8 @@ func _initialize() -> void:
 	net.pose_received.connect(func(id: int, _p: PackedByteArray) -> void: poses[id] = poses.get(id, 0) + 1)
 	net.patrol_starting.connect(func(_s: Dictionary) -> void:
 		starts += 1
+		if args.has("whole-game"):
+			return
 		await create_timer(0.3).timeout
 		net.report_loaded())
 	if args.has("tiny-world"):
@@ -95,10 +98,24 @@ func obey(order: Dictionary) -> void:
 	match order["do"]:
 		"call":
 			net.callv(order.method, order.get("args", []))
+		"situation":  # one of the sim's test situations in place of a patrol
+			var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://sim/tests/situations/%s.json" % order.name))
+			data.merge(order.get("changes", {}), true)
+			net.world_factory = func(o: Dictionary) -> Object:
+				return load("res://sim/sim_world.gd").create("first_contact", {"boat": o.boat_id, "seed": int(order.seed), "difficulty": o.difficulty, "scenario_data": data})
+		"hands":  # work a station through its real controls
+			hands = load("res://player/rehearsal.gd").new()
+			hands.job = order.job
+			hands.haste = false
+			root.add_child(hands)
+			hands.step.connect(func(text: String) -> void: say({"step": text}))
+			say({"finished": order.job, "problem": await hands.play()})
 		"setting":
 			root.get_node("Settings")._values[order.key] = order.value  # for this run only, not saved
 		"answers":
 			answers = order.names
+		"speed":
+			Engine.time_scale = order.rate
 		"send":
 			sending = order.on
 		"mailbox":
