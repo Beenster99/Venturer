@@ -8,7 +8,7 @@ const SHOTS := {
 	"control": {"s": 3.0, "light": "red", "from": [Vector3(0.62, 1.62, 3.3), Vector3(0.5, 1.5, 2.2)], "at": [Vector3(-0.7, 1.15, -0.6), Vector3(-0.75, 1.1, -0.7)], "fov": 54.0},
 	"listening": {"s": 2.0, "light": "red", "from": [Vector3(1.02, 1.34, 2.42), Vector3(1.04, 1.32, 2.52)], "at": [Vector3(0.88, 1.16, 3.5), Vector3(0.9, 1.16, 3.5)], "fov": 46.0, "glow": [Vector3(1.3, 1.2, 2.95), Color(1.0, 0.62, 0.3), 0.35]},
 	"firing": {"s": 1.4, "light": "red", "from": [Vector3(-0.35, 1.6, 3.0), Vector3(-0.42, 1.58, 3.08)], "at": [Vector3(-1.05, 1.36, 4.1), Vector3(-1.08, 1.36, 4.1)], "fov": 50.0, "glow": [Vector3(-1.1, 1.75, 3.5), Color(1.0, 0.5, 0.25), 0.35]},
-	"shaken": {"s": 1.5, "light": "white", "from": [Vector3(0.55, 1.5, 4.0), Vector3(0.52, 1.48, 3.8)], "at": [Vector3(-0.45, 1.2, -0.4), Vector3(-0.45, 1.2, -0.4)], "fov": 60.0, "blows": [0.2], "rooms": {"control_room": {"leak": 0.5, "water": 4.0}}},
+	"shaken": {"s": 1.5, "light": "white", "from": [Vector3(0.42, 1.52, 2.95), Vector3(0.4, 1.5, 2.75)], "at": [Vector3(-0.45, 1.2, -0.4), Vector3(-0.45, 1.2, -0.4)], "fov": 60.0, "blows": [0.2], "rooms": {"control_room": {"leak": 0.5, "water": 4.0}}},
 	"burning": {"s": 1.1, "light": "white", "from": [Vector3(0.0, 1.55, 11.2), Vector3(0.0, 1.5, 11.6)], "at": [Vector3(0.0, 1.0, 18.0), Vector3(0.0, 1.0, 18.0)], "fov": 62.0, "blows": [0.3], "rooms": {"engine_room": {"fire": 0.65, "smoke": 0.25}}},
 	"flooding": {"s": 1.2, "light": "white", "from": [Vector3(0.1, 1.5, -10.2), Vector3(0.1, 1.45, -10.5)], "at": [Vector3(0.0, 0.8, -15.0), Vector3(0.0, 0.8, -15.0)], "fov": 64.0, "blows": [0.4], "rooms": {"messes": {"leak": 1.2, "water_share": 0.22}}},
 }

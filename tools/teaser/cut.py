@@ -43,7 +43,7 @@ def words(text, font, size, colour, spacing, y, weight=None, x_mid=0.5):
 
 
 # words, first picture, last picture, pictures to fade in and out
-TITLES = [(words("THE MEDITERRANEAN, 1942", "Cabin.ttf", 38, PALE, 0.28, 0.85, 500, 0.77), 26, 92, 14, 14),
+TITLES = [(words("THE MEDITERRANEAN, 1942", "Cabin.ttf", 38, PALE, 0.28, 0.85, 500, 0.23), 26, 92, 14, 14),
           (words("ONE BOAT.  ONE CREW.", "Cabin.ttf", 38, PALE, 0.28, 0.85, 500), 168, 214, 8, 8),
           (words("EVERY DECISION IS YOURS.", "Cabin.ttf", 38, PALE, 0.28, 0.85, 500), 446, 486, 8, 8),
           (words("VENTURER", "Cabin.ttf", 118, GOLD, 0.30, 0.30, 600), 606, 720, 16, 1),
