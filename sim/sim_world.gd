@@ -7,7 +7,7 @@ signal event_raised(event: Dictionary)
 const MAX_TICKS_PER_CALL := 90
 const SKILL := {"calm": 0.65, "normal": 0.85, "hard": 1.1}
 const SECTIONS := ["clock", "boat", "systems", "noise", "damage", "weapons", "hydrophone", "periscope", "contacts", "solution",
-	"environment", "threat", "evidence", "warnings", "objective", "crew", "route", "machinery"]
+	"environment", "aircraft", "threat", "evidence", "warnings", "objective", "crew", "route", "machinery"]
 
 var scenario_id := ""
 var seed_value := 0
@@ -35,6 +35,7 @@ var rooms := SimRooms.new()
 var route := SimRoute.new()
 var tubes := SimWeapons.new()
 var ordnance := SimOrdnance.new()
+var air := SimAir.new()
 var sensors := SimSensors.new()
 var fire_control := SimFireControl.new()
 var advice := SimAdvice.new()
@@ -45,8 +46,8 @@ var training := false         ## an exercise in home waters: practice torpedoes,
 
 const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
 
-const SAVE_FORMAT := 2        ## raise it whenever an older save would no longer make sense
-const _PARTS := ["clock", "boat", "machinery", "rooms", "route", "tubes", "ordnance", "sensors", "fire_control", "advice"]
+const SAVE_FORMAT := 3        ## raise it whenever an older save would no longer make sense
+const _PARTS := ["clock", "boat", "machinery", "rooms", "route", "tubes", "ordnance", "air", "sensors", "fire_control", "advice"]
 
 
 static func scenario_ids() -> PackedStringArray:
@@ -122,6 +123,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		_add_ship(s)
 	for sailing in data.get("traffic", []):
 		traffic.append({"ships": sailing.ships.duplicate(true), "every_h": sailing.every_h, "next_s": _pick(sailing.first_h) * 3600.0, "count": 0})
+	air.setup(self, data.get("aircraft", {}))
 	rooms.setup(boat)
 	machinery.settle(boat.propulsion)
 	boat._noise(self)
@@ -270,6 +272,7 @@ func tick() -> void:
 	sensors.step(self, dt)
 	for s: SimShip in ships:
 		s.step(dt)
+	air.step(self, dt)
 	ordnance.step(self, dt)
 	fire_control.step(self)
 	if clock.tick_count % 5 == 0:
@@ -285,6 +288,7 @@ func _second() -> void:
 	boat.step_second(self)
 	rooms.step_second(self)
 	tubes.step_second(self)
+	air.step_second(self)
 	ordnance.step_second(self)
 	for s: SimShip in ships:
 		s.step_second(self)
@@ -345,6 +349,9 @@ func _limit_time() -> void:
 	if not ordnance.charges.is_empty() or t - last_blast_s < 60.0 or not ordnance.known_torpedoes().is_empty():
 		most = 1
 		reason = "Weapons are in the water"
+	elif not air.in_sight(self).is_empty():
+		most = 1
+		reason = "Aircraft in sight"
 	elif t - last_ping_s < 60.0 or advice.level in ["hunted", "under_attack"]:
 		most = 1
 		reason = "We are being hunted"
@@ -543,6 +550,7 @@ func snapshot(sections: Array = SECTIONS) -> Dictionary:
 			"contacts": view.contacts = sensors.contacts_view(self)
 			"solution": view.solution = fire_control.snapshot(self)
 			"environment": view.environment = _environment_view()
+			"aircraft": view.aircraft = air.snapshot(self)
 			"threat": view.threat = advice.threat_view(self)
 			"evidence": view.evidence = advice.evidence_view(self)
 			"warnings": view.warnings = advice.warnings.values()
@@ -629,7 +637,7 @@ func scene_state() -> Dictionary:
 	return {"t": t, "scenario_id": scenario_id, "seed": seed_value, "boat": {"class_id": boat.spec_id, "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
 			"speed_kn": boat.speed, "telegraph": boat.telegraph, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes, "rudder_deg": boat.rudder,
 			"periscope": sensors.scope, "periscope_height": sensors.scope_height, "periscope_bearing_deg": sensors.scope_bearing, "blowing": boat.blowing, "main_vents_open": boat.main_vents_open},
-		"ships": ship_list, "torpedoes": runs, "charges": falling, "environment": env,
+		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "environment": env,
 		"sun_elevation_deg": environment.sun_elevation_deg, "sun_azimuth_deg": environment.sun_azimuth_deg}
 
 

@@ -42,6 +42,9 @@ func step() -> void:
 		_think_again()
 	elif leaning == "defend" and aim == "run" and _now - left_at > 420.0:
 		aim = "hide"
+	if world.boat.surfaced() and not world.air.in_sight(world).is_empty():
+		world.command("crash_dive", {}, player)
+		return
 	_work_periscope(aim)
 	_helm(aim)
 	if aim in ["attack", "defend"]:

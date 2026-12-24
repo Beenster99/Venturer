@@ -482,5 +482,19 @@
         80
       ]
     }
+  },
+  "aircraft": {
+    "type": "he115",
+    "weapon": "sc250",
+    "bombs": 2,
+    "speed_kn": 115,
+    "first_h": [
+      0.7,
+      3
+    ],
+    "every_h": [
+      2,
+      5
+    ]
   }
 }
