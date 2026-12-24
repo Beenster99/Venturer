@@ -1,5 +1,6 @@
 """Lerwick in Shetland in winter: stone houses standing with their gables in the water, a timber pier, herring sheds and trawlers.
-The gabled houses with their own slips, called lodberries, are the town's true character; this row of them is invented, not a survey."""
+The gabled houses with their own slips, called lodberries, are the town's true character; this row of them is invented, not a survey.
+From 1942 it was the port where Norway patrols began and ended (patrol histories on uboat.net): fuel and provisions, no large submarine depot."""
 from town import *
 S = Town('lerwick', 5); T = 1.7; Q = 5.6; r = S.r
 S.quay(-46, 58, Q, 26, T, (-20, 24), (-30, -8, 14, 36))
