@@ -64,6 +64,7 @@ func test_ladder() -> String:
 			seen = seen or player.focused == control
 		if not seen:
 			problems.append(id + " cannot be pointed at from the bridge")
+	problems.append_array(await _sweep_with_glasses())
 	Net.snapshot_changed.disconnect(up)
 	await _wait(0.6)
 	if player.global_position.y > 4.0 or not player._climbing:
@@ -74,6 +75,47 @@ func test_ladder() -> String:
 	Net.snapshot_changed.disconnect(keep)
 	await _close()
 	return "\n     ".join(problems)
+
+
+## Holding the binoculars tells the boat which way is being searched, the lamp answers its switch and the sight marks.
+func _sweep_with_glasses() -> Array:
+	var problems := []
+	var world: SimWorld = Net._world
+	var depth: float = world.boat.depth
+	var float_her := func() -> void: world.boat.depth = 3.0
+	tree.physics_frame.connect(float_her)
+	await _wait(0.2)
+	player._glass = stations.controls.lookout_starboard
+	player._glass_wait = 0.0
+	player._go(player.Mode.GLASS)
+	player.yaw = deg_to_rad(-90.0)
+	await _wait(1.6)
+	var searched: Array = world.sensors.watchers.values().map(func(v: Dictionary) -> int: return roundi(v.bearing - world.boat.heading + 360.0) % 360)
+	if searched != [90]:
+		problems.append("binoculars held to starboard, but the boat is searching %s" % [searched])
+	player.leave_station()
+	player._glass = stations.controls.bridge_sight
+	player._glass_wait = 0.0
+	player._go(player.Mode.GLASS)
+	player.yaw = deg_to_rad(30.0)
+	await _wait(0.6)
+	if absf(wrapf(world.sensors.scope_wanted_bearing - world.boat.heading + 30.0, -180.0, 180.0)) > 2.0:
+		problems.append("the night sight points %.0f, not 30 to port" % world.sensors.scope_wanted_bearing)
+	player._use()
+	if player.mode != player.Mode.GLASS:
+		problems.append("marking put the night sight down")
+	player.leave_station()
+	stations.controls.signal_lamp.tap()
+	await _wait(0.5)
+	if not world.sensors.lamp or not Net.snapshot.periscope.lamp:
+		problems.append("the signal lamp did not light")
+	stations.controls.signal_lamp.tap()
+	await _wait(0.5)
+	if world.sensors.lamp:
+		problems.append("the signal lamp stayed lit")
+	tree.physics_frame.disconnect(float_her)
+	world.boat.depth = depth
+	return problems
 
 
 func test_every_control() -> String:

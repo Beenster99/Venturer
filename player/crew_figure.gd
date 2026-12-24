@@ -179,7 +179,7 @@ func relieve(relieved: bool, at_once := false) -> void:
 func give_berth(berth: Transform3D, floor_plan: DeckPlan) -> void:
 	_off_watch = _doing in [GOING, AWAY]
 	plan = floor_plan
-	_post = {"at": _place, "stance": _stance, "work": _work.duplicate(), "grip": _grip}
+	_post = {"at": _place, "stance": _stance, "work": _work.duplicate(), "grip": _grip, "size": _grip_size}
 	_berth = berth
 	if _doing == AWAY:
 		_doing = STAYING
@@ -204,17 +204,19 @@ func _change_watch(relieved: bool) -> void:
 	go_to(_berth if relieved else _post.at, no_work)
 	if not relieved:
 		_settle(_post.at, _post.stance, _post.work, _post.grip)
+		_grip_size = _post.size
 
 
 ## Walks to another place of work, by way of the open doors.
-func go_to(place: Transform3D, work: Array[BoatControl]) -> void:
+func go_to(place: Transform3D, work: Array[BoatControl], busy := false) -> void:
 	_path = plan.path(position, place.origin)
 	if _path.is_empty():
 		return
 	_place = place
 	_stance = "stand"
 	_work = work
-	_grip = null
+	_grip_size = _wheel_size(work[0].part) if busy and not work.is_empty() else 0.0
+	_grip = work[0] if _grip_size > 0.0 else null
 	_glancing = false
 	_doing = COMING
 

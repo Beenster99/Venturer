@@ -41,7 +41,7 @@ func board(stations: Node, starts: Array[Vector3]) -> void:
 		_spots[watch[0]] = at
 		var man := CrewFigure.new()
 		add_child(man)
-		man.stand_at(_facing(at, watch[0]), "stand", watch[1], _tools(watch[0]), Vector3.ZERO, 0.0)
+		man.stand_at(_facing(at, watch[0]), "stand", watch[1], [] as Array[BoatControl], Vector3.ZERO, 0.0)
 		man.plan = plan
 		hands.append(man)
 		_home.append({"id": watch[0], "at": at})
@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 	for i in hands.size():
 		if _doing[i] != "" and not jobs.has(_doing[i]):
 			_doing[i] = ""
-			_send(i, _home[i].id)
+			hands[i].go_to(_facing(_home[i].at, _home[i].id), [] as Array[BoatControl])
 	for id: String in jobs:
 		if _doing.has(id) or not _stations.controls.has(id) or _player_is_at(id):
 			continue
@@ -132,4 +132,4 @@ func _send(man: int, id: String) -> void:
 		_spots[id] = plan.place_by(_stations.controls[id].part.global_position, taken)
 	if _spots[id] == Vector3.INF:
 		return
-	hands[man].go_to(_facing(_spots[id], id), _tools(id))
+	hands[man].go_to(_facing(_spots[id], id), _tools(id), true)

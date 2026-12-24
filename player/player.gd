@@ -54,6 +54,7 @@ var _scope := "search"
 var _climbing := false      ## holding the ladder; everything in reach can still be used
 var _to_ladder := 0.0       ## seconds of turning to face the rungs
 var _glass: BoatControl = null
+var _glass_wait := 0.0
 var _phones: BoatControl = null    # the hydrophone, while its headphones are on
 @onready var camera: Camera3D = $Camera
 @onready var _shape: CollisionShape3D = $Shape
@@ -154,7 +155,11 @@ func _use() -> void:
 		Mode.PERISCOPE:
 			stations.periscope.mark()
 		Mode.GLASS:
-			leave_station()
+			if _glass.entry.order[0] == "bridge_sight":
+				_point_glass()
+				ControlTable.mark(Net.snapshot)
+			else:
+				leave_station()
 		Mode.WALK:
 			if focused == null:
 				return
@@ -178,6 +183,7 @@ func _use() -> void:
 					_take_ladder()
 				"glass":
 					_glass = focused
+					_glass_wait = 0.0
 					_go(Mode.GLASS)
 
 
@@ -210,6 +216,15 @@ func _nudge(way: float) -> void:
 			stations.periscope.raise(_scope if way > 0.0 else "none")
 		Mode.OUTSIDE:
 			stations.outside.pull(way)
+
+
+func _glass_bearing() -> float:
+	return fposmod(float(Net.snapshot.boat.heading_deg) - rad_to_deg(yaw), 360.0)
+
+
+## Tells the boat where these eyes are looking.
+func _point_glass() -> void:
+	Net.send_command(_glass.entry.order[0], {_glass.entry.order[1]: _glass_bearing()})
 
 
 func _open_surface(control: BoatControl) -> void:
@@ -338,7 +353,7 @@ func _clear_the_bridge() -> void:
 	global_position = stations.markers.ladder.global_position + Vector3.UP * 3.0
 	_climbing = true
 	reset_physics_interpolation()
-	Net.notice.emit("The boat is diving. You came down with the lookouts.")
+	Net.notice.emit("The boat is diving. You came down with the lookouts%s" % (", and the upper hatch is still open!" if _hatch_open("conning_tower_bridge") else "."))
 
 
 func _physics_process(delta: float) -> void:
@@ -421,6 +436,11 @@ func _process(delta: float) -> void:
 	if _phones != null and _phones.part.global_position.distance_to(camera.global_position) > 2.2:
 		_take_off_phones()
 	_hold_time += delta
+	if mode == Mode.GLASS:
+		_glass_wait -= delta
+		if _glass_wait <= 0.0:
+			_glass_wait = 0.3 if _glass.entry.order[0] == "bridge_sight" else 1.0
+			_point_glass()
 	if mode == Mode.HOLD and held.entry.kind == "work":
 		_work_wait -= delta
 		if _work_wait <= 0.0:
@@ -581,8 +601,8 @@ func _show_label() -> void:
 		next = {"id": focused.id, "name": focused.title, "verb": focused.entry.verb, "action": "interact",
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
 		if mode == Mode.GLASS:
-			next.verb = "Lower"
-			next.detail = "Bearing %03d°" % (roundi(fposmod(float(Net.snapshot.boat.heading_deg) - rad_to_deg(yaw), 360.0)) % 360)
+			next.verb = "Mark target" if _glass.entry.order[0] == "bridge_sight" else "Lower"
+			next.detail = "Bearing %03d°" % (roundi(_glass_bearing()) % 360)
 	if next == _label:
 		return
 	_label = next
