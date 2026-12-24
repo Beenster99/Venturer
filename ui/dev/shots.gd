@@ -90,6 +90,16 @@ func _ready() -> void:
 		await _shot("saves")
 		for id in ["shot4000", "shot200000"]:
 			PatrolStore.remove(id)
+	for film: Array in [["film-malta-out", "mediterranean", false], ["film-lerwick-home", "norway", true]]:
+		if film[0] in _only:
+			UI._close_all()
+			UI._hide_backdrop()
+			var port := PortScreen.new(film[1], film[2])
+			UI.push(port)
+			for at: float in [4.0, 13.0, 22.0]:
+				port._film.show_at(at)
+				await get_tree().create_timer(3.0).timeout
+				await _shot("%s-%d" % [film[0], int(at)])
 	if _want("training"):
 		await _training()
 	for id: String in ["off_norway", "north_of_crete"]:

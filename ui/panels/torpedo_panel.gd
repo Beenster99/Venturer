@@ -116,8 +116,9 @@ func _solution_words(s: Dictionary) -> String:
 		words += " She reaches it in about %s." % Units.duration(maxf(solution.time_to_fire_s, 0.0))
 	if aids == "full":
 		var one: float = solution.get("hit_chance", 0.0)
-		var three := 1.0 - pow(1.0 - one, 3.0)
-		words += " Estimated chance of a hit: %s with one torpedo, %s with three." % [_percent(one), _percent(three)]
+		words += " Estimated chance of a hit: %s for one torpedo, %s that at least one of the salvo hits." % [_percent(one), _percent(solution.get("salvo_chance", one))]
+		if solution.get("wary", false):
+			words += " She has been seen to be alarmed, so she may turn."
 		if solution.get("stale", false):
 			words += " These figures are out of date."
 	return words

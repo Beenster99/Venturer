@@ -84,7 +84,7 @@ func _on_snapshot() -> void:
 	if training:
 		training.update(Net.snapshot, station, view)
 	else:
-		prompt.update(Net.snapshot, station)
+		prompt.update(Net.snapshot, &"periscope" if view == "periscope" else station)
 	contact_log.update(Net.snapshot)
 	if UI.panel:
 		UI.panel.update(Net.snapshot)
@@ -97,11 +97,23 @@ func _on_event(event: Dictionary) -> void:
 	contact_log.add_event(event)
 	cues.add_event(event)
 	prompt.learn_from(event)
+	if UI.top() is PortScreen:
+		(UI.top() as PortScreen).alarm(event)
 	if event.type == "ended":
 		UI.keeper.patrol_over()
 		await get_tree().create_timer(4.0).timeout
+		var outcome: Dictionary = event.get("outcome", {})
+		if _active and PortScreen.wanted() and outcome.get("result", "") != "lost":
+			var film := PortScreen.new(Library.data("scenarios", Game.session.get("scenario_id", "")).get("area", {}).get("theatre", ""), true)
+			# Only one sea can be drawn at a time
+			var stations := get_tree().get_first_node_in_group("stations")
+			if stations:
+				stations.periscope.close()
+				stations.outside.close()
+			UI.push(film)
+			await film.over
 		if _active and not UI.top() is ReportScreen:
-			UI.push(ReportScreen.new(event.get("outcome", {})))
+			UI.push(ReportScreen.new(outcome))
 
 
 func _refused(reason: String) -> void:

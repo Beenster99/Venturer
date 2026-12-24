@@ -113,6 +113,10 @@ func enter_patrol() -> void:
 	keeper.patrol_begun()
 	hud.enter()
 	_set_mouse_for_play()
+	# Only for those who sail with her: not on carrying on a saved patrol, nor on joining one already at sea
+	var area := Library.data("scenarios", Game.session.get("scenario_id", ""))
+	if PortScreen.wanted() and not area.get("training", false) and Net.snapshot.get("clock", {}).get("time_s", 0.0) < 5.0:
+		push(PortScreen.new(area.get("area", {}).get("theatre", ""), false))
 
 
 func leave_patrol() -> void:
