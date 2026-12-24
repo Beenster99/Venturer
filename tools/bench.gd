@@ -1,17 +1,18 @@
 extends "res://world/tests/cost_worst.gd"
 ## How fast the game runs on a real graphics card, place by place, with the graphics card and the processor timed apart.
-##   godot --path . --fullscreen res://tools/bench.tscn -- out=folder [preset=ultra] [places=menu,convoy,...] [seconds=4] [parts] [shots] [set=graphics/fog:high,...]
+##   godot --path . --fullscreen res://tools/bench.tscn -- out=folder [preset=ultra] [places=menu,convoy,...] [seconds=4] [boat=t_class] [parts] [shots] [set=graphics/fog:high,...]
 ## Start it with --gpu-profile as well to have the drawing of each place divided into its steps.
 ## It changes settings, so it runs only when its user folder is not the player's own: set APPDATA (XDG_DATA_HOME on Linux) to a folder with "bench" in its name.
 
 const WORST := ["menu", "convoy", "shore", "night", "room"]
-const BOAT := ["port", "control_room", "engine_room", "stowage", "red", "bridge", "outside", "under", "periscope"]
+const BOAT := ["port", "control_room", "engine_room", "stowage", "red", "bridge", "outside", "under", "periscope", "each", "each_red"]
 
 var _seconds := 4.0
 var _out := ""
 var _preset := "ultra"
 var _views: Array[RID] = []
 var _picture := false
+var _boat := "t_class"
 var _boat_depth := -1.0        # held here while a view of her from outside is timed
 
 
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_seconds = float(o.get("seconds", "4"))
 	_preset = o.get("preset", "ultra")
 	_picture = o.has("shots")
+	_boat = o.get("boat", "t_class")
 	await get_tree().process_frame
 	get_tree().current_scene = null                          # the game swaps the current scene
 	Settings.set_value("graphics/automatic", false)
@@ -73,7 +75,7 @@ func _one(s: String, parts: bool) -> void:
 
 func _aboard(places: Array, parts: bool) -> void:
 	Net.host_game(true)
-	Game.start_patrol({"seed": 1, "scenario_id": "first_contact"})
+	Game.start_patrol({"seed": 1, "scenario_id": "first_contact", "boat_id": _boat})
 	while Game.state != &"PATROL":
 		await get_tree().process_frame
 	await _run_for(6.0)
@@ -88,6 +90,10 @@ func _aboard(places: Array, parts: bool) -> void:
 	var player: LocalPlayer = get_tree().root.find_children("*", "LocalPlayer", true, false)[0]
 	var stations: Node = get_tree().root.find_child("Stations", true, false)
 	_views = [get_tree().root.get_viewport_rid(), Game.patrol.sea_view.get_viewport_rid()]
+	for s: String in places.filter(func(p: String) -> bool: return p.begins_with("each")):
+		Game.patrol.interior.set_lighting("red" if s == "each_red" else "white", true)
+		await _each_room(player, s)
+		places.erase(s)
 	for s: String in places:
 		_boat_depth = {"bridge": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0}.get(s, -1.0)
 		if s == "bridge":
@@ -120,6 +126,14 @@ func _aboard(places: Array, parts: bool) -> void:
 			await _room_parts(s)
 	Game.go_to_menu()
 	await _run_for(1.0)
+
+
+## Every room of the boat from its after end, looking forward, which is how most of it is seen at once.
+func _each_room(player: LocalPlayer, s: String) -> void:
+	for c: Dictionary in RoomState.rooms.compartments:
+		player.place(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, minf(float(c.z), RoomState.rooms.compartments[-2].z + 5.0) - 0.7)))
+		await _run_for(2.5)
+		await _measure("%s-%s-%s" % [_boat, c.name, s], "")
 
 
 func _process(_delta: float) -> void:
