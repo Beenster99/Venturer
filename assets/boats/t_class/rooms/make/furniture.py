@@ -57,3 +57,10 @@ def lampshade(w=.40, h=.25, n=8):
         p.add("canvas", sweep([V[k], V[k+3]], .0045, 6)); 
     for R0, y in ((top, 0), (bot, -h)): p.add("canvas", sweep([(R0*math.cos(t), y, R0*math.sin(t)) for t in a], .0055, 6, closed=True))
     [p.add("steel", sweep([(top*math.cos(t), 0, top*math.sin(t)), (0, .02, 0)], .002, 5)) for t in a[::2]]; g.add("shade", Geo(V, N, None, None, F)); return p, g
+
+
+def escape_chamber():
+    """Steel cylinder with a round-ended door facing +Z, where men flooded up and left by the hatch."""
+    ch = Part(); up = R("x", -90)
+    ch.add("cream", lathe([(.46, .0), (.46, 2.25)], 40, 0), up); [ch.add("cream", torus(.465, .014, 48, 8), T(0, y, 0) @ R("x", 90)) for y in (.06, .75, 1.45, 2.05)]
+    d = [(x, y) for x, y in rect(.44, 1.30, .20, 6)]; ch.add("cream", sweep([(x, y+1.0, .47) for x, y in d], .024, 10, closed=True, up=(0, 0, 1))); ch.add("cream", extrude(d, .05, .010, z0=.435), T(0, 1.0, 0)); [ch.add("steel", box(.08, .03, .022, .003), T(s*.23, 1.0+y, .495)) for s in (-1, 1) for y in (-.4, 0, .4)]; ch.add("bright", torus(.10, .010, 30, 8), T(0, 1.05, .56)); ch.add("bright", cyl(.014, .09, 12), T(0, 1.05, .48)); ch.add("lens", dome(.05, .012, 24, 4, .485), T(0, 1.42, 0)); ch.add("brass", ring(.05, .068, .02, 28, .002, .480), T(0, 1.42, 0)); return ch

@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/control_room.tscn" id="r2"]
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/offices.tscn" id="r3"]
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/engine_room.tscn" id="r4"]
+[ext_resource type="PackedScene" path="res://assets/boats/t_class/rooms/after_ends.tscn" id="r5"]
 
 [node name="Interior" type="Node3D"]
 script = ExtResource("1")
@@ -17,8 +18,8 @@ environment = ExtResource("2")
 
 [node name="Rooms" type="Node3D" parent="."]
 script = ExtResource("3")
-openings = Array[Dictionary]([{"a": "stowage", "b": "accommodation", "z": -15.2, "x": 0.4, "y": 0.95, "w": 0.66, "h": 1.78, "door": "Door_stowage_messes"}, {"a": "accommodation", "b": "control_room", "z": -4.8, "x": 0.4, "y": 0.95, "w": 0.7, "h": 1.8, "door": "Door_wardroom_control_room"}, {"a": "control_room", "b": "offices", "z": 4.6, "x": 0, "y": 0.95, "w": 0.72, "h": 1.9, "door": ""}, {"a": "offices", "b": "engine_room", "z": 10.2, "x": 0, "y": 0.96, "w": 0.66, "h": 1.8, "door": "Door_control_room_engine_room"}])
-compartments = Array[Dictionary]([{"name": "tube_space", "z": -23.2}, {"name": "stowage", "z": -15.2}, {"name": "messes", "z": -9.42}, {"name": "wardroom", "z": -4.8}, {"name": "control_room", "z": 10.2}, {"name": "engine_room", "z": 19}, {"name": "motor_room", "z": 24.5}])
+openings = Array[Dictionary]([{"a": "stowage", "b": "accommodation", "z": -15.2, "x": 0.4, "y": 0.95, "w": 0.66, "h": 1.78, "door": "Door_stowage_messes"}, {"a": "accommodation", "b": "control_room", "z": -4.8, "x": 0.4, "y": 0.95, "w": 0.7, "h": 1.8, "door": "Door_wardroom_control_room"}, {"a": "control_room", "b": "offices", "z": 4.6, "x": 0, "y": 0.95, "w": 0.72, "h": 1.9, "door": ""}, {"a": "offices", "b": "engine_room", "z": 10.2, "x": 0, "y": 0.96, "w": 0.66, "h": 1.8, "door": "Door_control_room_engine_room"}, {"a": "engine_room", "b": "after_ends", "z": 24.5, "x": 0, "y": 0.96, "w": 0.66, "h": 1.8, "door": "Door_motor_room_after_ends"}])
+compartments = Array[Dictionary]([{"name": "tube_space", "z": -23.2}, {"name": "stowage", "z": -15.2}, {"name": "messes", "z": -9.42}, {"name": "wardroom", "z": -4.8}, {"name": "control_room", "z": 10.2}, {"name": "engine_room", "z": 19}, {"name": "motor_room", "z": 24.5}, {"name": "after_ends", "z": 40}])
 
 [node name="stowage" parent="Rooms" instance=ExtResource("r0")]
 
@@ -29,3 +30,5 @@ compartments = Array[Dictionary]([{"name": "tube_space", "z": -23.2}, {"name": "
 [node name="offices" parent="Rooms" instance=ExtResource("r3")]
 
 [node name="engine_room" parent="Rooms" instance=ExtResource("r4")]
+
+[node name="after_ends" parent="Rooms" instance=ExtResource("r5")]

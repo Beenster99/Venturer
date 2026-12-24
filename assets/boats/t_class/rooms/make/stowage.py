@@ -1,6 +1,6 @@
 """T-class torpedo stowage and tube space, after the Tribune and Thetis photographs. Run: python3 stowage.py [--fast]"""
 import faces
-from room import *
+from furniture import *
 
 B, A, BOW = -23.2, -15.2, -26.1          # frame 25 bulkhead, after bulkhead, tube rear doors
 RM = Room("stowage", BOW, A, lambda z: 2.44-max(0, -23.2-z)*.10, seed=25, fast="--fast" in sys.argv); RM.uv = uv = faces.uv; put, solid, node = RM.put, RM.solid, RM.node
@@ -96,10 +96,7 @@ def living():
     put(junction_box(.24, .30, .12, "cream", (4, 1)), m @ T(.85, 1.55, 0)); put(switch_box(), m @ T(1.2, 1.5, 0)); RM.phone("stowage", m @ T(-1.0, 1.32, 0)); RM.dial(.18, "depth", m @ T(.15, 1.62, 0), 90)
     for i, (x, l) in enumerate(((1.45, .55), (1.53, .42), (1.61, .48))): sp = Part(); sp.add("steel", extrude([(-.012, 0), (.012, 0), (.014, l), (.034, l+.04), (.03, l+.10), (.012, l+.07), (-.012, l+.07), (-.03, l+.10), (-.034, l+.04), (-.014, l)], .010, .002)); put(sp, m @ T(x, .95, .01))
     # escape chamber to port at the after end
-    ch = Part(); up = R("x", -90); a0 = 50
-    ch.add("cream", lathe([(.46, .0), (.46, 2.25)], 40, 0), up); [ch.add("cream", torus(.465, .014, 48, 8), T(0, y, 0) @ R("x", 90)) for y in (.06, .75, 1.45, 2.05)]
-    d = [(x, y) for x, y in rect(.44, 1.30, .20, 6)]; ch.add("cream", sweep([(x, y+1.0, .47) for x, y in d], .024, 10, closed=True, up=(0, 0, 1))); ch.add("cream", extrude(d, .05, .010, z0=.435), T(0, 1.0, 0)); [ch.add("steel", box(.08, .03, .022, .003), T(s*.23, 1.0+y, .495)) for s in (-1, 1) for y in (-.4, 0, .4)]; ch.add("bright", torus(.10, .010, 30, 8), T(0, 1.05, .56)); ch.add("bright", cyl(.014, .09, 12), T(0, 1.05, .48)); ch.add("lens", dome(.05, .012, 24, 4, .485), T(0, 1.42, 0)); ch.add("brass", ring(.05, .068, .02, 28, .002, .480), T(0, 1.42, 0))
-    e = T(-.98, 0, A-.62) @ R("y", 62); put(ch, e); RM.face("p_escape", .20, .057, e @ T(0, 1.80, .470)); put(valve(.13, wheel="red_paint"), e @ T(.38, 1.5, .30)); put(valve(.13, wheel="steel"), e @ T(.38, 1.15, .30)); solid((-.98, 1, A-.62), (1.0, 2.2, 1.0))
+    e = T(-.98, 0, A-.62) @ R("y", 62); put(escape_chamber(), e); RM.face("p_escape", .20, .057, e @ T(0, 1.80, .470)); put(valve(.13, wheel="red_paint"), e @ T(.38, 1.5, .30)); put(valve(.13, wheel="steel"), e @ T(.38, 1.15, .30)); solid((-.98, 1, A-.62), (1.0, 2.2, 1.0))
     # breathing sets, boots, a bucket and spare rope
     for i in range(4): bx = Part(); bx.add("orange_wood", box(.26, .20, .15, .004)); bx.add("cloth_oil", box(.22, .10, .02, .008, .02), T(0, .02, .08)); put(bx, m @ T(-1.05-(i % 2)*.29, 1.35+(i//2)*.22, .08))
     RM.face("p_dsea", .20, .057, m @ T(-1.2, 1.70, .10)); bk = Part(); bk.add("steel", lathe([(0, 0), (.10, 0), (.13, .24), (.137, .245), (.128, .243), (.098, .008), (0, .008)], 28, .001), R("x", -90)); bk.add("steel", sweep([(.13*math.cos(a), .24+.0*a, .13*math.sin(a)) if False else (.13*math.cos(a), .24+.12*math.sin(a), .03) for a in np.linspace(0, math.pi, 14)], .003, 6)); put(bk, T(-.80, 0, -17.2))

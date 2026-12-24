@@ -176,7 +176,7 @@ def bulkhead(z, side, plan, door, name):
     r = .16; hole = [(x0, .02), (x0, h-r)]+[(x0+r-r*math.cos(t), h-r+r*math.sin(t)) for t in np.radians(np.arange(10, 90, 10))]+[(x0+r, h), (x1-r, h)]+[(x1-r+r*math.sin(t), h-r+r*math.cos(t)) for t in np.radians(np.arange(10, 90, 10))]+[(x1, h-r), (x1, .02)]
     m = T(0, 0, z) @ (I4 if side > 0 else R("y", 180)); mx = 1 if side > 0 else -1; hole = [(mx*q, y) for q, y in hole]
     if mx < 0: hole = hole[::-1]
-    p = Part(); p.add("cream", extrude([(HR-.02, 0)]+arcp[1:-1]+[(-HR+.02, 0)], .012, .001, holes=[hole]))
+    p = Part(); p.add("cream", extrude([(HR-.02, 0)]+arcp[1:-1]+[(-HR+.02, 0)], .012, .001, True, holes=[hole]))
     p.add("cream", sweep([(q, y, .02) for q, y in hole], section=[(-.022, -.03), (.022, -.03), (.022, .03), (-.022, .03)], up=(0, 0, 1)))
     for x in plan: 
         lo, hi = 0.0, math.sqrt(HR**2-x*x)-.05; 

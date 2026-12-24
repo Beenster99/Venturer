@@ -96,4 +96,11 @@ def overhead():
     RM.lamp("wireless", T(-1.02, 2.10, 5.95) @ R("x", 90), True, 1.0, 3.0, True); RM.lamp("galley", T(.82, 2.10, 5.95) @ R("x", 90), True, 1.1, 3.0, True); RM.lamp("passage", T(.04, 2.22, 7.65) @ R("x", 90), False, .55, 2.8, False); RM.lamp("mess", T(-1.0, 2.12, 8.8) @ R("x", 90), True, 1.0, 3.2, True); [RM.lamp(f"night{i}", T(x, 2.18, z) @ R("x", 90), False, .85, 2.8, i == 0, "red", .8) for i, (x, z) in enumerate(((0, 6.4), (-.2, 9.3)))]
 
 
-structure(); wireless(); galley(); artificers(); overhead(); RM.save(os.path.join(faces.HERE, "../offices_mesh.glb"))
+
+def safety():
+    """What the control room compartment needs in an emergency stands here, by the galley and the mess."""
+    RM.leak("control_room_1", "Weeping flange over the galley", frame((1.02, 1.80, 6.65), (-.9, -.35, 0)), .12); RM.leak("control_room_2", "Weeping flange over the mess table", frame((-1.02, 1.80, 8.15), (.9, -.35, 0)), .12)
+    RM.phone("control_room", T(-P-.05, 1.42, D+.02) @ T(-.10, 0, 0)); RM.extinguisher("control_room", T(-P-.14, .02, A-.12) @ R("y", 180))
+
+
+structure(); safety(); wireless(); galley(); artificers(); overhead(); RM.save(os.path.join(faces.HERE, "../offices_mesh.glb"))

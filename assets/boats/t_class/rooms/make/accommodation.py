@@ -8,7 +8,7 @@ PX0, PX1 = .02, .80                    # the passage runs just to starboard of t
 
 
 def structure():
-    RM.shell(); RM.bulkhead(F, 1, ((.40, .66, 1.78, .06),), (-1.9, -1.2, -.55, 1.2, 1.8), below=.3); RM.bulkhead(A, -1, ((.40, .70, 1.80, .05),), (-1.8, -1.1, -.5, 1.2, 1.8), below=.3); RM.door_leaf(.40, A-.03, -1, .70, 1.80, .05, -1, 97, to="wardroom_control_room", title="Door to the control room")
+    RM.shell(); RM.bulkhead(F, 1, ((.40, .66, 1.78, .06),), (-1.9, -1.2, -.55, 1.2, 1.8), below=.3); RM.bulkhead(A, -1, ((.40, .70, 1.80, .05),), (-1.8, -1.1, -.5, 1.2, 1.8), below=.3, back=True); RM.door_leaf(.40, A-.03, -1, .70, 1.80, .05, -1, 97, to="wardroom_control_room", title="Door to the control room")
     add("lino", box(4.6, .02, A-F, .001), T(0, -.01, (A+F)/2)); RM.floor()
     for x in (PX0+.02, PX1-.02): add("brass", box(.022, .004, A-F-.1, .0008), T(x, .001, (A+F)/2))
     for z in np.arange(F+1.2, A, 1.3): add("brass", box(PX1-PX0-.06, .004, .022, .0008), T((PX0+PX1)/2, .0012, z))

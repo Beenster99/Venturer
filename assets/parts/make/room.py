@@ -100,12 +100,12 @@ class Room:
             for s in (-1, 1): p.add(frame_mat, merge([rv.moved(self.over(k, z+s*.022, .147)) for k in q]))
             self.put(p)
 
-    def bulkhead(self, z, side, doors=(), stiff=(), mat="cream", rim=None, below=0.0, thick=.012):
-        """Transverse bulkhead. side = +1 is seen from aft, -1 from forward. doors: (centre x, width, height, sill)."""
+    def bulkhead(self, z, side, doors=(), stiff=(), mat="cream", rim=None, below=0.0, thick=.012, back=False):
+        """Transverse bulkhead. side = +1 is seen from aft, -1 from forward. doors: (centre x, width, height, sill). back paints the far face too."""
         r = self.r(z)-.02; m = T(0, 0, z) @ (I4 if side > 0 else R("y", 180)); mx = 1 if side > 0 else -1; holes = []
         a0 = math.asin(min(below/r, .95)); a = np.linspace(-a0, math.pi+a0, 73); outline = [(r*math.cos(t), r*math.sin(t)) for t in a]
         for x, w, h, sill in doors: holes.append([(q+mx*x, y) for q, y in door_outline(w, h, sill)][::-1])
-        p = Part().add(mat, extrude(outline, thick, .001, holes=holes))
+        p = Part().add(mat, extrude(outline, thick, .001, back, holes=holes))
         for hole in holes:
             p.add(rim or mat, sweep([(q, y, .024) for q, y in hole], section=[(-.028, -.026), (.028, -.026), (.028, .026), (-.028, .026)], up=(0, 0, 1), closed=True))
         for x in stiff:      # upright stiffeners, broken where a doorway stands
