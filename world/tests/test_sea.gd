@@ -429,7 +429,7 @@ func test_the_land_close_to_keeps_the_true_shore() -> String:
 	for t: Transform3D in one.trees:
 		if t.origin.y < 2.0:
 			return "a tree stands in the sea"
-	if low.trees.size() > one.trees.size() * 0.6 or low.mesh.surface_get_array_len(0) > one.mesh.surface_get_array_len(0) * 0.5:
+	if low.trees.size() > one.trees.size() * 0.6 or low.meshes[2].surface_get_array_len(0) > one.meshes[2].surface_get_array_len(0) * 0.5:
 		return "low detail costs too much"
 	var seen := {}
 	for t: Transform3D in two.trees:

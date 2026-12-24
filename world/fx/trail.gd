@@ -7,9 +7,11 @@ var start_width := 6.0
 var end_width := 18.0
 var strength := 0.8
 var spacing := 14.0
+var every := 0.05      ## seconds between two drawings of it; longer for one far off
 var dead := false      ## Set when the maker is gone; frees itself once faded.
 
-var _pts: Array[Vector4] = []   # x, z, age, strength (relative to the anchor)
+var _pts: Array[Vector4] = []   # x, z, when it was laid, strength (relative to the anchor)
+var _clock := 0.0
 var _anchor_x := 0.0
 var _anchor_z := 0.0
 var _mesh := ImmediateMesh.new()
@@ -33,16 +35,15 @@ func lay(x: float, z: float, amount: float) -> void:
 	if _pts.is_empty():
 		_anchor_x = x
 		_anchor_z = z
-	_head = Vector4(x - _anchor_x, z - _anchor_z, 0.0, amount)
+	_head = Vector4(x - _anchor_x, z - _anchor_z, _clock, amount)
 	if _pts.is_empty() or Vector2(_pts[-1].x - _head.x, _pts[-1].y - _head.y).length() > spacing:
 		_pts.append(_head)
 
 
 func step(delta: float, origin_x: float, origin_z: float) -> void:
 	position = Vector3(_anchor_x - origin_x, 0, _anchor_z - origin_z)
-	for i in _pts.size():
-		_pts[i].z += delta
-	while not _pts.is_empty() and _pts[0].z > life:
+	_clock += delta
+	while not _pts.is_empty() and _clock - _pts[0].z > life:
 		_pts.remove_at(0)
 	if dead and _pts.is_empty():
 		queue_free()
@@ -50,8 +51,10 @@ func step(delta: float, origin_x: float, origin_z: float) -> void:
 	_tick -= delta
 	if _tick > 0.0:
 		return
-	_tick = 0.05
+	_tick = every
 	_mesh.clear_surfaces()
+	if not is_visible_in_tree():
+		return
 	var list: Array[Vector4] = _pts.duplicate()
 	if not dead:
 		list.append(_head)
@@ -63,7 +66,7 @@ func step(delta: float, origin_x: float, origin_z: float) -> void:
 		var a := list[maxi(i - 1, 0)]
 		var b := list[mini(i + 1, list.size() - 1)]
 		var dir := Vector2(b.x - a.x, b.y - a.y).normalized()
-		var f := clampf(p.z / life, 0.0, 1.0)
+		var f := clampf((_clock - p.z) / life, 0.0, 1.0)
 		var half := lerpf(start_width, end_width, sqrt(f)) * 0.5
 		var c := Color(1, 1, 1, p.w * strength * pow(1.0 - f, 1.4))
 		for s: float in [-1.0, 1.0]:

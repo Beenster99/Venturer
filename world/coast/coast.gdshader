@@ -11,6 +11,7 @@ uniform vec4 hole = vec4(0.0);    // the stretch that is drawn finely instead: m
 uniform vec4 lie = vec4(0.0);     // the ways along the shore and inland, east and north
 uniform float mean_line = 0.0;    // metres inland of zero where the mean shoreline lies
 uniform float fine = 0.0;
+uniform float plain_from = 1e9;    // metres off from which half as many pictures are looked up: everywhere on Low, past the near hills on Medium
 uniform vec4 farms[6];            // houses near by: x, z, how far their fields reach
 uniform vec4 pads[8];             // ground dug or heaped level: x, z, height (0 for none), how far it slopes off across
 uniform vec4 pad_size[8];         // half its depth and length, then the way out to sea, east and south
@@ -19,13 +20,15 @@ varying vec3 w;
 varying vec3 place;
 varying vec3 n;
 varying float dug;
+varying flat float simple;
 
 void vertex() {
 	place = VERTEX;
 	n = NORMAL;
 	dug = 0.0;
 	for (int i = 0; i < 8; i++) {
-		if (pads[i].z <= 0.0 || VERTEX.y < 1.5) continue;
+		if (pads[i].z <= 0.0) break;
+		if (VERTEX.y < 1.5) break;
 		vec2 q = VERTEX.xz - pads[i].xy;
 		vec2 at = abs(vec2(dot(q, pad_size[i].zw), dot(q, vec2(-pad_size[i].w, pad_size[i].z)))) - pad_size[i].xy;
 		float level = 1.0 - smoothstep(0.0, 1.0, length(max(at, 0.0) / vec2(pads[i].w, 18.0)));
@@ -33,6 +36,7 @@ void vertex() {
 		dug = max(dug, level);
 	}
 	w = (MODEL_MATRIX * vec4(place, 1.0)).xyz;
+	simple = step(plain_from, length(w));
 	w.y -= earth_drop(w.xz);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
 }
@@ -61,6 +65,7 @@ void fragment() {
 	}
 	if (CAMERA_POSITION_WORLD.y < -0.15 && w.y < 0.5) discard;
 	float dist = length(w);
+	bool plain = simple > 0.5;
 	vec3 nn = normalize(n);
 	if (dug > 0.01) {      // moved earth: the way it faces now, not the way the hill did
 		vec3 f = normalize(cross(dFdx(w), dFdy(w)));
@@ -73,14 +78,28 @@ void fragment() {
 	// Limestone lies in beds, granite is cracked every way.
 	vec2 bed_m = mix(vec2(40.0, 31.0), vec2(66.0, 21.0), dry);
 	float warp = g2w(place) * 9.0;
-	vec4 r1 = mix(texture(ground_tex, vec2(place.x, warp - place.y) / bed_m), texture(ground_tex, vec2(place.z, warp - place.y) / bed_m), east);
-	vec4 r2 = mix(texture(ground_tex, vec2(place.x, -place.y * 1.3) / 150.0 + 0.4), texture(ground_tex, vec2(place.z, -place.y * 1.3) / 150.0 + 0.4), east);
+	vec4 r1;
+	vec4 r2;
+	if (plain) {
+		r1 = east > 0.5 ? texture(ground_tex, vec2(place.z, warp - place.y) / bed_m) : texture(ground_tex, vec2(place.x, warp - place.y) / bed_m);
+		r2 = r1;
+	} else {
+		r1 = mix(texture(ground_tex, vec2(place.x, warp - place.y) / bed_m), texture(ground_tex, vec2(place.z, warp - place.y) / bed_m), east);
+		r2 = mix(texture(ground_tex, vec2(place.x, -place.y * 1.3) / 150.0 + 0.4), texture(ground_tex, vec2(place.z, -place.y * 1.3) / 150.0 + 0.4), east);
+	}
 	// On a hillside seen from the sea, bushes stand up: the same picture laid from above would smear.
 	// Seen along the slope real bushes hide the ground between them, so the picture goes soft instead of drawing out into hairs.
 	float blur = clamp(log2(0.42 / max(abs(dot(nn, normalize(w - CAMERA_POSITION_WORLD))), 0.02)), 0.0, 3.5);
 	float up = smoothstep(0.80, 0.95, slope);
-	vec4 g1 = mix(mix(texture(ground_tex, vec2(place.x, -place.y * 1.5) / 26.0, blur), texture(ground_tex, vec2(place.z, -place.y * 1.5) / 26.0, blur), east), texture(ground_tex, place.xz / 26.0, blur), up);
-	vec4 g2 = mix(mix(texture(ground_tex, vec2(place.x, -place.y * 1.8) / 118.0 + 0.3, blur), texture(ground_tex, vec2(place.z, -place.y * 1.8) / 118.0 + 0.3, blur), east), texture(ground_tex, place.zx / 118.0 + 0.3, blur), up);
+	vec4 g1;
+	vec4 g2;
+	if (plain) {
+		g1 = texture(ground_tex, place.xz / 26.0, blur);
+		g2 = texture(ground_tex, place.zx / 118.0 + 0.3, blur);
+	} else {
+		g1 = mix(mix(texture(ground_tex, vec2(place.x, -place.y * 1.5) / 26.0, blur), texture(ground_tex, vec2(place.z, -place.y * 1.5) / 26.0, blur), east), texture(ground_tex, place.xz / 26.0, blur), up);
+		g2 = mix(mix(texture(ground_tex, vec2(place.x, -place.y * 1.8) / 118.0 + 0.3, blur), texture(ground_tex, vec2(place.z, -place.y * 1.8) / 118.0 + 0.3, blur), east), texture(ground_tex, place.zx / 118.0 + 0.3, blur), up);
+	}
 	float broad = texture(ground_tex, place.xz / 1900.0).a;            // CoastDetail plants its woods by this same picture
 	float patchy = texture(ground_tex, place.zx / 430.0 + 0.6).a;
 	float rock_h = r1.r * 0.45 + r2.r * 0.55;
@@ -91,7 +110,7 @@ void fragment() {
 	vec3 lime = mix(vec3(0.14, 0.100, 0.068), vec3(0.47, 0.41, 0.325), rock_h) * mix(vec3(1.0), vec3(1.12, 0.86, 0.62), smoothstep(0.5, 0.8, r2.a) * 0.8);
 	vec3 rock = mix(granite, lime, dry);
 	// Water has run down the faces and left dark streaks.
-	float streak = texture(ground_tex, vec2(mix(place.x, place.z, east) / 21.0, place.y / 260.0)).g;
+	float streak = plain ? 0.6 : texture(ground_tex, vec2(mix(place.x, place.z, east) / 21.0, place.y / 260.0)).g;
 	rock *= mix(1.0, 0.62 + 0.55 * streak, (1.0 - smoothstep(0.45, 0.75, slope)) * mix(1.0, 0.5, dry));
 	// --- what grows ---
 	vec3 heath = mix(vec3(0.026, 0.029, 0.015), vec3(0.105, 0.086, 0.040), g1.g * 0.55 + g2.g * 0.45);
@@ -139,7 +158,7 @@ void fragment() {
 	col = mix(col, sand, beach);
 	float h = mix(soil_h * 0.7, r1.r * 1.25 + r2.r * 4.2, bare) + walls * 0.5;
 	h = mix(h, g1.b * 0.35, beach);
-	vec3 face = mix(nn, roughen(nn, h * mix(0.55, 1.0, fine)), 1.0 - smoothstep(6000.0, 15000.0, dist));
+	vec3 face = dist > 15000.0 ? nn : mix(nn, roughen(nn, h * mix(0.55, 1.0, fine)), 1.0 - smoothstep(6000.0, 15000.0, dist));
 	// Snow lies where it is high or shaded and not too steep.
 	float white = smoothstep(-70.0, 90.0, place.y - snow_line + (patchy - 0.5) * 260.0 + (g2.g - 0.5) * 60.0) * smoothstep(0.50, 0.70, slope + (rock_h - 0.5) * -0.25 + (face.y - slope) * 0.6);
 	col = mix(col, vec3(0.78, 0.81, 0.86), white);

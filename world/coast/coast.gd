@@ -38,6 +38,7 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	m.shader = load("res://world/coast/coast.gdshader")
 	_detail = CoastDetail.new(shape, 1.0 if dry > 0.5 else 0.0, amount)
 	m.set_shader_parameter("ground_tex", CoastDetail.GROUND)
+	m.set_shader_parameter("plain_from", 0.0 if amount < 0.4 else (2200.0 if amount < 0.8 else 1e9))
 	m.set_shader_parameter("mean_line", shape.distance)
 	m.set_shader_parameter("snow_line", shape.snow_line)
 	m.set_shader_parameter("dry", dry)
@@ -48,7 +49,10 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	_close.set_shader_parameter("fine", 1.0)
 	# The skerries and shore finely, the mountains behind them more coarsely.
 	_strip(-4200.0, 2000.0, 41, 190.0, 34000.0, m)
-	_strip(1500.0, 14500.0, 66, 200.0, 52000.0, m)
+	if amount < 0.4:
+		_strip(1500.0, 14500.0, 40, 330.0, 52000.0, m)
+	else:
+		_strip(1500.0, 14500.0, 66, 200.0, 52000.0, m)
 
 
 func _strip(near: float, far: float, rows: int, step: float, half: float, m: ShaderMaterial) -> void:
@@ -60,8 +64,7 @@ func _strip(near: float, far: float, rows: int, step: float, half: float, m: Sha
 		for i in cols:
 			var p := _shape.place((i - cols / 2) * step, s)
 			points[j * cols + i] = Vector3(p.x, maxf(_shape.height(p.x, p.y), -12.0), -p.y)
-	var mesh := knit(points, cols, rows)
-	if mesh:
+	for mesh in knit(points, cols, rows, 8):
 		add_child(_hang(mesh, m))
 
 
@@ -70,14 +73,14 @@ func _hang(mesh: ArrayMesh, m: ShaderMaterial) -> MeshInstance3D:
 	n.mesh = mesh
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.extra_cull_margin = 2000.0
+	n.extra_cull_margin = 200.0      # the earth's curve lowers what is far off
 	return n
 
 
-static func knit(points: PackedVector3Array, cols: int, rows: int) -> ArrayMesh:
+## pieces: cut into so many lengths along the shore, so that those behind the camera are not drawn.
+static func knit(points: PackedVector3Array, cols: int, rows: int, pieces := 1) -> Array[ArrayMesh]:
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
-	var index := PackedInt32Array()
 	for j in rows:
 		for i in cols:
 			var k := j * cols + i
@@ -85,19 +88,33 @@ static func knit(points: PackedVector3Array, cols: int, rows: int) -> ArrayMesh:
 			var b := points[k + (cols if j < rows - 1 else 0)] - points[k - (cols if j > 0 else 0)]
 			var n := a.cross(b).normalized()
 			normals[k] = n if n.y > 0.0 else -n
-			# Squares wholly under the sea are left out.
-			if i < cols - 1 and j < rows - 1 and maxf(maxf(points[k].y, points[k + 1].y), maxf(points[k + cols].y, points[k + cols + 1].y)) > -4.0:
-				index.append_array([k, k + 1, k + cols, k + 1, k + cols + 1, k + cols])
-	if index.is_empty():
-		return null
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = index
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	var out: Array[ArrayMesh] = []
+	for piece in pieces:
+		var from := (cols - 1) * piece / pieces
+		var wide := (cols - 1) * (piece + 1) / pieces - from + 1
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var index := PackedInt32Array()
+		for j in rows:
+			v.append_array(points.slice(j * cols + from, j * cols + from + wide))
+			n.append_array(normals.slice(j * cols + from, j * cols + from + wide))
+			for i in wide - 1:
+				var k := j * cols + from + i
+				# Squares wholly under the sea are left out.
+				if j < rows - 1 and maxf(maxf(points[k].y, points[k + 1].y), maxf(points[k + cols].y, points[k + cols + 1].y)) > -4.0:
+					var m := j * wide + i
+					index.append_array([m, m + 1, m + wide, m + 1, m + wide + 1, m + wide])
+		if index.is_empty():
+			continue
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = v
+		arrays[Mesh.ARRAY_NORMAL] = n
+		arrays[Mesh.ARRAY_INDEX] = index
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		out.append(mesh)
+	return out
 
 
 func snow_line() -> float:
@@ -174,10 +191,12 @@ func _lay(out: Dictionary) -> void:
 		_patch.queue_free()
 		_patch = null
 	_patch_at = out.along
-	if out.mesh == null:
+	if out.meshes.is_empty():
 		_far.set_shader_parameter("hole", Vector4.ZERO)
 		return
-	_patch = _hang(out.mesh, _close)
+	_patch = Node3D.new()
+	for mesh: ArrayMesh in out.meshes:
+		_patch.add_child(_hang(mesh, _close))
 	add_child(_patch)
 	var line := Image.create_from_data(out.line.size(), 1, false, Image.FORMAT_RF, (out.line as PackedFloat32Array).to_byte_array())
 	_far.set_shader_parameter("shore_tex", ImageTexture.create_from_image(line))
@@ -188,20 +207,23 @@ func _lay(out: Dictionary) -> void:
 	_close.set_shader_parameter("farms", farms)
 	if not out.trees.is_empty():
 		var quad := QuadMesh.new()
-		var trees := _many(quad, "tree")
-		trees.material_override.set_shader_parameter("tree_tex", preload("res://world/coast/trees.png"))
-		trees.material_override.set_shader_parameter("face_tex", preload("res://world/coast/trees_n.png"))
-		trees.material_override.set_shader_parameter("winter", 1.0 - smoothstep(300.0, 480.0, _shape.snow_line))
-		var stand: Array[Transform3D] = out.trees
-		var kinds: PackedColorArray = out.kinds
-		if not _clear.is_empty():
-			stand = []
-			kinds = PackedColorArray()
+		# Woods are kept in lengths of shore, so that those behind the camera are not drawn.
+		for piece in 6:
+			var stand: Array[Transform3D] = []
+			var kinds := PackedColorArray()
 			for i in out.trees.size():
-				if _free_at((out.trees[i] as Transform3D).origin, 0.0):
+				var at := (out.trees[i] as Transform3D).origin
+				var along := (Vector2(at.x, -at.z).dot(_shape._along) - float(out.along)) / CoastDetail.HALF
+				if clampi(int((along + 1.0) * 3.0), 0, 5) == piece and (_clear.is_empty() or _free_at(at, 0.0)):
 					stand.append(out.trees[i])
 					kinds.append(out.kinds[i])
-		_fill(trees.multimesh, stand, kinds)
+			if stand.is_empty():
+				continue
+			var trees := _many(quad, "tree")
+			trees.material_override.set_shader_parameter("tree_tex", preload("res://world/coast/trees.png"))
+			trees.material_override.set_shader_parameter("face_tex", preload("res://world/coast/trees_n.png"))
+			trees.material_override.set_shader_parameter("winter", 1.0 - smoothstep(300.0, 480.0, _shape.snow_line))
+			_fill(trees.multimesh, stand, kinds)
 	for thing: CoastDetail.Thing in out.things:
 		var houses := _many(CoastDetail.model(thing), "house")
 		var at: Array[Transform3D] = []

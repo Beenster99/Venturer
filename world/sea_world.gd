@@ -629,6 +629,7 @@ func _process(delta: float) -> void:
 		var under := _depth - _boat.model.draught_m
 		if under < 3.0:
 			hulls.append({"pos": Vector2.ZERO, "yaw": _heading, "length": _boat.model.length_m, "beam": _boat.model.beam_m * 0.7, "speed_mps": absf(_boat_to.get("speed_kn", 0.0)) * 0.5144 * (1.0 - clampf(under / 3.0, 0.0, 1.0))})
+	ShipView.sharp = camera.get_viewport().get_visible_rect().size.y * 0.5 / tan(deg_to_rad(camera.fov) * 0.5)
 	for s: ShipView in _ships.values():
 		s.step(delta, _origin_x, _origin_z, ocean, camera.position)
 		s.trail.step(delta, _origin_x, _origin_z)
@@ -770,7 +771,7 @@ func _rainfall(delta: float) -> void:
 		rng.seed = 8
 		for i in mm.instance_count:
 			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(rng.randf(), rng.randf(), rng.randf())))
-			mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0))
+			mm.set_instance_custom_data(i, Color(rng.randf(), float(i) / mm.instance_count, 0))      # so a lighter rain is simply fewer of them
 		_rain = MultiMeshInstance3D.new()
 		_rain.multimesh = mm
 		var mat := ShaderMaterial.new()
@@ -786,7 +787,8 @@ func _rainfall(delta: float) -> void:
 	m.set_shader_parameter("fall", _fallen)
 	m.set_shader_parameter("box", box)
 	m.set_shader_parameter("snow", 1.0 if _snow else 0.0)
-	m.set_shader_parameter("share", clampf(wet, 0.1, 1.0))
+	m.set_shader_parameter("share", 1.0)
+	_rain.multimesh.visible_instance_count = int(_rain.multimesh.instance_count * clampf(wet, 0.1, 1.0) * clampf(fx.amount, 0.5, 1.0))
 	if _snow:
 		_blown = (_blown + Vector2(fx.wind.x, fx.wind.z) * delta * 0.7).posmod(box.x)
 	m.set_shader_parameter("drift", Vector3(fposmod(_origin_x - _blown.x, box.x), 0, fposmod(_origin_z - _blown.y, box.z)))

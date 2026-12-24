@@ -31,6 +31,8 @@ var _live_img := Image.create_empty(16, 1, false, Image.FORMAT_RGBAF)
 var _params := PackedFloat32Array()
 var _drift := Vector2.ZERO
 var _row := 0
+var _mirror_steps := 20       # how closely the clouds that the sea mirrors are drawn
+var _bands := 64              # rows of that picture renewed each frame
 var _lut_for := Vector4(9, 9, 9, 9)
 var _sky_time := 0.0
 var _eye_adapt := -1.0
@@ -46,6 +48,10 @@ func setup(quality: String) -> void:
 	sun_light.light_angular_distance = 0.5
 	sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(sun_light)
+	if quality in ["low", "medium"]:
+		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		_mirror_steps = 10 if quality == "low" else 14
+		_bands = 32
 	_live = ImageTexture.create_from_image(_live_img)
 	_sky_mat.shader = load("res://world/sky/sky.gdshader")
 	_sky_mat.set_shader_parameter("shape_tex", load("res://world/sky/cloud_shape.res"))
@@ -88,7 +94,7 @@ func step(delta: float) -> void:
 		var key := Vector4(sun.x, sun.y, sun.z, state.haze)
 		var new_lut := not key.is_equal_approx(_lut_for)
 		_lut_for = key
-		var bands := PANO_SIZE.y if _row < 0 else 64
+		var bands := PANO_SIZE.y if _row < 0 else _bands
 		RenderingServer.call_on_render_thread(_run.bind(new_lut, key, _params.duplicate(), maxi(_row, 0), bands))
 		_row = (maxi(_row, 0) + bands) % PANO_SIZE.y
 
@@ -182,6 +188,7 @@ func _light() -> void:
 	sun_light.basis = Basis.looking_at(-light_dir, Vector3.UP if absf(light_dir.y) < 0.99 else Vector3.RIGHT)
 	var peak := maxf(maxf(direct.x, direct.y), maxf(direct.z, 1e-6))
 	sun_light.light_color = Color(direct.x / peak, direct.y / peak, direct.z / peak).linear_to_srgb()
+	sun_light.shadow_enabled = hidden < 0.97      # under a closed sky nothing throws a shadow
 	sun_light.light_energy = peak * smoothstep(-0.02, 0.03, light_dir.y)
 	# Eyes adjust, but night stays dark.
 	var lum := (mean_sky + direct * 0.35 * maxf(light_dir.y, 0.0)).dot(Vector3(0.2126, 0.7152, 0.0722))
@@ -368,7 +375,7 @@ func _run(new_lut: bool, sun: Vector4, params: PackedFloat32Array, row: int, row
 	_rd.buffer_update(_res.buffer, 0, 144, params.to_byte_array())
 	if new_lut:
 		_dispatch(_res.sky_lut_pipe, _res.lut_set, PackedFloat32Array([sun.x, sun.y, sun.z, 0.0, sun.w, 0.0, 0.0, 0.0]).to_byte_array(), LUT_SIZE)
-	_dispatch(_res.sky_pano_pipe, _res.pano_set, PackedFloat32Array([row, 0, 0, 0]).to_byte_array(), Vector2i(PANO_SIZE.x, rows))
+	_dispatch(_res.sky_pano_pipe, _res.pano_set, PackedFloat32Array([row, _mirror_steps, 0, 0]).to_byte_array(), Vector2i(PANO_SIZE.x, rows))
 	if row + rows >= PANO_SIZE.y:
 		for m in 6:
 			_dispatch(_res.mip_pipe, _res.mip_sets[m], PackedByteArray(), PANO_SIZE / (1 << (m + 1)))

@@ -106,6 +106,7 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	// Gatherings and gaps at two sizes, and bases that are not all at one height.
 	float base = CLOUD_BASE + (middle - 0.5) * 180.0 * kind;
 	float h = clamp((p.y - base) / (top * (0.80 + 0.4 * middle) - base), 0.0, 1.0);
+	if (h <= 0.0 || h >= 1.0) return 0.0;      // under its foot or over its head: nothing more to look up
 	float local = clamp(cover + ((wide - 0.5) * 0.75 + (middle - 0.5) * 0.65 * kind) * (1.0 - abs(cover * 2.0 - 1.0) * 0.6) * (1.0 - 0.8 * smoothstep(0.75, 0.95, cover)), 0.0, 1.0);
 	// Layer cloud and heaped cloud each keep their own pattern and are blended. One pattern of changing size would race across the sky.
 	vec3 slant = vec3(0.0, 0.0, p.x / 41000.0);
@@ -120,7 +121,6 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	float profile_flat = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
 	float profile = mix(profile_flat, profile_heap, kind);
 	float d = remap01(s * (0.55 + 0.45 * profile), min(1.0 - local * mix(0.86, 0.84, kind) + 0.24 * h * h * kind, 0.98), 1.0) * profile;
-	if (h <= 0.0) return 0.0;
 	// The rough answer only says whether there might be cloud here.
 	if (d <= 0.0 || rough) return d;
 	// Heaps on heaps: three sizes of knuckle, the smallest only where it can be told apart.
