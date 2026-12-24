@@ -245,3 +245,27 @@ func test_binoculars_find_a_ship_sooner() -> String:
 				_run(w, 1.0)
 				waited[helped] += 1
 	return "" if waited[true] < waited[false] * 0.7 else "it took %d s with binoculars and %d s without" % [waited[true], waited[false]]
+
+
+## Stopped under water she settles on the bottom. An order must bring her off again, with air to blow or without.
+func test_she_comes_off_the_bottom_when_told() -> String:
+	for order: String in ["surface", "periscope_depth", "surface without air"]:
+		var w := _world()
+		w.seabed.depth_m = 45.0
+		w.seabed.relief_m = 0.0
+		w.seabed.slope_m_per_km = 0.0
+		w.terrain = SimTerrain.new(w.seabed, 1)
+		w.command("telegraph", {"order": "stop"})
+		w.boat.speed = 0.0
+		w.boat.depth = 45.0
+		_run(w, 60.0)
+		if not w.boat.bottomed:
+			return "she is not on the bottom but at %.0f m" % w.boat.depth
+		if order == "surface without air":
+			w.boat.hp_air = 0.0
+		w.command("telegraph", {"order": "slow"})
+		w.command(order.get_slice(" ", 0))
+		_run(w, 900.0)
+		if absf(w.boat.depth - w.boat.depth_order) > 2.0:
+			return "%s: still at %.0f m after a quarter of an hour" % [order, w.boat.depth]
+	return ""

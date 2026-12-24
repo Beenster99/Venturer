@@ -70,6 +70,7 @@ var cavitating := false
 var alive := true
 var lost_reason := ""
 var was_surfaced := true
+const LIFT_OFF_T := 6.0
 var bottomed := false
 var measured_layer := false
 var depth_reported := true
@@ -298,6 +299,8 @@ func _ballast(w: SimWorld, dt: float) -> void:
 	var rate: float = b.trim_pump_tps * dt * (condition("ballast_pump") if works("ballast_pump") else 0.0)
 	if trim_auto and main_ballast > 0.98:
 		var excess := weight_excess() if not surfaced() else trim_t + water_t()
+		if bottomed and (rising or auto_depth and depth_order < depth - 2.0):
+			excess += LIFT_OFF_T  # lying on the bottom she must be made light before she will leave it
 		trim_pump = "out" if excess > 0.6 else ("in" if excess < -0.6 else trim_pump)
 		if absf(excess) < 0.3:
 			trim_pump = "forward" if trim_moment < -0.06 else ("aft" if trim_moment > 0.06 else "off")
