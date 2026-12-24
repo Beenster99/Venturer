@@ -9,6 +9,7 @@ var haze_col := Color.BLACK
 var eye_depth := 0.0          ## how far below the surface the eye is
 var exposure := 1.0
 ## Everything about the look of the moment. Change values, then call refresh().
+var sky_on_deck := Vector3.ZERO       # the sky's light, for ordinary materials
 var state := {
 	"sun_elevation_deg": 40.0, "sun_azimuth_deg": 160.0, "moon_elevation_deg": -20.0, "moon_azimuth_deg": 90.0,
 	"moon": 0.5, "cloud": 0.35, "cloud_kind": 1.0, "cloud_top": 2300.0, "visibility_m": 25000.0, "haze": 1.0,
@@ -185,6 +186,7 @@ func _light() -> void:
 	rs.global_shader_parameter_set("sea_sun_dir", Vector4(light_dir.x, light_dir.y, light_dir.z, 1.0 - hidden))
 	var direct_s := direct * smoothstep(-0.02, 0.03, light_dir.y)
 	rs.global_shader_parameter_set("sea_sun_col", Vector4(direct_s.x, direct_s.y, direct_s.z, 0.0))
+	sky_on_deck = mean_sky
 	rs.global_shader_parameter_set("sea_amb", Vector4(mean_sky.x, mean_sky.y, mean_sky.z, 0.0))
 
 

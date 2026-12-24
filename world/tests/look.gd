@@ -19,6 +19,10 @@ func _ready() -> void:
 		for ev: Dictionary in s.get("events", []):
 			w.call("play_event", ev)
 		w.set_view("eye")
+		if s.has("bridge"):
+			var b: Dictionary = s.bridge
+			w.set_view("bridge")
+			w.set_bridge(Transform3D(Basis.from_euler(Vector3(deg_to_rad(b.pitch), -deg_to_rad(b.yaw), 0)), BoatView.BRIDGE_DECK.t_class + Vector3(b.get("x", 0.0), 1.62, b.get("z", -0.6))), b.get("fov", 70.0))
 		if s.has("outside"):
 			w.set_view("outside")
 			w.set_outside(s.outside.yaw, s.outside.pitch, s.outside.distance)

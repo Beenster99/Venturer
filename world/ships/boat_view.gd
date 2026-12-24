@@ -2,9 +2,17 @@ class_name BoatView
 extends Node3D
 ## Our own boat from outside. She sits at the middle of the world and shows what the sim says she is doing.
 
+## Where the interior's zero point (control room deck plates, at the search periscope) lies in the exterior's frame.
+const INSIDE := {"t_class": Vector3(0, -1.5, -0.37)}
+## The middle of the bridge deck in the interior's frame. She is about 2.4 m wide there; the front of the bridge is 1.5 m ahead of this point.
+const BRIDGE_DECK := {"t_class": Vector3(0, 5.85, -1.53)}
+
 var model: ShipModel
 var trail := FoamTrail.new()
 var feather := FoamTrail.new()       # the streak a raised periscope leaves
+
+## Things put here use the interior's own coordinates and move with the boat: the fine bridge, and the people on it.
+var inside := Node3D.new()
 
 var _fx: SeaFx
 var _spray: Array[GPUParticles3D] = []
@@ -19,6 +27,7 @@ var _turns := 0.0
 var _scopes := {"periscope_fwd": 0.0, "periscope_aft": 0.0}
 var _rest: Dictionary = {}
 var _foam_wait := 0.0
+var _sea_wait := 0.0
 
 
 func setup(class_id: String, fx: SeaFx) -> bool:
@@ -28,6 +37,8 @@ func setup(class_id: String, fx: SeaFx) -> bool:
 	_fx = fx
 	model = (load(path) as PackedScene).instantiate()
 	add_child(model)
+	inside.position = INSIDE.get(class_id, Vector3.ZERO)
+	add_child(inside)
 	for name: String in model.parts:
 		_rest[name] = (model.parts[name] as Node3D).position
 	trail.setup(false)
@@ -52,6 +63,19 @@ func setup(class_id: String, fx: SeaFx) -> bool:
 	return true
 
 
+## Puts a detailed bridge (ordinary Godot materials, interior coordinates) in place of the plain one seen from outside.
+func fit_bridge(fine: Node3D) -> void:
+	inside.add_child(fine)
+	if model.parts.has("bridge"):
+		(model.parts.bridge as Node3D).visible = false
+
+
+## A player is up here: the painted lookouts make room.
+func manned(by_player: bool) -> void:
+	if by_player and model.parts.has("watch"):
+		(model.parts.watch as Node3D).visible = false
+
+
 ## boat = the sim's own words; x, z = her true place; near = true when looking out through her own periscope or from her bridge.
 func step(delta: float, boat: Dictionary, x: float, z: float, heading: float, depth: float, ocean: Ocean, near: bool) -> void:
 	var under := depth - model.draught_m
@@ -74,6 +98,7 @@ func step(delta: float, boat: Dictionary, x: float, z: float, heading: float, de
 	for s in _spray:
 		s.emitting = power > 0.03 and not near
 		s.amount_ratio = clampf(power, 0.05, 1.0)
+	_ship_a_sea(delta, ocean.height_at(fwd * model.length_m * 0.46), speed, under, near)
 	var venting: bool = _open(boat.get("main_vents_open", false)) and under > -0.5 and under < 3.5 and _moving_down(depth, delta)
 	for v in _vents:
 		v.emitting = venting
@@ -92,6 +117,24 @@ func step(delta: float, boat: Dictionary, x: float, z: float, heading: float, de
 		ocean.add_boil(x + fwd.x * k + randf_range(-3, 3), z + fwd.y * k + randf_range(-3, 3), randf_range(3.0, 6.5), 0.75, 6.0)
 	if not top:
 		return
+
+
+## The bow goes into a wave: a sheet of water flies up and the wind of her own way carries it back over the bridge.
+func _ship_a_sea(delta: float, wave: float, speed: float, under: float, near: bool) -> void:
+	_sea_wait -= delta
+	var bow := transform * Vector3(0, 2.0, -model.length_m * 0.46)
+	var bite := wave - bow.y + 1.5
+	if near or _sea_wait > 0.0 or under > 1.5 or bite < 0.45 or speed < 1.5:
+		return
+	_sea_wait = randf_range(1.4, 3.2)
+	var force := clampf(bite * 0.5 + speed * 0.05, 0.3, 1.6)
+	var aft := global_basis.z
+	var carry := aft * (5.0 + speed) + _fx.wind * 0.6
+	_fx.burst("water_tall", Vector3(bow.x, wave, bow.z), {"count": 60, "life": 1.6, "speed": [3.0, 9.0 * force], "spread": 50.0, "gravity": Vector3(0, -9.8, 0) + carry * 0.5, "size": [0.8, 3.0 * force],
+		"color": Color(0.93, 0.96, 0.98, 0.75), "box": Vector3(1.8, 0.3, 1.8), "burst": 0.8, "spin": 0.0})
+	# The fine stuff that reaches the people on the bridge.
+	_fx.burst("water", transform * Vector3(0, 4.0, -model.length_m * 0.34), {"count": 70, "life": 1.5, "dir": (aft + Vector3(0, 0.35, 0)).normalized(), "speed": [10.0, 20.0], "spread": 14.0,
+		"gravity": Vector3(0, -7.0, 0), "size": [0.25, 1.3], "color": Color(0.93, 0.96, 0.98, 0.35 * force), "box": Vector3(2.5, 0.6, 1.5), "burst": 0.6, "spin": 0.0}, 0.45)
 
 
 var _last_depth := 0.0

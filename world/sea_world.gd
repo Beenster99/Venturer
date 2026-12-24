@@ -22,6 +22,8 @@ var _span := 0.1
 var _since := 0.0
 var _eye := {"bearing": 0.0, "elevation": 0.0, "height": 6.0, "fov": 40.0}
 var _view := &"eye"
+var _bridge := Transform3D(Basis.IDENTITY, Vector3(0, 7.45, -1.53))
+var _bridge_fov := 70.0
 var _outside := {"yaw": 140.0, "pitch": 12.0, "distance": 110.0}
 var _ships: Dictionary = {}
 var _torpedoes: Dictionary = {}
@@ -82,7 +84,25 @@ func set_eye(bearing_deg: float, elevation_deg: float, height_m: float, fov_deg:
 	_eye = {"bearing": bearing_deg, "elevation": elevation_deg, "height": height_m, "fov": fov_deg}
 
 
-## "eye" looks from the periscope or bridge; "outside" circles the boat.
+## Where somebody on the open bridge stands and looks, in the interior's coordinates, so a player's own head
+## transform can be passed straight in. The view rides the boat, so it rolls and pitches with her. Deck: BoatView.BRIDGE_DECK.
+func set_bridge(eye: Transform3D, fov_deg: float) -> void:
+	_bridge = eye
+	_bridge_fov = fov_deg
+
+
+## Parent for people and things on our own deck, in the interior's coordinates. They move with the boat. Null until she is built.
+func on_deck() -> Node3D:
+	return _boat.inside if _boat else null
+
+
+## Puts the finely made bridge in place of the plain one that is part of the exterior.
+func fit_bridge(fine: Node3D) -> void:
+	if _boat:
+		_boat.fit_bridge(fine)
+
+
+## "eye" looks from the periscope; "bridge" from the open bridge; "outside" circles the boat.
 func set_view(mode: String) -> void:
 	_view = StringName(mode)
 
@@ -364,13 +384,17 @@ func _process(delta: float) -> void:
 	var hulls: Array = []
 	if _boat:
 		_boat.step(delta, _boat_to, _origin_x, _origin_z, _heading, _depth, ocean, _view == &"eye")
+		_boat.manned(_view == &"bridge")
+		_light_deck()
+		if _view == &"bridge":
+			_move_camera()
 		var under := _depth - _boat.model.draught_m
 		if under < 3.0:
 			hulls.append({"pos": Vector2.ZERO, "yaw": _heading, "length": _boat.model.length_m, "beam": _boat.model.beam_m * 0.7, "speed_mps": absf(_boat_to.get("speed_kn", 0.0)) * 0.5144 * (1.0 - clampf(under / 3.0, 0.0, 1.0))})
 	for s: ShipView in _ships.values():
 		s.step(delta, _origin_x, _origin_z, ocean, camera.position)
 		s.trail.step(delta, _origin_x, _origin_z)
-		var show := _view == &"eye" or s.seen
+		var show := _view != &"outside" or s.seen
 		s.visible = show
 		s.trail.visible = show
 		if show and s.position.y > -8.0:
@@ -403,9 +427,24 @@ func _process(delta: float) -> void:
 	_rainfall(delta)
 
 
+## The sky's light for things on our own deck made of ordinary Godot materials. Ships and sea light themselves, and the sun reaches all.
+func _light_deck() -> void:
+	var up := _view == &"bridge"
+	sky.env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if up else Environment.AMBIENT_SOURCE_DISABLED
+	if up:
+		var a := sky.sky_on_deck
+		var most := maxf(maxf(a.x, a.y), maxf(a.z, 0.00001))
+		sky.env.ambient_light_color = Color(a.x / most, a.y / most, a.z / most).linear_to_srgb()
+		sky.env.ambient_light_energy = most
+
+
 func _move_camera() -> void:
 	if _view == &"free":
 		return      # someone else holds the camera, as in the harbour
+	if _view == &"bridge" and _boat:
+		camera.transform = _boat.transform * _boat.inside.transform * _bridge
+		camera.fov = _bridge_fov
+		return
 	if _view == &"outside":
 		var yaw := deg_to_rad(_outside.yaw) + _heading
 		var pitch := deg_to_rad(_outside.pitch)

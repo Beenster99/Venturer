@@ -138,6 +138,7 @@ wall = S.wall
 base = rounded(37.0, 49.5, 1.32, 1.5, 3.2); G = 3.55
 S.prism(base, 1.7, G, 'paint', top='deck')
 wall(base, G - .02, [interp(x, [37, 41, 45, 46, 48, 49.5], [3.6, 3.95, 3.95, 4.1, 4.3, 4.3]) for x, y in base], 'paint')
+S.part('bridge')          # everything above the bridge floor, so that a finer one can take its place for people standing on it
 br = rounded(37.9, 45.3, 1.22, 1.25, 2.2); F = 4.35
 def btop(x): return interp(x, [37.9, 39, 40.5, 42.5, 43.5, 45.3], [4.4, 4.55, 5.1, 5.55, 5.75, 5.82])
 S.prism(br, G - .1, F, 'paint', top='wood'); wall(br, F - .02, [btop(x) for x, y in br], 'paint', .06)
@@ -160,14 +161,15 @@ S.ladder((41.1, .14, F), (41.1, .14, 6.7), w=.36)
 for name, x, r, t in (('periscope_fwd', 42.27, .115, .045), ('periscope_aft', 39.95, .115, .075)):
     S.part(name, (x, 0, 7.05))
     S.lathe((x, 0, .4), [(r, 0), (r, 5.95), (t, 6.35), (t, 6.62), (t + .015, 6.64), (t + .015, 6.76), (t * .6, 6.80)], 'metal', 18)
-    S.lathe((x + t + .004, 0, 7.09), [(t * .62, 0), (t * .6, .012), (.001, .013)], 'glass', 12, (1, 0, 0), False); S.part('body')
+    S.lathe((x + t + .004, 0, 7.09), [(t * .62, 0), (t * .6, .012), (.001, .013)], 'glass', 12, (1, 0, 0), False); S.part('bridge')
 S.part('mast', (38.6, .35, 4.4)); S.rod((38.6, .35, 1.2), (38.6, .35, 6.6), .06, 'metal', seg=10); S.rod((38.6, .35, 6.6), (38.6, .35, 7.4), .02, 'metal', seg=6)
 for a0 in np.linspace(0, 2 * pi, 20, endpoint=False):      # direction-finding loop
     p = lambda a: (38.6 + .32 * math.cos(a), .35, 7.0 + .32 * math.sin(a)); S.rod(p(a0), p(a0 + pi / 10), .025, 'metal', seg=6, caps=False)
-S.part('body')
+S.part('bridge')
 # instruments, bell, voice pipes, signal lamp
 S.lathe((44.6, 0, F), [(.16, 0), (.12, .1), (.12, .95), (.2, 1.0), (.2, 1.16), (.1, 1.2)], 'metal', 16); S.lathe((44.0, .55, F), [(.05, 0), (.05, 1.15), (.12, 1.28), (.12, 1.3)], 'brass', 12); S.lathe((44.0, -.55, F), [(.05, 0), (.05, 1.15), (.12, 1.28), (.12, 1.3)], 'brass', 12)
 S.lathe((45.0, .5, 5.25), [(.10, 0), (.12, .12), (.12, .2)], 'lamp', 12, (1, 0, 0)); S.lathe((43.4, 0, F - .02), [(.38, 0), (.38, .07), (.3, .1)], 'metal', 20)
+S.part('body')
 # after platform with its light gun
 S.deck([(36.4 + 1.35 * math.cos(a), 1.35 * math.sin(a)) for a in np.linspace(0, 2 * pi, 28, endpoint=False)], 3.6, 'deck', .1, 'paint')
 S.rod((36.4, 0, 2.0), (36.4, 0, 3.55), .28, 'paint', seg=14)
