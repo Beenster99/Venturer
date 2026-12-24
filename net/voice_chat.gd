@@ -8,6 +8,8 @@ const MAX_WAITING := 12
 const HANG_S := 0.35           # open mode keeps sending this long after the last loud sound
 
 var muted := false             # the player's own microphone, by the mute key
+var _latched := false          # opened by one press, in the setting that keeps it open until the next
+var _last_state := ""
 
 var _listening := false
 var _device := ""
@@ -69,7 +71,11 @@ func _mind_microphone() -> void:
 		_listening = wanted
 		if AudioServer.set_input_device_active(wanted) != OK and wanted:
 			Net.notice.emit("The microphone can't be opened. Check that Windows lets games use it.")
+	if Net.get_state() != _last_state:
+		_last_state = Net.get_state()
+		_latched = false  # nobody leaves a patrol with the microphone still open
 	if not _listening:
+		_latched = false
 		return
 	var count := AudioServer.get_input_frames_available()
 	if count > 0:
@@ -77,6 +83,8 @@ func _mind_microphone() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _listening and InputMap.has_action("push_to_talk") and event.is_action_pressed("push_to_talk") and _press_once():
+		_latched = not _latched
 	if _listening and event.is_action_pressed("mute_voice"):
 		muted = not muted
 		Net.notice.emit("Your microphone is off." if muted else "Your microphone is on.")
@@ -87,8 +95,19 @@ func _open_channel() -> int:
 	if muted:
 		return 0
 	if str(_setting("voice_mode", "push_to_talk")).begins_with("push"):
+		if _press_once():
+			return int(_latched)
 		return 1 if InputMap.has_action("push_to_talk") and Input.is_action_pressed("push_to_talk") else 0
 	return 2
+
+
+func _press_once() -> bool:
+	return str(Settings.get_value("controls/talk_mode")) == "toggle"
+
+
+## Whether what is said here reaches the others at this moment.
+func is_open() -> bool:
+	return _listening and (_open_channel() == 1 or (_open_channel() == 2 and _hang > 0.0))
 
 
 ## channel: 0 shut, 1 open, 2 open while there is speech.

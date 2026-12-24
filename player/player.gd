@@ -19,6 +19,8 @@ const LEAN_REACH := 0.32
 const PIXELS_PER_STEP := 11.0
 const PIXELS_PER_CLICK := 55.0
 const POSE_EVERY := 1.0 / 15.0
+const UNDER_S := 7.0          ## how long he can keep his head under water
+const LAMP_KEY := &"hand_lamp"
 
 var mode := Mode.WALK
 var stations: Node
@@ -36,6 +38,7 @@ var _shock := Vector3.ZERO
 var _shock_speed := Vector3.ZERO
 var _bob := 0.0
 var _bob_size := 0.0
+var _zoomed := false          # by one press, in the setting that keeps it so until the next
 var _fov := 75.0
 var _hold_time := 0.0
 var _hold_moved := false
@@ -52,6 +55,12 @@ var _climbing := false      ## holding the ladder; everything in reach can still
 var _to_ladder := 0.0       ## seconds of turning to face the rungs
 var _glass: BoatControl = null
 var _glass_wait := 0.0
+var _lamp := HandLamp.new(false)
+var _lamp_wish: Variant = null     # what the lamp key last asked for, until the room's light changes
+var _was_dark := false
+var _water := 0.0                  # how deep he stands in it
+var _under_s := 0.0                # how long his eyes have been under water
+var _next_cough := 5.0
 var _phones: BoatControl = null    # the hydrophone, while its headphones are on
 @onready var camera: Camera3D = $Camera
 @onready var _shape: CollisionShape3D = $Shape
@@ -68,6 +77,8 @@ func _ready() -> void:
 	camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	camera.make_current()
 	_fov = _setting("graphics/fov", 75.0)
+	_lamp.top_level = true
+	add_child(_lamp)
 	Net.sim_event.connect(_on_event)
 
 
@@ -106,6 +117,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		leave_station()
 	elif event.is_action_pressed("zoom") and mode == Mode.PERISCOPE:
 		stations.periscope.swap_power()
+	elif event.is_action_pressed("zoom") and mode == Mode.WALK and _setting("controls/zoom_mode", "hold") == "toggle":
+		_zoomed = not _zoomed
+	elif InputMap.has_action(LAMP_KEY) and event.is_action_pressed(LAMP_KEY):
+		_lamp_wish = not _lamp.on
 	elif event.is_action_pressed("control_increase"):
 		_nudge(1.0)
 	elif event.is_action_pressed("control_decrease"):
@@ -376,8 +391,9 @@ func _physics_process(delta: float) -> void:
 	_shape.position.y = capsule.height * 0.5
 	_eye = move_toward(_eye, CROUCH_EYE if crouching else STAND_EYE, delta * 2.6)
 
+	_water = RoomState.depth_at(global_position)
 	var direction := Basis(Vector3.UP, yaw) * Vector3(wish.x, 0.0, wish.y)
-	var goal := direction * (CROUCH_SPEED if crouching else WALK_SPEED)
+	var goal := direction * (CROUCH_SPEED if crouching else WALK_SPEED) * RoomState.pace(_water)
 	var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(goal, delta * (9.0 if wish != Vector2.ZERO else 12.0))
 	velocity = Vector3(flat.x, velocity.y - 9.8 * delta if not is_on_floor() else 0.0, flat.z)
 	if is_on_floor() and flat.length() > 0.1:
@@ -389,8 +405,14 @@ func _physics_process(delta: float) -> void:
 	var speed := Vector3(velocity.x, 0.0, velocity.z).length()
 	_step_wait -= delta * speed
 	if is_on_floor() and speed > 0.4 and _step_wait <= 0.0:
-		_step_wait = 0.72
-		_sound("step", global_position)
+		_step_wait = 0.72 if _water < 0.12 else 0.55
+		_sound("step" if _water < 0.12 or not SoundTable.SOUNDS.has("step_water") else "step_water", global_position)
+	if _water > 0.05 and speed > 0.05:
+		RoomState.wade(global_position, speed)
+	_under_s = _under_s + delta if _water > _eye + 0.05 else 0.0
+	if _under_s > UNDER_S:
+		_under_s = 0.0
+		get_parent().call("haul_out", self)
 
 
 func _sound(what: String, at: Vector3) -> void:
@@ -445,11 +467,40 @@ func _process(delta: float) -> void:
 			_work_wait = 1.0
 			held.work(false)
 	_move_camera(delta)
+	_hold_lamp()
+	_breathe(delta)
 	_look_for_controls()
 	_send_pose(delta)
 	if _to_ladder > 0.0:
 		_to_ladder -= delta
 		yaw = lerp_angle(yaw, PI, 1.0 - exp(-delta * 9.0))
+
+
+## His lamp comes on by itself where the boat's own have failed. The lamp key overrules that until the light changes.
+func _hold_lamp() -> void:
+	var dark := RoomState.is_dark(global_position)
+	if dark != _was_dark:
+		_was_dark = dark
+		_lamp_wish = null
+	var inside: bool = global_position.y < stations.upper_hatch - STAND_HEIGHT
+	var wanted: bool = dark if _lamp_wish == null else _lamp_wish
+	_lamp.on = wanted and inside and mode not in [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS]
+	if _lamp.on:
+		# Held at the shoulder, so that things throw their shadows a little to one side.
+		var way := camera.global_transform
+		_lamp.global_transform = Transform3D(way.basis * Basis(Vector3.UP, 0.05), way * Vector3(-0.24, -0.26, -0.05))
+
+
+## Smoke makes him cough.
+func _breathe(delta: float) -> void:
+	var smoke := RoomState.smoke_at(global_position, _eye)
+	if smoke < 0.3:
+		return
+	_next_cough -= delta * (0.5 + smoke)
+	if _next_cough <= 0.0:
+		_next_cough = randf_range(6.0, 14.0)
+		_shock_speed += Vector3(0.0, -0.5, 0.0)
+		RoomState.sound("cough", global_position + Vector3.UP * _eye, -4.0)
 
 
 func _mouse() -> void:
@@ -494,6 +545,8 @@ func _move_camera(delta: float) -> void:
 	var bob := Vector3(cos(_bob) * 0.008, sin(_bob * 2.0) * 0.012, 0.0) * _bob_size * float(_setting("accessibility/head_bob", true))
 	_lean_over(delta)
 
+	if mode != Mode.WALK or _busy():
+		_zoomed = false
 	var fov: float = _setting("graphics/fov", 75.0)
 	if mode == Mode.HOLD:
 		fov -= 10.0
@@ -501,7 +554,7 @@ func _move_camera(delta: float) -> void:
 		var ease := minf(1.0, delta * 2.5)
 		yaw += -to.x * ease * float(to.z < 0.0)
 		pitch = clampf(pitch + to.y * ease * float(to.z < 0.0), -1.45, 1.45)
-	elif mode == Mode.WALK and not _busy() and Input.is_action_pressed("zoom"):
+	elif mode == Mode.WALK and not _busy() and (_zoomed or (_setting("controls/zoom_mode", "hold") != "toggle" and Input.is_action_pressed("zoom"))):
 		fov = 32.0
 	elif mode == Mode.GLASS:
 		fov = _glass.entry.fov
@@ -619,10 +672,11 @@ func _send_pose(delta: float) -> void:
 		return
 	_pose_wait = POSE_EVERY
 	Net.send_pose(CrewPose.pack(global_position, yaw, pitch, _eye < (STAND_EYE + CROUCH_EYE) * 0.5, mode,
-		stations.controls.keys().find(held.id) if held != null else -1))
+		stations.controls.keys().find(held.id) if held != null else -1, _lamp.on))
 
 
 func _exit_tree() -> void:
 	_take_off_phones()
+	RoomState.rooms = null
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

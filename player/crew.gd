@@ -32,6 +32,7 @@ func _ready() -> void:
 		_post_sailors(interior)
 		if interior.has_node("Rooms"):
 			_rooms = interior.get_node("Rooms")
+			RoomState.rooms = _rooms
 			_watch = WatchBill.new()
 			_watch.name = "WatchBill"
 			add_child(_watch)
@@ -53,6 +54,15 @@ func _settle_in(starts: Array[Vector3]) -> void:
 
 func rescue(who: LocalPlayer) -> void:
 	who.place(_spawns[0])
+
+
+## Somebody's head has been under water too long: his shipmates haul him out to the nearest dry floor.
+func haul_out(who: LocalPlayer) -> void:
+	var to := _watch._dry_place(who.global_position) if _watch != null else Vector3.INF
+	if to == Vector3.INF:
+		return
+	who.place(Transform3D(Basis(Vector3.UP, who.yaw), to + Vector3.UP * 0.05))
+	Net.notice.emit("Your shipmates hauled you out of the water.")
 
 
 func _find_spawns(node: Node) -> void:
@@ -187,8 +197,11 @@ func _change_places(delta: float, at_once: bool) -> void:
 		_empty_for[station] = _empty_for.get(station, EMPTY_FOR) + delta if Net.station_holder(station).is_empty() else 0.0
 	for post: Array in _sailors:
 		var empty: float = _empty_for.get(post[1], EMPTY_FOR)
-		if empty == 0.0 or empty >= EMPTY_FOR:
-			post[0].relieve(empty == 0.0, at_once)
+		var unfit := not at_once and RoomState.is_bad((post[0] as CrewFigure).post_at(), true)
+		if empty == 0.0 or empty >= EMPTY_FOR or unfit:
+			post[0].hurrying = unfit
+			post[0].opens_doors = post[0].opens_doors or unfit
+			post[0].relieve(empty == 0.0 or unfit, at_once)
 
 
 func _on_pose(peer_id: int, data: PackedByteArray) -> void:

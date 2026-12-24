@@ -509,6 +509,11 @@ func send_pose(pose: PackedByteArray) -> void:
 		_ask_pose.rpc_id(1, pose)
 
 
+## Whether this player's microphone is being heard by the others at this moment.
+func is_talking() -> bool:
+	return voice.is_open()
+
+
 func send_voice(sequence: int, packet: PackedByteArray) -> void:
 	if _peer == null or _state not in ["lobby", "loading", "in_patrol"]:
 		return

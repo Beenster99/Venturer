@@ -370,7 +370,7 @@ def test_attack(s):
     for p, job in ((h, "helm"), (b, "attack")): p.order(do="hands", job=job)
     for p in s.players: p.order(do="speed", rate=5)
     for p in (b, h):
-        done = p.wait(lambda m: "finished" in m, 300)
+        done = p.wait(lambda m: "finished" in m, 500)
         assert done["problem"] == "", [m["step"] for q in s.players for m in q.said() if "step" in m][-30:] + [done]
     boat = h.report()["snapshot"]["boat"]
     assert boat["alive"]

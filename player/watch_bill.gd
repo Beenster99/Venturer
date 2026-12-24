@@ -21,6 +21,9 @@ var _stations: Node
 var _home: Array[Dictionary] = []      # for each hand, {id, at}
 var _doing: Array[String] = []          # for each hand, the job he is at, or ""
 var _spots := {}                        # control id -> where to stand
+var _sheltering: Array[bool] = []       # for each hand, whether he has left a room that is not fit to stand in
+var _off_duty: Array[CrewFigure] = []   # the control room's men, who have berths elsewhere
+var _refuges: Array[Vector3] = []       # places to stand in every room
 var _wait := 0.0
 
 
@@ -35,7 +38,8 @@ func board(stations: Node, starts: Array[Vector3]) -> void:
 	for watch: Array in WATCHES:
 		if not stations.controls.has(watch[0]):
 			continue
-		var at := plan.place_by(stations.controls[watch[0]].part.global_position, taken)
+		var part: Vector3 = stations.controls[watch[0]].part.global_position
+		var at := _place_in(RoomState.name_at(Vector3(part.x, 0.0, part.z)), part, taken, 0.5, 1.9)
 		if at == Vector3.INF:
 			continue
 		taken.append(at)
@@ -47,6 +51,7 @@ func board(stations: Node, starts: Array[Vector3]) -> void:
 		hands.append(man)
 		_home.append({"id": watch[0], "at": at})
 		_doing.append("")
+		_sheltering.append(false)
 
 
 ## Finds each of these men somewhere to be when he is off watch.
@@ -64,7 +69,20 @@ func find_berths(men: Array) -> void:
 		push_warning("Only %d of %d men have somewhere to go off watch" % [left.size(), men.size()])
 	for i in mini(men.size(), left.size()):
 		# He stands with his back to the hull, looking across the boat.
-		men[i].give_berth(Transform3D(Basis(Vector3.UP, PI / 2.0 if left[i].x > 0.0 else -PI / 2.0), left[i]), plan)
+		men[i].give_berth(_across_the_boat(left[i]), plan)
+		_off_duty.append(men[i])
+	_find_refuges()
+
+
+## Along both sides of the boat, wherever a man can stand clear of the others.
+func _find_refuges() -> void:
+	for id: String in _stations.controls:
+		var part: Vector3 = _stations.controls[id].part.global_position
+		if part.y > 2.2 or id.begins_with("door_"):
+			continue
+		var at := plan.place_by(part, _refuges, 0.7)
+		if at != Vector3.INF:
+			_refuges.append(at)
 
 
 func _facing(at: Vector3, id: String) -> Transform3D:
@@ -84,35 +102,95 @@ func _process(delta: float) -> void:
 	_wait = LOOK_AGAIN_S
 	var jobs := work_to_do(Net.snapshot)
 	for i in hands.size():
-		if _doing[i] != "" and not jobs.has(_doing[i]):
+		if _doing[i] != "" and (not jobs.has(_doing[i]) or RoomState.depth_at(hands[i].position) > RoomState.CHEST_M):
 			_doing[i] = ""
+			_sheltering[i] = false
+			hands[i].hurrying = false
+			hands[i].opens_doors = true
 			hands[i].go_to(_facing(_home[i].at, _home[i].id), [] as Array[BoatControl])
 	for id: String in jobs:
-		if _doing.has(id) or not _stations.controls.has(id) or _player_is_at(id):
+		if _doing.has(id) or not _stations.controls.has(_fitting(id)) or _player_is_at(id):
 			continue
-		var man := _nearest_free(_stations.controls[id].part.global_position.z)
+		var at: Vector3 = _stations.controls[_fitting(id)].part.global_position
+		if RoomState.depth_at(Vector3(at.x, 0.0, at.z)) > RoomState.CHEST_M:
+			continue  # nobody can work there now
+		var man := _nearest_free(at.z, jobs[id] in ["leak", "fire"])
 		if man >= 0:
 			_doing[man] = id
-			_send(man, id)
+			_sheltering[man] = false
+			_send(man, id, jobs[id])
+	_get_out_of_it()
 
 
-## Every place that wants a pair of hands now, most pressing first.
-static func work_to_do(state: Dictionary) -> Array[String]:
-	var out: Array[String] = []
+## Nobody without work there stays in a flooded, burning or smoke-filled room. They come back when it is fit again.
+func _get_out_of_it() -> void:
+	for i in hands.size():
+		if _doing[i] != "":
+			continue
+		if not _sheltering[i] and RoomState.is_bad(_home[i].at):
+			var refuge := _dry_place(hands[i].position)
+			if refuge != Vector3.INF:
+				_sheltering[i] = true
+				hands[i].hurrying = true
+				hands[i].opens_doors = true
+				hands[i].go_to(_across_the_boat(refuge), [] as Array[BoatControl])
+		elif _sheltering[i] and (not RoomState.is_bad(_home[i].at)):
+			_sheltering[i] = false
+			hands[i].hurrying = false
+			hands[i].opens_doors = true
+			hands[i].go_to(_facing(_home[i].at, _home[i].id), [] as Array[BoatControl])
+	for man in _off_duty:
+		if man.is_off_watch() and RoomState.is_bad(man.berth()):
+			var refuge := _dry_place(man.position)
+			if refuge != Vector3.INF:
+				man.hurrying = true
+				man.opens_doors = true
+				man.move_berth(_across_the_boat(refuge))
+
+
+## The nearest place fit to stand in where nobody is or is going.
+func _dry_place(from: Vector3) -> Vector3:
+	var taken: Array[Vector3] = []
+	for one in hands + _off_duty:
+		taken.append(one.bound_for())
+	var best := Vector3.INF
+	for spot in _refuges:
+		if not RoomState.is_bad(spot) and not taken.any(func(t: Vector3) -> bool: return t.distance_to(spot) < 0.5) \
+				and (best == Vector3.INF or absf(spot.z - from.z) < absf(best.z - from.z)):
+			best = spot
+	return best
+
+
+static func _across_the_boat(at: Vector3) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2.0 if at.x > 0.0 else -PI / 2.0), at)
+
+
+## Every job that wants a man now, most pressing first, and what kind of work it is. A second or third man at one
+## fire has the same fitting with a number after it.
+static func work_to_do(state: Dictionary) -> Dictionary:
+	var out := {}
 	var damage: Dictionary = state.get("damage", {})
 	for c: Dictionary in damage.get("compartments", []):
 		if c.teams > 0 and c.get("fire", 0.0) > 0.0:
-			out.append("extinguisher_" + c.id)
-		if c.teams > 0 and c.leak_tps > 0.0:
-			out.append_array(["leak_%s_1" % c.id, "leak_%s_2" % c.id])
+			for man in int(c.teams):
+				out["extinguisher_" + c.id + ("" if man == 0 else "#%d" % (man + 1))] = "fire"
+		elif c.teams > 0 and c.leak_tps > 0.0:
+			out["leak_%s_1" % c.id] = "leak"
+			if c.teams > 1:
+				out["leak_%s_2" % c.id] = "leak"
 	for t: Dictionary in state.get("weapons", {}).get("tubes", []):
 		if t.state == "loading" and t.kind == "internal" and state.get("crew", {}).get("assist", {}).get("tubes", true):
-			out.append_array(["tube_door_%d" % t.id, "reload_tackle"])
+			out["tube_door_%d" % t.id] = "load"
+			out["reload_tackle"] = "load"
 			break
 	for e: Dictionary in damage.get("equipment", []):
-		if e.teams > 0 and MENDING.has(e.id):
-			out.append(MENDING[e.id])
+		if e.teams > 0 and MENDING.has(e.id) and not out.has(MENDING[e.id]):
+			out[MENDING[e.id]] = "mend"
 	return out
+
+
+static func _fitting(job: String) -> String:
+	return job.get_slice("#", 0)
 
 
 func _player_is_at(id: String) -> bool:
@@ -120,20 +198,58 @@ func _player_is_at(id: String) -> bool:
 	return player != null and player.held != null and player.held.id == id
 
 
-func _nearest_free(z: float) -> int:
+func _nearest_free(z: float, urgent: bool) -> int:
 	var best := -1
 	for i in hands.size():
-		if _doing[i] == "" and plan.way_is_open(hands[i].position.z, z) \
+		if _doing[i] == "" and (urgent or plan.way_is_open(hands[i].position.z, z)) \
 				and (best < 0 or absf(hands[i].position.z - z) < absf(hands[best].position.z - z)):
 			best = i
 	return best
 
 
-func _send(man: int, id: String) -> void:
-	if not _spots.has(id):
+func _send(man: int, id: String, kind: String) -> void:
+	var part: Vector3 = _stations.controls[_fitting(id)].part.global_position
+	var room := RoomState.name_at(Vector3(part.x, 0.0, part.z))
+	var fire := RoomState.fire_at(_fitting(id).trim_prefix("extinguisher_")) if kind == "fire" else Vector3.INF
+	var at: Vector3 = _spots.get(id, Vector3.INF)
+	if at == Vector3.INF or kind == "fire":
 		var taken: Array[Vector3] = []
-		taken.assign(_spots.values())
-		_spots[id] = plan.place_by(_stations.controls[id].part.global_position, taken)
-	if _spots[id] == Vector3.INF:
+		for other: String in _spots:
+			if other != id:
+				taken.append(_spots[other])
+		if fire != Vector3.INF:
+			at = _place_in(room, fire, taken, 1.7, 2.6)
+		if at == Vector3.INF:
+			at = _place_in(room, part, taken, 0.5, 1.05) if not "#" in id else _place_in(room, part, taken, 0.9, 2.2)
+		if at == Vector3.INF:
+			at = _place_in(room, part, taken, 0.5, 1.9)
+		_spots[id] = at
+	if at == Vector3.INF:
 		return
-	hands[man].go_to(_facing(_spots[id], id), _tools(id), true)
+	hands[man].hurrying = kind in ["leak", "fire"]
+	hands[man].opens_doors = true
+	var to := (fire if fire != Vector3.INF else _middle_of_the_room(at)) if kind == "fire" else part
+	hands[man].aim = to if kind == "fire" else Vector3.INF
+	hands[man].go_to(Transform3D(Basis(Vector3.UP, atan2(at.x - to.x, at.z - to.z)), at), _tools(_fitting(id)), true, kind if kind != "load" else "")
+
+
+## A place to stand on this side of the bulkheads.
+func _place_in(room: String, by: Vector3, taken: Array[Vector3], from_it: float, most: float) -> Vector3:
+	var refused := taken.duplicate()
+	for attempt in 8:
+		var at := plan.place_by(by, refused, from_it, most)
+		if at == Vector3.INF or RoomState.name_at(at) == room:
+			return at
+		refused.append(at)
+	return Vector3.INF
+
+
+## Along the boat from him, towards the longer end of the room, at the foot of whatever burns there.
+func _middle_of_the_room(at: Vector3) -> Vector3:
+	var fore := -INF
+	for c: Dictionary in RoomState.rooms.compartments if RoomState.rooms != null else []:
+		if at.z < float(c.z):
+			var middle := (maxf(fore, at.z - 8.0) + float(c.z)) / 2.0
+			return Vector3(0.35 * signf(-at.x), 0.35, at.z + signf(middle - at.z) * 2.0)
+		fore = c.z
+	return at + Vector3(0.0, 0.35, -2.0)

@@ -10,7 +10,7 @@ const CLOSE_M := 6000.0          ## bow caps open and firing figures worked out 
 ## Alone, the rehearsal also runs the game itself faster than the ship's clock allows, or it would take 40 minutes.
 const WORK_SPEED := 3.0
 const WAIT_SPEED := 8.0
-const GIVE_UP_S := 5400.0
+const GIVE_UP_S := 28800.0       ## the sea can be empty for hours, and a ship that got past is not the last one
 
 signal step(text: String)
 
@@ -28,7 +28,6 @@ var _trouble := {}
 var _fired := 0
 var _hits := 0
 var _marks := 0
-var _met_at := -1.0
 var _turned_at := -INF
 var _salvo := {}
 
@@ -36,7 +35,14 @@ var _salvo := {}
 ## The sim's test crew works out a sensible course. Its orders are only noted here, for the hands to carry out.
 class Captain extends SimTestCrew:
 	var orders := {}
-	var _thought := 0.0
+	var _thought := -INF
+	var _thinking_of := ""
+	var _averaging := ""
+	var _averaged_at := 0.0
+	var _average := Vector2.ZERO
+	var _looks := {}
+	var _looked := {}
+	var _past := {}              ## ships that got by, and when they were let go
 
 	func _init() -> void:
 		super(null, "attack")
@@ -52,24 +58,101 @@ class Captain extends SimTestCrew:
 			return prey
 		var best := {}
 		for c: Dictionary in _s.get("contacts", []):
-			if _escort_odds(c) < 0.45 and not _let_go(c) and (best.is_empty() or c.range_m < best.range_m):
+			if c.status != "sunk" and _escort_odds(c) < 0.45 and not _let_go(c) and (best.is_empty() or c.range_m < best.range_m):
 				best = c
 		return best
+
+	## A submerged boat never catches a ship that has gone by. She is left alone for an hour, and so is whoever cannot be found again.
+	func _let_go(c: Dictionary) -> bool:
+		if super(c):
+			return true
+		var going: bool = c.course_err_deg < 35.0 and absf(SimUnits.wrap180(c.course_deg - c.bearing_deg)) < 65.0 and c.speed_kn > 5.0
+		if (going and c.range_m > 2600.0) or (c.status not in ["tracked", "fading"] and _now - c.last_s > 1200.0):
+			_past[c.id] = _now
+		return _past.has(c.id) and _now - _past[c.id] < 3600.0
 
 	## With nobody to attack: the nearest ship whose name is still a guess. A second look may show that she was misjudged.
 	func doubtful() -> Dictionary:
 		var best := {}
 		for c: Dictionary in _live_contacts():
-			if c.identity < 0.85 and c.range_m < 9000.0 and (best.is_empty() or c.range_m < best.range_m):
+			if c.identity < 0.85 and c.range_m < 5500.0 and _now >= _looked.get(c.id, 0.0) and (best.is_empty() or c.range_m < best.range_m):
 				best = c
 		return best
 
-	## The mean course is averaged once for each second that passed, however long the hands were busy.
+	## Each look at the same doubtful ship is put off a while longer than the last.
+	func looked_at(id: String) -> void:
+		_looks[id] = _looks.get(id, 0) + 1
+		_looked[id] = _now + 120.0 * pow(2.0, _looks[id])
+
+	## Where to steer now, from what the plot says.
 	func approach(target: Dictionary) -> void:
 		orders.clear()
-		for i in clampi(int(_now - _thought), 1, 120):
-			_approach(target)
+		_order("silent_running", {"on": false})
+		if target.course_err_deg > 40.0:
+			# Which way is she going? Until that is known, only draw nearer.
+			_firing = -1.0
+			if target.range_m > 3000.0:
+				_steer(target.bearing_deg, "slow")
+			return
+		target = _straightened(target)
+		var plan := _plan(target)
+		if not plan.is_empty():
+			_firing = plan.heading
+			_order("helm", {"heading_deg": plan.heading})
+			_order("telegraph", {"order": "half" if absf(SimUnits.wrap180(plan.heading - _s.boat.heading_deg)) > 6.0 else "slow"})
+			return
+		_firing = -1.0
+		if _now - _thought < 60.0 and _thinking_of == target.id:
+			return
 		_thought = _now
+		_thinking_of = target.id
+		var run_off := AttackCourse.ambush(_s.boat, target, _ends(), _radius())
+		if run_off.is_empty():
+			_approach(target)
+		else:
+			_steer(run_off.heading, "half")
+
+	## Far off, she is taken to go the way her zigzags average out to. Near enough to fire, only the present leg counts.
+	func _straightened(target: Dictionary) -> Dictionary:
+		var way := Vector2(sin(deg_to_rad(target.course_deg)), cos(deg_to_rad(target.course_deg)))
+		if _averaging != target.id:
+			_averaging = target.id
+			_average = way
+		else:
+			_average = _average.lerp(way, clampf((_now - _averaged_at) / 500.0, 0.0, 0.3)).normalized()
+		_averaged_at = _now
+		var near := smoothstep(4500.0, 2500.0, target.range_m)
+		var mean := SimUnits.bearing(_average.x, _average.y)
+		target = target.duplicate()
+		target.course_deg = SimUnits.wrap360(mean + SimUnits.wrap180(target.course_deg - mean) * near)
+		return target
+
+	## The heading that lets her cross the tubes, once she is near enough for one to be worth holding. A heading already
+	## chosen is kept until another is clearly better, or the boat would chase her round and never lie steady.
+	func _plan(target: Dictionary) -> Dictionary:
+		if target.range_m > 6500.0 or target.course_err_deg > 32.0 or target.status == "lost":
+			return {}
+		var ends := _ends()
+		var radius := _radius()
+		var plan := AttackCourse.best(_s.boat, target, ends, radius)
+		if _firing >= 0.0:
+			for facing: String in ends:
+				var held := AttackCourse.weigh(_s.boat, target, _firing, facing, radius)
+				if not held.is_empty() and held.worth > 0.12 and held.worth * 1.35 + 0.05 > plan.get("worth", 0.0):
+					return held
+		var worth: float = plan.get("worth", 0.0)
+		return plan if (worth > 0.4 and plan.run_m < 2300.0) or (target.range_m < 2500.0 and worth > 0.1) else {}
+
+	func _radius() -> float:
+		return SimData.boat(_s.boat.class_id).turning_radius_submerged_m
+
+	## The ends of the boat that still have a torpedo in a tube.
+	func _ends() -> Array:
+		var ends := []
+		for t: Dictionary in _s.weapons.tubes:
+			if t.state in ["loaded", "opening", "ready"] and t.facing not in ends:
+				ends.append(t.facing)
+		return ends
 
 	func _order(order: String, args: Dictionary = {}) -> bool:
 		orders[order] = args
@@ -82,7 +165,8 @@ class Captain extends SimTestCrew:
 		_order("telegraph", {"order": order})
 
 
-## Returns "" when a torpedo hit, otherwise the step that failed.
+## Returns "" when a torpedo hit, otherwise the step that failed. Alone, a salvo that misses is followed by another attack for
+## as long as there are torpedoes in the tubes. With the work shared, one attack carried out is enough, whether it hits or not.
 func play() -> String:
 	_player = get_tree().get_first_node_in_group("local_player")
 	if _player == null:
@@ -105,35 +189,35 @@ func play() -> String:
 		await _work_the_planes(Net.snapshot.boat.depth_m + 9.0)
 	while _failed == "":
 		_captain.look(Net.snapshot)
-		if _now() - maxf(_met_at, 0.0) > GIVE_UP_S:
-			_failed = "the target got away on this patrol: nothing was fired in %d minutes" % (GIVE_UP_S / 60.0)
+		if _now() > GIVE_UP_S:
+			_failed = "nothing was fired in %d hours" % (GIVE_UP_S / 3600.0)
 			break
 		if not Net.snapshot.boat.alive:
 			_failed = "the boat was lost"
 			break
 		var target := _captain.quarry()
-		if _met_at < 0.0 and not target.is_empty():
-			_met_at = _now()  # the time to give up counts from the first sign of her
-		if target.is_empty() or target.range_m > CLOSE_M:
+		if target.is_empty():
+			await _pace(60.0)
+		elif target.range_m > CLOSE_M:
 			await _pace(15.0)
 		if target.is_empty() and _fired == 0 and job != "helm" and _now() >= _salvo.get("look_at", 0.0):
 			var doubt := _captain.doubtful()
 			if not doubt.is_empty():
-				_salvo["look_at"] = _now() + 90.0
+				_captain.looked_at(doubt.id)
 				await _take_a_look(doubt)
 		if _fired == 0:
 			if job != "attack":
 				await _steer_for(target)
 			if job != "helm":
 				await _attack(target)
-		elif job == "attack":
-			break
 		else:
-			await _slip_away()
-			break
+			if job != "attack":
+				await _slip_away()
+			if job != "helm":
+				await _await_result()
+			if job != "" or _hits > 0 or _failed != "" or not await _go_back_for_another():
+				break
 		await _wait_quickly(2.0)
-	if _failed == "" and job != "helm":
-		await _await_result()
 	_let_go_of_everything()
 	Engine.time_scale = speed
 	for what: String in _trouble:
@@ -535,11 +619,12 @@ func _attack(target: Dictionary) -> void:
 	if target.range_m > CLOSE_M or _failed != "":
 		return
 	if not _salvo.get("caps", false):
-		for n in 4:
-			await _switch("tube_%d" % (n + 1), true)
+		var opened := _caps_to_open()
+		for n: int in opened:
+			await _switch("tube_%d" % n, true)
 		if _failed == "":
 			_salvo["caps"] = true
-			_say("bow caps 1 to 4 open")
+			_say("caps open: %s" % ", ".join(opened.map(func(n: int) -> String: return str(n))))
 	f = Net.snapshot.solution
 	if f.contact != target.id:
 		return
@@ -548,7 +633,7 @@ func _attack(target: Dictionary) -> void:
 		_salvo["marks_used"] = _marks
 		await _work_out_angle()
 	f = Net.snapshot.solution
-	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.get("salvo_chance", f.hit_chance) > _good_enough(target) and f.torpedo_run_m < 3600.0:
+	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.get("salvo_chance", f.hit_chance) > _good_enough(target) and f.torpedo_run_m < 2500.0:
 		if await _press("fire"):
 			_say("fire on the angle: %.0f s to go, run %.0f m, chance of a hit %.0f%%" % [f.time_to_fire_s, f.torpedo_run_m, f.get("salvo_chance", f.hit_chance) * 100.0])
 			for i in 90:
@@ -643,4 +728,32 @@ func _await_result() -> void:
 	if _marks == 0:
 		_failed = "never marked the target through the periscope"
 	elif _hits == 0:
-		_failed = "the attack was carried out, but every torpedo missed on this patrol"
+		_say("every torpedo missed")
+
+
+## Waits below until nobody is hunting, then comes up to look for the next ship. False when the tubes are empty.
+func _go_back_for_another() -> bool:
+	if Net.snapshot.weapons.get("reloads", 0) == 0 and _caps_to_open().size() < 3:
+		_failed = "every attack was carried out, but every torpedo missed on this patrol"
+		return false
+	_say("lying low until they have lost us and three tubes are loaded")
+	var from := _now()
+	while _now() < from + 600.0 or (_now() < from + 14400.0 and (Net.snapshot.threat.level in ["hunted", "under_attack"] or _caps_to_open().size() < 3)):
+		await _pace(15.0)
+		await _wait_quickly(2.0)
+	await _set_to("depth_order", Net.snapshot.boat.periscope_depth_m)
+	_fired = 0
+	_salvo = {}
+	_say("coming up for another try")
+	return true
+
+
+## The next tubes with a torpedo in them: four at the bow, and all there are at the stern.
+func _caps_to_open() -> Array:
+	var bow := 0
+	var out := []
+	for t: Dictionary in Net.snapshot.weapons.tubes:
+		if t.state in ["loaded", "ready"] and _stations.controls.has("tube_%d" % t.id) and (t.facing == "stern" or bow < 4):
+			bow += int(t.facing != "stern")
+			out.append(int(t.id))
+	return out

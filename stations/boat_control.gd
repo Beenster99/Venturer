@@ -22,6 +22,7 @@ var _press := 0.0
 var _carry := 0.0
 var _working := 0.0            # above zero while somebody here is at a job
 var _sounded := 0
+var _let_by_s := 0.0           # a sailor is going through this shut door
 
 
 func setup(node: Node3D) -> void:
@@ -88,6 +89,17 @@ func tap() -> void:
 			ControlTable.give(entry, _hand, Net.snapshot)
 		"detent":
 			turn(1.0 if current() < entry.options.size() - 1 else -(entry.options.size() - 1.0))
+
+
+## A sailor opens this shut door, goes through and shuts it behind him. The boat's state does not change.
+func let_by() -> void:
+	if _let_by_s <= 0.0 and current() != true:
+		RoomState.sound("door_open", part.global_position)
+	_let_by_s = 1.2
+
+
+func is_open_enough() -> bool:
+	return _shown > 0.75
 
 
 ## Keeps at a job that takes as long as it is held.
@@ -165,6 +177,12 @@ func _process(delta: float) -> void:
 		if not _unsent and _hand_age > HOLD_AFTER_S:
 			_hand = null
 	var goal := ControlTable.ratio(entry, current())
+	if _let_by_s > 0.0:
+		_let_by_s -= delta
+		if _let_by_s > 0.0:
+			goal = 1.0
+		elif current() != true:
+			RoomState.sound("door_shut", part.global_position)
 	if entry.get("wrap", false):
 		_shown = fposmod(_shown + wrapf(goal - _shown, -0.5, 0.5) * minf(1.0, delta * 14.0), 1.0)
 	else:

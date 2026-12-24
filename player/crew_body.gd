@@ -22,6 +22,7 @@ var flat: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]  ## which way the thing 
 var arms: Array = ["loose", "loose"]  ## what each arm does when it holds nothing: loose, hip, belt, folded or behind
 var weight := 0.0              ## which leg he stands on: -1 the left, 1 the right, 0 both
 var stoop_more := 0.0          ## bends towards his work, radians
+var soaked := Vector2.ZERO     ## how high the water has wetted his clothes, and how wet they still are
 var breathing := 1.0           ## 1 is calm. Bad air and fright make it quicker and deeper
 
 var _frame: Skeleton3D
@@ -49,6 +50,8 @@ var _thrown_speed := Vector2.ZERO
 var _arm_was: Array = ["loose", "loose"]
 var _arm_is: Array = ["loose", "loose"]
 var _arm_mix: Array[float] = [1.0, 1.0]
+var _shown_wet := Vector2(-1.0, 0.0)
+var _clothes: Array[MeshInstance3D] = []
 var _size := 1.0               # this man's height against a 1.8 m one
 
 
@@ -60,6 +63,8 @@ func dress(called: String) -> void:
 	figure.rotation.y = PI
 	add_child(figure)
 	_frame = figure.find_children("*", "Skeleton3D", true, false)[0]
+	_clothes.clear()
+	_shown_wet.x = -1.0
 	_bones.clear()
 	_rest.clear()
 	_now.clear()
@@ -76,6 +81,8 @@ func dress(called: String) -> void:
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 		for surface in mesh.mesh.get_surface_count():
 			var given := mesh.mesh.surface_get_material(surface)
+			if given and given.resource_name == "suit":
+				_clothes.append(mesh)
 			mesh.set_surface_override_material(surface, CrewLooks.material(given.resource_name if given else "", who))
 		if mesh.name == "Fuzz":
 			mesh.visibility_range_end = BEARD_FAR_M if CrewLooks.LOOKS[who].stubble > 1.0 else FAR_M
@@ -100,6 +107,10 @@ func shake(shock: float, way: Vector2) -> void:
 func move(delta: float) -> void:
 	if _frame == null:
 		return
+	if _shown_wet.distance_to(soaked) > 0.01:
+		_shown_wet = soaked
+		for mesh in _clothes:
+			mesh.set_instance_shader_parameter("soaked", soaked)
 	_time += delta
 	var quick := 1.0 - exp(-delta * 9.0)
 	_crouch = lerpf(_crouch, 1.0 if crouched else 0.0, quick)
@@ -277,6 +288,11 @@ func move(delta: float) -> void:
 		for joint in 3:
 			_follow("thumb_0%d%s" % [joint + 1, s], arm * thumb * Basis(_curl_axis[side], curl * 0.5 * joint))
 	_apply()
+
+
+## The middle of a palm, in the world.
+func palm(side: int) -> Vector3:
+	return _frame.global_transform * _joint("hand_l" if side == 0 else "hand_r") if _frame else global_position + Vector3.UP
 
 
 ## The way the fingers lie on a flat thing: on from the arm, and upwards on a wall.

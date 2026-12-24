@@ -78,20 +78,21 @@ func _fits(cell: Vector2i, tall: float) -> bool:
 
 
 ## The best square from which to work something, clear of every spot already taken. Vector3.INF when there is none.
-func place_by(part: Vector3, taken: Array[Vector3]) -> Vector3:
+func place_by(part: Vector3, taken: Array[Vector3], from_it := 0.5, most := 1.05) -> Vector3:
 	var best := Vector3.INF
 	var least := INF
 	var middle := cell_of(part)
-	for dx in range(-9, 10):
-		for dz in range(-9, 10):
+	var reach := ceili(most / CELL)
+	for dx in range(-reach, reach + 1):
+		for dz in range(-reach, reach + 1):
 			var cell := middle + Vector2i(dx, dz)
 			if not cells.get(cell, false):
 				continue
 			var at := at_cell(cell)
 			var away := Vector2(at.x - part.x, at.z - part.z).length()
-			if away > 1.05 or taken.any(func(t: Vector3) -> bool: return t.distance_to(at) < 0.5):
+			if away > most or taken.any(func(t: Vector3) -> bool: return t.distance_to(at) < 0.5):
 				continue
-			var cost := absf(away - 0.5)
+			var cost := absf(away - from_it)
 			if cost < least:
 				least = cost
 				best = at

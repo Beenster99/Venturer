@@ -7,6 +7,7 @@ const DELAY_S := 0.13
 const WALK_SPEED := 1.25
 const _GRIPPING: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 const TO_DOOR := 1.7
+const DRY_S := 420.0      ## a soaked jersey takes this long to look dry again
 const EYE_M := 1.62
 
 enum { STAYING, GOING, AWAY, COMING }
@@ -33,6 +34,19 @@ var _post := {}                  ## {at, stance, work, grip}: where he belongs, 
 var _berth := Transform3D.IDENTITY
 var _off_watch := false
 var _doing := STAYING
+var task := ""                   ## what he is busy at: "leak", "fire", "mend", or "" for a watch or a rest
+var aim := Vector3.INF           ## the fire he plays his extinguisher on
+var hurrying := false            ## called to trouble, or getting away from it
+var opens_doors := false         ## goes through shut doors, shutting them behind him
+var _strokes := 0.0
+var _spray: GPUParticles3D
+var _lamp: HandLamp
+var _wet := Vector2.ZERO         ## how high his clothes are wet, and how wet they still are
+var _water := 0.0                ## how deep he stands in it
+var _smoke := 0.0
+var _coughing := 0.0
+var _next_cough := 3.0
+var _look_round := randf()
 var _settled := false             # he knows what is around the place he stands at
 var manner := Manner.new()
 
@@ -113,6 +127,7 @@ func _draw_friend(delta: float) -> void:
 		body.hands = [null, _in_front(0.16, 1.02, 0.42)]
 	elif _hand != Vector3.INF:
 		_reach_for(_hand)
+	_carry_lamp(pose.get("lamp", false), pose.yaw, pose.pitch)
 
 
 func _in_front(right: float, up: float, ahead: float) -> Vector3:
@@ -191,6 +206,30 @@ func give_berth(berth: Transform3D, floor_plan: DeckPlan) -> void:
 		_change_watch(_off_watch)
 
 
+func is_off_watch() -> bool:
+	return _off_watch
+
+
+## Where he works when he has the watch.
+func post_at() -> Vector3:
+	return _post.at.origin if not _post.is_empty() else _place.origin
+
+
+func berth() -> Vector3:
+	return _berth.origin
+
+
+func move_berth(to: Transform3D) -> void:
+	_berth = to
+	if _off_watch:
+		go_to(to, [] as Array[BoatControl])
+
+
+## Where he is, or is on his way to.
+func bound_for() -> Vector3:
+	return _place.origin
+
+
 func _settle(at: Transform3D, stance: String, work: Array, grip: BoatControl) -> void:
 	_settled = false
 	_place = at
@@ -210,10 +249,11 @@ func _change_watch(relieved: bool) -> void:
 
 
 ## Walks to another place of work, by way of the open doors.
-func go_to(place: Transform3D, work: Array[BoatControl], busy := false) -> void:
+func go_to(place: Transform3D, work: Array[BoatControl], busy := false, what := "") -> void:
 	_path = plan.path(position, place.origin)
 	if _path.is_empty():
 		return
+	task = what
 	_place = place
 	_stance = "stand"
 	_work = work
@@ -227,8 +267,15 @@ func _is_held_up(delta: float) -> bool:
 	if plan == null:
 		return false
 	body.crouched = plan.must_stoop(position)
-	if plan.door_ahead(position.z, _path[0].z) != null:
-		return true
+	if _smoke > 0.45 and _water < 0.5:
+		body.crouched = true  # it is thinner near the plates
+	var door := plan.door_ahead(position.z, _path[0].z)
+	if door != null:
+		if not opens_doors:
+			return true
+		door.let_by()
+		if not door.is_open_enough():
+			return true
 	var player := get_tree().get_first_node_in_group("local_player") as Node3D
 	var ahead := position + (_path[0] - position).normalized() * 0.5
 	if player != null and player.global_position.distance_to(ahead) < 0.45:
@@ -263,11 +310,12 @@ func _walk(delta: float) -> void:
 		return
 	var off := wrapf(atan2(-to.x, -to.z) - rotation.y, -PI, PI)
 	rotation.y += clampf(off, -delta * 4.0, delta * 4.0)
-	var pace := WALK_SPEED * clampf(1.2 - absf(off), 0.15, 1.0)
+	var pace := WALK_SPEED * (1.35 if hurrying else 1.0) * RoomState.pace(_water) * clampf(1.2 - absf(off), 0.15, 1.0)
 	body.speed = pace
 	body.sideways = 0.0
 	body.look_yaw = clampf(off, -0.8, 0.8)
 	body.look_pitch = -0.1
+	_carry_lamp(RoomState.is_dark(position), rotation.y, -0.25)
 	position = position.move_toward(Vector3(_path[0].x, position.y, _path[0].z), delta * pace)
 	position.y = move_toward(position.y, _path[0].y, delta * 0.4)
 
@@ -294,7 +342,10 @@ func _attend(delta: float) -> void:
 		body.look_yaw = 0.0
 	body.look_pitch = clampf(atan2(way.y, Vector2(way.x, way.z).length()) * 0.8, -0.7, 0.75) - 0.22 * sin(manner.nod * PI)
 
-	if _grip != null:
+	_carry_lamp(task != "" and RoomState.is_dark(position), rotation.y + body.look_yaw, body.look_pitch)
+	if task in ["leak", "fire", "mend"]:
+		_labour(delta)
+	elif _grip != null:
 		body.flat = _GRIPPING
 		# Both hands on the wheel; it turns in them, and they shift back when it has gone far enough.
 		var hub := _grip.part.global_position
@@ -308,6 +359,148 @@ func _attend(delta: float) -> void:
 	else:
 		body.hands = manner.hands.duplicate()
 		body.flat = manner.flat
+
+
+## Work that can be seen to be work: a spanner on a flange, a hand pump of an extinguisher, a repair on the bench.
+func _labour(delta: float) -> void:
+	_strokes = fposmod(_strokes + delta * (0.55 if task == "leak" else 0.8), 1.0)
+	body.flat = _GRIPPING
+	body.crouched = false
+	body.weight = 0.0
+	body.breathing = maxf(body.breathing, 1.9)
+	if task == "fire":
+		var at := aim if aim != Vector3.INF else _in_front(0.0, 0.4, 2.2)
+		var way := to_local(at)
+		way.y = 0.0
+		way = way.normalized() if way.length() > 0.1 else Vector3.FORWARD
+		var side := Vector3(-way.z, 0.0, way.x)
+		# The cylinder under one arm, the nozzle in the other hand, sweeping across the foot of the fire.
+		var sweep := sin(_strokes * TAU) * 0.10
+		body.hands = [global_transform * (way * 0.24 - side * 0.13 + Vector3.UP * 1.02), global_transform * (way * 0.42 + side * (0.10 + sweep) + Vector3.UP * 1.12)]
+		body.stoop_more = 0.16
+		body.look_yaw = clampf(atan2(-way.x, -way.z), -1.2, 1.2)
+		body.look_pitch = -0.35
+		_play_on(at, body.hands[1])
+		return
+	if _work.is_empty():
+		return
+	var part := _work[0].part.global_position
+	var low := part.y - position.y
+	body.crouched = low < 0.75
+	body.stoop_more = clampf((1.25 - low) * 0.45, 0.0, 0.4)
+	# One hand steadies him against the pipe. The other hauls the spanner round and goes back for another bite.
+	var haul := smoothstep(0.0, 0.62, _strokes) - smoothstep(0.70, 1.0, _strokes)
+	var swing := lerpf(-0.7, 0.6, haul)
+	var across := global_transform.basis.x
+	var arm := 0.20 if task == "leak" else 0.11
+	body.hands = [part - across * 0.10 + Vector3.UP * 0.07, part + (across * cos(swing) + Vector3.UP * sin(swing)) * arm + global_transform.basis.z * 0.05]
+	body.look_yaw = clampf(body.look_yaw, -0.6, 0.6)
+	if _strokes < delta * 0.6 and body.visible:
+		RoomState.sound("spanner", part, -8.0)
+
+
+func _play_on(at: Vector3, from: Vector3) -> void:
+	if _spray == null:
+		_spray = _make_spray()
+		add_child(_spray)
+		RoomState.sound("extinguisher", from)
+	_spray.emitting = body.visible
+	_spray.global_transform = Transform3D(Basis.looking_at((at - from).normalized() + Vector3.UP * 0.12), from)
+
+
+static func _make_spray() -> GPUParticles3D:
+	var out := GPUParticles3D.new()
+	out.amount = 70
+	out.lifetime = 0.75
+	out.local_coords = false
+	out.visibility_aabb = AABB(Vector3(-3, -3, -4), Vector3(6, 6, 8))
+	var how := ParticleProcessMaterial.new()
+	how.direction = Vector3.FORWARD
+	how.spread = 5.0
+	how.initial_velocity_min = 4.0
+	how.initial_velocity_max = 5.0
+	how.gravity = Vector3(0.0, -3.5, 0.0)
+	how.scale_min = 0.5
+	how.scale_max = 1.0
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.25))
+	grow.add_point(Vector2(1.0, 1.0))
+	how.scale_curve = CurveTexture.new()
+	how.scale_curve.curve = grow
+	var fade := Gradient.new()
+	fade.colors = [Color(1, 1, 1, 0.34), Color(1, 1, 1, 0.0)]
+	how.color_ramp = GradientTexture1D.new()
+	how.color_ramp.gradient = fade
+	out.process_material = how
+	var puff := QuadMesh.new()
+	puff.size = Vector2(0.30, 0.30)
+	var look := StandardMaterial3D.new()
+	look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.vertex_color_use_as_albedo = true
+	look.albedo_color = Color(0.86, 0.88, 0.88)
+	look.roughness = 1.0
+	var soft := GradientTexture2D.new()
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	soft.gradient = Gradient.new()
+	soft.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0)]
+	look.albedo_texture = soft
+	puff.material = look
+	out.draw_pass_1 = puff
+	return out
+
+
+## A lamp in his left hand, or hung on his chest when both are busy.
+func _carry_lamp(lit: bool, yaw: float, pitch: float) -> void:
+	if _lamp == null:
+		if not lit:
+			return
+		_lamp = HandLamp.new()
+		add_child(_lamp)
+	_lamp.on = lit
+	if not lit:
+		return
+	var hung := task != ""
+	if not hung and body.hands[0] == null:
+		body.hands[0] = _in_front(-0.17, 1.12, 0.36)
+		body.flat = body.flat.duplicate()
+		body.flat[0] = Vector3.ZERO
+	var at := _in_front(-0.05, 1.22, 0.19) if hung else body.palm(0) + Vector3.UP * 0.02
+	_lamp.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch - 0.05), at)
+
+
+## Water, smoke and what they do to him. Friends and sailors alike.
+func _suffer(delta: float) -> void:
+	_look_round -= delta
+	if _look_round <= 0.0:
+		_look_round = 0.25
+		_water = RoomState.depth_at(position)
+		_smoke = RoomState.smoke_at(position, 1.1 if body.crouched else 1.6)
+	if _water > _wet.x or (_water > 0.03 and _wet.y < 0.5):
+		_wet = Vector2(maxf(_water, _wet.x if _wet.y > 0.3 else 0.0), 1.0)
+	elif _water < _wet.x - 0.02:
+		_wet.y = maxf(0.0, _wet.y - delta / DRY_S)
+		if _wet.y == 0.0:
+			_wet.x = 0.0
+	body.soaked = _wet
+	if _water > 0.05 and body.visible:
+		RoomState.wade(position, Vector2(body.speed, body.sideways).length())
+	_coughing = maxf(0.0, _coughing - delta)
+	if _smoke > 0.22:
+		_next_cough -= delta * (0.6 + _smoke)
+		if _next_cough <= 0.0:
+			_next_cough = randf_range(4.0, 11.0)
+			_coughing = 1.5
+			body.shake(0.22, Vector2(0.0, 0.5))
+			if body.visible:
+				RoomState.sound("cough", body.eyes())
+	if _coughing > 0.0 and task == "":
+		body.hands[1] = body.eyes() + global_transform.basis * Vector3(0.02, -0.075, -0.07)
+		body.flat = body.flat.duplicate()
+		body.flat[1] = Vector3.ZERO
+		body.stoop_more = maxf(body.stoop_more, 0.18)
 
 
 ## The boat is shaken by a depth charge that burst in this direction.
@@ -350,6 +543,10 @@ func _process(delta: float) -> void:
 		_attend(delta)
 	else:
 		_walk(delta)
+	_suffer(delta)
+	if _spray != null and (task != "fire" or not _path.is_empty()):
+		_spray.queue_free()
+		_spray = null
 	var boat: Dictionary = Net.snapshot.get("boat", {})
 	var lean := Basis(Vector3.UP, -rotation.y) * Basis(Vector3.RIGHT, -deg_to_rad(boat.get("pitch_deg", 0.0))) \
 		* Basis(Vector3.BACK, deg_to_rad(boat.get("roll_deg", 0.0))) * Basis(Vector3.UP, rotation.y)

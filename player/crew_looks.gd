@@ -66,19 +66,12 @@ static func _make(part: String, who: String) -> Material:
 			return _shaded("brows", {"strands": _texture("eyebrow%03d.png" % look.brows), "hair": look.hair})
 		"cap_wool":
 			return _shaded("wool", {"colour": look.cap})
+		"suit":
+			return _shaded("cloth", {"cloth": _texture(look.suit + ".jpg"),
+				"folds": _texture("jersey_normal.png" if look.suit.begins_with("jersey") else "working_dress_normal.png")})
 	var m := StandardMaterial3D.new()
 	m.metallic_specular = 0.35
 	match part:
-		"suit":
-			m.albedo_texture = _texture(look.suit + ".jpg")
-			m.normal_enabled = true
-			m.normal_texture = _texture("jersey_normal.png" if look.suit.begins_with("jersey") else "working_dress_normal.png")
-			m.roughness = 0.93
-			m.metallic_specular = 0.2
-			m.rim_enabled = true
-			m.rim = 0.18
-			m.rim_tint = 0.8
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"shoes":
 			m.albedo_texture = _texture("shoes.jpg")
 			m.albedo_color = Color(0.16, 0.14, 0.13)
