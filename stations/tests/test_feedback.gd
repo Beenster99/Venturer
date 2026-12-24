@@ -98,3 +98,44 @@ func test_pumps_say_what_they_do() -> String:
 	Net.notice.disconnect(note)
 	await _close()
 	return "; ".join(problems)
+
+
+func test_a_line_round_what_can_be_used() -> String:
+	await _open()
+	var problems := []
+	for id: String in stations.controls:
+		var control: BoatControl = stations.controls[id]
+		if not control.usable() or not is_instance_valid(control.part):
+			continue
+		control.light_up(true)
+		var near: Node = control.part if id not in ["periscope_train", "periscope_train_attack"] else control.part.get_parent()
+		var lit := near.find_children("*", "MeshInstance3D", true, false) + [near]
+		if not lit.any(func(n: Node) -> bool: return n is MeshInstance3D and n.material_overlay != null):
+			problems.append("%s gets no outline" % id)
+		control.light_up(false)
+		if lit.any(func(n: Node) -> bool: return n is MeshInstance3D and n.material_overlay != null):
+			problems.append("%s keeps its outline" % id)
+	await _close()
+	return "; ".join(problems)
+
+
+## Every telegraph aboard shows the same order, whoever gave it. The needles and the levers share one scale.
+func test_all_telegraphs_agree() -> String:
+	await _open()
+	var problems := []
+	var needles: Array = stations.gauges.filter(func(g: Gauge) -> bool: return g._part.has_meta("telegraph"))
+	if needles.size() < 2:
+		problems.append("%d telegraph repeaters move, not at least 2" % needles.size())
+	for order: String in ["full_astern", "half", "stop", "silent", "full", "slow"]:
+		Net._world.command("telegraph", {"order": order})
+		await _wait(3.0)
+		var want := 120.0 - 40.0 * SimCommands.TELEGRAPH.find(order)
+		for g: Gauge in needles:
+			var shown := lerpf(g._part.get_meta("min_deg"), g._part.get_meta("max_deg"), g._at)
+			if absf(shown - want) > 4.0:
+				problems.append("%s points %.0f degrees at %s, not %.0f" % [g._part.name, shown, order, want])
+		for id: String in ["telegraph_port", "telegraph_starboard"]:
+			if absf(rad_to_deg(stations.controls[id].angle()) - want) > 4.0:
+				problems.append("%s stands wrong at %s" % [id, order])
+	await _close()
+	return "; ".join(problems)
