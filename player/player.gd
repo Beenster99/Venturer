@@ -38,6 +38,7 @@ var _bob_size := 0.0
 var _fov := 75.0
 var _hold_time := 0.0
 var _hold_moved := false
+var _work_wait := 0.0
 var _hold_tap_only := false
 var _pose_wait := 0.0
 var _step_wait := 0.0
@@ -124,7 +125,7 @@ func _steer(pixels: Vector2, sensitivity: float, inverted := false) -> void:
 			pitch = clampf(pitch + deg_to_rad(up * 0.09 * sensitivity), -1.45, 1.45)
 		Mode.HOLD:
 			var along := pixels.x - pixels.y
-			if absf(along) > 0.0:
+			if absf(along) > 0.0 and held.entry.kind != "work":
 				var per := PIXELS_PER_CLICK if held.entry.kind == "detent" else PIXELS_PER_STEP
 				held.turn(along / per)
 				_hold_moved = _hold_moved or _hold_time > 0.15 or absf(along) > 6.0
@@ -149,8 +150,11 @@ func _use() -> void:
 					focused.tap()
 					if focused.entry.has("panel"):
 						_open_surface(focused)
-				"dial", "detent":
+				"dial", "detent", "work":
 					held = focused
+					_work_wait = 1.0
+					if held.entry.kind == "work":
+						held.work(true)
 					_hold_time = 0.0
 					_hold_moved = false
 					_go(Mode.HOLD)
@@ -324,6 +328,11 @@ func _process(delta: float) -> void:
 	if _phones != null and _phones.part.global_position.distance_to(camera.global_position) > 2.2:
 		_take_off_phones()
 	_hold_time += delta
+	if mode == Mode.HOLD and held.entry.kind == "work":
+		_work_wait -= delta
+		if _work_wait <= 0.0:
+			_work_wait = 1.0
+			held.work(false)
 	_move_camera(delta)
 	_look_for_controls()
 	_send_pose(delta)

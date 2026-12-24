@@ -8,14 +8,11 @@ const SETTLE_S := 0.45       # a dial that sets an order waits until the hand pa
 
 var id := ""
 var entry := {}
-var part: Node3D
+var part: Node3D               ## the first of its moving parts, the one a hand reaches for
 var title := ""
 var target_size := 0.0       ## how much room it takes up, to choose between two that overlap
-var _rest: Transform3D
-var _axis := Vector3.BACK
-var _min := 0.0
-var _max := 0.0
-var _slide := 0.0
+var _parts: Array[Dictionary] = []      # {node, rest, axis, min, max, slide}; a pair of doors has two
+var _solid: Array[StaticBody3D] = []    # what a door blocks the way with
 var _shown := 0.0
 var _hand: Variant = null      # the value being set, or null
 var _hand_age := 0.0
@@ -23,6 +20,7 @@ var _unsent := false
 var _since_sent := 0.0
 var _press := 0.0
 var _carry := 0.0
+var _working := 0.0            # above zero while somebody here is at a job
 var _sounded := 0
 
 
@@ -31,25 +29,33 @@ func setup(node: Node3D) -> void:
 	id = str(node.get_meta("control_id"))
 	entry = ControlTable.find(id)
 	title = entry.get("name", str(node.get_meta("title", "")))
-	_rest = node.transform
-	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # moved every drawn frame
-	_axis = (node.get_meta("axis", Vector3.BACK) as Vector3).normalized()
-	_min = node.get_meta("min_deg", 0.0)
-	_max = node.get_meta("max_deg", 0.0)
-	_slide = node.get_meta("slide_m", 0.0)
 	name = "Drive_" + id
 	for area: Area3D in node.find_children("*", "Area3D", true, false):
 		for shape: CollisionShape3D in area.find_children("*", "CollisionShape3D", true, false):
 			target_size += shape.shape.get_debug_mesh().get_aabb().size.length()
-	if not entry.is_empty() and entry.kind == "dial" and entry.get("wrap", false):
-		_min = 0.0
-		_max = 360.0 * (1.0 if _max >= _min else -1.0)
 	_shown = ControlTable.ratio(entry, ControlTable.value(entry, Net.snapshot)) if not entry.is_empty() else 0.0
+	add_part(node)
+
+
+## Another node that moves with this control, such as the other leaf of a pair of doors.
+func add_part(node: Node3D) -> void:
+	var least: float = node.get_meta("min_deg", 0.0)
+	var most: float = node.get_meta("max_deg", 0.0)
+	if not entry.is_empty() and entry.kind == "dial" and entry.get("wrap", false):
+		most = 360.0 * (1.0 if most >= least else -1.0)
+		least = 0.0
+	if id.begins_with("door_"):
+		node.set_script(DoorLeaf)
+		for body: StaticBody3D in node.find_children("*", "StaticBody3D", true, false):
+			_solid.append(body)
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # moved every drawn frame
+	_parts.append({"node": node, "rest": node.transform, "axis": (node.get_meta("axis", Vector3.BACK) as Vector3).normalized(),
+		"min": least, "max": most, "slide": node.get_meta("slide_m", 0.0)})
 	_pose()
 
 
 func usable() -> bool:
-	return not entry.is_empty()
+	return not entry.is_empty() and entry.kind != "show"
 
 
 func current() -> Variant:
@@ -75,6 +81,14 @@ func tap() -> void:
 			ControlTable.give(entry, _hand, Net.snapshot)
 		"detent":
 			turn(1.0 if current() < entry.options.size() - 1 else -(entry.options.size() - 1.0))
+
+
+## Keeps at a job that takes as long as it is held.
+func work(begun: bool) -> void:
+	_working = 1.0
+	if begun:
+		_sound()
+	ControlTable.work(entry, Net.snapshot, begun)
 
 
 ## Moves by a number of steps. Part steps add up.
@@ -147,22 +161,56 @@ func _process(delta: float) -> void:
 	if entry.get("wrap", false):
 		_shown = fposmod(_shown + wrapf(goal - _shown, -0.5, 0.5) * minf(1.0, delta * 14.0), 1.0)
 	else:
-		_shown = lerpf(_shown, goal, 1.0 - exp(-delta * (14.0 if entry.kind == "dial" else 9.0)))
+		_shown = lerpf(_shown, goal, 1.0 - exp(-delta * entry.get("ease", 14.0 if entry.kind == "dial" else 9.0)))
+	if not _solid.is_empty():
+		_let_people_by(absf(goal - _shown) > 0.03)
+	_working = maxf(0.0, _working - delta * 0.8)
 	_press = maxf(0.0, _press - delta * 3.5)
 	_pose()
 
 
+## A door never catches anyone: it blocks the way only once it has stopped and nobody stands in it.
+func _let_people_by(moving: bool) -> void:
+	var blocks := _solid[0].collision_layer != 0
+	if not moving and not blocks:
+		var player := get_tree().get_first_node_in_group("local_player") as Node3D
+		for leaf: Dictionary in _parts:
+			if player != null and _is_in_the_way(leaf.node, player.global_position):
+				return
+	if blocks == moving:
+		for body in _solid:
+			body.collision_layer = 0 if moving else 1
+
+
+func _is_in_the_way(leaf: Node3D, feet: Vector3) -> bool:
+	for body in _solid:
+		if not leaf.is_ancestor_of(body):
+			continue
+		for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			var box := shape.shape.get_debug_mesh().get_aabb().grow(0.27)
+			for height: float in [0.3, 0.9, 1.5]:
+				if box.has_point(shape.to_local(feet + Vector3.UP * height)):
+					return true
+	return false
+
+
 ## How far the part is turned from rest, in radians.
 func angle() -> float:
-	return deg_to_rad(lerpf(_min, _max, _shown))
+	return deg_to_rad(lerpf(_parts[0].min, _parts[0].max, _shown))
 
 
 func _pose() -> void:
 	var at := _shown
 	if entry.get("kind", "") == "press":
 		at = sin(_press * PI)
-	if _slide != 0.0:
-		part.transform = _rest.translated_local(_axis * _slide * at)
-	elif _min != _max:
-		# The rest pose is where the maker drew it: zero degrees.
-		part.transform = _rest * Transform3D(Basis(_axis, deg_to_rad(lerpf(_min, _max, at))), Vector3.ZERO)
+	for p in _parts:
+		var node: Node3D = p.node
+		if p.slide != 0.0:
+			node.transform = (p.rest as Transform3D).translated_local(p.axis * p.slide * at)
+		elif p.min != p.max:
+			# The rest pose is where the maker drew it: zero degrees.
+			node.transform = p.rest * Transform3D(Basis(p.axis, deg_to_rad(lerpf(p.min, p.max, at))), Vector3.ZERO)
+		elif _working > 0.0:
+			node.transform = (p.rest as Transform3D).translated_local(Vector3(sin(Time.get_ticks_msec() * 0.021), cos(Time.get_ticks_msec() * 0.017), 0.0) * 0.003 * _working)
+		if node is DoorLeaf:
+			node.openness = clampf(_shown, 0.0, 1.0)

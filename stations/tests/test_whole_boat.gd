@@ -1,0 +1,116 @@
+extends "res://stations/tests/test_control_room.gd"
+## The whole T-class: every compartment can be reached, every control in it works, and doors stop people only when shut.
+
+const DOORS := ["tube_space_stowage", "stowage_messes", "wardroom_control_room", "control_room_engine_room", "motor_room_after_ends"]
+
+
+func _room() -> Node3D:
+	return load("res://assets/boats/t_class/interior.tscn").instantiate()
+
+
+func _open() -> void:
+	await super()
+	await _wait(2.0)  # the doors swing open as the boat's state arrives
+	await tree.physics_frame
+	cells.clear()
+	_walk_everywhere()
+
+
+## The low doorways of the tube space are passed stooping.
+func _fits(at: Vector3) -> bool:
+	if super(at):
+		return true
+	var body := _probe.shape as CapsuleShape3D
+	body.height = LocalPlayer.CROUCH_HEIGHT
+	_probe.transform.origin = at + Vector3.UP * (0.03 + body.height / 2.0)
+	var clear := player.get_world_3d().direct_space_state.intersect_shape(_probe, 1).is_empty()
+	body.height = 1.72
+	return clear and absf(at.z + 23.2) < 0.7
+
+
+## The control room has its own test, and the conning tower is reached by the ladder.
+func _skips(id: String) -> bool:
+	var at: Vector3 = stations.controls[id].part.global_position
+	return id.begins_with("periscope") or (at.z > -4.8 and at.z < 4.6) or at.y > 2.4
+
+
+func test_walking() -> String:
+	await _open()
+	var rooms: BoatRooms = stations._interior.get_node("Rooms")
+	var reached := {}
+	for cell: Vector2i in cells:
+		reached[rooms.compartment_at(Vector3(cell.x * CELL, 1.0, cell.y * CELL))] = true
+	var missing := []
+	for c: Dictionary in rooms.compartments:
+		if not reached.has(c.name):
+			missing.append(c.name)
+	await _close()
+	return "" if missing.is_empty() else "cannot walk to " + ", ".join(missing)
+
+
+func test_doors() -> String:
+	await _open()
+	var problems := []
+	for id: String in DOORS:
+		var door: BoatControl = stations.controls["door_" + id]
+		var way: Vector3 = Vector3.ZERO
+		for opening: Dictionary in stations._interior.get_node("Rooms").openings:
+			if opening.door == "Door_" + id:
+				way = Vector3(opening.x, 0.05, opening.z)
+		if way == Vector3.ZERO:
+			way = Vector3(0.46, 0.05, -23.2)
+		await _face(door)
+		player._use()
+		await _wait(1.8)
+		if not Net.snapshot.damage.doors[id] or not _blocked(way):
+			problems.append(id + " does not hold people back when shut")
+		if door.part.openness > 0.02:
+			problems.append(id + " does not look shut")
+		await _face(door)
+		player._use()
+		await _wait(1.8)
+		if Net.snapshot.damage.doors[id] or _blocked(way):
+			problems.append(id + " is in the way when open")
+		if door.part.openness < 0.95:
+			problems.append(id + " does not look open")
+		# Shut on somebody standing in the doorway, it waits until they have gone.
+		player.global_position = way
+		Net.send_command("door", {"door": id, "shut": true})
+		await _wait(1.8)
+		if _blocked(way):
+			problems.append(id + " shut on somebody")
+		player.global_position = Vector3(0.0, 0.05, 1.5)
+		await _wait(0.2)
+		if not _blocked(way):
+			problems.append(id + " stayed soft after the way was clear")
+		Net.send_command("door", {"door": id, "shut": false})
+		await _wait(0.3)
+	await _close()
+	return "\n     ".join(problems)
+
+
+## Whether anyone could walk through this doorway, at any height they could stoop to.
+func _blocked(way: Vector3) -> bool:
+	var body := CapsuleShape3D.new()
+	body.radius = 0.24
+	body.height = 1.1
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = body
+	ask.collision_mask = 1
+	for i in 9:
+		ask.transform.origin = Vector3(way.x, 0.12 + 0.55, way.z + (i - 4) * 0.12)
+		if not player.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
+			return true
+	return false
+
+
+func test_periscope() -> String:
+	return ""  # tried in the control room
+
+
+func test_turn_goes_on() -> String:
+	return ""
+
+
+func test_sailors_make_way() -> String:
+	return ""

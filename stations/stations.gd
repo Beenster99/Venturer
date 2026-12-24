@@ -25,11 +25,17 @@ func _adopt(node: Node) -> void:
 	if node is Marker3D and node.name.begins_with("Stn_"):
 		markers[str(node.name).trim_prefix("Stn_")] = node
 	if node is Node3D and node.has_meta("control_id"):
+		var id := str(node.get_meta("control_id"))
+		if controls.has(id):
+			controls[id].add_part(node)
+			for child in node.get_children():
+				_adopt(child)
+			return
 		var control := BoatControl.new()
 		add_child(control)
 		control.setup(node)
 		controls[control.id] = control
-		if not control.usable():
+		if control.entry.is_empty():
 			push_warning("No use is defined for control " + control.id)
 	if node is Node3D and node.has_meta("gauge"):
 		var gauge := Gauge.new()
