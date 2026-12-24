@@ -38,7 +38,7 @@ def berths():
         L = 1.72; m = frame((1.50, 0, z), (-1, 0, 0)); [put(bunk(L-.04, .62, 20+i*2+(y > 1)), m @ T(0, y, 0)) for y in (.52, 1.22)]; k = Part(); k.add("grey", box(L, .42, .56, .004), T(0, .21, .34)); [k.add("cream", box(L/2-.04, .32, .014, .004), T(q*L/4, .22, .627)) for q in (-1, 1)]; [k.add("brass", torus(.016, .003, 14, 6), T(q*L/4, .25, .640)) for q in (-1, 1)]; put(k, m)
         [add("wood", box(L, .09, .026, .004), m @ T(0, y, .64)) for y in (.56, 1.26)]; [add("grey", box(.045, 1.92, .045, .004), m @ T(q*L/2, .96, .64)) for q in (-1, 1)]; add("brass", sweep([(-L/2, 1.84, .66), (L/2, 1.84, .66)], .008, 8), m)
         [put(cloth(w, h, 4, .03, "cloth_navy", 30+i*3+j, .05), m @ T(x, 1.83, .67)) for j, (x, w, h) in enumerate(((-.66, .30, 1.26), (.62, .38, .60 if i else 1.26)))]
-    put(coat(21, "cloth_oil", .95), T(.81, 1.72, -7.60+.02) @ R("y", -90) @ S(.8)); put(stowed_kitbag("canvas", .85), T(1.12, 1.30, -9.23))
+    put(coat(21, "cloth_oil", .95), T(.81, 1.72, -7.70) @ R("y", -90) @ S(.8)); put(stowed_kitbag("canvas", .85), T(1.12, 1.30, -9.23))
 
 
 def wardroom():
