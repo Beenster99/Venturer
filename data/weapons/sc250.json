@@ -1,0 +1,16 @@
+{
+  "id": "sc250",
+  "name": "SC 250 bomb",
+  "charge_kg": 130,
+  "settings_m": [
+    12
+  ],
+  "sink_mps": 6.0,
+  "lethal_m": 8,
+  "summary": "A 250 kg German aircraft bomb, fused to burst just under the surface. It catches boats that dive late.",
+  "estimated": [
+    "settings_m",
+    "sink_mps",
+    "lethal_m"
+  ]
+}

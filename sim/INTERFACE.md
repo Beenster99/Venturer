@@ -254,6 +254,12 @@ A seabed may have a `coast` {`distance_m`,`bearing_deg`,`snow_line_m`}. `SimTerr
 and `CoastShape` (`sim/core/coast_shape.gd`) is the shape itself. Ships steer clear of it. The boat runs aground on it: event `aground`, and an astern order gets her off.
 New warning `shoal_ahead`: the chart shows water too shallow for our depth within about 1,700 m on this course.
 
+## Patrol aircraft
+
+A scenario's `aircraft` {`type`,`weapon`,`bombs`,`speed_kn`,`first_h`,`every_h`} sends them over by day in clear weather (Norway only so far). They attack a surfaced boat they have seen, or a periscope
+left up in calm water, report her by wireless, circle for some minutes and go. They keep their bombs if she went under more than a minute before they arrive. Event `aircraft_sighted` {`bearing_deg`,`range_m`};
+snapshot section `aircraft`: those in sight now, [{`id`,`type`,`bearing_deg`,`range_m`,`elevation_deg`}]; `scene_state().aircraft` for drawing. Under water nobody hears them. The clock drops to real time while one is in sight.
+
 ## Saving
 
 `save_state()` carries `format`. `from_save` returns null for a save it cannot read; say so to the player.

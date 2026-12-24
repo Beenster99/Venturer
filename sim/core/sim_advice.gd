@@ -39,6 +39,9 @@ func _judge_threat(w: SimWorld) -> void:
 	elif t - last_hunt_s < 300.0:
 		level = "hunted"
 		summary = "They were on to us a few minutes ago."
+	elif not w.air.in_sight(w).is_empty():
+		level = "possible"
+		summary = "There is an aircraft about."
 	elif warship:
 		level = "possible"
 		summary = "There is a warship about. No sign it knows we are here."
