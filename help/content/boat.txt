@@ -47,7 +47,7 @@ The diesels need air, so she charges on the surface. The last part of a charge a
 
 Open the main vents and the tanks flood. A normal dive takes about {boat.dive_time_s|time}. The klaxon orders a **crash dive**: vents open, the quick-diving tank floods, and the motors go full ahead.
 
-> The quick-diving tank, called Q, makes her heavy. Blow it once you are deep, or she will keep sinking.
+> The quick-diving tank, called Q, makes her heavy. In a crash dive the sailors blow it once she is well under. If you flood it by hand, it stays full and she keeps sinking until somebody blows it.
 
 # Coming up
 
