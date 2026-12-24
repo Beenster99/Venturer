@@ -550,6 +550,7 @@ class Sheet extends Control:
 		_draw_reports(s, here, red, ink, book, font, fs)
 		TrackPlate.line_on(self, to_px, Color(ink, 0.6), fs - 2, panel.span() <= 8000.0)
 		_draw_route(here, s.get("route", {}).get("following", false), red, font, fs)
+		_draw_torpedoes(s, red, ink, book, fs)
 		for c: Dictionary in s.get("contacts", []):
 			_draw_contact(c, here, red if c.get("behaviour", "") == "attacking" else ink, font, fs)
 		# Our boat: position, course and where she will be
@@ -578,6 +579,57 @@ class Sheet extends Control:
 		for i in steps:
 			draw_arc(middle, radius, TAU * i / steps, TAU * (i + 0.55) / steps, 6, Color(ink, 0.6), 1.6, true)
 		draw_string(book, middle + Vector2(-60, -radius + fs * 1.5), "Patrol area", HORIZONTAL_ALIGNMENT_CENTER, 120, fs, Color(ink, 0.9))
+
+	## Our own torpedoes, from where they left the boat to where they should be by now, and faintly how far they can still run.
+	## The course and speed are the ones that were set, so this is what the crew reckons and not what it can see.
+	func _draw_torpedoes(s: Dictionary, red: Color, ink: Color, book: Font, fs: int) -> void:
+		var now: float = s.get("clock", {}).get("time_s", 0.0)
+		for salvo: Array in salvoes(s.get("weapons", {}).get("running", [])):
+			for t: Dictionary in salvo:
+				var from := to_px(Vector2(t.from_x_m, t.from_y_m))
+				var at := to_px(Vector2(t.x_m, t.y_m))
+				var running: bool = t.result == "running"
+				var course := deg_to_rad(t.course_deg)
+				var dir := Vector2(sin(course), -cos(course))
+				var tint := red if running else Color(ink, 0.5)
+				draw_line(from, at, tint, 2.2 if running else 1.4, true)
+				if running:
+					var left := maxf(float(t.range_m) - Vector2(t.x_m - t.from_x_m, t.y_m - t.from_y_m).length(), 0.0) * scale_px()
+					if left > 12.0:
+						draw_dashed_line(at + dir * 10.0, at + dir * left, Color(red, 0.35), 1.2, 7.0)
+					var side := dir.orthogonal()
+					draw_colored_polygon([at + dir * 11.0, at - dir * 5.0 + side * 4.5, at - dir * 5.0 - side * 4.5], red)
+				elif t.result == "hit":
+					for i in 8:
+						var ray := Vector2.from_angle(TAU * i / 8.0)
+						draw_line(at + ray * 4.0, at + ray * (13.0 if i % 2 == 0 else 9.0), red, 2.0, true)
+				else:
+					draw_line(at - dir.orthogonal() * 6.0, at + dir.orthogonal() * 6.0, tint, 1.8, true)
+			var first: Dictionary = salvo[0]
+			var told := salvo_words(salvo, now)
+			var by := to_px(Vector2(first.x_m, first.y_m)) + Vector2(16, 20)
+			draw_string_outline(book, by, told, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 7, Color(VTheme.colour("paper"), 0.85))
+			draw_string(book, by, told, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, red if first.result == "running" else Color(ink, 0.75))
+
+	## Torpedoes fired close together and with the same end share one line of words.
+	static func salvoes(running: Array) -> Array:
+		var out: Array = []
+		for t: Dictionary in running:
+			if t.get("x_m") == null or t.get("from_x_m") == null:
+				continue
+			var mates := out.filter(func(salvo: Array) -> bool: return salvo[0].result == t.result and absf(salvo[-1].fired_s - t.fired_s) < 45.0)
+			if mates.is_empty():
+				out.append([t])
+			else:
+				mates[0].append(t)
+		return out
+
+	static func salvo_words(salvo: Array, now: float) -> String:
+		var many := "Torpedo" if salvo.size() == 1 else "%d torpedoes" % salvo.size()
+		match salvo[0].result:
+			"running": return "%s, %s" % [many, Units.duration(maxf(now - salvo[0].fired_s, 0.0))]
+			"hit": return "Hit" if salvo.size() == 1 else "%d hits" % salvo.size()
+		return many + ", nothing heard"
 
 	## Where another of our boats was told to be: a hollow boat with her name. Off the sheet, she is written at its edge with the distance.
 	func _draw_friend(friend: Dictionary, here: Vector2, ink: Color, book: Font, fs: int) -> void:

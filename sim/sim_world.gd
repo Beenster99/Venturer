@@ -433,6 +433,11 @@ func _worth_a_look(c: Dictionary, gap: float, t: float) -> String:
 	return news
 
 
+## Deep, periscope down and nothing of ours to be heard far off: waiting is all there is to do, and it may be done faster.
+func _lying_low() -> bool:
+	return boat.depth > boat.spec().periscope_depth_m + 8.0 and boat.noise_level() < 0.3
+
+
 func _limit_time() -> void:
 	var most := 60
 	var reason := ""
@@ -443,10 +448,13 @@ func _limit_time() -> void:
 	elif not air.in_sight(self).is_empty():
 		most = 1
 		reason = "Aircraft in sight"
-	elif t - last_ping_s < 60.0 or advice.level in ["hunted", "under_attack"]:
+	elif t - last_ping_s < 60.0 or t - advice.last_hunt_s < 90.0 or advice.level in ["hunted", "under_attack"] and not _lying_low():
 		most = 1
 		reason = "We are being hunted"
 	else:
+		if advice.level == "hunted":
+			most = 5
+			reason = "They were hunting for us a few minutes ago"
 		var news := ""
 		for c in sensors.contacts:
 			if not c.status in ["tracked", "fading"] or t - c.last_s > UNHEARD_S:
@@ -454,7 +462,7 @@ func _limit_time() -> void:
 			var gap := sensors.range_to(self, c)
 			var limit := 5 if gap < 9000.0 else 15
 			if gap < 4000.0 and advice.is_warship(self, c):
-				limit = 1
+				limit = 5 if _lying_low() else 1
 			if limit < most:
 				most = limit
 				reason = "Contact %s is close" % c.id if limit < 15 else "Contact %s is being tracked" % c.id
@@ -641,10 +649,10 @@ func raise(type: String, severity: String, text: String, extra: Dictionary) -> v
 		last_ping_s = clock.time_s()
 	elif type == "charge_explosion":
 		last_blast_s = clock.time_s()
-	elif type in ["contact_new", "contact_regained", "torpedo_incoming", "sighting", "wire_scrape", "shore_light", "request_received"] or (type == "folboat" and extra.state in ["away", "lost"]) or (type == "waypoint_reached" and extra.last):
+	elif type in ["contact_new", "contact_regained", "torpedo_incoming", "sighting", "wire_scrape", "shore_light", "request_received", "aground"] or (type == "folboat" and extra.state in ["away", "lost"]) or (type == "waypoint_reached" and extra.last):
 		if clock.multiplier > 1:
 			clock.drop()
-			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": {"torpedo_incoming": "Torpedo", "waypoint_reached": "End of our route", "sighting": "Something in sight", "wire_scrape": "A noise against the hull", "shore_light": "A light ashore", "request_received": "A signal", "folboat": "The folboat"}.get(type, "New contact")})
+			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": {"torpedo_incoming": "Torpedo", "waypoint_reached": "End of our route", "sighting": "Something in sight", "wire_scrape": "A noise against the hull", "shore_light": "A light ashore", "request_received": "A signal", "aground": "Aground", "folboat": "The folboat"}.get(type, "New contact")})
 			next_event += 1
 	event_raised.emit(e)
 
@@ -695,7 +703,7 @@ func _boat_view() -> Dictionary:
 	var spec := boat.spec()
 	return {"class_id": boat.spec_id, "name": spec.name, "x_m": boat.x, "y_m": boat.y, "heading_deg": boat.heading, "turn_rate_dps": boat.turn_rate,
 		"speed_kn": boat.speed, "depth_m": boat.depth, "depth_rate_mps": boat.depth_rate, "pitch_deg": boat.pitch, "roll_deg": boat.roll, "surfaced": boat.surfaced(),
-		"at_periscope_depth": absf(boat.depth - spec.periscope_depth_m) < 1.2, "under_keel_m": chart_depth(boat.x, boat.y) - boat.depth, "bottomed": boat.bottomed,
+		"at_periscope_depth": absf(boat.depth - spec.periscope_depth_m) < 1.2, "under_keel_m": chart_depth(boat.x, boat.y) - boat.depth, "bottomed": boat.bottomed, "aground": boat.aground,
 		"test_depth_m": spec.test_depth_m, "periscope_depth_m": spec.periscope_depth_m, "rudder_deg": boat.rudder, "ordered_heading_deg": boat.heading_order if boat.auto_helm else null,
 		"ordered_depth_m": boat.depth_order if boat.auto_depth else null, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes,
 		"telegraph": boat.telegraph, "propulsion": boat.propulsion, "rpm": absf(boat.speed) * (24.0 if boat.surfaced() else 30.0), "alive": boat.alive,

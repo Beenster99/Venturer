@@ -74,6 +74,9 @@ var lost_reason := ""
 var was_surfaced := true
 const LIFT_OFF_T := 6.0
 var bottomed := false
+var aground := false         ## held by a shoal; cleared when she moves again
+var held_s := 0.0            ## how long the ground has held her with a speed ahead ordered
+var aground_told_s := -INF
 var bumped_s := -INF         ## when she last struck the bottom
 var measured_layer := false
 var depth_reported := true
@@ -259,11 +262,13 @@ func _move(w: SimWorld, dt: float) -> void:
 	var next_x := x + sin(deg_to_rad(heading)) * ahead
 	var next_y := y + cos(deg_to_rad(heading)) * ahead
 	var water := w.chart_depth(next_x, next_y)
-	if water < _spec.draught_m and water <= w.chart_depth(x, y):
+	var blocked: bool = water < _spec.draught_m and water <= w.chart_depth(x, y)
+	if blocked:
 		_run_aground(w)
 	else:
 		x = next_x
 		y = next_y
+	_feel_ground(w, blocked or bottomed and depth < _spec.periscope_depth_m + 8.0, dt)
 	var sea: float = w.environment.sea_state if surfaced() else 0.0
 	var beam_on := absf(sin(deg_to_rad(heading - w.environment.wind_deg)))
 	roll = turn_rate * speed * 0.35 + sin(w.clock.time_s() * 0.85) * sea * (0.4 + beam_on * 1.6)
@@ -274,7 +279,26 @@ func _run_aground(w: SimWorld) -> void:
 	speed = 0.0
 	if way > 0.6:
 		_strike(w, 0.03 * way)
-		w.raise("aground", "alarm", "Aground! Go astern to get her off.", {})
+		_say_aground(w)
+
+
+## She may slide on too gently to feel it. Somebody says so once the ground has held her for some seconds, and again each minute
+## while the engines go on driving her ahead.
+func _feel_ground(w: SimWorld, touching: bool, dt: float) -> void:
+	if absf(speed) > 0.5:
+		aground = false
+	var driving := speed_in(telegraph, "motor") > 0.0
+	held_s = held_s + dt if touching and driving and absf(speed) < 0.3 else 0.0
+	if held_s > 5.0:
+		aground = true
+		if w.clock.time_s() - aground_told_s >= 60.0:
+			_say_aground(w)
+
+
+func _say_aground(w: SimWorld) -> void:
+	aground = true
+	aground_told_s = w.clock.time_s()
+	w.raise("aground", "alarm", "Aground! Go astern to get her off.", {})
 
 
 func _ballast(w: SimWorld, dt: float) -> void:

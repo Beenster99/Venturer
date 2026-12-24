@@ -28,7 +28,7 @@ func _ready() -> void:
 	_sheet.set_anchors_preset(PRESET_TOP_RIGHT)
 	_sheet.grow_horizontal = GROW_DIRECTION_BEGIN
 	_sheet.offset_right = -40
-	_sheet.offset_top = 40
+	_sheet.offset_top = 48      # Under the frame counter
 	_sheet.custom_minimum_size.x = 500
 	_sheet.mouse_filter = MOUSE_FILTER_IGNORE
 	_body = Kit.column(8)
@@ -75,12 +75,27 @@ func update(snapshot: Dictionary, station: StringName, view: String) -> void:
 	if signature == _shown:
 		return
 	_shown = signature
+	_place_strip(view)
 	_sheet.visible = not small
 	var next := _next(place)
 	_strip.visible = small and next != ""
 	_strip_text.text = next
 	if not small:
 		_fill(place)
+
+
+## In the periscope the clock and the bearing scale fill the middle, so the line stands beside the glass.
+func _place_strip(view: String) -> void:
+	var beside := view == "periscope"
+	_strip.set_anchors_preset(PRESET_TOP_RIGHT if beside else PRESET_CENTER_TOP)
+	_strip.grow_horizontal = GROW_DIRECTION_BEGIN if beside else GROW_DIRECTION_BOTH
+	_strip.offset_left = -40.0 if beside else 0.0
+	_strip.offset_right = _strip.offset_left
+	_strip.offset_top = 48.0 if beside else 97.0
+	_strip.offset_bottom = _strip.offset_top
+	_strip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if beside else TextServer.AUTOWRAP_OFF
+	_strip_text.custom_minimum_size.x = 380.0 if beside else 0.0
+	_strip.reset_size()
 
 
 func _next(place: String) -> String:

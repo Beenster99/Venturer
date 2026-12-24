@@ -3,6 +3,7 @@ extends VBoxContainer
 ## What the crew say, from the simulation's finished lines.
 
 ## The names of the men whose voices are heard, as CrewVoice knows them.
+const FROM_BASE := ["wireless", "wireless_sent", "request_received"]     ## the same man, but he has the wireless and not the hydrophone
 const SPEAKERS := {"lieutenant": "First lieutenant", "hydrophone": "Hydrophone", "helm": "Helm", "torpedo": "Torpedo room", "engines": "Engine room", "lookout": "Lookout", "stoker": "Stoker", "cook": "Cook"}
 const NOT_SPOKEN := ["time_changed", "hull_creak", "charge_explosion", "shell_splash", "objective_done", "ended"]
 
@@ -77,6 +78,8 @@ func add_event(event: Dictionary) -> void:
 	var speaker: String = SPEAKERS.get(CrewVoice.who_says(event, surfaced), "")
 	if speaker == "Lookout" and not surfaced:
 		speaker = "Periscope"
+	if speaker == "Hydrophone" and event.type in FROM_BASE:
+		speaker = "Telegraphist"
 	say(speaker, CrewVoice.wording(event, surfaced))
 
 
