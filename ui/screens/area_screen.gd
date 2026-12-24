@@ -143,15 +143,24 @@ func _take() -> void:
 ## The same figures the simulation will draw this patrol's weather from.
 func _conditions(area: Dictionary, date: String) -> Array:
 	var month := int(date.get_slice("-", 1))
-	var climate: Dictionary = (load("res://sim/sim_world.gd") as GDScript).call("climate", _id, month)
+	var climate: Dictionary = SimWorld.climate(_id, month)
 	var low: String = SEAS[clampi(roundi(climate.sea_state[0]), 0, 8)]
 	var high: String = SEAS[clampi(roundi(climate.sea_state[1]), 0, 8)]
-	var out: Array = [["Weather", str(climate.weather).capitalize()], ["Sea", low if low == high else "%s to %s" % [low, high.to_lower()]],
+	var out: Array = [["Weather", _either(climate.weather)], ["Sea", low if low == high else "%s to %s" % [low, high.to_lower()]],
 		["Visibility", "%s to %s" % [_miles(climate.visibility_m[0]), _miles(climate.visibility_m[1])]], ["Daylight", daylight_words(area.lat, date)],
 		["Depth of water", "About %s, less towards the coast" % Units.depth(climate.water_depth_m)]]
 	var layer: Variant = climate.get("layer_depth_m")
 	out.append(["Colder layer", "Usually between %s and %s" % [Units.depth(layer[0]), Units.depth(layer[1])] if layer is Array else "None at this time of year"])
 	return out
+
+
+## "Overcast, rain or snow". The list names the likeliest more than once.
+static func _either(words: Array) -> String:
+	var kinds := PackedStringArray()
+	for word: String in words:
+		if not word in kinds: kinds.append(word)
+	var out := kinds[0] if kinds.size() == 1 else ", ".join(kinds.slice(0, -1)) + " or " + kinds[-1]
+	return out.left(1).to_upper() + out.substr(1)
 
 
 static func _miles(metres: float) -> String:

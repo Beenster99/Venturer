@@ -15,7 +15,11 @@ Under about 200 feet a submarine loses most of her choices. She cannot go under 
 
 - Watch **water under us** on the chart and the depth gauge.
 - Going bow down, the bow is much deeper than the gauge says.
+- A warning appears when the chart shows too little water ahead on this course.
 - If you touch, stop the motors and come up gently. Hard ground at speed damages the hull.
+- If she runs aground on a shore or a rock, ring for astern on the telegraph to get her off.
+
+Land is drawn on the chart. Low rocks lie off many shores, so give a coast plenty of room.
 
 The bed is not all alike. Sand and mud are kind to a boat lying on them. Rock is not, though the echoes from rocks and wrecks can hide yours.
 

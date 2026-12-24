@@ -281,6 +281,8 @@ func _press_go() -> void:
 		var options := UI.crew.options()
 		if UI.keeper.resuming != "":
 			var resume := {"scenario_id": options.scenario_id, "resume": PatrolStore.read(UI.keeper.resuming)}
+			# The sea bed and coast come from the seed, so it has to be the one the patrol began with
+			resume.seed = resume.resume.get("state", {}).get("world", {}).get("seed_value", 0)
 			for key: String in ["boat_id", "date", "difficulty"]:
 				if options.has(key): resume[key] = options[key]
 			UI.start_requested.emit(resume)

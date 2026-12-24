@@ -92,6 +92,9 @@ func _ready() -> void:
 			PatrolStore.remove(id)
 	if _want("training"):
 		await _training()
+	for id: String in ["off_norway", "north_of_crete"]:
+		if "coast-" + id in _only:
+			await _coast(id)
 	if _want("patrol-hud"):
 		await _patrol()
 	get_tree().quit()
@@ -115,6 +118,22 @@ func _training() -> void:
 	await get_tree().create_timer(1.0).timeout
 	await _shot("training-chart")
 	UI.close_panel()
+
+
+## The chart of an area with a coast.
+func _coast(id: String) -> void:
+	UI._close_all()
+	Net.leave()
+	Net.host_game(true)
+	Game.start_patrol({"scenario_id": id, "seed": 11})
+	while Game.state != &"PATROL":
+		await get_tree().process_frame
+	UI.open_panel("chart")
+	var chart := UI.panel as ChartPanel
+	chart._centre = Vector2(7000, -5000)
+	chart._zoom_by(1)
+	await get_tree().create_timer(1.0).timeout
+	await _shot("coast-" + id)
 
 
 ## Plays the real first patrol quickly to a contact, and pictures the display and the boards over it.

@@ -25,8 +25,10 @@ func _init() -> void:
 func _ready() -> void:
 	_book = Library.training()
 	_sheet = PaperPanel.new(28)
-	_sheet.set_anchors_preset(PRESET_TOP_LEFT)
-	_sheet.position = Vector2(40, 150)
+	_sheet.set_anchors_preset(PRESET_TOP_RIGHT)
+	_sheet.grow_horizontal = GROW_DIRECTION_BEGIN
+	_sheet.offset_right = -40
+	_sheet.offset_top = 40
 	_sheet.custom_minimum_size.x = 500
 	_sheet.mouse_filter = MOUSE_FILTER_IGNORE
 	_body = Kit.column(8)
@@ -68,11 +70,12 @@ func update(snapshot: Dictionary, station: StringName, view: String) -> void:
 	elif UI.panel:
 		place = {"torpedo": "torpedo", "damage": "damage", "chart": "chart"}.get(UI.panel.id, place)
 	var small: bool = view != "" or UI.panel != null
-	var signature := "%s %s %s %d" % [place, small, done.hash(), stations().size()]
+	var reading: bool = UI.hud.contact_log.is_open()
+	var signature := "%s %s %s %s %d" % [place, small, reading, done.hash(), stations().size()]
 	if signature == _shown:
 		return
 	_shown = signature
-	_sheet.visible = not small
+	_sheet.visible = not small and not reading
 	var next := _next(place)
 	_strip.visible = small and next != ""
 	_strip_text.text = next
