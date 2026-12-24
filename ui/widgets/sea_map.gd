@@ -6,12 +6,15 @@ signal chosen(area_id: String)
 
 const WHOLE := Rect2(-15.0, 31.0, 50.0, 39.0)     ## West, south, width and height, in degrees
 
+const POINT := "point_"          ## What each player has under their finger, kept by Net for the whole crew
+
 const SEA := Color("0d1a20")
 const LAND := Color("26302c")
 
 var areas: Array = []            ## [{id, title, lon, lat}]
 var picked := ""
 var port: Dictionary = {}        ## {name, lon, lat} where the boat lies, if that is to be shown
+var pointing: Dictionary = {}    ## Area id to the names of friends looking at it
 var covered := 0.0               ## Width at the right that something else lies over
 
 static var _land: ArrayMesh
@@ -41,6 +44,10 @@ func _ready() -> void:
 		add_child(pin)
 		_pins[area.id] = pin
 	resized.connect(_aim.bind(true))
+	Net.desk_changed.connect(func(key: String, _value: Variant) -> void:
+		if key.begins_with(POINT): _see_pointing())
+	UI.crew.roster_changed.connect(_see_pointing)
+	_see_pointing()
 	_aim(true)
 
 
@@ -53,6 +60,33 @@ func show_area(id: String, at_once := false) -> void:
 	for other: String in _pins:
 		(_pins[other] as Button).set_pressed_no_signal(other == id)
 	_aim(at_once)
+	_point_at(id)
+
+
+func _exit_tree() -> void:
+	_point_at("")
+
+
+func _point_at(id: String) -> void:
+	if UI.crew.state() == "lobby" and not UI.crew.is_alone():
+		Net.set_desk(POINT + str(Net.local_peer_id()), id)
+
+
+## The rest of the crew's fingers on the chart. Those who have left are no longer in the roster.
+func _see_pointing() -> void:
+	pointing.clear()
+	for player: Dictionary in UI.crew.roster():
+		var at: Variant = Net.get_desk(POINT + str(player.peer_id), "")
+		if not player.get("is_local", false) and at is String and at != "":
+			pointing[at] = pointing.get(at, []) + [player.name]
+	for area: Dictionary in areas:
+		if _pins.has(area.id):
+			var plate: Button = _pins[area.id]
+			var who := SavesScreen.names_in_words(PackedStringArray(pointing.get(area.id, [])))
+			plate.text = area.title if who == "" else "%s  (%s)" % [area.title, who]
+			plate.reset_size()
+	_lay_pins()
+	queue_redraw()
 
 
 ## Longitude and latitude to map units: degrees, stretched to the north as on a sailor's chart.
