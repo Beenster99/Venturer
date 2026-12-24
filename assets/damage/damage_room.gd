@@ -187,6 +187,7 @@ func _step_water() -> void:
 ## The room mirrored in the water is most of what a flood costs to draw, so the lower qualities look for it in fewer, longer steps.
 func _choose_mirror() -> void:
 	var quality := _quality()
+	_pool.shader = preload("res://assets/damage/water_plain.gdshader") if quality in ["low", "medium"] else preload("res://assets/damage/water.gdshader")
 	_pool.set_shader_parameter("walk", {"low": 7, "medium": 11}.get(quality, 22))
 	_pool.set_shader_parameter("stretch", {"low": 1.75, "medium": 1.42}.get(quality, 1.17))
 
@@ -203,7 +204,6 @@ func _make_water() -> void:
 	plane.subdivide_width = 10
 	plane.subdivide_depth = int(length_m() / 0.22)
 	_pool = ShaderMaterial.new()
-	_pool.shader = preload("res://assets/damage/water.gdshader")
 	_pool.set_shader_parameter("noise_tex", NOISE)
 	_pool.set_shader_parameter("wide", wide)
 	var settings := get_node_or_null("/root/Settings")
@@ -460,9 +460,15 @@ func _step_fire(_delta: float) -> void:
 			var shiver := 0.78 + 0.14 * sin(t * 7.3 + sin(t * 3.1) * 2.0) + 0.10 * sin(t * 17.9 + sin(t * 11.0)) + 0.06 * sin(t * 31.0)
 			f.light.visible = on
 			f.light.light_energy = 2.2 * f.burns * (0.45 + 0.8 * fire) * shiver
-			f.light.position = at + Vector3(sin(t * 5.1) * 0.03, minf(big * 0.6 + 0.45, f.room * 0.8 + 0.1), cos(t * 4.3) * 0.03)
-			f.light.light_volumetric_fog_energy = 0.4 + 0.45 * smoke
-			f.light.omni_range = 4.0 + 4.0 * fire
+			var up := minf(big * 0.6 + 0.45, f.room * 0.8 + 0.1)
+			if not _simple:
+				f.light.position = at + Vector3(sin(t * 5.1) * 0.03, up, cos(t * 4.3) * 0.03)
+			elif f.light.position.distance_to(at + Vector3(0, up, 0)) > 0.15:
+				f.light.position = at + Vector3(0, up, 0)      # held still, or every shadow in the room is drawn afresh each frame
+			f.light.light_volumetric_fog_energy = 0.16 + 0.2 * smoke
+			var reach := snappedf(4.0 + 4.0 * fire, 0.5) if _simple else 4.0 + 4.0 * fire
+			if not is_equal_approx(f.light.omni_range, reach):
+				f.light.omni_range = reach
 
 
 func _make_fire(s: Dictionary, i: int) -> Dictionary:
@@ -491,13 +497,13 @@ func _make_fire(s: Dictionary, i: int) -> Dictionary:
 	how.turbulence_noise_scale = 3.0
 	if i < 3:
 		var l := OmniLight3D.new()
-		l.light_color = Color(1.0, 0.43, 0.13)
+		l.light_color = Color(1.0, 0.50, 0.21)
 		l.shadow_enabled = i == 0
 		l.shadow_bias = 0.04
 		l.light_size = 0.0
 		l.light_specular = 0.4
-		l.omni_attenuation = 0.65
-		l.light_volumetric_fog_energy = 0.45
+		l.omni_attenuation = 1.1
+		l.light_volumetric_fog_energy = 0.2
 		add_child(l)
 		f.light = l
 	f.soot = _decal("soot", s.at + Vector3(0, 0.02, 0), Vector3.UP, Vector3(0.9, 0.5, 1.1))
