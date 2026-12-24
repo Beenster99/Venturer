@@ -65,7 +65,8 @@ Each of `running` also has `from_x_m`, `from_y_m`, `course_deg` (as aimed), `spe
 Only our own are listed, for 15 minutes from firing. A torpedo that strays or stops is plotted as if it had not. These seven are missing for torpedoes in a patrol saved by an older version.
 
 `hydrophone`: `works`, `bearing_deg`, `auto_sweep`, `own_noise` 0..1 (how much the boat masks), `sounds` [{`bearing_deg`,
-`strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm`, `blades`, sometimes `voice`}]. `voice` names a ship's own recording ("uboat", "cruiser"). `kind` is
+`strength` 0..1 at the trained bearing, `peak` 0..1 if trained straight at it, `kind`, `rpm` (her true turns at this moment), `blades`, `key`, `trait`, sometimes `voice`}]. `key` stays the same for one ship or torpedo and means nothing else (a ship's asdic has her key with "p" after it).
+`trait` is what is wrong with her screws: "even", "tick" (a chipped blade), "whine" (gearbox), "flutter" (bent shaft). Escorts that hunt together differ. `voice` names a ship's own recording ("uboat", "cruiser"). `kind` is
 "turbine","diesel","steam_recip","electric","torpedo","asdic_ping","explosion","breaking_up","pump". Audio plays exactly this list.
 
 `periscope`: `raised` null/"search"/"attack", `height` 0..1, `bearing_deg`, `zoom` 1.5 or 6, `eye_height_m` (above sea, negative =
@@ -124,7 +125,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 
 | type | extra |
 |---|---|
-| `propeller_change` | `contact`, `bearing_deg`, `change` "faster" or "slower": the operator counts her turns. Speeding up also marks her `wary` until somebody looks at her |
+| `propeller_change` | `contact`, `bearing_deg`, `change` "faster" or "slower": a sailor counts her turns, and is sure some 15 to 30 seconds after she changes. Not raised while a player listens: sweep off, and `hydrophone_train` within the last 60 seconds. Speeding up also marks her `wary` until somebody looks at her |
 | `contact_new`, `contact_lost`, `contact_regained`, `contact_identified`, `contact_sunk` | `contact`, `bearing_deg` |
 | `order_ack` | `command` |
 | `depth_reached`, `heading_reached`, `surfaced`, `dived`, `bottomed` | |

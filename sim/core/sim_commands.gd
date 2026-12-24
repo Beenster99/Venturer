@@ -233,6 +233,7 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			thing.hand = 1.0
 		"hydrophone_train":
 			s.sweep = false
+			s.trained_s = w.clock.time_s()
 			w.assist.hydrophone = false
 			s.hydrophone_wanted = SimUnits.wrap360(args.bearing_deg)
 		"hydrophone_sweep":
