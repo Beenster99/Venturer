@@ -6,10 +6,12 @@
 """
 import concurrent.futures as cf, glob, json, os, subprocess, sys
 import numpy as np
+import voices
 from scipy.signal import butter, sosfiltfilt
 SR = 44100
 LEVEL = 0.11      # RMS of the loud half of a line. A shout keeps some of its lead over calm speech.
-LEAD = {None: 1.0, "urgent, raised voice, not shouting": 1.2, "shouting an order": 1.35}
+LEAD = {None: 1.0, voices.URGENT: 1.2, voices.SHOUT: 1.35, voices.TENSE: 0.75, voices.CHAT["hunted"]: 0.6, voices.CHAT["shock"]: 1.2, voices.CHAT["hit"]: 1.2}
+ENDING = {None: "", voices.URGENT: "!", voices.SHOUT: "!", voices.TENSE: "~"}  # Which way of speaking a piece is; anything else is talk.
 HOP = SR // 200
 
 
@@ -33,9 +35,9 @@ def quietest(env, a, b):
 def cut(x, a, b, first, last):
     y = x[a:b].copy()
     fade = lambda n: np.sin(np.linspace(0, np.pi / 2, n)) ** 2
-    n = min(len(y) // 4, int(SR * (0.012 if first else 0.004)))
+    n = min(len(y) // 4, int(SR * (0.012 if first else 0.006)))
     y[:n] *= fade(n)
-    n = min(len(y) // 4, int(SR * (0.05 if last else 0.004)))
+    n = min(len(y) // 4, int(SR * (0.05 if last else 0.012)))
     y[-n:] *= fade(n)[::-1]
     return y
 
@@ -43,13 +45,15 @@ def cut(x, a, b, first, last):
 def main(raw, out):
     lines = json.load(open(f"{raw}/lines.json"))
     os.makedirs(out, exist_ok=True)
-    index, jobs = {}, []
+    index, jobs, doubtful = {}, [], []
     for f in sorted(glob.glob(f"{raw}/*_*.json")):
         batch = json.load(open(f)); x = decode(f[:-5] + ".mp3"); env = envelope(x)
         text = "".join(batch["alignment"]["characters"])
         words = batch["words"]  # From voice_align.py: [place in the text, word, start, end, score].
         order = sorted(batch["lines"].items(), key=lambda p: p[1])
         for id, at in order:
+            if id not in lines:  # A line since struck out.
+                continue
             line = lines[id]; spans = []
             for said, _ in line["parts"]:
                 i = text.index(said, at if not spans else spans[-1][1])
@@ -70,19 +74,35 @@ def main(raw, out):
             for one, two in zip(inside, inside[1:]):
                 marks.append(max(marks[-1] + int(0.11 * SR), quietest(env, min(one[-1][3], two[0][2] - 0.02), two[0][2])))
             marks.append(b)
+            ends = marks[1:]
+            # "Five oh" runs together with no quiet between: end the one and begin the other close to where each is heard.
+            for n, (one, two) in enumerate(zip(inside, inside[1:])):
+                if two[0][1][0] in "AEIOU" and two[0][1] != "ONE" and two[0][2] - one[-1][3] > 0.07:
+                    ends[n] = min(marks[n + 1], int((one[-1][3] + 0.035) * SR)); marks[n + 1] = max(marks[n + 1], int((two[0][2] - 0.045) * SR))
             whole = envelope(x[a:b]); loud = whole[whole > np.median(whole)]
-            gain = LEVEL * LEAD[line["mood"]] / np.sqrt((loud ** 2).mean())
+            gain = LEVEL * LEAD.get(line["mood"], 0.9) / np.sqrt((loud ** 2).mean())
             gain = min(gain, 0.95 / np.abs(x[a:b]).max()) if gain * np.abs(x[a:b]).max() > 1.6 else gain
-            urgent = "!" if line["mood"] else ""
+            ending = ENDING.get(line["mood"], "|c")
             for n, (_, key) in enumerate(line["parts"]):
-                p, q = marks[n], marks[n + 1]
+                p, q = marks[n], ends[n]
                 if q - p < 0.06 * SR:
                     print("SHORT", (q - p) / SR, id, line["parts"])
                 y = np.tanh(cut(x, p, q, n == 0, n == len(line["parts"]) - 1) * gain * 1.05) / 1.05
                 name = f"{line['who']}_{id}_{n}"
-                full = f"{key}{urgent}"
-                index.setdefault(line["who"], {}).setdefault(full, []).append(name)
+                full = f"{key}{ending}"
+                if key == "0@2" and line["parts"][n - 1][1] == "0@1":
+                    continue
+                if min(w[4] for w in inside[n]) < 0.1:  # The aligner was not sure of it: only for want of another.
+                    doubtful.append((line["who"], full, name))
+                else:
+                    index.setdefault(line["who"], {}).setdefault(full, []).append(name)
                 jobs.append((name, y))
+    for who, full, name in doubtful:
+        if full not in index[who]:
+            index[who][full] = [name]
+    used = {name for keys in index.values() for names in keys.values() for name in names}
+    jobs = [j for j in jobs if j[0] in used]
+    print("doubtful", [d[:2] for d in doubtful])
     def encode(job):
         name, y = job
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", f"{out}/{name}.ogg"], input=y.astype("<f4").tobytes(), check=True)

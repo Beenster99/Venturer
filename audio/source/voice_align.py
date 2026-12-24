@@ -10,6 +10,7 @@ bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
 model = bundle.get_model().eval(); labels = {c: i for i, c in enumerate(bundle.get_labels())}
 for f in sorted(glob.glob(f"{sys.argv[1]}/*_*.json")):
     d = json.load(open(f))
+    if "words" in d: continue
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f[:-5] + ".mp3", "-ar", "16000", "-ac", "1", "-f", "f32le", "-"], capture_output=True, check=True).stdout
     x = torch.from_numpy(np.frombuffer(raw, np.float32).copy())[None]
     with torch.inference_mode():

@@ -343,9 +343,9 @@ const SPOKEN := {
 
 
 func test_the_crew_have_words_for_their_reports() -> String:
-	if not ResourceLoader.exists(VoiceBank.WHERE):
+	var bank := VoiceBank.shared()
+	if bank == null:
 		return ""  # Not fetched on this computer: see fetch_licensed.sh.
-	var bank: VoiceBank = load(VoiceBank.WHERE)
 	var silent := []
 	for who: String in SPOKEN:
 		for text: String in SPOKEN[who]:
@@ -379,7 +379,7 @@ func test_the_crew_have_words_for_their_reports() -> String:
 
 
 func test_an_alarm_is_said_before_smaller_news() -> String:
-	if not ResourceLoader.exists(VoiceBank.WHERE):
+	if VoiceBank.shared() == null:
 		return ""
 	var crew := CrewVoice.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(crew)
@@ -399,3 +399,94 @@ func test_an_alarm_is_said_before_smaller_news() -> String:
 	crew.free()
 	var wanted: Array[String] = ["Depth 100 feet, sir.", "Torpedo running, bearing 090!"]
 	return "" if said == wanted and left == 1 and stale == 0 else "said %s, %d waiting, then %d" % [said, left, stale]
+
+
+## A template from crew_wordings.json with its gaps filled.
+static func filled(template: String, figures: String, number: String, letter: String, named: String) -> String:
+	return template.replace("{b}", figures).replace("{n}", number).replace("{c}", letter).replace("{x}", named)
+
+
+func test_every_way_of_saying_a_report_has_a_voice() -> String:
+	var bank := VoiceBank.shared()
+	if bank == null:
+		return ""
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CrewVoice.WORDINGS))
+	var silent := []
+	for who: String in all:
+		for template: String in all[who] if all[who] is Dictionary else {}:
+			var named := "Engine room"
+			if who == "torpedo":
+				named = "No. 4"
+			elif who == "lieutenant":
+				named = "Coaster, by the look of her"
+			elif " engine " in template:
+				named = "Port"
+			elif "action" in template or "working" in template:
+				named = "Steering gear"
+			for form: String in [template] + all[who][template]:
+				for figures: String in ["000", "359", "128", "246"]:
+					var text := filled(form, figures, "3300" if who == "lieutenant" else ("12" if who == "hydrophone" else "65"), "D", named)
+					if bank.compose(who, text).is_empty():
+						silent.append("%s: %s" % [who, text])
+						break
+	for talk: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(CrewChatter.TALK)).talk:
+		for line: Array in talk.lines:
+			if bank.talk(line[0], line[1]) == null:
+				silent.append("%s: %s" % [line[0], line[1]])
+	for text: String in ["Course 278, sir.", "Depth 145 feet, sir."]:
+		for piece: Array in bank._join(bank.index.helm, VoiceBank.words(text), ["~"]) + [[]]:
+			if piece.is_empty() and bank._join(bank.index.helm, VoiceBank.words(text), ["~"]).is_empty():
+				silent.append("whispered: " + text)
+	return ", ".join(silent)
+
+
+func test_a_report_is_worded_alike_for_everybody_and_keeps_its_facts() -> String:
+	if VoiceBank.shared() == null:
+		return ""
+	var seen := {}
+	for id in 60:
+		var event := {"id": id, "type": "order_ack", "text": "Bearing 045. Range 4200 yards. Course about 310."}
+		var said := CrewVoice.wording(event, false)
+		if said != CrewVoice.wording(event.duplicate(), false):
+			return "worded two ways"
+		if "045" not in said or "4200" not in said or "310" not in said or said.find("045") > said.find("310"):
+			return said
+		seen[said] = true
+		var fire := CrewVoice.wording({"id": id, "type": "fire_out", "text": "Fire out in the motor room."}, false)
+		var leak := CrewVoice.wording({"id": id, "type": "leak_stopped", "text": "Motor room: leak stopped."}, false)
+		if "motor room" not in fire.to_lower() or "motor room" not in leak.to_lower() or "in the Motor" in leak:
+			return fire + " / " + leak
+	return "" if seen.size() == 3 else "%d ways" % seen.size()
+
+
+func test_talk_suits_the_moment_and_gives_way() -> String:
+	if VoiceBank.shared() == null:
+		return ""
+	var crew := CrewVoice.new()
+	var talk := CrewChatter.new()
+	talk.crew = crew
+	talk.acoustics = BoatAcoustics.new()
+	talk.acoustics.listen_from(Vector3(0, 1.6, 0))
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.add_child(crew)
+	root.add_child(talk)
+	var heard: Array[String] = []
+	talk.overheard.connect(func(_who: String, text: String) -> void: heard.append(text))
+	var moods: Array[String] = [talk.mood()]
+	talk._wait = 0.0
+	talk._process(0.1)
+	talk._process(1.0)
+	var spoke := heard.size() == 1 and talk._mouth.playing
+	talk.danger = 2
+	moods.append(talk.mood())
+	var hushed := not talk._mouth.playing
+	talk.danger = -1
+	moods.append(talk.mood())
+	crew.report({"type": "depth_reached", "severity": "info", "text": "Depth 100 feet, sir."}, false)
+	talk._wait = 0.0
+	talk._process(0.1)
+	var waited := heard.size() == 1
+	crew.free()
+	talk.free()
+	var wanted: Array[String] = ["calm", "hunted", "after"]
+	return "" if moods == wanted and spoke and hushed and waited else "%s, spoke %s, hushed %s, waited %s" % [moods, spoke, hushed, waited]

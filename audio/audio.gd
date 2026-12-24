@@ -9,6 +9,8 @@ extends Node
 ## Buttons make their own hover and click sounds. Give one the metadata "sound" ("back", "confirm",
 ## "page" or "none") for a different one.
 
+signal overheard(who: String, text: String)  ## Talk aboard that carries no news, for subtitles.
+
 const POOL := 40
 const THROUGH := {&"HullEngines": &"ThroughEngines", &"HullEffects": &"ThroughEffects"}  ## Behind a shut door.
 const MENU_DB := 3.0

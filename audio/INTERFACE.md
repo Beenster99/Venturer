@@ -33,4 +33,7 @@ Autoload `Audio` (`audio/audio.gd`), after `Net` and before `UI`. `audio/boat_so
 - Every event with a `text` is spoken by the man whose job it is, if the bank has the words: `CrewVoice.who_says(event, surfaced)` gives `lieutenant`, `hydrophone`, `helm`, `torpedo`, `engines` or `lookout`. Use it to name the speaker in subtitles.
 - He is heard from his place, or over the telephone when doors or distance shut him out. Alarms come first; old news is dropped.
 - A changed or new line in `sim/` is silent until its words are recorded; the subtitle still shows. `test_the_crew_have_words_for_their_reports` lists the wordings there are. Tell the audio thread of new ones.
-- Volume: the `Voices` bus. The bank is `licensed/crew_voices.res`, copied by `fetch_licensed.sh`. Without it the crew are silent.
+- Volume: the `Voices` bus. The bank is `licensed/crew_voices_2.res`, copied by `fetch_licensed.sh`. Without it the crew are silent.
+- **Other wordings.** `crew_wordings.json` holds other ways to say each report. They are used once `CrewVoice.subtitles_follow` is true; subtitles must then show `CrewVoice.wording(event, surfaced)`, which is the same on every computer and keeps every fact. Nothing in it may advise.
+- When the boat is hunted or silent, reports are given in a hushed voice where he has one.
+- **Idle talk** (`crew_chatter.json`) carries no news or advice and gives way to reports. `Audio.overheard(who, text)` announces each line. `who` may also be `stoker` or `cook`.
