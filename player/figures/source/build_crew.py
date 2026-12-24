@@ -169,104 +169,146 @@ def into_object(bm, rig, slots):
     return cap
 
 
-def woolly_hat(body, rig):
+class Fit:
+    """Where a hat sits on this man: its edge a little above his eyebrows and lower at the back, and his skull above it."""
+
+    def __init__(self, body, brows, gap, lean):
+        head, self.top = head_size(body)
+        self.tree = tree_of([body]); self.lean = lean
+        brow = max((brows.matrix_world @ v.co).z for v in brows.data.vertices)
+        self.edge = brow + gap - lean                                 # at his ears; `lean` more at the brow, `lean` less at the back
+        slab = [p.y for p in head if abs(p.z - self.edge - .010) < .008]
+        self.cy = (max(slab) + min(slab)) / 2; self.ry = (max(slab) - min(slab)) / 2
+        n = 48; reach = [self._skull(2 * math.pi * i / n) for i in range(n)]
+        self.reach = [sum(reach[(i + k) % n] * w for k, w in ((-2, .1), (-1, .2), (0, .4), (1, .2), (2, .1))) for i in range(n)]
+
+    def height(self, y):
+        """The height of the hat's edge, this far forward or back."""
+        return self.edge - self.lean * (y - self.cy) / self.ry
+
+    def _skull(self, a):
+        """How far his head reaches this way, a little above the hat's edge. From inside, so his ears do not count."""
+        out = Vector((math.sin(a), -math.cos(a), 0)); far = 0.0
+        for up in (.004, .016, .028):
+            hit = self.tree.ray_cast(Vector((0, self.cy, self.edge + self.lean * math.cos(a) + up)), out, .2)
+            if hit[0] is not None: far = max(far, hit[3])
+        return far or self.ry
+
+    def girth(self, a):
+        at = (a / (2 * math.pi) * len(self.reach)) % len(self.reach); i = int(at)
+        return self.reach[i] + (self.reach[(i + 1) % len(self.reach)] - self.reach[i]) * (at - i)
+
+    def rim(self, a, up, out):
+        """A point round the hat: this far above its edge and out from his skull."""
+        r = self.girth(a) + out
+        return Vector((math.sin(a) * r, self.cy - math.cos(a) * r, self.edge + self.lean * math.cos(a) + up))
+
+    def over(self, a, share, out):
+        """A point over the crown of his head: share 0 is level with the turn-up and 1 the very top."""
+        middle = Vector((0, self.cy, self.edge + .036)); rise = share * math.pi / 2; lean = self.lean * math.cos(a) * math.cos(rise)
+        way = Vector((math.sin(a) * math.cos(rise), -math.cos(a) * math.cos(rise), math.sin(rise)))
+        hit = self.tree.ray_cast(middle + Vector((0, 0, lean)), way, .25)
+        return middle + Vector((0, 0, lean)) + way * ((hit[3] if hit[0] is not None else self.ry) + out)
+
+
+def woolly_hat(body, brows, rig):
     """A knitted hat, close to the skull, with a turned-up edge."""
-    head, top = head_size(body)
-    base = top - .082; n = 40
-    cy = sum(p.y for p in head if p.z > base) / max(1, sum(1 for p in head if p.z > base))
-    def girth(z, a):
-        """How far the skull reaches this way at this height."""
-        d = (math.sin(a), -math.cos(a))
-        near = [p.x * d[0] + (p.y - cy) * d[1] for p in head if abs(p.z - z) < .011]
-        return max(near) if near else 0.0
-    def tilt(z, a): return z + .010 * math.cos(a)        # higher at the brow
+    fit = Fit(body, brows, .013, .012); n = 48
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); rings = []
     # (height, outwards): inside the turn-up, over its top, down and round its edge, then up the crown
-    profile = [(-.002, .004), (-.004, .009), (.002, .0135), (.030, .0145), (.036, .012), (.036, .008)]
-    profile += [(h, .008) for h in (.044, .054, .064, .073)]
-    for up, out in profile:
-        ring = []
-        for i in range(n):
-            a = 2 * math.pi * i / n; r = girth(min(base + up, top - .008), a) + out + .0012 * math.sin(a * 5 + up * 90)
-            ring.append(bm.verts.new((math.sin(a) * r, cy - math.cos(a) * r, tilt(base + up, a))))
-        rings.append(ring)
-    last = rings[-1]
-    for share, up in ((.72, .083), (.40, .089), (.04, .091)):
-        rings.append([bm.verts.new((v.co.x * share, cy + (v.co.y - cy) * share, base + up + (v.co.z - base - .073) * share)) for v in last])
+    for up, out in ((.004, .001), (-.003, .004), (-.001, .0085), (.006, .0105), (.030, .0115), (.036, .0095), (.036, .0065)):
+        rings.append([bm.verts.new(fit.rim(a, up, out + .0006 * math.sin(a * 5 + up * 90))) for a in [2 * math.pi * i / n for i in range(n)]])
+    for share in (.12, .25, .38, .52, .66, .80, .92, .99):
+        rings.append([bm.verts.new(fit.over(a, share, .0065 + .004 * share + .0015 * math.sin(a * 3 + share * 9) * (1 - share))) for a in [2 * math.pi * i / n for i in range(n)]])
+    # Knitting has no dents: even the crown out, but never into his head.
+    for _ in range(2):
+        for r in range(8, len(rings) - 1):
+            even = [(rings[r - 1][i].co + rings[r + 1][i].co + rings[r][i - 1].co + rings[r][(i + 1) % n].co) / 4 for i in range(n)]
+            for v, e in zip(rings[r], even):
+                near = fit.tree.find_nearest(e)
+                if (e - near[0]).dot(near[1]) > .005: v.co = e
     for r in range(len(rings) - 1):
         for i in range(n):
             f = bm.faces.new([rings[r][i], rings[r][(i + 1) % n], rings[r + 1][(i + 1) % n], rings[r + 1][i]]); f.smooth = True
             for l in f.loops:
                 ring = rings[r] if l.vert in rings[r] else rings[r + 1]; k = ring.index(l.vert)
                 l[uv].uv = ((i + 1 if k == (i + 1) % n else i) / n, (r if ring is rings[r] else r + 1) / len(rings))
+    f = bm.faces.new(rings[-1]); f.smooth = True
+    for l in f.loops: l[uv].uv = (rings[-1].index(l.vert) / n, 1 - 1 / len(rings))
     into_object(bm, rig, ["cap_wool"])
-    return base
+    return fit
 
 
-def naval_cap(body, rig, officer):
+def naval_cap(body, brows, rig, officer):
     """An officer's cap: white top gone soft at sea, black band, shiny peak and a badge. Or a rating's: round, no peak, a ribbon."""
-    head, top = head_size(body)
-    band = [p for p in head if top - .097 < p.z < top - .077]
-    cx = 0.0; cy = (max(p.y for p in band) + min(p.y for p in band)) / 2
-    rx = (max(p.x for p in band) - min(p.x for p in band)) / 2 + .010
-    ry = (max(p.y for p in band) - min(p.y for p in band)) / 2 + .010
-    base = top - (.074 if officer else .080)
+    fit = Fit(body, brows, .010 if officer else .013, .005 if officer else .008)
+    tall = fit.top + (.012 if officer else .008) - fit.edge            # the crown clears his head
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap"); n = 48
-    #          height, spread, material
-    profile = [(-.004, .985, 1), (0, 1.0, 1), (.036, 1.015, 1), (.038, 1.05, 0), (.056, 1.25, 0), (.066, 1.315, 0), (.072, 1.29, 0), (.080, 1.05, 0), (.084, .6, 0), (.083, .02, 0)]
+    #          height, out from his skull, share of the way in to the middle, material
+    profile = [(.004, .001, 0, 1), (0, .005, 0, 1), (.036, .006, 0, 1), (.038, .009, 0, 0), (tall * .60, .024, 0, 0), (tall * .74, .030, 0, 0), (tall * .84, .027, 0, 0), (tall * .93, .010, .06, 0), (tall * .98, 0, .42, 0), (tall, 0, .97, 0)]
     if not officer:
-        profile = [(-.004, .985, 1), (0, 1.0, 1), (.034, .99, 1), (.036, 1.02, 0), (.046, 1.20, 0), (.056, 1.26, 0), (.067, 1.22, 0), (.079, .95, 0), (.086, .5, 0), (.087, .02, 0)]
+        profile = [(.004, .001, 0, 1), (0, .005, 0, 1), (.034, .005, 0, 1), (.036, .008, 0, 0), (tall * .47, .024, 0, 0), (tall * .58, .032, 0, 0), (tall * .72, .030, 0, 0), (tall * .86, .010, .08, 0), (tall * .98, 0, .46, 0), (tall, 0, .97, 0)]
     rings = []
-    for up, spread, _ in profile:
+    for r, (up, out, inward, _) in enumerate(profile):
         ring = []
         for i in range(n):
-            a = 2 * math.pi * i / n
-            sag = .003 * math.sin(3 * a + 1) + .0015 * math.sin(7 * a) if spread > 1.04 else 0
-            front = -math.cos(a)   # -y is forward
-            tilt = (.014 * -front if spread > 1.04 else 0) * (spread - .6)
-            ring.append(bm.verts.new((cx + math.sin(a) * rx * spread, cy - math.cos(a) * ry * spread, base + up + sag - tilt * -1 + .012 * math.sin(math.radians(8)) * front)))
+            a = 2 * math.pi * i / n; p = fit.rim(a, up, out)
+            if r > 3:
+                p.z += (.0035 * math.sin(3 * a + 1) + .0015 * math.sin(7 * a)) * (1 - inward)          # gone soft
+                p.z += (.006 if officer else .002) * math.cos(a) * (1 - inward)                          # and stands up at the badge
+            p.x *= 1 - inward; p.y = fit.cy + (p.y - fit.cy) * (1 - inward); p.z -= fit.lean * math.cos(a) * inward
+            ring.append(bm.verts.new(p))
         rings.append(ring)
     for r in range(len(rings) - 1):
         for i in range(n):
             f = bm.faces.new([rings[r][i], rings[r][(i + 1) % n], rings[r + 1][(i + 1) % n], rings[r + 1][i]])
-            f.smooth = True; f.material_index = profile[r + 1][2] if r < 2 else 0
+            f.smooth = True; f.material_index = profile[r + 1][3] if r < 2 else 0
             for l in f.loops:
                 if r < 2:      # the band: once round, starting at the back
                     k = i + 1 if l.vert in (rings[r][(i + 1) % n], rings[r + 1][(i + 1) % n]) else i
-                    l[uv].uv = ((k / n + .5) % 1.0 if k != n // 2 else (0.0 if i == n // 2 else 1.0), min(1.0, max(0.0, (profile[r + (l.vert in rings[r + 1])][0] + .004) / .038)))
+                    level = 0.0 if r == 0 else profile[r + (l.vert in rings[r + 1])][0] / .036
+                    l[uv].uv = ((k / n + .5) % 1.0 if k != n // 2 else (0.0 if i == n // 2 else 1.0), min(1.0, max(0.0, level)))
                 else: l[uv].uv = (l.vert.co.x * 3 + .5, l.vert.co.y * 3 + .5)
+    f = bm.faces.new(rings[-1]); f.smooth = True
+    for l in f.loops: l[uv].uv = (l.vert.co.x * 3 + .5, l.vert.co.y * 3 + .5)
     if not officer:
-        into_object(bm, rig, ("cap_top", "cap_ribbon")); return base
+        into_object(bm, rig, ("cap_top", "cap_ribbon")); return fit
     # peak
     rows = 6; span = 1.02; cols = 24; grid = []
     for r in range(rows + 1):
         row = []
         for c in range(cols + 1):
-            a = span * (2 * c / cols - 1); t = r / rows
-            reach = .050 * math.cos(a / span * math.pi / 2) ** .6 * t
-            x, y = math.sin(a) * (rx * 1.0 + reach * .35), cy - math.cos(a) * ry * 1.0 - reach
-            row.append(bm.verts.new((x, y, base + .003 - .32 * reach - .10 * abs(math.sin(a)) * reach)))
+            a = span * (2 * c / cols - 1); reach = .046 * math.cos(a / span * math.pi / 2) ** .6 * r / rows
+            p = fit.rim(a, .004, .005)
+            row.append(bm.verts.new((p.x + math.sin(a) * reach * .35, p.y - reach, p.z - .42 * reach - .10 * abs(math.sin(a)) * reach)))
         grid.append(row)
     for r in range(rows):
         for c in range(cols):
             f = bm.faces.new([grid[r][c], grid[r + 1][c], grid[r + 1][c + 1], grid[r][c + 1]]); f.smooth = True; f.material_index = 2
             for l in f.loops: l[uv].uv = (c / cols, r / rows)
     # badge: an oval boss with a crown, raised from the band
-    for (dx, dz, w, h, deep) in ((0, .017, .017, .012, .007), (0, .034, .009, .007, .008), (-.017, .015, .008, .010, .005), (.017, .015, .008, .010, .005)):
-        ring = [bm.verts.new((dx + math.cos(k * math.pi / 6) * w, cy - ry * 1.02 + abs(dx) * .12, base + dz + math.sin(k * math.pi / 6) * h)) for k in range(12)]
-        tip = bm.verts.new((dx, cy - ry * 1.02 - deep, base + dz))
+    front = fit.rim(0, 0, .0055)
+    for (dx, dz, w, h, deep) in ((0, .018, .014, .010, .006), (0, .032, .0075, .006, .007), (-.014, .016, .007, .0085, .004), (.014, .016, .007, .0085, .004)):
+        ring = [bm.verts.new((dx + math.cos(k * math.pi / 6) * w, front.y + abs(dx) * .15, front.z + dz + math.sin(k * math.pi / 6) * h)) for k in range(12)]
+        tip = bm.verts.new((dx, front.y - deep, front.z + dz))
         for k in range(12):
             f = bm.faces.new([ring[k], ring[(k + 1) % 12], tip]); f.material_index = 3; f.smooth = True
     into_object(bm, rig, ("cap_top", "cap_band", "cap_peak", "cap_badge"))
-    return base
+    return fit
 
 
-def trim_hair(hair, above):
-    """Hair that would poke through the cap."""
+def press_hair(hair, fit):
+    """Cuts away the hair inside a hat, and presses down what comes out from under it."""
+    world, into = hair.matrix_world, hair.matrix_world.inverted()
     bm = bmesh.new(); bm.from_mesh(hair.data)
-    into = hair.matrix_world.inverted()
-    up = (into.to_3x3() @ Vector((0, 0, 1))).normalized()
-    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=into @ Vector((0, 0, above + .012)), plane_no=up, clear_outer=True)
+    for v in bm.verts:
+        p = world @ v.co; below = fit.height(p.y) - p.z
+        if below > .045: continue
+        a = math.atan2(p.x, -(p.y - fit.cy)); r = math.hypot(p.x, p.y - fit.cy)
+        most = fit.girth(a) + .003 + .012 * smooth(.0, .045, below)
+        if r > most: p.x *= most / r; p.y = fit.cy + (p.y - fit.cy) * most / r; v.co = into @ p
+    up = (into.to_3x3() @ Vector((0, fit.lean / fit.ry, 1))).normalized()
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=into @ Vector((0, fit.cy, fit.edge + .012)), plane_no=up, clear_outer=True)
     bm.to_mesh(hair.data); bm.free()
 
 
@@ -319,7 +361,7 @@ def hairline(back):
     return -.2
 
 
-def grow_hair(skin, hair, rig, look, cap_base, others):
+def grow_hair(skin, hair, rig, look, fit, others):
     """Marks where beard and scalp hair grow on the skin, and stands short hair up on it in layers, so that no edge is a line."""
     mesh = skin.data; world = skin.matrix_world
     points = [world @ v.co for v in mesh.vertices]; normals = [(world.to_3x3() @ v.normal).normalized() for v in mesh.vertices]
@@ -357,7 +399,7 @@ def grow_hair(skin, hair, rig, look, cap_base, others):
     cropped = look["hair"] is None
     long_ = []
     for i, p in enumerate(points):
-        if cap_base is not None and p.z > cap_base + .006: s = 0.0
+        if fit is not None and p.z > fit.height(p.y) + .002: s = 0.0
         else: s = scalp[i] * (.0035 if cropped else .0060) * (1.0 if cropped or inside[i] < .022 else 0.0)
         b = beard[i] * look["beard"] / 1000 * (.55 + .45 * smooth(.02, .06, nose.z - p.z)) * (0.0 if lips[i] and abs(nose.z - p.z - .034) < .0062 else 1.0)
         long_.append((s, b))
@@ -461,16 +503,16 @@ def build(name, look):
         if kind == "suit" and look["suit"] == "02": roll_collar(o)
         if kind == "skin": copy = o
         if kind == "hair": hair = o
-    base = None
+    fit = None; brows = next(o for o in bpy.data.objects if o.name == "Brows")
     before = set(bpy.data.objects)
-    if look.get("cap"): base = woolly_hat(copy, rig) if look["cap"] == "woolly" else naval_cap(copy, rig, look["cap"] == "officer")
+    if look.get("cap"): fit = woolly_hat(copy, brows, rig) if look["cap"] == "woolly" else naval_cap(copy, brows, rig, look["cap"] == "officer")
     cap = [o for o in bpy.data.objects if o not in before]
     suit = [o for o in bpy.data.objects if o.name == "Suit"]
     if copy.data.uv_layers.active_index != 0: copy.data.uv_layers.active_index = 0
-    bare = grow_hair(copy, hair, rig, look, base, cap + suit)
+    bare = grow_hair(copy, hair, rig, look, fit, cap + suit)
     if look["hair"] is None: bpy.data.objects.remove(hair)
     else:
-        if base is not None: trim_hair(hair, base)
+        if fit is not None: press_hair(hair, fit)
         soften_edge(hair, [copy] + cap, bare)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", use_selection=True, export_materials="EXPORT",
