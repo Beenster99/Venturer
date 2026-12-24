@@ -379,3 +379,17 @@ func test_a_ship_at_anchor_is_sunk_there() -> String:
 	great.hurt(w, 1000.0, "torpedo")
 	_run(w, 5400.0)
 	return "" if "was sunk" in str(w.requests.list[0].result) else "%s" % w.requests.list[0].result
+
+
+## Whatever is asked, the crew has time to look about before anybody can shoot at it.
+func test_no_guard_starts_on_top_of_the_boat() -> String:
+	var near := 0
+	var all := 0
+	for kind: String in ["look", "landing", "rescue", "shell", "raid", "harbour"]:
+		for i in 12:
+			var w := SimWorld.create(["off_norway", "off_naples"][i % 2], {"seed": i + 1, "date": "1942-10-10", "strays": false, "requests": [{"id": "Q1", "kind": kind, "level": 5}]})
+			for s: SimShip in w.ships:
+				if "guard" in s.id or s.id.begins_with("searching"):
+					all += 1
+					near += int(w.distance_to(s) < 10500.0)
+	return "" if all > 20 and near <= all / 20 else "%d of %d guards start near" % [near, all]

@@ -272,6 +272,9 @@ func _add_ship(s: Dictionary) -> void:
 	ship_object.patience_factor = s.get("patience", 1.0)
 	if s.has("charges"):
 		ship_object.charges = int(s.charges)
+	if s.has("hurt"):
+		ship_object.others_harm = s.hurt
+		ship_object.health = 1.0 - s.hurt
 	ship_object.loiter = s.get("loiter", false)
 	ship_object.anchored = s.get("anchored", false)
 	var people := RandomNumberGenerator.new()
@@ -473,9 +476,11 @@ func _achievements() -> Array:
 	var list: Array = []
 	for s: SimShip in ships:
 		var worth: float = s.spec().worth
+		if s.sunk_by_others:
+			continue
 		if s.sunk:
 			list.append({"text": ("Sank: %s" if worth > 0.0 else "Sank a ship we should have let go: %s") % s.spec().name, "points": worth})
-		elif s.health < 0.8:
+		elif s.hurt_by_us():
 			list.append({"text": "Damaged: %s" % s.spec().name, "points": worth * 0.35})
 	for r: Dictionary in flotsam.rescued:
 		list.append({"text": "Picked up %d %s" % [r.people, r.who if r.who == "airmen" else "enemy sailors"], "points": 10.0 if r.who == "airmen" else 4.0})

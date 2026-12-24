@@ -16,6 +16,8 @@ var heading_order := 0.0
 var speed_order := 0.0
 
 var health := 1.0
+var others_harm := 0.0      ## how much of the damage somebody else did
+var sunk_by_others := false
 var sinking := 0.0
 var sunk := false
 var burning := false
@@ -164,9 +166,20 @@ func step(dt: float) -> void:
 	y += cos(deg_to_rad(heading)) * ahead
 
 
+func hurt_by_us() -> bool:
+	return not sunk and 1.0 - health - others_harm > 0.2
+
+
 ## Sinking, or flooding slowly. True once she is past doing anything else.
 func doomed() -> bool:
 	return sinking > 0.0 or health < 0.25
+
+
+## Up anchor and out to sea, slanting away along the coast.
+func weigh(w: SimWorld) -> void:
+	anchored = false
+	base_course = SimUnits.wrap360(w.terrain.coast().bearing_deg + 180.0 + (60.0 if hash(id + str(w.seed_value)) % 2 == 0 else -60.0))
+	base_speed = _spec.cruise_speed_kn
 
 
 func _sink_or_settle(w: SimWorld) -> bool:
@@ -202,9 +215,7 @@ func step_second(w: SimWorld) -> void:
 		if is_escort() and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 900.0:
 			anchored = false
 		elif _spec.type == "warship" and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 1200.0:
-			anchored = false  # she kept steam up, and will not wait for a second attack
-			base_course = SimUnits.wrap360(w.terrain.coast().bearing_deg + 180.0 + (60.0 if hash(id + str(w.seed_value)) % 2 == 0 else -60.0))
-			base_speed = _spec.cruise_speed_kn
+			weigh(w)  # she kept steam up, and will not wait for a second attack
 		return
 	if is_escort():
 		_listen_for_boat(w)

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Patrols and campaigns saved by a released version must open in this one and play on. The files in `saves` were made by
-## the version in their names (0.3.0 is commit d1cb1e0) and are never made again. Each release adds its own.
+## the version in their names (0.3.0 is commit d1cb1e0, 0.4.0 is 12eebf8) and are never made again. Each release adds its own.
 
 const FOLDER := "res://sim/tests/saves/"
 
@@ -57,6 +57,42 @@ func test_a_campaign_from_0_3_0_plays_on() -> String:
 		w.tick()
 	w._finish("escaped", "Home safe", [])
 	return "" if not c.come_home(w).is_empty() and SimCampaign.from_save(c.save_state()) != null else "it did not go on"
+
+
+## Two men are ashore with their charges when she was saved. They finish the work, come back, and it is remembered.
+func test_a_landing_from_0_4_0_is_finished() -> String:
+	var kept := _read("patrol_0_4_0.save")
+	var c := SimCampaign.from_save(kept.campaign)
+	var w := SimWorld.from_save(kept.state)
+	if c == null or w == null or w.requests.canoe.get("state", "") != "ashore":
+		return "the landing is not as it was left"
+	var crew := SimErrandCrew.new(w)
+	crew.stage = "away"
+	while w.outcome.is_empty() and w.clock.time_s() < 15.0 * 3600.0:
+		for i in 5:
+			w.tick()
+		crew.step()
+	if w.outcome.is_empty():
+		w._finish("escaped", "Home safe", [])
+	var r: Dictionary = w.requests.list.filter(func(one: Dictionary) -> bool: return one.kind == "raid")[0]
+	var went := SimSequels.how_it_went(w, r)
+	if c.come_home(w).is_empty() or SimStaff.find(c, r.id).result != r.result:
+		return "the campaign did not take the patrol in"
+	return "" if went in ["done", "not_done", "left"] else went
+
+
+func test_a_campaign_from_0_4_0_plays_on() -> String:
+	var c := SimCampaign.from_save(_read("campaign_0_4_0.save"))
+	if c == null or c.log.size() != 2 or SimStaff.party(c).get("kind", "") != "raid":
+		return "it is not as it was left"
+	var before := c.next_request
+	c.command("disembark")
+	for i in 60:
+		c.command("wait", {"days": 1})
+	c.snapshot()
+	if c.next_request < before + 4 or c.requests.all(func(r: Dictionary) -> bool: return r.get("after") == null) and c.stories.is_empty():
+		return "nothing follows from anything in an older campaign"
+	return "" if c.command("sail", {"area": "off_norway"}).ok and SimWorld.create(c.patrol.area, c.patrol_options()) != null else "she cannot sail"
 
 
 func test_a_save_that_makes_no_sense_is_refused() -> String:

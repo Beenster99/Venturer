@@ -17,8 +17,7 @@ var count := 0
 
 func setup(w: SimWorld, data: Dictionary) -> void:
 	plan = data.duplicate(true)
-	if not plan.is_empty():
-		next_s = w._pick(plan.first_h) * 3600.0
+	next_s = w._pick(plan.first_h) * 3600.0 if not plan.is_empty() else INF
 
 
 func step(w: SimWorld, dt: float) -> void:

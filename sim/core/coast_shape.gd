@@ -17,7 +17,8 @@ var _isles := FastNoiseLite.new()
 
 
 ## coast = {"distance_m", "bearing_deg", "snow_line_m", "skerries", "fjords"}
-func _init(coast: Dictionary, seed_value: int) -> void:
+func _init(coast: Dictionary, patrol_seed: int) -> void:
+	var seed_value := SimTerrain.land_seed(patrol_seed)
 	distance = coast.get("distance_m", 20000.0)
 	bearing_deg = coast.get("bearing_deg", 110.0)
 	snow_line = coast.get("snow_line_m", 420.0)

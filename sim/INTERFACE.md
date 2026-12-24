@@ -96,7 +96,8 @@ and damaged, contacts identified, contacts followed closely enough to report, an
 `sea`: `objects` [{`id`,`kind` ("raft","mine","wreckage"),`bearing_deg`,`range_m`,`text`,`alongside`,`picking_up` 0..1}] that the crew has seen in the last half hour, `mines_reported` [{`points` [[x_m, y_m]],`text`}],
 `signals` [{`id`,`t`,`text`,`place` null or {`x_m`,`y_m`,`error_m`,`seen_s`,`course_deg`,`speed_kn`}}], `barometer_hpa`, `barometer_trend` ("falling","steady","rising").
 
-`requests`: `list` [{`id`,`kind` (twelve, see "Requests"),`text`,`received_s`,`place` null or {`x_m`,`y_m`,`error_m`},`letter` null or "R",`facts` [sentences],`result` null or a sentence,`level` 1..5,`window` null or {`from_s`,`to_s`} patrol time,
+`requests`: `list` [{`id`,`kind` (thirteen, see "Requests"),`text`,`received_s`,`place` null or {`x_m`,`y_m`,`error_m`},`letter` null or "R",`facts` [sentences],`result` null or a sentence,`level` 1..5,`window` null or {`from_s`,`to_s`} patrol time,
+`friends` [{`name`,`x_m`,`y_m`}] where our other boats lie (only for "line"),
 `target` null or {`kind`,`name`,`seen`,`state` null until seen, then "whole","hit","on fire","destroyed"}}],
 `party` null or {`request`,`people`} aboard and waiting to be landed, `folboat` ("aboard","getting ready","away"), `ready` 0..1. See "Requests".
 
@@ -317,7 +318,12 @@ Show the text, the facts and the result as they stand, and no advice.
 - **raid**: the folboat lands two men who need 75 minutes ashore. Their charges go off when they are on the way back, and then every ship near comes to look.
 - **report**: a great warship may pass. `report_contact` tells base. What the crew does afterwards is its own affair.
 - **harbour**: a great ship at anchor, or two loaded merchantmen where there are no great ships, mostly with a guard outside. Asdic finds a boat less well in shallow water, and least of all when she lies on the bottom. An alarmed warship gets under way after 20 minutes.
-- What is asked depends on the crew's level, 1 to 5, in `data/sea/requests.json`: look, landing, rescue and uboat from 1; fetch, ship and shell from 2; beacon and survey from 3; raid and report from 4; harbour from 5. Earlier kinds go on
+- **line**: three boats across the way of one great ship (a large merchantman where there are no great ones), about 34 km apart, ours in the middle. `friends` gives the other two. The first may see her, miss her, hit her or only think it did, and says so
+  by `wireless` ("Signal from Umber. ..."), sometimes with a poor position or course, sometimes about the wrong ship. She may come through the middle or 7 to 11 km further out. If she never sailed, base says so some hours later (for **ship** and **report** too, mostly). `report_contact` tells the others as well: the last boat then does much better, and
+  part of what it does is ours. A ship that others hit or sank is never counted as our sinking.
+- **harbour**: a great ship may raise steam and leave of her own accord. Smoke over the anchorage comes half an hour before (a fact, if somebody is looking by day), and some time afterwards a `wireless` signal says where she was seen.
+- **ship**: from level 3 another ship just like her may be on the coast, alone. The text says so.
+- What is asked depends on the crew's level, 1 to 5, in `data/sea/requests.json`: look, landing, rescue and uboat from 1; fetch, ship and shell from 2; beacon and survey from 3; raid and report from 4; line and harbour from 5. Earlier kinds go on
   being asked. With `level` come guarded coasts, more escorts, shorter windows in the calendar, and more points; from level 4 one area can have two requests at once.
 - Nobody is sent to land where there are fewer than four hours of darkness. A sentry ashore may see a boat on the surface close in, and then fires a flare and tells every ship.
 - A patrol outside a campaign has a request of its own about half the time. `SimWorld.create(area, {"requests": []})` leaves them out.
@@ -326,8 +332,14 @@ Show the text, the facts and the result as they stand, and no advice.
 For testing, in port: `debug_level` {`level` 0..1, `any_date` optional} sets standing and every skill, rests the crew, and with `any_date` opens boats and refits before their time. `debug_request` {`kind`, `area` optional} has the staff
 ask for that at once. Both mark the campaign `debugged`. `standing` also has `level` 1..`levels` and `next_at` (the standing the next level needs, null at the top). For a single patrol, `SimWorld.create(area, {"requests": [{"id": "Q1", "kind": kind, "level": 1..5}]})`.
 
-In port `campaign.snapshot().requests` is [{`id`,`kind`,`area`,`dated`,`source`,`text`,`window` [from, to],`passed`,`aboard`,`people`,`result`,`level`,`passengers`}], newest first. Command `embark` {`request`} takes the people for a request with `passengers` aboard and `disembark`
+In port `campaign.snapshot().requests` is [{`id`,`kind`,`area`,`dated`,`source`,`text`,`window` [from, to],`passed`,`aboard`,`people`,`result`,`level`,`passengers`,`after`}], newest first. `after` is null or the `id` of the earlier request this one came out of (that one may be off the list by now). Command `embark` {`request`} takes the people for a request with `passengers` aboard and `disembark`
 puts them back ashore; the other kinds need no order. The debrief has `requests` [{`id`,`result`}]. Event `request_received` {`request`,`area`}.
+
+**One thing leads to another.** How a request ended, or that nobody went, decides what may be asked next (`follows` in `data/sea/requests.json`): the agents landed want to come home from the same beach, a ship that was hit lies at anchor for repairs and is lame when she sails, men left ashore wait to
+be fetched. Such a request begins with a sentence that says so, and has `after`. A campaign keeps one coast for each area, so the beach is the same one. A coast we have stirred up is guarded better for a month or two, and the text says that it is on the alert.
+
+**What comes when.** `levels` in the same file has a line for each level on what is new in it, for the handbook. The work a new level opens is asked for in the first weeks. No kind is asked twice running in a theatre, nor straight after a patrol that did it, unless the crew asks for it: `volunteer` {`kind`} (or "" to take it back) tells the staff what
+work the crew would like, and it comes within some days if there is any. `snapshot().volunteered` is that kind or "", and `snapshot().work` is [{`id`,`name`,`level`,`open` (this crew would be given it),`here` (it exists in this theatre at this date)}] for all kinds.
 
 ## Classes of submarine
 

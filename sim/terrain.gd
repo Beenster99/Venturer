@@ -4,6 +4,7 @@ extends RefCounted
 ## so every machine makes the same one. The rules ground the boat on it and the world draws it.
 
 const CELL_M := 900.0
+const LAND_BITS := 20
 
 var _base := 180.0
 var _slope := Vector2.ZERO
@@ -19,7 +20,18 @@ static func create(scenario_id: String, seed_value: int) -> SimTerrain:
 	return SimTerrain.new(SimData.scenario(scenario_id).get("seabed", {}), seed_value)
 
 
-func _init(seabed: Dictionary = {}, seed_value: int = 0) -> void:
+## A campaign goes back to the same coast again and again. Its patrols have a large seed: the land's own number, then
+## LAND_BITS that tell one patrol from the next.
+static func land_seed(seed_value: int) -> int:
+	return seed_value >> LAND_BITS if seed_value >= 1 << (LAND_BITS * 2) else seed_value
+
+
+static func seed_for(place: Array, patrol: int) -> int:
+	return ((hash(place) & 0x3fffffff | 0x40000000) << LAND_BITS) + patrol
+
+
+func _init(seabed: Dictionary = {}, patrol_seed: int = 0) -> void:
+	var seed_value := land_seed(patrol_seed)
 	_seed = seed_value
 	_base = seabed.get("depth_m", 180.0)
 	_relief = seabed.get("relief_m", 40.0)
@@ -36,7 +48,7 @@ func _init(seabed: Dictionary = {}, seed_value: int = 0) -> void:
 	_patches.frequency = 1.0 / 700.0
 	_patches.fractal_octaves = 3
 	if seabed.has("coast"):
-		_coast = CoastShape.new(seabed.coast, seed_value)
+		_coast = CoastShape.new(seabed.coast, patrol_seed)
 
 
 func depth_m(x_m: float, y_m: float) -> float:
