@@ -17,6 +17,7 @@ var pose_clock := 0.0
 var voice_clock := 0.0
 var voice_seq := 0
 var sending := false
+var chatter := false     # reports loading progress far too often, as a client with no frame limit once did
 var answers := {}
 var hands: Node
 
@@ -79,6 +80,9 @@ func _process(delta: float) -> bool:
 			while read_to < lines.size():
 				obey(JSON.parse_string(lines[read_to]))
 				read_to += 1
+	if chatter and net.get_state() == "loading":
+		for i in 10:
+			net._to_host(net._ask_load, [0.5, "Loading"])
 	if sending:
 		pose_clock += delta
 		while pose_clock > 1.0 / 15.0:
@@ -114,6 +118,8 @@ func obey(order: Dictionary) -> void:
 			root.get_node("Settings")._values[order.key] = order.value  # for this run only, not saved
 		"answers":
 			answers = order.names
+		"chatter":
+			chatter = true
 		"speed":
 			Engine.time_scale = order.rate
 		"send":

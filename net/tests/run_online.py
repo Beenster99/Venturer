@@ -316,6 +316,15 @@ def test_slow_loading(s):
     assert not [m for m in a.said() if m.get("state") == "reconnecting"]
 
 
+def test_chatty_loading(s):
+    """A computer that reports its loading hundreds of times a second still gets into the patrol."""
+    h = s.host(); a = s.player("Bob")
+    a.call("join_session", f"{s.code}@127.0.0.1:{s.port}"); a.state("lobby")
+    a.order(do="chatter"); time.sleep(0.3)
+    h.call("start_patrol", {}); a.state("loading")
+    h.state("in_patrol", 15); a.state("in_patrol", 15)
+
+
 ATTACK_SEED = int(os.environ.get("ATTACK_SEED", "7"))
 
 
