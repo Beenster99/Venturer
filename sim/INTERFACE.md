@@ -133,6 +133,10 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `torpedo_hit`, `torpedo_missed` | `torpedo`, `range_m`, `bearing_deg` |
 | `tube_ready`, `tube_loaded` | `tube` |
 | `gun_fired`, `gun_hit`, `shell_splash` | `bearing_deg`, `range_m`, `by` "us"/"enemy" |
+| `gun_fired` by a player | also `gun` "deck", `train_deg`, `elevation_deg`; `range_m` is what that elevation reaches |
+| `shell_fall` | `gun`, `bearing_deg`, `range_m`, `flight_s`, `hit`, `seen`, `fall`: "hit","short","over","wide" of the nearest ship or shore target to the line of fire, or "" with nothing near it or the splash not seen |
+| `light_gun` | `gun` "light", `firing`: raised when a burst begins and ends, `train_deg`, `elevation_deg` |
+| `aircraft_shot_down` | `bearing_deg`, `range_m` |
 | `asdic_ping` | `bearing_deg`, `strength` |
 | `charge_splash` | `bearing_deg`, `strength` |
 | `charge_explosion` | `bearing_deg`, `distance_m`, `above_m`, `shock` 0..1 (camera shake, loose objects, lamps) |
@@ -196,6 +200,10 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `cancel_fire` | | command |
 | `gun` | `man`: bool | gun |
 | `gun_target` | `contact`, `fire`: bool | gun |
+| `gun_take` | `gun` "deck"/"light", `on`: bool | gun |
+| `gun_lay` | `gun`, `train_deg` (from the bow, starboard positive), `elevation_deg` | gun |
+| `gun_trigger` | `gun`, `on`: bool | gun |
+| `gun_load` | `gun` (once a second while a player loads) | gun |
 | `pick_up` | `object` (a raft lying alongside, `sea.objects[].alongside`, with the boat on the surface at 2.5 knots or less; takes 150 s, and moving off or diving breaks it off) | bridge |
 | `folboat_launch` | `request` (a landing, fetch, survey or raid; on the surface, at 1.5 knots or less, within 5,000 m, sea state 4 or less, 5 with the wind off the land; takes 240 s) | bridge |
 | `report_contact` | `contact`: signal base where she is; surfaced, she must have been seen, five minutes between signals, and the enemy may take a bearing | command |
@@ -475,3 +483,19 @@ godot --headless --script res://sim/crew/run_day.gd -- crew=2 seed=1 scenario=no
 ```
 
 `run_requests.gd` has a crew try what the staff asks, `run_soak.gd` gives any order at any time for hours on end and looks for anything impossible, and `run_cost.gd` measures one step of the rules.
+
+## The guns in a player's hands
+
+Every boat has a deck gun and a light gun on the bridge: a Lewis gun, or the Oerlikon once that refit is fitted. `gun` and `gun_target` still have the sailors
+work the deck gun by themselves. When a player takes it (`gun_take`) they stop aiming and firing, and go on loading for him if they are up (`gun` {`man`: true}).
+Alone he may load for himself with `gun_load`, at a bit under half their speed; any player may help. The light gun changes its own drum when it is empty, faster with `gun_load`.
+
+`weapons.guns` {`deck`,`light`}, each {`weapon`,`name`,`gunner` (player or null),`crewed`,`works`,`loaded`,`load` 0..1,`firing`,`train_deg`,`elevation_deg`,`rounds` (all that is left),
+`in_drum`,`range_m`,`elevation_limits_deg` [low, high],`train_limit_deg`}. For the light gun `range_m` is how far it does harm.
+
+- One player at a gun and one gun to a player. Diving, a player leaving the game or a wrecked deck gun ends it. `gun_lay` need only be sent when it changes.
+- The gun follows at its own rate. Elevation is from the horizon; the roll is taken out for him. A tenth of a degree is about 85 m of range.
+- Shells fly and fall. One hits if it meets a hull or a building on its way down. The scatter is a little over a tenth of a degree, and more in a sea.
+- Bullets need a lead: aim where she will be. Even near misses spoil a pilot's aim. A plane that is hurt goes home (`aircraft_driven_off`) or comes down (`aircraft_shot_down`);
+  `scene_state().aircraft` has `smoking` and `falling`. On ships the light gun keeps a gun's crew down, and does harm only to small ones.
+- With no player at the light gun, sailors use the Oerlikon against aircraft as before. The clock stays at real time while a player's gun is firing.

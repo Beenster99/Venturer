@@ -1,0 +1,35 @@
+{
+  "id": "lewis_303",
+  "name": "Lewis gun, .303-inch",
+  "rate_per_min": 500,
+  "drum": 97,
+  "rounds": 970,
+  "change_s": 6,
+  "muzzle_mps": 744,
+  "reach_m": 600,
+  "plane_damage": 0.012,
+  "damage": 0.0006,
+  "elevation_deg": [
+    -8,
+    85
+  ],
+  "train_arc_deg": 180,
+  "train_rate_dps": 70,
+  "elevate_rate_dps": 60,
+  "summary": "A machine gun carried up to the bridge. It seldom brings anything down, but nobody likes flying into it.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Lewis_gun"
+  ],
+  "estimated": [
+    "rounds",
+    "change_s",
+    "reach_m",
+    "plane_damage",
+    "damage",
+    "elevation_deg",
+    "train_arc_deg",
+    "train_rate_dps",
+    "elevate_rate_dps",
+    "rate_per_min"
+  ]
+}

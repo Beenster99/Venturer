@@ -146,6 +146,8 @@ func _work_gun(w: SimWorld) -> void:
 		gun_firing = false
 	var gun := SimData.weapon(_boat.gun.id)
 	gun_progress = move_toward(gun_progress, 1.0 if gun_manned else 0.0, 1.0 / gun.man_s)
+	if w.gunnery.manned("deck"):
+		return  # a player is laying it, and they load for him
 	if not gun_firing or gun_progress < 1.0 or gun_rounds <= 0:
 		return
 	gun_wait -= 1.0
@@ -171,8 +173,7 @@ func _work_gun(w: SimWorld) -> void:
 	var chance: float = 0.42 * exp(-distance / gun.effective_m) * (1.0 - w.environment.sea_state * 0.1) * lerpf(0.5, 1.0, w.environment.daylight)
 	chance *= clampf(target.length() / 100.0, 0.6, 1.3)
 	if w.rng.randf() < chance:
-		target.hurt(w, gun.damage * pow(5000.0 / target.spec().displacement_t, 0.4), "gun")
-		w.raise("gun_hit", "notice", "Hit!", {"bearing_deg": bearing, "range_m": distance, "by": "us"})
+		w.gunnery.strike_ship(w, target)
 	target.alarm(w, w.boat.x, w.boat.y, 100.0)
 	w.alarm_everyone(w.boat.x, w.boat.y, 200.0, 12000.0)
 
@@ -187,14 +188,10 @@ func _shell_the_shore(w: SimWorld, gun: Dictionary, r: Dictionary) -> void:
 	var bearing := w.bearing_to_point(r.target.x, r.target.y)
 	w.raise("gun_fired", "info", "", {"bearing_deg": bearing, "range_m": distance, "by": "us"})
 	if w.rng.randf() < 0.6 * exp(-distance / gun.effective_m) * (1.0 - w.environment.sea_state * 0.1) * lerpf(0.5, 1.0, w.environment.daylight):
-		w.raise("gun_hit", "notice", "Hit!", {"bearing_deg": bearing, "range_m": distance, "by": "us"})
-		w.raise("shore_shell", "info", "", {"request": r.id, "bearing_deg": bearing, "range_m": distance, "hit": true})
-		SimErrands.shell_hit(w, r, gun.damage)
+		w.gunnery.strike_shore(w, r, Vector2(r.target.x, r.target.y))
 	else:
 		w.raise("shore_shell", "info", "", {"request": r.id, "bearing_deg": SimUnits.wrap360(bearing + w.rng.randfn(0.0, 0.8)), "range_m": distance + w.rng.randfn(60.0, 90.0), "hit": false})
-	if w.clock.time_s() - r.alert_s > 3600.0:
-		r.alert_s = w.clock.time_s()
-		w.signals.append({"at_s": w.clock.time_s() + w.rng.randf_range(120.0, 500.0), "from": "", "x": w.boat.x, "y": w.boat.y, "error_m": 900.0})
+	w.gunnery.rouse_shore(w, r)
 	w.alarm_everyone(w.boat.x, w.boat.y, 200.0, 12000.0)
 
 
@@ -210,4 +207,4 @@ func snapshot(w: SimWorld) -> Dictionary:
 		list.append({"id": t.id, "name": s.name, "kind": s.kind, "facing": s.facing, "state": t.state, "progress": t.progress,
 			"seconds_left": seconds, "stage": stage_of(t) if t.state == "loading" else null, "hands": helping(w, t), "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
 	return {"tubes": list, "reloads": reloads, "reload_types": stock.duplicate(), "running": w.ordnance.crew_view(w),
-		"gun": {"manned": gun_manned, "ready": gun_progress >= 1.0, "rounds": gun_rounds, "target": gun_target, "firing": gun_firing}}
+		"gun": {"manned": gun_manned, "ready": gun_progress >= 1.0, "rounds": gun_rounds, "target": gun_target, "firing": gun_firing}, "guns": w.gunnery.snapshot(w)}

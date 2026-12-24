@@ -4,6 +4,7 @@ extends RefCounted
 ## Argument kinds: number (min, max), bool, choice (options), text, list. "optional" may be left out.
 
 const TELEGRAPH := ["full_astern", "slow_astern", "stop", "silent", "slow", "half", "full"]
+const GUNS := ["deck", "light"]
 const SHAFTS := ["port", "starboard"]
 const CATALOGUE := {
 	"telegraph": {"station": "helm", "help": "Order a speed.", "args": {"order": {"kind": "choice", "options": TELEGRAPH}}},
@@ -48,6 +49,10 @@ const CATALOGUE := {
 	"cancel_fire": {"station": "command", "help": "Hold fire.", "args": {}},
 	"gun": {"station": "gun", "help": "Send the gun's crew up, or bring them in.", "args": {"man": {"kind": "bool"}}},
 	"gun_target": {"station": "gun", "help": "Give the gun a target.", "args": {"contact": {"kind": "text"}, "fire": {"kind": "bool"}}},
+	"gun_take": {"station": "gun", "help": "Take the gunner's place yourself, or leave it.", "args": {"gun": {"kind": "choice", "options": GUNS}, "on": {"kind": "bool"}}},
+	"gun_lay": {"station": "gun", "help": "Point the gun: from the bow, starboard positive, and up.", "args": {"gun": {"kind": "choice", "options": GUNS}, "train_deg": {"kind": "number", "min": -180.0, "max": 180.0}, "elevation_deg": {"kind": "number", "min": -20.0, "max": 90.0}}},
+	"gun_trigger": {"station": "gun", "help": "Fire the deck gun once, or the light gun until you let go.", "args": {"gun": {"kind": "choice", "options": GUNS}, "on": {"kind": "bool"}}},
+	"gun_load": {"station": "gun", "help": "Load the gun by hand. Keep at it until it is done.", "args": {"gun": {"kind": "choice", "options": GUNS}}},
 	"route_set": {"station": "any", "help": "Lay a route on the chart.", "args": {"points": {"kind": "list", "least": 0, "most": 24, "pairs": true}}},
 	"route_add": {"station": "any", "help": "Add a point at the end of the route.", "args": {"x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}}},
 	"route_move": {"station": "any", "help": "Move one point of the route.", "args": {"x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "to_x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "to_y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}}},
@@ -322,6 +327,14 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				return no("There is no contact by that letter." if w.requests.request(args.contact).is_empty() else "Nobody has it in sight yet.")
 			w.tubes.gun_target = args.contact
 			w.tubes.gun_firing = args.fire
+		"gun_take":
+			return w.gunnery.take(w, args.gun, args.on, player)
+		"gun_lay":
+			return w.gunnery.lay(args.gun, args.train_deg, args.elevation_deg, player)
+		"gun_trigger":
+			return w.gunnery.pull(w, args.gun, args.on, player)
+		"gun_load":
+			return w.gunnery.load_by_hand(w, args.gun, player)
 		"route_set":
 			w.route.set_points(args.points)
 		"route_add":
@@ -484,6 +497,7 @@ static func _go_under(w: SimWorld, fast: bool) -> void:
 	b.depth_order = b.spec().periscope_depth_m + (18.0 if fast else 0.0)
 	w.tubes.gun_manned = false
 	w.tubes.gun_firing = false
+	w.gunnery.clear_away(w)
 	w.raise("order_ack", "alarm" if fast else "notice", "Dive! Dive! Dive!" if fast else "Diving stations.", {"command": "crash_dive" if fast else "dive"})
 
 
