@@ -1,5 +1,6 @@
 """Shared fittings for every boat: valves, gauges, pipes, lamps, periscopes. Each function returns a Part facing +Z, back at z = 0."""
 from kit import *
+from coats import coat, over_chair
 
 M_PAINT, M_BLACK, M_BRASS, M_STEEL, M_BRIGHT = "cream", "black", "brass", "steel", "bright"
 
@@ -212,13 +213,6 @@ def cloth(w, h, folds=5, depth=.035, mat="cloth", seed=1, flare=.25, nx=40, ny=2
     if N[..., 2].mean() < 0: N = -N
     from kit import _grid_faces
     f = _grid_faces(ny+1, nx+1, False); p = Part(); p.add(mat, Geo(P, N, np.stack([uu*w, vv*h], -1), None, f)); p.add(mat, Geo(P-N*.004, -N, np.stack([uu*w, vv*h], -1), None, f)); return p
-
-
-def coat(seed=1, mat="cloth_navy", h=1.0, w=.42):
-    p = Part(); p.add(M_BRASS, sweep(fillet([(0, .03, -.05), (0, .03, .0), (0, .0, .02), (0, -.02, .0)], .015), .004, 6))
-    body = cloth(w, h, 3, .05, mat, seed, .5); p.put(body, T(0, -.02, .05)); 
-    for s in (-1, 1): p.add(mat, sweep([(s*w*.36, -.05, .05), (s*w*.52, -.18, .06), (s*w*.55, -.38, .07), (s*w*.5, -.58, .08)], .05, 10, radii=[.045, .06, .056, .048]))
-    p.add(mat, sweep([(-w*.40, -.05, .05), (-w*.2, -.0, .05), (0, .01, .035), (w*.2, -.0, .05), (w*.40, -.05, .05)], .04, 10, radii=[.035, .045, .05, .045, .035])); return p
 
 
 def mug(mat="enamel"):
