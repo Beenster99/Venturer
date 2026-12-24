@@ -201,8 +201,14 @@ func _sailor_scope(w: SimWorld) -> void:
 func _see(w: SimWorld, s: SimShip, bearing_err: float) -> void:
 	var c := _get_or_make(w, s, "sight", bearing_err)
 	c.last_sight_s = w.clock.time_s()
+	c.wary = _looks_alarmed(w, s)
 	_measure(w, c, s, bearing_err, 0.28, 40.0, 4.0, 0.3)
 	_learn(w, c, 0.5, 0.05)
+
+
+## Turning about, putting on speed, hands running to the guns: an eye on her can tell that she knows something.
+func _looks_alarmed(w: SimWorld, s: SimShip) -> bool:
+	return s.alarmed_at >= 0.0 and w.clock.time_s() - s.alarmed_at > 20.0 and w.clock.time_s() - s.alarmed_at < 2400.0
 
 
 ## A deliberate look: bearing, range by the ship's height, and the angle on her bow.
@@ -221,6 +227,7 @@ func _mark(w: SimWorld, s: SimShip, care: float) -> Dictionary:
 	var c := _get_or_make(w, s, "sight", 0.4)
 	var now := w.clock.time_s()
 	c.last_sight_s = now
+	c.wary = _looks_alarmed(w, s)
 	if now - c.last_mark_s > 8.0:
 		c.marks += 1
 	var practice := maxf(0.5, pow(0.78, c.marks - 1))
@@ -253,7 +260,7 @@ func _get_or_make(w: SimWorld, s: SimShip, source: String, bearing_err: float) -
 			"bearing": w.bearing_to(s), "bearing_err": bearing_err, "bearing_rate": 0.0, "x": 0.0, "y": 0.0, "range_err": 0.7,
 			"course": 0.0, "course_err": 110.0, "speed": 9.0, "speed_err": 5.0, "identity": 0.05, "loudness": 0.0, "loud_slow": 0.0,
 			"luck_r": w.rng.randfn(0.0, 0.8), "luck_c": w.rng.randfn(0.0, 0.8), "luck_s": w.rng.randfn(0.0, 0.8), "placed": false,
-			"course_shown": false}
+			"course_shown": false, "wary": false}
 		contacts.append(c)
 		var text := "Hydrophone effect, bearing %03d." if source == "sound" else "Ship in sight, bearing %03d."
 		w.raise("contact_new", "notice", text % (roundi(c.bearing) % 360), {"contact": letter, "bearing_deg": c.bearing})
@@ -441,5 +448,5 @@ func contacts_view(w: SimWorld) -> Array:
 			"bearing_deg": c.bearing, "bearing_err_deg": c.bearing_err, "range_m": distance, "range_err_m": distance * c.range_err,
 			"course_deg": c.course, "course_err_deg": c.course_err, "speed_kn": c.speed, "speed_err_kn": c.speed_err, "x_m": c.x, "y_m": c.y,
 			"bearing_rate_dpm": c.bearing_rate, "identity": c.identity, "description": describe(w, c), "matches": matches(w, c),
-			"behaviour": behaviour(w, c), "trend": "louder" if louder > 0.8 else ("fainter" if louder < -0.8 else "steady")})
+			"behaviour": behaviour(w, c), "wary": c.wary, "trend": "louder" if louder > 0.8 else ("fainter" if louder < -0.8 else "steady")})
 	return list
