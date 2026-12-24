@@ -242,6 +242,13 @@ func test_a_boat_lying_low_may_wait_faster_until_the_next_ping() -> String:
 	w._limit_time()
 	if w.clock.max_multiplier != 5:
 		return "x%d while hidden" % w.clock.max_multiplier
+	w.advice.level = "possible"
+	w.sensors.contacts[0].x = w.boat.x + 6000.0
+	w._limit_time()
+	if w.clock.max_multiplier != 15:
+		return "x%d while hidden and nobody near" % w.clock.max_multiplier
+	w.sensors.contacts[0].x = w.boat.x + 3500.0
+	w.advice.level = "hunted"
 	w.boat.noise_db = 118.0
 	w._limit_time()
 	if w.clock.max_multiplier != 1:
@@ -274,3 +281,21 @@ func test_a_hunter_who_keeps_losing_us_tires_of_it() -> String:
 		return "%.2f, %.2f, %.2f" % [fresh, once, s._zeal()]
 	s.dodge_torpedo(w, {"heading": 0.0, "from_x": 0.0, "from_y": 0.0})
 	return "" if s._zeal() == fresh else "a torpedo did not wake her up"
+
+
+func test_a_wish_for_more_than_is_allowed_is_brought_down() -> String:
+	var c := SimClock.new()
+	c.set_players([1, 2])
+	c.vote(1, 15)
+	c.limit(5, "Contact B is close")
+	if c.votes != {1: 5} or c.multiplier != 1:
+		return "asked for %s at x%d" % [c.votes, c.multiplier]
+	c.vote(2, 5)
+	if c.multiplier != 5:
+		return "both agreed and it runs at x%d" % c.multiplier
+	c.limit(1, "We are being hunted")
+	c.vote(1, 1)
+	c.limit(60, "")
+	c.vote(1, 30)
+	c.limit(1, "Aircraft in sight")
+	return "" if c.votes.is_empty() and c.multiplier == 1 else "still asked for %s" % c.votes

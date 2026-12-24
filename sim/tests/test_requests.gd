@@ -405,6 +405,19 @@ func test_a_search_does_not_begin_in_sight_of_the_enemy() -> String:
 			if w.ships.size() < plain.ships.size():
 				return "somebody is missing"
 			for s: SimShip in w.ships:
-				if s.spec().has("gun") and w.distance_to(s) < 12000.0:
+				if s.is_hunter() and w.distance_to(s) < 12000.0:
 					return "%s %d: %s at %d m" % [area, i + 1, s.id, w.distance_to(s)]
 	return ""
+
+
+## The first dinghies lie well away from where a convoy is about to pass.
+func test_an_easy_search_is_off_the_beaten_track() -> String:
+	var near := 0
+	for area: String in ["first_contact", "off_norway", "off_naples", "north_of_crete"]:
+		for i in 8:
+			var w := SimWorld.create(area, {"seed": i + 1, "date": "1941-10-20", "strays": false, "requests": [{"id": "Q1", "kind": "rescue", "level": 1}]})
+			var r: Dictionary = w.requests.list[0]
+			near += int(SimErrands._off_every_track(w, Vector2(r.x, r.y)) < 6000.0)
+			if w.terrain.depth_m(r.x, r.y) < 35.0:
+				return "%s %d: in shallow water" % [area, i + 1]
+	return "" if near <= 3 else "%d of 32 lie in somebody's way" % near

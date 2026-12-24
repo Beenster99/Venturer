@@ -55,6 +55,13 @@ func vote_pause(player: int, on: bool) -> void:
 func limit(maximum: int, reason: String) -> bool:
 	max_multiplier = maximum
 	limit_reason = reason
+	# A wish for more than is allowed becomes a wish for as much as is allowed, so the others are asked for something they can agree to.
+	for id: Variant in votes.keys():
+		if votes[id] > maximum:
+			if maximum > 1:
+				votes[id] = maximum
+			else:
+				votes.erase(id)
 	if multiplier > maximum:
 		drop(maximum)
 		return true
