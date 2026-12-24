@@ -1,0 +1,23 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/ore_steamer/ore_steamer.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/ore_steamer/ore_steamer_ao.png" id="3"]
+[node name="CargoSteamer" type="Node3D"]
+script = ExtResource("1")
+ship_id = "cargo_steamer"
+length_m = 118.0
+beam_m = 16.2
+draught_m = 7.1
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.27, 0.285, 0.29, 1), "plates": 1.0, "boot_top": 0.45, "wear": 1.0, "rough": 0.66},
+"paint": {"paint": Color(0.4, 0.415, 0.41, 1), "wear": 0.9, "rough": 0.62},
+"mast": {"paint": Color(0.36, 0.36, 0.33, 1), "wear": 0.8},
+"funnel": {"paint": Color(0.33, 0.345, 0.345, 1), "wear": 1.0},
+"trim": {"paint": Color(0.22, 0.18, 0.14, 1)},
+"deck": {"paint": Color(0.21, 0.17, 0.15, 1), "wear": 1.0, "rough": 0.88},
+"wood": {"paint": Color(0.36, 0.3, 0.22, 1), "planks": 1.0, "wear": 0.6, "rough": 0.85},
+"canvas": {"paint": Color(0.3, 0.29, 0.23, 1), "rough": 0.95},
+"boat": {"paint": Color(0.55, 0.55, 0.52, 1), "wear": 0.6}
+}

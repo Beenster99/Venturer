@@ -1,0 +1,19 @@
+[gd_scene load_steps=4 format=3]
+[ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/ships/prinz_eugen/prinz_eugen.glb" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ships/prinz_eugen/prinz_eugen_ao.png" id="3"]
+[node name="AdmiralHipper" type="Node3D"]
+script = ExtResource("1")
+ship_id = "admiral_hipper"
+length_m = 212.5
+beam_m = 21.7
+draught_m = 7.2
+model = ExtResource("2")
+ao = ExtResource("3")
+paint = {
+"hull": {"paint": Color(0.56, 0.585, 0.6, 1), "camo": Color(0.29, 0.33, 0.37, 1), "camo_on": 1.0, "camo_shape": Vector4(0.0085, 0.022, 0.8, 0.5), "plates": 1.0, "boot_top": 0.4, "wear": 0.95, "rough": 0.58},
+"paint": {"paint": Color(0.56, 0.585, 0.6, 1), "camo": Color(0.29, 0.33, 0.37, 1), "camo_on": 1.0, "camo_shape": Vector4(0.0085, 0.022, 0.8, 0.5), "wear": 0.65, "rough": 0.58},
+"funnel": {"paint": Color(0.56, 0.585, 0.6, 1), "camo": Color(0.29, 0.33, 0.37, 1), "camo_on": 1.0, "camo_shape": Vector4(0.0085, 0.022, 0.8, 0.5), "wear": 0.9},
+"trim": {"paint": Color(0.42, 0.44, 0.45, 1)},
+"boat": {"paint": Color(0.5, 0.52, 0.52, 1), "wear": 0.4}
+}
