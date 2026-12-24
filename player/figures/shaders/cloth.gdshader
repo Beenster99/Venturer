@@ -19,8 +19,8 @@ void fragment() {
 	float wet = soaked.y * (1.0 - smoothstep(soaked.x - 0.03, soaked.x + 0.09, height + ragged));
 	ALBEDO = c.rgb * mix(1.0, 0.42, wet);
 	NORMAL_MAP = texture(folds, UV).xyz;
-	ROUGHNESS = mix(0.93, 0.42, wet);
-	SPECULAR = mix(0.2, 0.55, wet);
+	ROUGHNESS = mix(0.93, 0.62, wet);
+	SPECULAR = mix(0.2, 0.4, wet);
 	RIM = mix(0.18, 0.04, wet);
 	RIM_TINT = 0.8;
 }
