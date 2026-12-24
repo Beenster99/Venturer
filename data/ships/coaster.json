@@ -40,8 +40,8 @@
   "sounds": "One small steam engine and a single propeller.",
   "tactics": "She sails alone and close to the shore, and trusts that nobody will waste a torpedo on her.",
   "weak_points": [
-    "Shallow: set torpedoes to run at six feet or they pass under her",
-    "The deck gun is enough, if you dare stay up that long",
+    "Shallow draught: a torpedo set deeper than about six feet passes under her",
+    "The deck gun can sink her, but it takes minutes on the surface",
     "Almost no lookouts"
   ],
   "sources": [],

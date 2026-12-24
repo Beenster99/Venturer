@@ -68,7 +68,7 @@
   "tactics": "Hunts patiently. It may shut down its diesels and creep on electric motors to listen for you.",
   "weak_points": [
     "Barely faster than a T-class on the surface",
-    "Shallow draught, so set torpedoes shallow",
+    "Shallow draught: torpedoes set deep pass under her",
     "Its quiet motors last only a few hours"
   ],
   "sources": [

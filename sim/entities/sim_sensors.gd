@@ -322,7 +322,7 @@ func _get_or_make(w: SimWorld, s: SimShip, source: String, bearing_err: float) -
 			"luck_r": w.rng.randfn(0.0, 0.8), "luck_c": w.rng.randfn(0.0, 0.8), "luck_s": w.rng.randfn(0.0, 0.8), "placed": false,
 			"course_shown": false, "wary": false, "taken_for": _first_glance(w, s)}
 		contacts.append(c)
-		var text: String = {"sound": "Hydrophone effect, bearing %03d.", "sight": "Ship in sight, bearing %03d.", "radar": "Radar contact, bearing about %03d."}[source]
+		var text: String = {"sound": "Propellers heard, bearing %03d.", "sight": "Ship in sight, bearing %03d.", "radar": "Radar contact, bearing about %03d."}[source]
 		w.raise("contact_new", "notice", text % (roundi(c.bearing) % 360), {"contact": letter, "bearing_deg": c.bearing})
 		w.stats.first_contact_s = minf(w.stats.first_contact_s, now)
 	elif c.status == "lost":
