@@ -1,6 +1,6 @@
 extends Node
 ## What the heaviest moments of the game cost to draw, at each quality. On software Vulkan only the ratios mean anything.
-## godot --path . --resolution 640x360 res://world/tests/cost_worst.tscn -- low,medium,high,ultra convoy,shore,night,room [parts]
+## godot --path . --resolution 640x360 res://world/tests/cost_worst.tscn -- low,medium,high,ultra convoy,shore,night,room,fire [parts]
 ## Runs against older versions of the game too, so that they can be compared.
 
 const SHIPS := ["ankara", "ore_steamer", "orsa", "ankara", "hermes", "ore_steamer", "trawler", "ankara", "m35", "ore_steamer", "gabbiano", "ankara", "ore_steamer", "orsa", "trawler", "ankara", "z_1936a", "ore_steamer"]
@@ -34,8 +34,8 @@ func _ready() -> void:
 
 
 func _open(s: String) -> Node:
-	if s == "room":
-		return await _room()
+	if s in ["room", "fire"]:
+		return await _room(s == "fire")
 	var w: Node = load("res://world/sea_world.tscn").instantiate()
 	add_child(w)
 	var scene := {"boat": {"class_id": "t_class", "x_m": 0.0, "y_m": 0.0, "heading_deg": 40.0, "depth_m": 4.5, "speed_kn": 9.0}, "ships": [], "torpedoes": [], "charges": [],
@@ -74,7 +74,7 @@ func _open(s: String) -> Node:
 	return w
 
 
-func _room() -> Node:
+func _room(at_fire: bool) -> Node:
 	var all := Node3D.new()
 	add_child(all)
 	var boat: Node3D = load("res://assets/boats/t_class/interior.tscn").instantiate()
@@ -97,7 +97,9 @@ func _room() -> Node:
 		_damage = load("res://assets/damage/damage_view.tscn").instantiate()
 		all.add_child(_damage)
 		_damage.setup(boat)
-		_damage.show_damage({"compartments": [{"id": "control_room", "water": 0.35, "leak_tps": 0.5, "fire": 0.6, "smoke": 0.6, "power": 1.0}], "doors": {}}, {"pitch_deg": 2.0, "roll_deg": 1.0}, true)
+		_damage.show_damage({"compartments": [{"id": "control_room", "water": 0.0 if at_fire else 0.35, "leak_tps": 0.0 if at_fire else 0.5, "fire": 0.6, "smoke": 0.6, "power": 1.0}], "doors": {}}, {"pitch_deg": 2.0, "roll_deg": 1.0}, true)
+	if at_fire:                                              # the first place in the control room that burns
+		cam.look_at_from_position(Vector3(0.1, from.y, 3.3), Vector3(1.31, 0.25, 0.70))
 	return all
 
 
@@ -132,7 +134,7 @@ func _take_apart(q: String, s: String, w: Node) -> void:
 	for p: GPUParticles3D in get_tree().root.find_children("*", "GPUParticles3D", true, false):
 		p.visible = false
 	await _report(q, s, "-particles")
-	if s == "room":
+	if s in ["room", "fire"]:
 		if _damage:
 			# By the name of what draws it: water, flames, jets, drips, smoke
 			var by := {}

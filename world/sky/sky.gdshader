@@ -93,7 +93,9 @@ void sky() {
 				if (rr < 1.0) {
 					vec3 n = vec3(q, sqrt(1.0 - rr));
 					float ph = v(12).x;
-					float lit = smoothstep(-0.02, 0.12, dot(n, vec3(sin(ph), 0.0, -cos(ph))));
+					// Her bright side is turned to the sun, wherever that is.
+					vec3 to_sun = normalize(sun.xyz - moon.xyz * dot(sun.xyz, moon.xyz) + vec3(1e-5));
+					float lit = smoothstep(-0.02, 0.12, dot(n, vec3(vec2(dot(to_sun, mx), dot(to_sun, my)) * sin(ph), cos(ph))));
 					float seas = 0.72 + 0.28 * smoothstep(0.35, 0.6, textureLod(shape_tex, vec3(q * 0.35 + 0.2, 0.7), 0.0).r);
 					disc += v(12).yzw * lit * seas * smoothstep(1.0, 0.94, rr);
 				}

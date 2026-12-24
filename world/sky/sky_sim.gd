@@ -126,7 +126,7 @@ func _light() -> void:
 	var cloud_light := moon_t if use_moon else (_cpu.cloud_sun as Vector3)
 	# A low sun paints the clouds gold and rose, not poster red.
 	var plain := cloud_light.dot(Vector3(0.2126, 0.7152, 0.0722)) * Vector3(1.22, 0.96, 0.76)
-	cloud_light = cloud_light.lerp(plain, 0.6 * (1.0 - smoothstep(0.02, 0.22, sun.y)) * (0.0 if use_moon else 1.0))
+	cloud_light = cloud_light.lerp(plain, 0.8 * (1.0 - smoothstep(0.02, 0.22, sun.y)) * (0.0 if use_moon else 1.0))
 	# Under a full layer of cloud the light loses its colour.
 	var grey_sun := cloud_light.dot(Vector3(0.2126, 0.7152, 0.0722)) * Vector3(0.96, 1.0, 1.05)
 	cloud_light = cloud_light.lerp(grey_sun, hidden * 0.97)
@@ -185,7 +185,7 @@ func _light() -> void:
 	_live_img.set_pixel(10, 0, Color(disc.x, disc.y, disc.z, 0))
 	_live_img.set_pixel(11, 0, Color(moon.x, moon.y, moon.z, 0))
 	var moon_face := Vector3(1.0, 0.95, 0.86) * (0.05 + 0.35 * (1.0 - night)) * smoothstep(-0.03, 0.12, moon.y)
-	_live_img.set_pixel(12, 0, Color(PI * (1.0 - state.moon), moon_face.x, moon_face.y, moon_face.z))
+	_live_img.set_pixel(12, 0, Color(acos(clampf(state.moon * 2.0 - 1.0, -1.0, 1.0)), moon_face.x, moon_face.y, moon_face.z))
 	_live.update(_live_img)
 
 	sun_light.basis = Basis.looking_at(-light_dir, Vector3.UP if absf(light_dir.y) < 0.99 else Vector3.RIGHT)

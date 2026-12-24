@@ -35,7 +35,7 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	if shape == null:
 		return
 	var m := ShaderMaterial.new()
-	m.shader = load("res://world/coast/coast.gdshader")
+	m.shader = _shader("coast")
 	_detail = CoastDetail.new(shape, 1.0 if dry > 0.5 else 0.0, amount)
 	m.set_shader_parameter("ground_tex", CoastDetail.GROUND)
 	m.set_shader_parameter("plain_from", 0.0 if amount < 0.4 else (2200.0 if amount < 0.8 else 1e9))
@@ -49,10 +49,15 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	_close.set_shader_parameter("fine", 1.0)
 	# The skerries and shore finely, the mountains behind them more coarsely.
 	_strip(-4200.0, 2000.0, 41, 190.0, 34000.0, m)
-	if amount < 0.4:
-		_strip(1500.0, 14500.0, 40, 330.0, 52000.0, m)
+	if amount < 0.8:
+		_strip(1500.0, 14500.0, 40, 330.0 if amount < 0.4 else 270.0, 52000.0, m)
 	else:
 		_strip(1500.0, 14500.0, 66, 200.0, 52000.0, m)
+
+
+## Low and Medium work out the air and the soft light at the corners of the mesh only.
+func _shader(of: String) -> Shader:
+	return load("res://world/coast/%s%s.gdshader" % [of, "_plain" if amount < 0.8 else ""])
 
 
 func _strip(near: float, far: float, rows: int, step: float, half: float, m: ShaderMaterial) -> void:
@@ -246,7 +251,7 @@ func _many(mesh: Mesh, shader: String) -> MultiMeshInstance3D:
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.extra_cull_margin = 200.0
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://world/coast/%s.gdshader" % shader)
+	mat.shader = _shader(shader)
 	mat.set_shader_parameter("snow_line", _shape.snow_line)
 	mat.set_shader_parameter("ground_tex", CoastDetail.GROUND)
 	n.material_override = mat
