@@ -231,11 +231,14 @@ class Ship:
             j = (i + 1) % n; f += [(i, j, n + j, n + i), (n + i, n + j, 2 * n + j, 2 * n + i), (2 * n + i, 2 * n + j, 3 * n + j, 3 * n + i), (3 * n + i, 3 * n + j, j, i)]
         self.add(vo, f, mat, True, solid=True)
         for i in range(m):
-            j = (i + 1) % n; self.rod((*((o[i] + i2[i]) / 2), tops[i]), (*((o[j] + i2[j]) / 2), tops[j]), .035, mat, seg=6, caps=False)
+            j = (i + 1) % n; self.rod((*((o[i] + i2[i]) / 2), tops[i]), (*((o[j] + i2[j]) / 2), tops[j]), .035, mat, seg=12, caps=False)
 
-    def wire(self, a, b, sag=.25, n=8):
-        a, b = np.array(a, float), np.array(b, float); p = [a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)] for u in np.linspace(0, 1, n)]; self.pipe(p, .018, 'wire', 3)
-        for u in (.06, .1): q = a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)]; e = (b - a) / np.linalg.norm(b - a); self.lathe(q, [(.03, 0), (.06, .05), (.04, .1), (.06, .15), (.03, .2)], 'metal', 8, e)
+    def wire(self, a, b, sag=.25, n=16):
+        a, b = np.array(a, float), np.array(b, float); p = [a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)] for u in np.linspace(0, 1, n)]; self.pipe(p, .018, 'wire', 6)
+        ln = np.linalg.norm(b - a)
+        for d in (2.2, 2.42, 2.64, 4.4, 4.62):       # strings of egg insulators, metres down the wire
+            u = d / ln; q = a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)]; e = (b - a) - [0, 0, sag * 4 * (1 - 2 * u)]
+            self.lathe(q, [(.012, -.012), (.026, .0), (.043, .022), (.050, .055), (.050, .085), (.043, .118), (.026, .14), (.012, .152)], 'egg', 18, e / np.linalg.norm(e))
 
     # ---- output ----
     def build(self, ao_size=2048, ao_samples=48, out=None):
@@ -277,7 +280,16 @@ class Ship:
             from PIL import Image
             Image.open(img.filepath_raw).convert('L').save(os.path.join(out, self.name + '_ao.png'))
             for m in mats: m.node_tree.nodes.remove(m.node_tree.nodes.active)
+        marks = []
+        for o in objs:         # parts carried by other parts
+            up = getattr(self, 'nest', {}).get(o.name)
+            if up: up = bpy.data.objects[up]; o.parent = up; o.location = [a - b for a, b in zip(o.location, up.location)]
+        for name, (up, at) in getattr(self, 'marks', {}).items():        # bare places: where a man stands, where the muzzle is
+            e = bpy.data.objects.new(name, None); bpy.context.collection.objects.link(e); e.location = self.P(at)
+            if up: e.parent = bpy.data.objects[up]; e.location = self.P(at) - self.groups[up]['pivot']
+            e.select_set(True); marks.append(e)
         bpy.ops.export_scene.gltf(filepath=os.path.join(out, self.name + '.glb'), export_format='GLB', use_selection=True, export_yup=True, export_apply=False)
+        for e in marks: e.select_set(False)
 
 def smooth(t): t = min(max(t, 0), 1); return t * t * (3 - 2 * t)
 def interp(x, xs, ys): return float(np.interp(x, xs, ys))

@@ -1,7 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=8 format=3]
 [ext_resource type="Script" path="res://assets/ships/ship_model.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/boats/t_class/exterior/t_class.glb" id="2"]
 [ext_resource type="Texture2D" path="res://assets/boats/t_class/exterior/t_class_ao.png" id="3"]
+[ext_resource type="PackedScene" path="res://assets/boats/guns/gun_4in.glb" id="10"]
+[ext_resource type="Texture2D" path="res://assets/boats/guns/gun_4in_ao.png" id="11"]
+[ext_resource type="PackedScene" path="res://assets/boats/guns/t_class_decks.glb" id="12"]
+[ext_resource type="Texture2D" path="res://assets/boats/guns/t_class_decks_ao.png" id="13"]
 [node name="Exterior" type="Node3D"]
 script = ExtResource("1")
 ship_id = "t_class"
@@ -10,12 +14,14 @@ beam_m = 8.08
 draught_m = 4.5
 model = ExtResource("2")
 ao = ExtResource("3")
+fittings = Array[Dictionary]([{"scene": ExtResource("10"), "ao": ExtResource("11"), "part": "gun", "floor": -0.25, "instead_of": ["gun"]}, {"scene": ExtResource("12"), "ao": ExtResource("13"), "instead_of": ["gun_deck", "aa_deck"]}])
+top_gun = {"yaw": 180.0, "instead_of": ["gun_aa"]}
 paint = {
 "all": {"wear": 0.55, "salt": 0.35},
 "hull": {"paint": Color(0.085, 0.112, 0.14, 1), "under": Color(0.045, 0.047, 0.05, 1), "boot": Color(0.03, 0.032, 0.035, 1), "plates": 1.0, "boot_top": 0.15, "wear": 0.5, "rough": 0.5},
 "casing": {"paint": Color(0.08, 0.105, 0.13, 1), "plates": 0.6, "wear": 0.5, "rough": 0.55},
 "paint": {"paint": Color(0.10, 0.13, 0.16, 1), "wear": 0.55, "rough": 0.55},
-"deck": {"paint": Color(0.07, 0.078, 0.085, 1), "wear": 0.5, "rough": 0.7},
+"deck": {"tread": 1.0, "paint": Color(0.07, 0.078, 0.085, 1), "wear": 0.5, "rough": 0.7},
 "duffel": {"paint": Color(0.36, 0.28, 0.17, 1), "rough": 0.95, "wear": 0.0},
 "oilskin": {"paint": Color(0.06, 0.06, 0.055, 1), "rough": 0.45, "wear": 0.0}
 }

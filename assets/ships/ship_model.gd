@@ -13,6 +13,13 @@ extends Node3D
 @export var paint: Dictionary = {}
 ## Electric lamps of a ship that shows herself at night: place, and kind (0 plain, 1 red, 2 green, 3 masthead).
 @export var lamps: PackedVector4Array = []
+## Finer models that stand in for plain parts near to: {scene, ao, part (moves with it), yaw (how the part rests, degrees
+## clockwise from the bow), instead_of (names of plain parts), new_at (makes the part, here in her frame), floor (height of the deck beside a gun)}.
+## A gun's own nodes: "elevate" (rotation.x about the trunnions) with "recoil" or "drum", and bare points "muzzle", "eye", "breech", "layer",
+## "trainer", "loader", "wheel_layer", "wheel_trainer", "grip_l", "grip_r".
+@export var fittings: Array[Dictionary] = []
+## Where our boat carries a light gun, part "gun_aa": yaw, instead_of and new_at as above, stand = she has no pedestal of her own for the heavy one.
+@export var top_gun: Dictionary = {}
 
 const NOISE := preload("res://world/sky/cloud_shape.res")
 const SHADER := preload("res://assets/ships/ship.gdshader")
@@ -27,11 +34,22 @@ const BASE := {
 	"soot": {"paint": Color(0.035, 0.033, 0.032), "rough": 0.9}, "charge": {"paint": Color(0.10, 0.11, 0.12), "rough": 0.6},
 	"uniform": {"paint": Color(0.035, 0.045, 0.075), "rough": 0.95, "wear": 0.0}, "skin": {"paint": Color(0.55, 0.36, 0.26), "rough": 0.7, "wear": 0.0},
 	"cap": {"paint": Color(0.75, 0.75, 0.72), "rough": 0.9, "wear": 0.0}, "red": {"paint": Color(0.4, 0.02, 0.02)}, "green": {"paint": Color(0.02, 0.25, 0.08)},
-	"deck": {"paint": Color(0.17, 0.17, 0.165), "rough": 0.8},
+	"deck": {"paint": Color(0.17, 0.17, 0.165), "rough": 0.8}, "egg": {"paint": Color(0.13, 0.065, 0.04), "rough": 0.22, "wear": 0.0},
 }
+## Paint and metal of the fittings, where an arm's length is near.
+const FINE := {
+	"all": {"edges": 1.0, "wear": 0.35, "salt": 0.3, "rough": 0.5}, "steel": {"paint": Color(0.30, 0.305, 0.31), "rough": 0.34, "metal": 0.85, "wear": 0.2}, "barrel": {"paint": Color(0.17, 0.195, 0.215), "rough": 0.42, "metal": 0.2},
+	"brass": {"paint": Color(0.33, 0.25, 0.13), "rough": 0.36, "metal": 0.8, "wear": 0.1}, "rubber": {"paint": Color(0.022, 0.022, 0.022), "rough": 0.75, "wear": 0.0, "edges": 0.0}, "leather": {"paint": Color(0.11, 0.055, 0.025), "rough": 0.6, "wear": 0.0, "edges": 0.3},
+	"wood": {"paint": Color(0.17, 0.10, 0.055), "rough": 0.5, "edges": 0.0, "wear": 0.0}, "gun": {"paint": Color(0.20, 0.235, 0.26), "rough": 0.46}, "deck": {"tread": 1.0, "paint": Color(0.10, 0.115, 0.125), "rough": 0.62, "wear": 0.5},
+	"canvas": {"paint": Color(0.17, 0.165, 0.13), "wear": 0.0, "edges": 0.0, "rough": 0.95}, "dark": {"edges": 0.0}, "glass": {"edges": 0.0, "wear": 0.0, "rough": 0.05},
+}
+const GUNS := "res://assets/boats/guns/"
+const NEAR := 70.0          ## metres within which the fine fittings are drawn
 
 var parts: Dictionary = {}
 var _materials: Array[ShaderMaterial] = []
+var _armed := ""
+var _top: Array[Node] = []
 var _lit := 0.0
 var _way := 0.0
 var _lights: MultiMeshInstance3D
@@ -46,11 +64,80 @@ func _ready() -> void:
 	for node: Node in m.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		parts[String(mi.name)] = mi
-		for i in mi.mesh.get_surface_count():
-			var id := mi.mesh.surface_get_material(i).resource_name if mi.mesh.surface_get_material(i) else "paint"
-			if not made.has(id):
-				made[id] = _material(id)
-			mi.set_surface_override_material(i, made[id])
+		_dress(mi, made, _material)
+	for f in fittings:
+		_fit(f)
+	arm(false)
+
+
+## Sets up her light gun: the 20 mm Oerlikon once she has been refitted with it, a .303 Vickers until then.
+func arm(heavy: bool) -> void:
+	var kind := "oerlikon" if heavy else "vickers"
+	if top_gun.is_empty() or kind == _armed:
+		return
+	_armed = kind
+	for n in _top:
+		n.get_parent().remove_child(n)
+		n.queue_free()
+	_top.clear()
+	for name: String in ["oerlikon_stand", kind] if heavy and top_gun.get("stand", false) else [kind]:
+		var f := top_gun.duplicate()
+		f.merge({"part": "gun_aa", "scene": load(GUNS + name + ".glb"), "ao": load(GUNS + name + "_ao.png")})
+		_top.append_array(_fit(f))
+
+
+func _dress(mi: MeshInstance3D, made: Dictionary, make: Callable) -> void:
+	for i in mi.mesh.get_surface_count():
+		var id := mi.mesh.surface_get_material(i).resource_name if mi.mesh.surface_get_material(i) else "paint"
+		if not made.has(id):
+			made[id] = make.call(id)
+		mi.set_surface_override_material(i, made[id])
+
+
+func top_gun_stays() -> bool:
+	return _armed == "oerlikon"
+
+
+## Puts a fine fitting on her. Far off the plain part is seen instead.
+func _fit(f: Dictionary) -> Array[Node]:
+	if f.has("new_at") and not parts.has(f.part):
+		var made_part := Node3D.new()
+		made_part.name = f.part
+		made_part.position = f.new_at
+		add_child(made_part)
+		parts[f.part] = made_part
+	var on: Node3D = parts.get(f.get("part", ""), self)
+	if f.has("yaw"):
+		on.rotation.y = -deg_to_rad(f.yaw)
+	var fine: Node3D = (f.scene as PackedScene).instantiate()
+	var made: Dictionary = {}
+	for node: Node in fine.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		_dress(mi, made, _fine_material.bind(f.ao))
+		mi.visibility_range_end = NEAR
+	var put := fine.get_children()
+	for node in put:
+		node.owner = null
+		for below: Node in node.find_children("*", "", true, false):
+			below.owner = null
+		node.reparent(on, false)
+		if String(node.name) in ["layer", "trainer", "loader"]:
+			(node as Node3D).position.y = f.get("floor", 0.0)
+	fine.free()
+	for name: String in f.get("instead_of", []):
+		(parts[name] as GeometryInstance3D).visibility_range_begin = NEAR
+	return put
+
+
+func _fine_material(id: String, shade: Texture2D) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = SHADER
+	mat.set_shader_parameter("ao_tex", shade)
+	mat.set_shader_parameter("noise_tex", NOISE)
+	for source: Dictionary in [BASE.get(id, {}), paint.get("all", {}), paint.get(id, {}), FINE.all, FINE.get(id, {})]:
+		for key: String in source:
+			mat.set_shader_parameter(key, source[key])
+	return mat
 
 
 func _material(id: String) -> ShaderMaterial:

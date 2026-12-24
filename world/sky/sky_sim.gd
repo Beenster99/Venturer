@@ -49,11 +49,16 @@ func setup(quality: String) -> void:
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_max_distance = 400.0
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	# The nearest share of the shadow covers the bridge and the guns, so that its edges are fine there.
+	sun_light.directional_shadow_split_1 = 0.03
+	sun_light.directional_shadow_split_2 = 0.12
+	sun_light.directional_shadow_split_3 = 0.4
 	sun_light.light_angular_distance = 0.5
 	sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(sun_light)
 	if quality in ["low", "medium"]:
 		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun_light.directional_shadow_split_1 = 0.06
 		_mirror_steps = 10 if quality == "low" else 14
 		_bands = 32
 	_live = ImageTexture.create_from_image(_live_img)

@@ -493,3 +493,23 @@ func test_a_gun_action_leaves_its_marks() -> String:
 		why = "no bow wave at nine knots"
 	w.queue_free()
 	return why
+
+
+func test_every_boat_has_guns_that_can_be_worked() -> String:
+	for id: String in ["t_class", "s_class", "u_class", "v_class"]:
+		var boat := (load("res://assets/boats/%s/exterior.tscn" % id) as PackedScene).instantiate() as ShipModel
+		(Engine.get_main_loop() as SceneTree).root.add_child(boat)
+		for heavy: bool in [false, true, false]:
+			boat.arm(heavy)
+			for wanted: Array in [["gun", ["elevate", "elevate/recoil", "elevate/muzzle", "elevate/eye", "elevate/breech", "layer", "trainer", "loader", "wheel_layer", "wheel_trainer"]],
+					["gun_aa", ["elevate", "elevate/drum", "elevate/muzzle", "elevate/eye", "elevate/breech", "elevate/grip_l", "elevate/grip_r", "layer", "loader"]]]:
+				for path: String in wanted[1]:
+					if not (boat.parts[wanted[0]] as Node3D).has_node(path):
+						boat.free()
+						return "%s: %s has no %s" % [id, wanted[0], path]
+			var muzzle := boat.parts.gun_aa.get_node("elevate/muzzle") as Node3D
+			if (-muzzle.global_basis.z).z < 0.99:
+				boat.free()
+				return id + ": the light gun does not rest facing aft"
+		boat.free()
+	return ""

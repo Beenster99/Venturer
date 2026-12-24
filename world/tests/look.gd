@@ -32,7 +32,16 @@ func _ready() -> void:
 		if s.has("bridge"):
 			var b: Dictionary = s.bridge
 			w.set_view("bridge")
-			w.set_bridge(Transform3D(Basis.from_euler(Vector3(deg_to_rad(b.pitch), -deg_to_rad(b.yaw), 0)), BoatView.BRIDGE_DECK.t_class + Vector3(b.get("x", 0.0), b.get("y", 1.62), b.get("z", -0.6))), b.get("fov", 70.0))
+			w.apply_scene(s.scene)
+			if w._boat and s.get("fine", true):
+				w._boat.fit_bridge(load("res://assets/boats/%s/bridge.tscn" % w._boat.model.ship_id).instantiate())
+			if s.has("gun"):
+				var crew := GunCrew.of(w._boat.inside)
+				crew.step(0.1, {"boat": s.scene.boat, "weapons": {"gun": {"manned": true, "ready": true}}})
+				crew.fired(s.gun)
+				for i in 60:
+					crew.step(0.1, {"boat": s.scene.boat, "weapons": {"gun": {"manned": true, "ready": true}}})
+			w.set_bridge(Transform3D(Basis.from_euler(Vector3(deg_to_rad(b.pitch), -deg_to_rad(b.yaw), 0)), BoatView.BRIDGE_DECK[s.get("scene", {}).get("boat", {}).get("class_id", "t_class")] + Vector3(b.get("x", 0.0), b.get("y", 1.62), b.get("z", -0.6))), b.get("fov", 70.0))
 		if s.has("outside"):
 			w.set_view("outside")
 			w.set_outside(s.outside.yaw, s.outside.pitch, s.outside.distance)
