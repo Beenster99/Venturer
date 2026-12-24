@@ -698,7 +698,7 @@ func scene_state() -> Dictionary:
 			"roll_deg": sin(t * 0.7 + s.length()) * sea * 1.3 + s.list_deg, "pitch_deg": sin(t * 0.5 + s.length()) * sea * 0.4, "list_deg": s.list_deg,
 			"sinking": s.sinking, "sunk": s.sunk, "burning": s.burning, "smoke": clampf(s.speed / s.spec().max_speed_kn, 0.05, 1.0), "seen": seen,
 			"searchlight_deg": SimUnits.bearing(s.datum_x - s.x, s.datum_y - s.y) if s.is_escort() and s.hunting() and environment.daylight < 0.1 and t - s.last_visual < 60.0 else null,
-			"gun_flash_s": s.gun_flash_s, "lit": s.spec().get("lit", false) and environment.daylight < 0.5 and not s.sunk, "unmasked": s.unmasked})
+			"gun_flash_s": s.gun_flash_s, "lit": s.spec().get("lit", false) and environment.daylight < 0.5 and not s.sunk, "guns_out": s.unmasked})
 	var runs: Array = []
 	for r in ordnance.torpedoes:
 		runs.append({"id": r.id, "x_m": r.x, "y_m": r.y, "depth_m": r.depth, "heading_deg": r.heading, "wake": SimData.weapon(r.kind).wake})
