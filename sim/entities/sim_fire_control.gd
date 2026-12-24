@@ -239,6 +239,9 @@ func _advice(w: SimWorld, has: bool, run: float, wait: float, chance: float) -> 
 		return "She will not cross our sights. Turn towards her track, then work it out again."
 	if w.sensors.contact(target).get("wary", false) and run > 900.0:
 		return "She is alarmed and altering course. Torpedoes from this far will probably miss."
+	var age := w.clock.time_s() - input_at
+	if age > 40.0 and not watched(w):
+		return "The last look at her was %d seconds ago. She may have altered course since." % (roundi(age / 10.0) * 10)
 	if chance < 0.15:
 		return "A long shot. Closer would be better."
 	return "Good set-up. Fire as she crosses the angle."
