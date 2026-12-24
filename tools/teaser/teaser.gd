@@ -19,7 +19,7 @@ const SEA := {
 	"hunter": {"s": 2.4, "sun": [48.0, 190.0], "air": DAY, "run_in": 12},
 	"charges": {"s": 2.4, "sun": [44.0, 190.0], "air": DAY, "run_in": 0},
 	"raider": {"s": 1.6, "sun": [5.0, 190.0], "air": SNOW, "run_in": 16},
-	"moonlight": {"s": 4.6, "sun": [-18.0, 60.0], "air": NIGHT, "run_in": 60},
+	"moonlight": {"s": 5.2, "sun": [-18.0, 60.0], "air": NIGHT, "run_in": 60},
 }
 
 var screen := SubViewport.new()      ## what is filmed, whatever the size of the window
