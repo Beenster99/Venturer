@@ -31,6 +31,7 @@ var lighting := "white"
 var clock := SimClock.new()
 var boat := SimBoat.new()
 var machinery := SimMachinery.new()
+var battery := SimBattery.new()
 var rooms := SimRooms.new()
 var route := SimRoute.new()
 var tubes := SimWeapons.new()
@@ -47,7 +48,7 @@ var training := false         ## an exercise in home waters: practice torpedoes,
 const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
 
 const SAVE_FORMAT := 3        ## raise it whenever an older save would no longer make sense
-const _PARTS := ["clock", "boat", "machinery", "rooms", "route", "tubes", "ordnance", "air", "sensors", "fire_control", "advice"]
+const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "ordnance", "air", "sensors", "fire_control", "advice"]
 
 
 static func scenario_ids() -> PackedStringArray:
@@ -128,6 +129,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	air.setup(self, data.get("aircraft", {}))
 	rooms.setup(boat)
 	machinery.settle(boat.propulsion, boat.spec().engines.get("drive", "") == "electric")
+	battery.telegraph_seen = boat.telegraph
 	boat._noise(self)
 
 
@@ -287,6 +289,7 @@ func _second() -> void:
 		_sunlight()
 	route.step_second(self)
 	machinery.step_second(self)
+	battery.step_second(self)
 	boat.step_second(self)
 	rooms.step_second(self)
 	tubes.step_second(self)
@@ -580,6 +583,7 @@ func _boat_view() -> Dictionary:
 func _systems_view() -> Dictionary:
 	return {"battery": boat.battery, "battery_hours": minf(99.0, boat.battery / maxf(boat.battery_load, 0.0001)), "fuel": boat.fuel, "hp_air": boat.hp_air,
 		"air_quality": boat.air, "air_hours": maxf(0.0, boat.air - 0.25) * boat.spec().air_endurance_h, "charging": machinery.charge_share() > 0.0 and boat.battery < boat.condition("battery"), "hand_steering": boat.hand_steering, "hand_planes": boat.hand_planes,
+		"battery_gas": battery.gas, "battery_fans": battery.fans, "battery_grouping": battery.grouping, "motors_ready": battery.regroup_s <= 0.0,
 		"compressor": boat.compressor, "main_ballast": boat.main_ballast, "main_vents_open": boat.main_vents_open, "blowing": boat.blowing, "blower": boat.blower, "q_tank": boat.q_tank,
 		"trim_error_t": boat.weight_excess() if not boat.surfaced() else boat.trim_t, "trim_moment": boat.trim_moment, "trim_pump": boat.trim_pump, "trim_auto": boat.trim_auto,
 		"silent_running": boat.silent, "lighting": "emergency" if not boat.works("lighting") else lighting}
@@ -664,7 +668,7 @@ static func from_save(save: Dictionary) -> SimWorld:
 	var world := SimWorld.new()
 	world.from_state(save.world)
 	for part in _PARTS:
-		world.get(part).from_state(save.parts[part])
+		world.get(part).from_state(save.parts.get(part, {}))
 	for state in save.ships:
 		var s := _new_ship(state.spec_id)
 		s.from_state(state)

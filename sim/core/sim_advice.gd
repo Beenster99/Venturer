@@ -87,6 +87,8 @@ func _check_warnings(w: SimWorld) -> void:
 	_warn(w, "trim_heavy", under and b.main_ballast > 0.98 and trim > 4.0, trim, "She is heavy.")
 	_warn(w, "trim_light", under and b.main_ballast > 0.98 and trim < -4.0, trim, "She is light.")
 	_warn(w, "hp_air_low", b.hp_air < 0.25, b.hp_air, "High-pressure air is low.")
+	_warn(w, "battery_gas", w.battery.gas > SimBattery.EXPLOSIVE, w.battery.gas, "Gas is building up over the battery.")
+	_warn(w, "grouped_down", not b.surfaced() and b.telegraph == "full" and w.battery.grouping == "down", 0.0, "Grouped down: she cannot give full speed.")
 	_warn(w, "periscope_exposed", w.sensors.exposed_s > 25.0 and w.environment.daylight > 0.3, w.sensors.exposed_s, "Periscope has been up a long time.")
 	_warn(w, "solution_stale", w.fire_control.stale(w) and (not w.tubes.ready_tubes().is_empty() or not w.fire_control.order.is_empty()), 0.0, "The firing angle is out of date.")
 

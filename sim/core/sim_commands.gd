@@ -55,6 +55,9 @@ const CATALOGUE := {
 	"diesel": {"station": "engine_room", "help": "Start or stop a diesel. It needs the surface.", "args": {"side": {"kind": "choice", "options": SHAFTS}, "on": {"kind": "bool"}}},
 	"engine_clutch": {"station": "engine_room", "help": "Connect a diesel to its shaft and motor.", "args": {"side": {"kind": "choice", "options": SHAFTS}, "in": {"kind": "bool"}}},
 	"main_motor": {"station": "motor_room", "help": "Drive the shaft from the battery, or let the diesel turn the motor to charge it.", "args": {"side": {"kind": "choice", "options": SHAFTS}, "mode": {"kind": "choice", "options": ["drive", "charge", "off"]}}},
+	"engine_valve": {"station": "engine_room", "help": "Open or shut a valve between the engines and the outside air. With the induction shut they breathe through the bridge hatch.", "args": {"valve": {"kind": "choice", "options": SimMachinery.VALVES}, "open": {"kind": "bool"}}},
+	"battery_group": {"station": "motor_room", "help": "Group up for full speed, or down to save the battery.", "args": {"to": {"kind": "choice", "options": ["up", "down"]}}},
+	"battery_fans": {"station": "motor_room", "help": "Clear the gas a full charge gives off. The fans can be heard under water.", "args": {"on": {"kind": "bool"}}},
 	"hand_gear": {"station": "after_ends", "help": "Work the steering or after planes by hand. Slow, but it works when the power gear does not.", "args": {"gear": {"kind": "choice", "options": ["steering", "after_planes"]}, "on": {"kind": "bool"}}},
 	"end_patrol": {"station": "command", "help": "Set course for home. The patrol is over once we are clear.", "args": {}},
 	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair", "engines"]}, "on": {"kind": "bool"}}},
@@ -353,6 +356,18 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"main_motor":
 			w.machinery.side(args.side).motor = args.mode
 			w.assist.engines = false
+		"engine_valve":
+			if args.open and (not b.surfaced() or b.main_vents_open):
+				return no("Not while we are under." if not b.surfaced() else "She is about to dive.")
+			if args.valve == "induction":
+				w.machinery.by_tower = not args.open
+			w.machinery.set_valve(w, args.valve, args.open)
+		"battery_group":
+			if not b.powered("motors"):
+				return no("There is no power on the switchboard.")
+			w.battery.group(w, args.to)
+		"battery_fans":
+			w.battery.fans = args.on
 		"hand_gear":
 			if args.gear == "steering":
 				b.hand_steering = args.on

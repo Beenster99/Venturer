@@ -227,7 +227,22 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
   With `assist.tubes` off a tube loads only while a player lends a hand; with it on, a helping player makes it faster.
 - Sailors with `assist.repair` on also reset breakers and shut the doors round a fire or a flood.
 
-New events: `waypoint_reached` {`last`}, `fire_started`, `fire_out`, `power_lost`, `power_restored` {`compartment`}, `door_moved` {`door`,`shut`}, `engine_started`, `engine_stopped` {`side`},
+| `engine_valve` | `valve`: "induction","exhaust_port","exhaust_starboard", `open` | engine_room |
+| `battery_group` | `to`: "up","down" | motor_room |
+| `battery_fans` | `on` | motor_room |
+
+**Valves.** `machinery.valves` {`induction`,`exhaust_port`,`exhaust_starboard`: true when open}, `machinery.by_tower`. Sailors open them with the engines and, while `assist.engines` is on, shut them one by one before the main vents
+open, so diving from diesels takes about 6 s longer than from motors. A crew that expects to dive in a hurry can stop the engines first, or shut the induction and let the engines breathe through the bridge hatch (it
+and the doors down to the engine room must be open; the draught also clears smoke quickly). With no air or a shut exhaust the engine chokes (event `engine_stifled`). With `assist.engines` off the vents do not wait:
+a valve open under water floods the engine room (event `valve_flooding`) until somebody, or after 8 s a sailor, shuts it.
+
+**Grouping.** `systems.battery_grouping` "up" or "down". Grouped down gives at most 62% of full speed under water; grouped up gives all of it but wastes a sixth of the current at slower speeds. Changing over stops the motors for 8 s
+(`systems.motors_ready` false) and makes a noise. Sailors change it when the telegraph moves to or from "full" and otherwise leave a player's setting alone, so a crew that may need to sprint can group up early. Warning `grouped_down`.
+
+**Gas.** Charging above about 80% gives off hydrogen: `systems.battery_gas` 0..1, `systems.battery_fans`. Above 0.35 (warning `battery_gas`) a near miss or a fire in the messes can set it off (event `battery_explosion`). The fans clear it in some minutes,
+but under water they can be heard (noise cause `battery_fans`). Sailors run them while charging and stop them for silent running. Stopping the charge early, or diving with gas left, is the crew's choice.
+
+New events: `valve_moved` {`valve`,`open`}, `battery_grouped` {`grouping`}, `waypoint_reached` {`last`}, `fire_started`, `fire_out`, `power_lost`, `power_restored` {`compartment`}, `door_moved` {`door`,`shut`}, `engine_started`, `engine_stopped` {`side`},
 `tube_stage` {`tube`,`stage`}.
 
 `surface` now drives her up on the planes, blows with stored air only near the top, and leaves the rest to the low-pressure blower (`systems.blower`, noise cause "blower"),
