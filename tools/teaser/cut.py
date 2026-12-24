@@ -1,6 +1,7 @@
 """Cuts the filmed shots to 30 seconds, with titles, and joins the sound.
 
     python3 cut.py <folder of shots> <sound.wav> <out.mp4> [height, 2160]     --look 12 writes one still in twelve instead
+A sound of "none" leaves the film silent, to have its sound joined later. FFMPEG in the environment names the ffmpeg to use.
 """
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -102,9 +103,12 @@ if look:
     for i in range(look // 2, 720, look):
         Image.fromarray(make(i)).save(os.path.join(out, "%03d.jpg" % i), quality=90)
     sys.exit()
-enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", sound,
-                        "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", "17" if H > 1200 else "16", "-profile:v", "high",
-                        "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "320k", "-t", "30", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+size = ["-crf", "18", "-maxrate", "40M", "-bufsize", "60M"] if H > 1200 else ["-crf", "17"]
+silent = sound == "none"
+enc = subprocess.Popen([os.environ.get("FFMPEG", "ffmpeg"), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
+                       + ([] if silent else ["-i", sound, "-c:a", "aac", "-b:a", "320k"])
+                       + ["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-preset", "slow", *size, "-profile:v", "high",
+                          "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-t", "30", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
 with ThreadPoolExecutor(3) as pool:
     for i in range(0, 720, 6):
         for p in pool.map(make, range(i, min(i + 6, 720))):
