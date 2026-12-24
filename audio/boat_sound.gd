@@ -75,6 +75,7 @@ var _worst_danger := -1
 var _ended := false
 var _phones: Hydrophone
 var _crew: CrewVoice
+var _chatter: CrewChatter
 var _place_of := {}     ## loop name: where it is in the boat now
 var _acoustics := BoatAcoustics.new()
 var _heard := {}        ## loop name: smoothed loss in dB through the doors
@@ -120,6 +121,11 @@ func _ready() -> void:
 	_crew.acoustics = _acoustics
 	_crew.station = _station
 	add_child(_crew)
+	_chatter = CrewChatter.new()
+	_chatter.crew = _crew
+	_chatter.acoustics = _acoustics
+	_chatter.overheard.connect(func(who: String, text: String) -> void: Audio.overheard.emit(who, text))
+	add_child(_chatter)
 	Net.snapshot_changed.connect(_on_snapshot)
 	Net.sim_event.connect(_on_event)
 	Events.station_entered.connect(func(id: StringName) -> void: if id == &"hydrophone": set_headphones(true))
@@ -326,6 +332,8 @@ func _danger(snap: Dictionary) -> void:
 			if c.get("status") == "tracked":
 				level = 0
 	Audio.set_danger(level)
+	_chatter.danger = level
+	_crew.hushed = level >= 1 or _before.get("silent_running", false) == true
 	if level >= 1:
 		_worst_danger = maxi(_worst_danger, level)
 	elif level < 0 and _worst_danger >= 1:
@@ -485,10 +493,13 @@ func _on_event(event: Dictionary) -> void:
 		"tube_loaded":
 			Audio.play("tube_door", _acoustics.middle("tube_space"))
 		"torpedo_hit":
+			_chatter.shout("hit", 3.2)
 			Audio.play("torpedo_hit", _direction(bearing) * 6.0)
 			if _phones.active:
 				Audio.play("phones_explosion")
 			Audio.cue("hit")
+		"waypoint_reached":
+			_chatter.going_home = e.get("last", false)
 		"contact_sunk":
 			Audio.play("breaking_up", _direction(bearing) * 6.0)
 		"contact_new":
@@ -530,6 +541,7 @@ func _explosion(bearing: float, distance: float, above: float, shock: float) -> 
 	if distance < 3.0 and shock > 0.9:  # A torpedo has struck us.
 		Audio.play("torpedo_hit", from, 4.0)
 	if shock > 0.35:
+		_chatter.shout("shock", randf_range(1.4, 2.4))
 		Audio.play("charge_near", from, lerpf(-6.0, 1.0, shock))
 		Audio.play("rattle", _near_ear(1.2), lerpf(-10.0, 3.0, shock))
 		if shock > 0.6:
@@ -540,6 +552,7 @@ func _explosion(bearing: float, distance: float, above: float, shock: float) -> 
 	# Farther off, the sound arrives after the event: 1,500 metres a second in water.
 	await get_tree().create_timer(clampf(distance / 1500.0, 0.0, 3.0)).timeout
 	if shock > 0.08:
+		_chatter.shout("wide", randf_range(1.2, 2.0))
 		Audio.play("charge_mid", from, lerpf(-9.0, 1.0, shock / 0.35))
 		Audio.play("rattle", _near_ear(1.4), -16.0)
 	else:
@@ -573,6 +586,7 @@ func _finish(outcome: Dictionary) -> void:
 		return
 	_ended = true
 	Audio.set_danger(-1)
+	_chatter.stop()
 	var good: bool = str(outcome.get("result", "")) in ["victory", "fought_off", "escaped"]
 	Audio.cue("success" if good and Net.snapshot.get("boat", {}).get("alive", true) else "loss")
 

@@ -29,6 +29,14 @@ const REPORTS := {
 const STATIONS := {"lieutenant": "periscope", "hydrophone": "hydrophone", "helm": "helm"}
 const PLACES := {"torpedo": "tube_space", "engines": "engine_room", "lookout": "bridge"}
 
+const WORDINGS := "res://audio/crew_wordings.json"
+const GAPS := {"{b}": "(\\d{3})", "{n}": "(\\d+)", "{c}": "([A-Z]\\d*)", "{x}": "(.+?)"}
+
+## True once the subtitles take their text from wording(), so that what is read is what is said.
+static var subtitles_follow := false
+static var _wordings := {}   ## who: [[RegEx, gaps in order, forms], ...]
+
+var hushed := false          ## They are hunting us, or the boat is keeping silent.
 var acoustics: BoatAcoustics
 var station: Callable        ## station(id, otherwise) -> Vector3
 var speaking := ""           ## Who, or "".
@@ -43,8 +51,7 @@ var _last := {}              ## text: when it was last said
 
 
 func _ready() -> void:
-	if ResourceLoader.exists(VoiceBank.WHERE):
-		_bank = load(VoiceBank.WHERE)
+	_bank = VoiceBank.shared()
 	_mouth = AudioStreamPlayer3D.new()
 	_mouth.attenuation_filter_db = 0.0
 	_mouth.panning_strength = 0.7
@@ -69,20 +76,72 @@ static func who_says(event: Dictionary, surfaced: bool) -> String:
 	return REPORTS.get(event.get("type", ""), "lieutenant")
 
 
+## What he says for this event: the sim's own words, or another way of saying the same. The same event is worded the same
+## for everybody.
+static func wording(event: Dictionary, surfaced: bool) -> String:
+	var text: String = event.get("text", "")
+	var bank := VoiceBank.shared()
+	if bank == null or text == "":
+		return text
+	if _wordings.is_empty():
+		_read_wordings()
+	var who := who_says(event, surfaced)
+	for entry: Array in _wordings.get(who, []):
+		var found: RegExMatch = entry[0].search(text)
+		if found == null:
+			continue
+		var choice: int = absi(hash("%s %s" % [event.get("id", 0), text])) % (entry[2].size() + 1)
+		if choice == 0:
+			return text
+		var form: String = entry[2][choice - 1]
+		for i in entry[1].size():
+			var gap: String = entry[1][i]
+			var at := form.find(gap)
+			var word: String = found.strings[i + 1]
+			if at >= 7 and form.substr(at - 7, 7) == "in the ":
+				word = word.left(1).to_lower() + word.substr(1)
+			form = form.left(at) + word + form.substr(at + gap.length())
+		return form if not bank.compose(who, form).is_empty() else text
+	return text
+
+
+static func _read_wordings() -> void:
+	var all: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(WORDINGS))
+	for who: String in all:
+		if all[who] is not Dictionary:
+			continue
+		_wordings[who] = []
+		for template: String in all[who]:
+			var pattern := template
+			for mark in ".?()":
+				pattern = pattern.replace(mark, "\\" + mark)
+			var gaps: Array[String] = []
+			for found in RegEx.create_from_string("\\{\\w\\}").search_all(template):
+				gaps.append(found.get_string())
+			for gap: String in GAPS:
+				pattern = pattern.replace(gap, GAPS[gap])
+			_wordings[who].append([RegEx.create_from_string("^" + pattern + "$"), gaps, all[who][template]])
+
+
 func report(event: Dictionary, surfaced: bool) -> void:
 	var text: String = event.get("text", "")
 	if _bank == null or text == "" or _clock - _last.get(text, -INF) < REPEAT_S:
 		return
 	var who := who_says(event, surfaced)
-	if _bank.compose(who, text).is_empty():
+	var line := wording(event, surfaced) if subtitles_follow else text
+	if _bank.compose(who, line).is_empty():
 		return
 	_last[text] = _clock
 	var urgency: int = URGENCY.get(event.get("severity", "info"), 0)
 	var from: float = _clock + AFTER.get(event.type, 0.0)
-	_queue.append({"who": who, "text": text, "urgency": urgency, "from": from, "until": from + STALE_S[urgency]})
+	_queue.append({"who": who, "text": line, "urgency": urgency, "from": from, "until": from + STALE_S[urgency]})
 	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.urgency > b.urgency if a.urgency != b.urgency else a.from < b.from)
 	if _queue.size() > WAITING:
 		_queue.pop_back()
+
+
+func busy() -> bool:
+	return speaking != "" or not _queue.is_empty()
 
 
 func hush() -> void:
@@ -116,7 +175,7 @@ func _say(l: Dictionary) -> void:
 	var at := place(l.who)
 	var heard := acoustics.hear(at) if acoustics else {"db": 0.0, "muffled": false, "position": at}
 	var direct: bool = not heard.muffled and heard.db > -DIRECT_LOSS_DB
-	_mouth.stream = _bank.speak(l.who, l.text)
+	_mouth.stream = _bank.speak(l.who, l.text, hushed)
 	_mouth.bus = DIRECT if direct else PHONE
 	_mouth.unit_size = 5.0 if direct else 3.0
 	_mouth.volume_db = LEVEL_DB + heard.db if direct else LEVEL_DB + PHONE_DB

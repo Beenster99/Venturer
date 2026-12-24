@@ -17,9 +17,13 @@ CAST = {  # who: (voice in ElevenLabs' own library, how he speaks)
     "torpedo": ("MAy1fRIg5hTqbhiwOUyh", "brisk, matter of fact"),
     "engines": ("lpJ712UnnFDmLdkFINx5", "calm, dry, matter of fact"),
     "lookout": ("IKne3meq5aSn9XLyUdCD", "clear, alert"),
+    "stoker": ("s4PhRwAGIyeEpXr8rZJf", "quiet"),
+    "cook": ("U5UjeJMsOvyhYhXfZdvZ", "quiet"),
 }
 URGENT = "urgent, raised voice, not shouting"
 SHOUT = "shouting an order"
+TENSE = "tense, hushed, almost whispering"
+CHAT = {"calm": "quiet, dry, chatting off duty", "after": "relieved, tired, quiet", "hunted": "whispering", "home": "warm, tired, content", "shock": "shaken, raised voice", "wide": "tense, low voice", "hit": "excited, raised voice"}
 DIGIT = "oh one two three four five six seven eight nine".split()
 SMALL = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "x x twenty thirty forty fifty sixty seventy eighty ninety".split()
@@ -40,10 +44,10 @@ def pieces(who, parts, mood=None):
     LINES.append({"who": who, "mood": mood, "parts": [list(p) for p in parts]})
 
 
-def bearings(who, before, after=".", mood=None, count=10):
+def bearings(who, before, after=".", mood=None, count=10, take=0):
     """Lines ending in three figures. In ten of them every figure is said in the middle and last, and nought to three first."""
     for i in range(count):
-        a, b, c = i % 4, i, (i * 3 + 5) % 10
+        a, b, c = (i + take) % 4, i, (i * 3 + 5 + 4 * take) % 10
         tail = [(DIGIT[a], f"{a}@1"), (DIGIT[b], f"{b}@2"), (DIGIT[c] + ("" if after[0] == "," else after), f"{c}@3")]
         if after[0] == ",":
             tail.append((after[1:].strip(), key(after)))
@@ -148,6 +152,89 @@ def write_lines():
     pieces(n, [("Six", "#6"), ("men aboard.", "men aboard")])
 
 
+def example(template, slot, i):
+    """Something to say in a gap, so that the words around it are spoken as part of a sentence."""
+    if slot == "b":
+        i = i * 7 % 40
+        return [(DIGIT[i % 4], f"{i % 4}@1"), (DIGIT[i % 10], f"{i % 10}@2"), (DIGIT[(i * 3 + 1) % 10], f"{(i * 3 + 1) % 10}@3")]
+    if slot == "c":
+        c = LETTERS[i % len(LETTERS)]
+        return [(c, key(c))]
+    if slot == "n" and "yards" in template:
+        return [(SMALL[i % 9 + 2], f"#{i % 9 + 2}"), ("thousand", "thousand"), (f"{SMALL[i % 9 + 1]} hundred", f"#{i % 9 + 1}00")]
+    if slot == "n":
+        n = (i % 8 + 2) * 10 if "feet" in template else i % 9 + 2
+        return [(TENS[n // 10] if n > 19 else SMALL[n], f"#{n}")]
+    if "tube" in template or "fired" in template:
+        return [(f"Number {SMALL[i % 6 + 1]}", f"no {i % 6 + 1}")]
+    if " engine " in template:
+        x = ["Port", "Starboard"][i % 2]
+    elif "action" in template or "working" in template:
+        x = names("boats", "equipment")[i % 15]
+    elif template.startswith("Contact"):
+        x = names("ships", None)[2]
+    else:
+        x = names("boats", "compartments")[i % 9]
+    return [(x, key(x))]
+
+
+def wordings():
+    """Every other way of saying a report, from crew_wordings.json, cut at the gaps."""
+    i = 0
+    for who, templates in json.load(open(os.path.join(HERE, "../crew_wordings.json"))).items():
+        for template, forms in templates.items() if who != "note" else []:
+            for form in forms:
+                parts = []
+                for bit in re.split(r"(\{\w\})", form):
+                    if re.fullmatch(r"\{\w\}", bit):
+                        i += 1
+                        parts += example(template, bit[1], i)
+                    elif key(bit):
+                        parts.append((bit.strip(), key(bit)))
+                    elif bit and parts:  # Only a stop or a comma: it belongs to the word before.
+                        parts[-1] = (parts[-1][0] + bit.strip(), parts[-1][1] + (" $" if bit.strip() in ".!" and "in the {x}" in form else ""))
+                # A gap that ends in a comma or colon takes the mark with it, as it must be spoken.
+                for n in range(1, len(parts)):
+                    m = re.match(r"[,:.!]+ ?", parts[n][0])
+                    if m:
+                        parts[n - 1] = (parts[n - 1][0] + m[0].strip(), parts[n - 1][1]); parts[n] = (parts[n][0][m.end():], parts[n][1])
+                pieces(who, parts, URGENT if "!" in form else None)
+
+
+def second_takes():
+    bearings("hydrophone", ["Propellers heard,", "bearing"], take=1); bearings("helm", ["Course"], ", sir.", take=1); bearings("lieutenant", ["Bearing"], take=1)
+    bearings("lookout", ["Aircraft!", "Bearing"], "!", URGENT, take=1); bearings("lookout", ["Ship in sight,", "bearing"], take=1)
+    for t in range(2, 10):
+        u = 11 - t
+        pieces("helm", [("Depth", "depth"), (TENS[t], f"#{t}0+"), (SMALL[u], f"#{u}"), ("feet.", "feet")])
+    # "Oh oh five" runs the noughts together, so the middle one comes from here.
+    for who, lead, after, moods in (("hydrophone", "Bearing", ".", (None, TENSE, URGENT)), ("helm", "Course", ", sir.", (None, TENSE)), ("lieutenant", "Bearing", ".", (None, TENSE)), ("lookout", "Bearing", ".", (None, URGENT))):
+        for mood in moods:
+            for a, c in ((1, 5), (3, 8), (2, 3)):
+                pieces(who, [(lead, key(lead)), (DIGIT[a], f"{a}@1"), ("oh", "0@2"), (DIGIT[c] + after, f"{c}@3" + (" sir" if "sir" in after else ""))], mood)
+    for i, r in enumerate(names("boats", "compartments")):
+        tail = ["We're taking water!", "There's water coming in!"][i % 2]
+        pieces("engines", [(r + "!", key(r)), (tail, key(tail))], URGENT)
+        lead = ["There's a fire in the", "Fire! Fire in the"][i % 2]
+        pieces("engines", [(lead, key(lead)), (r.lower() + "!", key(r) + " $")], URGENT)
+
+
+def tense():
+    """The reports of a boat that is being hunted, or keeping silent."""
+    skip = {key(n) for n in names("ships", None)} | {"deck gun", "coaster"}
+    for l in [l for l in LINES if l["mood"] is None and l["who"] in ("lieutenant", "hydrophone", "helm", "torpedo", "engines")]:
+        k = l["parts"][0][1]
+        if k in skip or (l["who"] == "lieutenant" and k == "contact") or any(w in k for w in ("route", "turning point", "ship in sight", "surface", "on the surface", "were up", "engine", "casing", "grouped")) and l["who"] != "engines":
+            continue
+        LINES.append({**l, "mood": TENSE})
+
+
+def chatter():
+    for talk in json.load(open(os.path.join(HERE, "../crew_chatter.json")))["talk"]:
+        for who, text in talk["lines"]:
+            pieces(who, [(text, key(text))], CHAT[talk["when"]])
+
+
 def ask(who, mood, lines, out):
     """Asks for several lines in one breath: it costs less, and the tone holds from one to the next."""
     voice, manner = CAST[who]
@@ -175,7 +262,7 @@ def jobs():
 
 
 if __name__ == "__main__":
-    write_lines()
+    write_lines(); wordings(); tense(); second_takes(); chatter()
     out, most = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
     have = set()
     for f in glob.glob(f"{out}/*_*.json"):
