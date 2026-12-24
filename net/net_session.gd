@@ -10,6 +10,7 @@ signal state_changed(state: String)
 signal join_failed(reason: String)
 signal connection_progress(text: String)
 signal host_link_changed(status: String, text: String)  ## See get_host_link().
+signal connection_check_changed(report: Dictionary)  ## See check_connection().
 signal options_changed
 signal speed_vote_changed
 signal page_shared(from_name: String, page_id: String)
@@ -27,7 +28,7 @@ signal join_requested(id: int, player_name: String)  ## The host has asked to ap
 signal join_request_ended(id: int)           ## Answered, given up or timed out.
 signal voice_received(peer_id: int, sequence: int, packet: PackedByteArray)
 
-const PROTOCOL := 1
+const PROTOCOL := 2
 const DEFAULT_PORT := 24642
 const MAX_PLAYERS := 3
 const STATIONS: PackedStringArray = ["helm", "sensors", "attack", "engineering"]
@@ -45,6 +46,9 @@ const CODE_FILE := "user://crew_code"
 const CODE_KEPT_S := 30.0 * 86400.0
 const LOAD_LIMIT_S := 120.0
 const AUTH_LIMIT_S := 10.0
+const SILENCE_S := 20.0           ## the introduction service may be quiet this long before the host hears of it
+const RENEW_WAY_S := 10800.0
+const KNOCK_AGAIN_MS := 60000
 const ASK_LIMIT_S := 60.0
 const GIVE_BACK_S := 30.0      ## with full help from the crew, a job left alone this long goes back to the sailors
 const JOB_ORDERS := {
@@ -79,7 +83,12 @@ var _code: RoomCode
 var _code_ready := false
 var _hosting := false
 var _solo := false
-var _host_link := {"status": "", "text": "", "port": 0}
+var _host_link := {"status": "", "text": "", "port": 0, "long_code": ""}
+var _way := {}                 ## host: what is known of the way in: outside, router, firewall, introduced
+var _finding_way := false
+var _way_age := 0.0
+var _silence := 0.0
+var _check: ConnectionCheck
 var _loaded_session := ""               # the patrol this machine already has in memory
 var _options := {}
 var _campaign_options := {}   # host only: what the campaign brings to this patrol, passed on to the sim as it is
@@ -125,6 +134,8 @@ var _last_route := {}
 var _auth_reply := {}
 var _client_nonce := PackedByteArray()
 var _connected := false
+var _knocked_at := -1000000
+var _knocked_for := 0.0        # the host's introduction that the last knock answered
 var _progress_quiet := false   # the steps of calling again would hide what matters more
 var _talk := {}
 
@@ -138,6 +149,8 @@ func _ready() -> void:
 	add_child(introducer)
 	add_child(finder)
 	introducer.message_received.connect(_on_introduction)
+	introducer.reachable_changed.connect(_on_introducer_reachable)
+	introducer.woke.connect(func() -> void: _way_age = maxf(_way_age, 60.0))
 	player_id = _load_player_id()
 	var api := multiplayer as SceneMultiplayer
 	api.server_relay = false
@@ -162,8 +175,9 @@ func get_join_code() -> String:
 	return _code.display() if _code != null and _code_ready else ""
 
 
-## How friends can reach this host. status is "checking", "open" (the router opened the port), "manual" (it did not, so
-## the player may need to open `port` themselves) or "offline" (no internet address found).
+## How friends can reach this host. status is "checking", "open" (the router opened the port), "manual" (something may
+## stand in the way, and text says what to do) or "offline" (no internet address found). long_code lets a friend join
+## without the introduction service. It holds this computer's address, so it is for copying, not for showing.
 func get_host_link() -> Dictionary:
 	return _host_link.duplicate()
 
@@ -174,6 +188,30 @@ func is_host() -> bool:
 
 func local_peer_id() -> int:
 	return multiplayer.get_unique_id() if _peer != null else 1
+
+
+## Tries everything that joining and hosting need, while no game is open. Each step sends connection_check_changed.
+## The report has running, doing, verdict, hosting, joining, hosting_state, joining_state, rows [{name, state, text, fix}]
+## and copy, a plain text without any address, name or code.
+func check_connection() -> void:
+	if _state != "offline" or _check != null:
+		return
+	_check = ConnectionCheck.new()
+	_check.stun_servers = finder.stun_servers
+	_check.use_upnp = finder.use_upnp
+	_check.port = _free_port()
+	_check.introduce_through(introducer)
+	_check.changed.connect(func(report: Dictionary) -> void:
+		connection_check_changed.emit(report)
+		if not report.running:
+			stop_connection_check())
+	add_child(_check)
+
+
+func stop_connection_check() -> void:
+	if _check != null:
+		_check.queue_free()
+		_check = null
 
 
 func host_game(solo := false) -> void:
@@ -196,6 +234,7 @@ func claim_station(id: String) -> void:
 func host_session(options: Dictionary = {}) -> Error:
 	if _state != "offline":
 		return ERR_ALREADY_IN_USE
+	stop_connection_check()
 	_epoch += 1
 	_hosting = true
 	_reset_session()
@@ -222,6 +261,7 @@ func join_session(code_or_address: String) -> Error:
 	if target.is_empty():
 		join_failed.emit("That isn't a room code or an address. A room code has ten letters and numbers, like ABCDE-23456.")
 		return ERR_INVALID_PARAMETER
+	stop_connection_check()
 	_epoch += 1
 	_hosting = false
 	_reset_session()
@@ -552,6 +592,10 @@ func _open_session(epoch: int) -> void:
 	_add_seat(1, player_id, _player_name())
 	await get_tree().process_frame
 	_port = _free_port()
+	_way = {"outside": {}, "router": {"state": ""}, "firewall": "", "introduced": true}
+	_way_age = 0.0
+	_silence = 0.0
+	_finding_way = false
 	_set_host_link("checking", "Asking your router to open port %d." % _port)
 	var outside := await finder.look_up_public(_port)
 	if epoch != _epoch:
@@ -562,35 +606,141 @@ func _open_session(epoch: int) -> void:
 		return
 	_peer = peer
 	multiplayer.multiplayer_peer = peer
-	var candidates := AddressFinder.local_candidates(_port)
-	if not outside.is_empty():
-		candidates.push_front({"k": "wan", "a": outside.address, "p": outside.port})
-		if outside.port != _port:
-			candidates.push_front({"k": "map", "a": outside.address, "p": _port})  # a rule the player made by hand
+	_way.outside = outside
 	_code_ready = true
 	_set_state("lobby")
 	_push_roster()
 	introducer.open(_code)
-	_make_offer(candidates)
-	var sent := await introducer.send(_offer)
-	if epoch != _epoch:
-		return
-	if not sent:
-		notice.emit("The introduction service can't be reached, so friends can only join by address for now.")
-	var mapped := await finder.open_router_port(_port)
+	_make_offer()
+	introducer.send(_offer)
+	_watch_firewall(epoch)
+	await _ask_router(epoch)
+
+
+func _ask_router(epoch: int) -> void:
+	_finding_way = true
+	_way_age = 0.0
+	var answer := await finder.open_router_port(_port)
 	if epoch != _epoch:
 		finder.close_router_port()
 		return
-	if not mapped.is_empty():
-		_set_host_link("open", "Your router has opened port %d. Friends can join with the code." % _port)
-		candidates.push_front({"k": "map", "a": mapped.address, "p": mapped.port})
-		_make_offer(candidates)
-		introducer.send(_offer)
-	elif outside.is_empty():
-		_set_host_link("offline", "No internet connection was found. Friends on your home network can still join.")
+	_finding_way = false
+	if answer.state != "":
+		_way.router = answer
+	_make_offer()
+	_describe_way()
+	_introduce(epoch)
+
+
+## Host: after a sleep, a restarted router or a long evening the address may be another one.
+func _find_way_again() -> void:
+	if _finding_way or _way_age < 60.0:
+		return
+	var epoch := _epoch
+	_finding_way = true
+	var outside := await finder.look_up_public(0)
+	if epoch != _epoch:
+		return
+	if not outside.is_empty():
+		var before: Dictionary = _way.outside
+		_way.outside = {"address": outside.address, "port": before.get("port", _port)}
+	await _ask_router(epoch)
+
+
+func _introduce(epoch: int) -> void:
+	var sent := await introducer.send(_offer)
+	if epoch != _epoch:
+		return
+	if sent != _way.introduced:
+		_way.introduced = sent
+		_describe_way()
+
+
+func _on_introducer_reachable(yes: bool) -> void:
+	if _hosting and yes and _state != "offline" and not _way.is_empty():
+		_silence = 0.0
+		if not _way.introduced:
+			_introduce(_epoch)
+		_find_way_again()
+
+
+## Windows asks its question when the game first hosts, perhaps behind a full screen, so look again for the answer.
+func _watch_firewall(epoch: int) -> void:
+	for pause: float in [0.0, 5.0, 10.0, 20.0, 40.0, 80.0]:
+		await get_tree().create_timer(pause + 0.1).timeout
+		if epoch != _epoch:
+			return
+		var thread := Thread.new()
+		thread.start(WindowsFirewall.look)
+		while thread.is_alive():
+			await get_tree().process_frame
+		var found: String = thread.wait_to_finish()
+		if epoch != _epoch:
+			return
+		if found != _way.firewall:
+			_way.firewall = found
+			_make_offer()
+			_describe_way()
+			introducer.send(_offer)
+		if found not in ["unasked", "blocked"]:
+			return
+
+
+## Where friends can try to reach this host, the surest first.
+func _candidates() -> Array:
+	var out := []
+	var router: Dictionary = _way.router
+	var outside: Dictionary = _way.outside
+	if router.state == "open":
+		var address: String = router.address if not router.address.is_empty() else outside.get("address", "")
+		if not address.is_empty():
+			out.append({"k": "map", "a": address, "p": router.port})
+	if not outside.is_empty():
+		if outside.port != _port:
+			out.append({"k": "map", "a": outside.address, "p": _port})  # a rule the player made by hand
+		out.append({"k": "wan", "a": outside.address, "p": outside.port})
+	return out + AddressFinder.local_candidates(_port)
+
+
+## Tells the host in plain words how friends can get in, and what to do if they can't.
+func _describe_way() -> void:
+	var router: Dictionary = _way.router
+	var outside: Dictionary = _way.outside
+	var ways := _candidates()
+	var long_code := ""
+	if not ways.is_empty() and ways[0].k != "v6":
+		long_code = "%s@%s:%d" % [_code.display(), ways[0].a, ways[0].p]
+	var status := "manual"
+	var text := ""
+	if outside.is_empty() and router.get("address", "").is_empty() and not _way.introduced:
+		status = "offline"
+		text = "No internet connection was found. Friends on your home network can still join: send them the long code."
+	elif _way.firewall == "blocked":
+		text = "Windows Firewall is set to keep friends out of Venturer. " + WindowsFirewall.FIX
+	elif router.state == "open":
+		status = "open"
+		text = "Your router has opened port %d. Friends can join with the code." % _port
+		if not outside.is_empty() and not router.address.is_empty() and router.address != outside.address:
+			status = "manual"
+			text = "Your router has opened port %d, but this computer reaches the internet by another way, as it does with a VPN. If friends can't join, turn the VPN off and host again." % _port
+	elif router.state == "behind":
+		text = ("Your router has no address of its own on the internet: there is a second router in front of it, or your provider shares one address between homes. "
+			+ "Friends may still get through. If they can't, let someone else host. With a second router of your own, opening UDP port %d on both also works.") % _port
+	elif router.state == "refused":
+		text = ("Your router answered but would not open the port. Friends may still get through. If they can't, open UDP port %d to this "
+			+ "computer in your router's settings, often called port forwarding, or let someone else host.") % _port
 	else:
-		_set_host_link("manual", ("Your router did not open the port by itself. Friends may still get through. If they can't, "
-			+ "open UDP port %d to this computer in your router's settings, often called port forwarding.") % _port)
+		text = ("Your router did not open the port by itself. Friends may still get through. If they can't, turn on UPnP in your router's settings and host again, "
+			+ "or open UDP port %d to this computer there, often called port forwarding.") % _port
+	if status != "offline" and not _way.introduced:
+		status = "manual"
+		var quiet := "The service that introduces friends isn't answering, so the short code won't work for now. " \
+			+ ("Send friends the long code instead. " if not long_code.is_empty() else "") + "The game keeps trying."
+		text = quiet if router.state == "open" and text.begins_with("Your router has opened port %d. " % _port) else quiet + "\n" + text
+	if _way.firewall == "unasked":
+		text += " If Windows asks whether Venturer may use the network, choose Allow."
+	_host_link["long_code"] = long_code
+	_set_host_link(status, text)
 
 
 ## A crew that carries on with a patrol or a campaign keeps the code its friends already have.
@@ -628,12 +778,13 @@ func _name_of_host() -> String:
 
 
 func _set_host_link(status: String, text: String) -> void:
-	_host_link = {"status": status, "text": text, "port": _port}
+	_host_link = {"status": status, "text": text, "port": _port, "long_code": _host_link.get("long_code", "") if status != "checking" else ""}
 	host_link_changed.emit(status, text)
 
 
-func _make_offer(candidates: Array) -> void:
-	_offer = {"type": "offer", "v": PROTOCOL, "t": Time.get_unix_time_from_system(), "c": candidates.duplicate()}
+func _make_offer() -> void:
+	_offer = {"type": "offer", "v": PROTOCOL, "ver": _version(), "t": Time.get_unix_time_from_system(), "c": _candidates(),
+		"way": "firewall" if _way.firewall == "blocked" else _way.router.state, "port": _port}
 	_offer_age = 0.0
 
 
@@ -651,13 +802,24 @@ func _free_port() -> int:
 
 
 func _on_introduction(message: Dictionary) -> void:
-	if _hosting and message.get("type") == "knock" and message.get("c") is Array:
-		for candidate: Variant in (message.c as Array).slice(0, 8):
-			if candidate is Dictionary and candidate.get("k", "") in ["wan", "v6"] \
-					and str(candidate.get("a", "")).is_valid_ip_address():
-				_punches.append({"a": str(candidate.a), "p": clampi(int(candidate.get("p", 0)), 1, 65535), "left": 30.0})
-		while _punches.size() > 12:
-			_punches.pop_front()
+	if not _hosting or message.get("type") != "knock" or not message.get("c") is Array:
+		return
+	var theirs := str(message.get("ver", "")).left(12)
+	if not theirs.is_empty() and theirs != _version():
+		notice.emit("A friend tried to join with version %s of the game. Yours is %s. Everyone needs the same one." % [clean_name(theirs), _version()])
+		return
+	var knocks := (message.c as Array).slice(0, 10)
+	var home: String = _way.outside.get("address", "")
+	var same_home := not home.is_empty() and knocks.any(func(c: Variant) -> bool: return c is Dictionary and c.get("a") == home)
+	for candidate: Variant in knocks:
+		if not candidate is Dictionary or not str(candidate.get("a", "")).is_valid_ip_address():
+			continue
+		var kind: String = str(candidate.get("k", ""))
+		# Home addresses only mean something to a friend behind the same router.
+		if kind in ["wan", "v6"] or kind == "lan" and same_home and AddressFinder.is_private(str(candidate.a)):
+			_punches.append({"a": str(candidate.a), "p": clampi(int(candidate.get("p", 0)), 1, 65535), "left": 30.0})
+	while _punches.size() > 16:
+		_punches.pop_front()
 
 
 func _add_seat(peer_id: int, id: String, player_name: String) -> Dictionary:
@@ -887,8 +1049,18 @@ func _tend_links(delta: float) -> void:
 			_peer.host.socket_send(target[0], target[1], AddressFinder.stun_request())
 	_offer_age += delta
 	if _offer_age > 10000.0 and not _offer.is_empty():  # the service forgets after twelve hours
-		_make_offer(_offer.c)
-		introducer.send(_offer)
+		_make_offer()
+		_introduce(_epoch)
+	_way_age += delta
+	if _way_age > RENEW_WAY_S:
+		_find_way_again()
+	_silence = 0.0 if introducer.is_reachable() else _silence + delta
+	if _silence > SILENCE_S and _way.introduced:
+		_way.introduced = false
+		_describe_way()
+	elif _way.introduced == false and _silence == 0.0 and _offer_age > 60.0:  # it listens but would not take the message
+		_offer_age = 0.0
+		_introduce(_epoch)
 	_ping_timer -= delta
 	if _ping_timer <= 0.0:
 		_ping_timer = 1.0
@@ -968,7 +1140,8 @@ func _join(epoch: int, target: Dictionary) -> void:
 		result = await _find_and_connect(epoch)
 	if epoch != _epoch or result == "ok":
 		return
-	_fail(result if not result.is_empty() else "Nobody answered at that address. Check that the host has the crew lobby open.")
+	_fail(result if not result.is_empty() else "Nobody answered at that address. Check that the host has the crew lobby open. If they have, "
+		+ "their router or Windows Firewall may be in the way: their lobby says what to do.")
 
 
 ## Returns "ok", or a sentence saying why it failed.
@@ -981,11 +1154,18 @@ func _find_and_connect(epoch: int) -> String:
 	introducer.message_received.connect(on_message)
 	introducer.open(_code, "12h")
 	var waited := 0.0
+	var heard := false
 	while waited < 15.0 and inbox.offer.is_empty() and epoch == _epoch:
 		await get_tree().process_frame
 		waited += get_process_delta_time()
+		heard = heard or introducer.is_reachable()
+		if waited > 5.0 and not heard:
+			_progress("The introduction service is slow to answer. Still trying")
 	await get_tree().create_timer(0.5).timeout  # newer offers follow older ones
-	var result := "Nobody is using that code. Check it with the host, and that both of you are online."
+	var result := "Nobody is using that code. Check it with the host, and that their crew lobby is open."
+	if not heard and inbox.offer.is_empty():
+		result = "The service that introduces friends didn't answer. Check that this computer is online. If it is, ask the host to press " \
+			+ "“Copy the long code” in their lobby and send it to you. It works without the service."
 	var probe := PacketPeerUDP.new()
 	probe.bind(0)
 	var port := probe.get_local_port()
@@ -998,10 +1178,11 @@ func _find_and_connect(epoch: int) -> String:
 			break
 		if inbox.offer.is_empty():
 			break
-		if int(inbox.offer.get("v", 0)) != PROTOCOL:
-			result = "You and the host have different versions of the game. Use the same zip."
+		if int(inbox.offer.get("v", 0)) != PROTOCOL or str(inbox.offer.get("ver", "")) != _version():
+			result = _version_words(str(inbox.offer.get("ver", "")), _version())
+			await introducer.send({"type": "knock", "ver": _version(), "t": Time.get_unix_time_from_system(), "c": []})
 			break
-		_progress("Finding a way through")
+		_progress("Finding a way through" if attempt == 0 else "Trying again to find a way through, %d of 3" % (attempt + 1))
 		var outside := await finder.look_up_public(port)
 		if epoch != _epoch:
 			break
@@ -1009,9 +1190,14 @@ func _find_and_connect(epoch: int) -> String:
 		if not outside.is_empty():
 			mine.append({"k": "wan", "a": outside.address, "p": outside.port})
 		for candidate: Dictionary in AddressFinder.local_candidates(port):
-			if candidate.k == "v6":
-				mine.append(candidate)
-		await introducer.send({"type": "knock", "t": Time.get_unix_time_from_system(), "c": mine})
+			mine.append(candidate)
+		# The service takes a limited number of messages a day from each home, so a long wait for the host knocks sparingly.
+		# Nobody waits for the knock to be taken: with an open port the host can be reached without it.
+		var news: float = inbox.offer.get("t", 0.0)
+		if _state != "reconnecting" or news != _knocked_for or Time.get_ticks_msec() - _knocked_at > KNOCK_AGAIN_MS:
+			_knocked_at = Time.get_ticks_msec()
+			_knocked_for = news
+			introducer.send({"type": "knock", "ver": _version(), "t": Time.get_unix_time_from_system(), "c": mine})
 		_progress("Calling the boat")
 		for route: Dictionary in _order_routes(inbox.offer.get("c", []), outside):
 			if epoch != _epoch:
@@ -1022,12 +1208,45 @@ func _find_and_connect(epoch: int) -> String:
 				break
 		if result == "ok" or _auth_reply.has("no"):
 			break
-		result = "The boat was found but the connection was blocked by a router. Ask the host to turn on UPnP, open UDP " \
-			+ "port %d, or let someone else host." % DEFAULT_PORT
+		result = _blocked_words(str(inbox.offer.get("way", "")), int(inbox.offer.get("port", DEFAULT_PORT)), not outside.is_empty())
 	introducer.message_received.disconnect(on_message)
 	if epoch == _epoch:
 		introducer.close()
 	return result
+
+
+## Why a friend who found the boat could not reach it, judged by what both ends know.
+static func _blocked_words(way: String, port: int, i_can_send: bool) -> String:
+	var start := "The boat was found, but the connection was blocked. "
+	if not i_can_send:
+		return start + "This computer's own network seems to stop game traffic, as those at work, in schools and in hotels often do. " \
+			+ "If you use a VPN, turn it off. Or try another network, such as your phone's hotspot."
+	match way:
+		"firewall":
+			return start + "Windows Firewall on the host's computer is keeping friends out. The host's lobby says how to let you in."
+		"open":
+			return start + "The host's router is open, so the likely cause is Windows Firewall or another security program on the host's computer. " \
+				+ WindowsFirewall.FIX + " If that is right already, try another network at your end, such as your phone's hotspot."
+		"behind":
+			return start + "The host's router has no address of its own on the internet. Press Join once more, and if that fails let someone else host."
+	return start + "Press Join once more. If that fails, the host can turn on UPnP in their router's settings or open UDP port %d there, or someone else can host." % port
+
+
+static func _version_words(host: String, friend: String) -> String:
+	if host.is_empty():
+		return "The host has an older version of the game than yours, %s. Everyone needs the same one, so the host should get the newer one." % friend
+	if host == friend:
+		return "You and the host have different versions of the game. Use the same zip."
+	var newer := host if host.naturalnocasecmp_to(friend) > 0 else friend
+	return "The host has version %s of the game and you have %s. Everyone needs the same one, so %s should get %s." \
+		% [host, friend, "you" if newer == host else "the host", newer]
+
+
+func _version() -> String:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--pretend-version="):  # for tests
+			return arg.get_slice("=", 1)
+	return str(ProjectSettings.get_setting("application/config/version", ""))
 
 
 static func _order_routes(candidates: Variant, outside: Dictionary) -> Array:
@@ -1166,7 +1385,7 @@ func _on_auth(id: int, data: PackedByteArray) -> void:
 		_judge(id, message)
 	elif message.has("s") and message.s is PackedByteArray and _client_nonce.is_empty():
 		_client_nonce = Crypto.new().generate_random_bytes(16)
-		var who := {"v": PROTOCOL, "id": player_id, "name": _player_name(), "c": _client_nonce, "open": _code == null}
+		var who := {"v": PROTOCOL, "ver": _version(), "id": player_id, "name": _player_name(), "c": _client_nonce, "open": _code == null}
 		who["proof"] = RoomCode.hmac(_key(), "join".to_utf8_buffer() + message.s + _client_nonce + player_id.to_utf8_buffer())
 		_auth_reply["s"] = message.s
 		(multiplayer as SceneMultiplayer).send_auth(1, var_to_bytes(who))
@@ -1197,8 +1416,10 @@ func _judge(id: int, who: Dictionary) -> void:
 	if not well_formed:
 		_refuse(id, "key")
 		return
-	if who.v != PROTOCOL:
-		_refuse(id, "You and the host have different versions of the game. Use the same zip.")
+	var theirs := clean_name(str(who.get("ver", "")).left(12)) if who.has("ver") else ""
+	if who.v != PROTOCOL or theirs != _version():
+		_refuse(id, _version_words(_version(), theirs) if not theirs.is_empty() else
+			"The host has version %s of the game and yours is older. Everyone needs the same one, so you should get %s." % [_version(), _version()])
 		return
 	var key := _code.auth_key
 	if who.get("open", false) == true:

@@ -34,8 +34,11 @@ func _initialize() -> void:
 	dir = args.dir
 	me = args.name
 	net.introducer.base_url = args.introducer
-	net.finder.stun_servers = PackedStringArray([args.stun])
-	net.finder.use_upnp = false
+	net.finder.stun_servers = args.stun.split(",")
+	net.finder.use_upnp = args.has("upnp")
+	net.host_link_changed.connect(func(status: String, text: String) -> void:
+		say({"link": status, "text": text, "long_code": net.get_host_link().long_code}))
+	net.connection_check_changed.connect(func(report: Dictionary) -> void: say({"check": report}))
 	net.state_changed.connect(func(s: String) -> void: say({"state": s, "code": net.get_join_code()}))
 	net.join_failed.connect(func(r: String) -> void: say({"failed": r}))
 	net.notice.connect(func(t: String) -> void: say({"notice": t}))

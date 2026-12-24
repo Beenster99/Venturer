@@ -96,6 +96,36 @@ func test_stun() -> String:
 	return ""
 
 
+func test_windows_firewall() -> String:
+	var rule := "    UDP Query User{1}C:\\games\\venturer-v0.5.0.exe    REG_SZ    v2.32|Action=%s|Active=%s|Dir=In|Protocol=%d|%sApp=C:\\games\\venturer-v0.5.0.exe|Name=Venturer|Desc=Venturer|Defer=User|\r\n"
+	var program := "C:\\Games\\Venturer-v0.5.0.exe"
+	var cases := [["", "unasked"],
+		[rule % ["Allow", "TRUE", 17, ""], "allowed"],
+		[rule % ["Allow", "TRUE", 17, "Profile=Private|"], "private"],
+		[rule % ["Allow", "TRUE", 17, "Profile=Private|Profile=Public|"], "allowed"],
+		[rule % ["Allow", "TRUE", 6, ""], "unasked"],
+		[rule % ["Block", "FALSE", 17, ""] + rule % ["Allow", "TRUE", 17, ""], "allowed"],
+		[rule % ["Allow", "TRUE", 17, ""] + rule % ["Block", "TRUE", 17, "Profile=Public|"], "blocked"],
+		[(rule % ["Block", "TRUE", 17, ""]).replace("0.5.0", "0.4.0"), "unasked"]]
+	for case: Array in cases:
+		var got := WindowsFirewall.read(case[0], program)
+		if got != case[1]:
+			return "%s was read as %s" % [case, got]
+	if WindowsFirewall.read((rule % ["Block", "TRUE", 17, ""]).replace("games", "J?rg"), "C:\\Jörg\\Venturer-v0.5.0.exe") != "blocked":
+		return "a folder with an unusual letter hides the rule"
+	return ""
+
+
+func test_words_for_versions() -> String:
+	var net := load("res://net/net_session.gd")
+	for case: Array in [["0.5.0", "0.4.1", "you should get 0.5.0"], ["0.4.1", "0.5.0", "the host should get 0.5.0"],
+			["0.10.0", "0.9.2", "you should get 0.10.0"], ["", "0.5.0", "The host has an older"]]:
+		var said: String = net._version_words(case[0], case[1])
+		if not said.contains(case[2]):
+			return "%s: %s" % [case, said]
+	return ""
+
+
 func test_voice_path() -> String:
 	var sent := []
 	var chat := VoiceChat.new()
