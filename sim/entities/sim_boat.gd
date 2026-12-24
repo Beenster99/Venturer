@@ -9,6 +9,7 @@ const RUDDER_LIMIT := 30.0
 const DEPTH_CHARGE_LEAK := 0.35
 
 var spec_id := "t_class"
+var fit := {}                ## her name and refits, see SimData.fitted
 var x := 0.0
 var y := 0.0
 var heading := 0.0
@@ -84,8 +85,9 @@ var _layout := {}           ## compartment id -> its data
 var _gear := {}             ## equipment id -> its data
 
 
-func setup(id: String) -> void:
+func setup(id: String, fitting: Dictionary = {}) -> void:
 	spec_id = id
+	fit = fitting
 	_restored()
 	for c in _spec.compartments:
 		compartments[c.id] = {"water": 0.0, "leak": 0.0, "pump": false, "teams": 0, "hand": 0.0, "fire": 0.0, "smoke": 0.0, "power": true}
@@ -94,7 +96,7 @@ func setup(id: String) -> void:
 
 
 func _restored() -> void:
-	_spec = SimData.boat(spec_id)
+	_spec = SimData.fitted(spec_id, fit)
 	_surfaced_speeds = _spec.speeds.surfaced
 	_submerged_speeds = _spec.speeds.submerged
 	var e: Array = _spec.battery.endurance
@@ -274,7 +276,7 @@ func _run_aground(w: SimWorld) -> void:
 func _ballast(w: SimWorld, dt: float) -> void:
 	var b: Dictionary = _spec.ballast
 	if main_vents_open and not w.machinery.making_ready(w):
-		main_ballast = minf(1.0, main_ballast + dt / b.main_flood_s)
+		main_ballast = minf(1.0, main_ballast + dt / b.main_flood_s * w.skill("handling", 0.12))
 	blower = rising and not main_vents_open and main_ballast > 0.0 and depth < _spec.awash_depth_m + 2.0
 	if blower:
 		main_ballast = maxf(0.0, main_ballast - dt / (b.main_blow_s * 2.0))
@@ -427,7 +429,7 @@ func _repairs(w: SimWorld) -> void:
 		e.hand = maxf(0.0, e.hand - 0.34)
 		if hands > 0.0 and e.condition < 0.95:
 			var before := works(id)
-			e.condition = minf(0.95, e.condition + hands * work_rate(_gear[id].compartment) / 620.0)
+			e.condition = minf(0.95, e.condition + hands * work_rate(_gear[id].compartment) * w.skill("engines", 0.2) / 620.0)
 			if not before and works(id):
 				w.raise("equipment_repaired", "notice", "%s working again." % equipment_name(id), {"equipment": id})
 		elif e.condition >= 0.95:
@@ -439,7 +441,7 @@ func _repairs(w: SimWorld) -> void:
 		if c.fire > 0.0:
 			continue  # the fire comes first; see SimRooms
 		if c.leak > 0.0 and hands > 0.0:
-			c.leak = maxf(0.0, c.leak - hands * work_rate(id) * 0.00055)
+			c.leak = maxf(0.0, c.leak - hands * work_rate(id) * w.skill("engines", 0.2) * 0.00055)
 			if c.leak <= 0.0:
 				c.teams = 0
 				w.raise("leak_stopped", "notice", "%s: leak stopped." % _layout[id].name, {"compartment": id})

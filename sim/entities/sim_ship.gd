@@ -301,6 +301,11 @@ func _react(w: SimWorld, heard: bool) -> void:
 
 
 ## Somebody has told them, or shown them, roughly where to look.
+## Goes after submarines: an escort or a U-boat.
+func is_hunter() -> bool:
+	return _spec.has("hunt")
+
+
 func alarm(w: SimWorld, at_x: float, at_y: float, error_m: float) -> void:
 	if sunk or sinking > 0.0 or practice:
 		return

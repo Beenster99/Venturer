@@ -43,6 +43,7 @@ var advice := SimAdvice.new()
 var ships: Array = []
 var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
+var skills := {"listening": 0.5, "lookout": 0.5, "torpedoes": 0.5, "engines": 0.5, "handling": 0.5}  ## the sailors' experience, 0 to 1
 var theatre := ""            ## "mediterranean", "norway" or "home"
 var training := false         ## an exercise in home waters: practice torpedoes, and nobody hunts us
 
@@ -101,13 +102,17 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	_sunlight()
 	stats = {"first_contact_s": INF, "patterns": 0, "closest_charge_m": INF, "fired": 0, "sunk": [], "sunk_names": [], "hits": 0, "charges": 0, "detected": 0, "first_detected_s": INF}
 	var b: Dictionary = data.boat
-	boat.setup(options.get("boat", data.get("boat_id", "t_class")))
+	var carried: Dictionary = options.get("campaign", {})
+	boat.setup(options.get("boat", data.get("boat_id", "t_class")), carried.get("fit", {}))
+	skills.merge(carried.get("skills", {}), true)
 	boat.heading = SimUnits.wrap360(_pick(b.get("heading_deg", [0, 360])))
 	boat.heading_order = boat.heading
 	boat.battery = _pick(b.get("battery", 0.9))
 	boat.air = _pick(b.get("air", 0.95))
 	boat.hp_air = _pick(b.get("hp_air", 1.0))
-	tubes.setup(boat.spec_id)
+	tubes.setup(boat.spec_id, boat.fit, carried.get("torpedoes", {}))
+	if not carried.is_empty():
+		_carry(carried)
 	if b.get("surfaced", false):
 		boat.depth = boat.spec().draught_m
 		boat.depth_order = boat.depth
@@ -127,13 +132,28 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		if s.has("chance") and rng.randf() >= s.chance or s.has("near") and ship(s.near) == null:
 			continue  # not every patrol meets the same traffic
 		_add_ship(s)
-	for sailing in data.get("traffic", []):
+	for sailing in data.get("traffic", []) + carried.get("sailings", []):
 		traffic.append({"ships": sailing.ships.duplicate(true), "every_h": sailing.every_h, "next_s": _pick(sailing.first_h) * 3600.0, "count": 0})
 	air.setup(self, data.get("aircraft", {}))
 	rooms.setup(boat)
 	machinery.settle(boat.propulsion, boat.spec().engines.get("drive", "") == "electric")
 	battery.telegraph_seen = boat.telegraph
 	boat._noise(self)
+
+
+## The state she sailed in, from the campaign.
+func _carry(from: Dictionary) -> void:
+	boat.hull = from.hull
+	tubes.gun_rounds = mini(int(from.gun_rounds), int(boat.spec().gun.rounds))
+	for id: String in from.equipment:
+		boat.equipment[id].condition = from.equipment[id]
+	for id: String in from.leaks:
+		boat.compartments[id].leak = from.leaks[id]
+
+
+## How well the sailors do a job: 1 for an ordinary crew, up to `spread` more or less for the best and the newest.
+func skill(name: String, spread: float) -> float:
+	return 1.0 + (skills[name] - 0.5) * 2.0 * spread
 
 
 ## What the sea and sky are like in a place in one month. A scenario gives a few months; the rest lie between them.
@@ -593,6 +613,7 @@ func _boat_view() -> Dictionary:
 func _systems_view() -> Dictionary:
 	return {"battery": boat.battery, "battery_hours": minf(99.0, boat.battery / maxf(boat.battery_load, 0.0001)), "fuel": boat.fuel, "hp_air": boat.hp_air,
 		"air_quality": boat.air, "air_hours": maxf(0.0, boat.air - 0.25) * boat.spec().air_endurance_h, "charging": machinery.charge_share() > 0.0 and boat.battery < boat.condition("battery"), "hand_steering": boat.hand_steering, "hand_planes": boat.hand_planes,
+		"radar": {"on": sensors.radar and boat.surfaced(), "works": boat.powered("hydrophone")} if boat.spec().has("radar") else null,
 		"battery_gas": battery.gas, "battery_fans": battery.fans, "battery_grouping": battery.grouping, "motors_ready": battery.regroup_s <= 0.0,
 		"compressor": boat.compressor, "main_ballast": boat.main_ballast, "main_vents_open": boat.main_vents_open, "blowing": boat.blowing, "blower": boat.blower, "q_tank": boat.q_tank,
 		"trim_error_t": boat.weight_excess() if not boat.surfaced() else boat.trim_t, "trim_moment": boat.trim_moment, "trim_pump": boat.trim_pump, "trim_auto": boat.trim_auto,
@@ -650,7 +671,7 @@ func scene_state() -> Dictionary:
 	var env := _environment_view()
 	env.sun_elevation_deg = environment.sun_elevation_deg
 	env.sun_azimuth_deg = environment.sun_azimuth_deg
-	return {"t": t, "scenario_id": scenario_id, "seed": seed_value, "boat": {"class_id": boat.spec_id, "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
+	return {"t": t, "scenario_id": scenario_id, "seed": seed_value, "boat": {"class_id": boat.spec_id, "refits": boat.fit.get("refits", []).duplicate(), "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
 			"speed_kn": boat.speed, "telegraph": boat.telegraph, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes, "rudder_deg": boat.rudder,
 			"periscope": sensors.scope, "periscope_height": sensors.scope_height, "periscope_bearing_deg": sensors.scope_bearing, "blowing": boat.blowing, "main_vents_open": boat.main_vents_open},
 		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "environment": env,
@@ -663,7 +684,7 @@ func scene_state() -> Dictionary:
 func save_state() -> Dictionary:
 	var own := {}
 	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stats", "outcome", "signals", "stakes", "seabed", "traffic",
-			"training", "theatre", "tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
+			"training", "theatre", "skills", "tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
 		var value: Variant = get(key)
 		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	var parts := {}

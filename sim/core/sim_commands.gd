@@ -58,6 +58,7 @@ const CATALOGUE := {
 	"engine_valve": {"station": "engine_room", "help": "Open or shut a valve between the engines and the outside air. With the induction shut they breathe through the bridge hatch.", "args": {"valve": {"kind": "choice", "options": SimMachinery.VALVES}, "open": {"kind": "bool"}}},
 	"battery_group": {"station": "motor_room", "help": "Group up for full speed, or down to save the battery.", "args": {"to": {"kind": "choice", "options": ["up", "down"]}}},
 	"battery_fans": {"station": "motor_room", "help": "Clear the gas a full charge gives off. The fans can be heard under water.", "args": {"on": {"kind": "bool"}}},
+	"radar": {"station": "bridge", "help": "Switch the radar on or off. It works only on the surface, and the enemy may hear it.", "args": {"on": {"kind": "bool"}}},
 	"hand_gear": {"station": "after_ends", "help": "Work the steering or after planes by hand. Slow, but it works when the power gear does not.", "args": {"gear": {"kind": "choice", "options": ["steering", "after_planes"]}, "on": {"kind": "bool"}}},
 	"end_patrol": {"station": "command", "help": "Set course for home. The patrol is over once we are clear.", "args": {}},
 	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair", "engines"]}, "on": {"kind": "bool"}}},
@@ -368,6 +369,12 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			w.battery.group(w, args.to)
 		"battery_fans":
 			w.battery.fans = args.on
+		"radar":
+			if not b.spec().has("radar"):
+				return no("She has no radar.")
+			if args.on and not b.surfaced():
+				return no("Surface first. The aerial must be out of the water.")
+			s.radar = args.on
 		"hand_gear":
 			if args.gear == "steering":
 				b.hand_steering = args.on
@@ -468,7 +475,8 @@ static func load_tube(w: SimWorld, id: int) -> Dictionary:
 		return no("The hands are already loading a tube.")
 	if w.boat.silent:
 		return no("Loading is too noisy while running silent.")
-	w.tubes.reloads -= 1
+	t.weapon = w.tubes.stock.pop_front()
+	w.tubes.reloads = w.tubes.stock.size()
 	w.tubes.loading = id
 	t.state = "loading"
 	t.progress = 0.0

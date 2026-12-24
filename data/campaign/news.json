@@ -1,0 +1,82 @@
+[
+  {
+    "date": "1941-02-14",
+    "theatre": "mediterranean",
+    "text": "German troops have landed at Tripoli. Expect more convoys, and better guarded."
+  },
+  {
+    "date": "1941-06-02",
+    "theatre": "mediterranean",
+    "text": "Crete has fallen. Supply ships are working along her northern shore."
+  },
+  {
+    "date": "1941-06-22",
+    "theatre": "norway",
+    "text": "Germany has attacked Russia. More ships are going north, and more aircraft watch over them."
+  },
+  {
+    "date": "1941-10-01",
+    "theatre": "mediterranean",
+    "text": "U-boats are entering the Mediterranean by Gibraltar."
+  },
+  {
+    "date": "1942-02-20",
+    "theatre": "norway",
+    "text": "German heavy ships are being moved to Norway. Their destroyers carry radar and sonar."
+  },
+  {
+    "date": "1942-06-10",
+    "theatre": "mediterranean",
+    "text": "Some Italian escorts now have German sonar. Lying silent no longer hides you from all of them."
+  },
+  {
+    "date": "1942-08-20",
+    "theatre": "mediterranean",
+    "text": "A German destroyer, formerly Greek, is working with the Aegean convoys."
+  },
+  {
+    "date": "1942-10-05",
+    "theatre": "mediterranean",
+    "text": "A new class of Italian corvette has been met. It can creep on electric motors while it listens."
+  },
+  {
+    "date": "1942-10-20",
+    "theatre": "",
+    "text": "The Germans have receivers that hear our radar at a long distance."
+  },
+  {
+    "date": "1943-01-23",
+    "theatre": "mediterranean",
+    "text": "Tripoli has fallen. The traffic there has ended."
+  },
+  {
+    "date": "1943-02-12",
+    "theatre": "norway",
+    "text": "Several of the German heavy ships have gone home. Convoys are larger and better guarded."
+  },
+  {
+    "date": "1943-06-10",
+    "theatre": "norway",
+    "text": "Minesweepers off Norway are being fitted with radar. Darkness on the surface is no longer safe near them."
+  },
+  {
+    "date": "1943-09-09",
+    "theatre": "mediterranean",
+    "text": "Italy has surrendered. The Germans are seizing her ships and hold northern Italy and the Aegean islands."
+  },
+  {
+    "date": "1944-06-10",
+    "theatre": "norway",
+    "text": "U-boats driven out of France are moving to Norway."
+  },
+  {
+    "date": "1944-10-11",
+    "theatre": "mediterranean",
+    "text": "The Germans are leaving the Aegean. The traffic north of Crete has ended."
+  },
+  {
+    "date": "1945-04-21",
+    "theatre": "mediterranean",
+    "text": "The German front in Italy has broken. The traffic in the Gulf of Genoa has ended."
+  }
+]

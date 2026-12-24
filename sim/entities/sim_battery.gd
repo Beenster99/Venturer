@@ -31,7 +31,7 @@ func top_knots(boat: SimBoat) -> float:
 func group(w: SimWorld, to: String) -> void:
 	if to != grouping:
 		grouping = to
-		regroup_s = REGROUP_S
+		regroup_s = REGROUP_S / w.skill("handling", 0.25)
 		w.boat.transient_db = maxf(w.boat.transient_db, 4.0)
 		w.raise("battery_grouped", "info", "Grouped %s." % to, {"grouping": to})
 

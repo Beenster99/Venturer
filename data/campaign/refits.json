@@ -1,0 +1,279 @@
+{
+  "external_stern_tubes": {
+    "name": "External tubes turned to fire astern",
+    "boats": [
+      "t_class"
+    ],
+    "from": "1942-01",
+    "standing": 15,
+    "days": 24,
+    "removable": false,
+    "gains": [
+      "Nos. 9 and 10 now fire astern, and a third stern tube is added",
+      "You can fire while running away"
+    ],
+    "costs": [
+      "The bow salvo falls from ten to eight",
+      "Half a knot slower on the surface"
+    ],
+    "changes": [
+      [
+        "set",
+        "tubes.8.facing",
+        "stern"
+      ],
+      [
+        "set",
+        "tubes.9.facing",
+        "stern"
+      ],
+      [
+        "set",
+        "tubes.8.name",
+        "No. 9 external, stern"
+      ],
+      [
+        "set",
+        "tubes.9.name",
+        "No. 10 external, stern"
+      ],
+      [
+        "append",
+        "tubes",
+        {
+          "id": 11,
+          "name": "No. 11 external, stern",
+          "kind": "external",
+          "facing": "stern"
+        }
+      ],
+      [
+        "add",
+        "speeds.surfaced.full",
+        -0.5
+      ]
+    ],
+    "sources": [
+      "https://en.wikipedia.org/wiki/British_T-class_submarine"
+    ],
+    "estimated": [
+      "days",
+      "changes"
+    ]
+  },
+  "four_inch_gun": {
+    "name": "4-inch gun in place of the stern tube",
+    "boats": [
+      "s_class"
+    ],
+    "from": "1943-06",
+    "standing": 15,
+    "days": 16,
+    "removable": false,
+    "gains": [
+      "A gun that can finish a steamer"
+    ],
+    "costs": [
+      "No stern tube",
+      "A second longer to clear the deck for each shell left on it: 3 s slower to dive"
+    ],
+    "changes": [
+      [
+        "set",
+        "gun",
+        {
+          "id": "qf4_mk12",
+          "name": "4-inch QF Mark XII",
+          "rounds": 100
+        }
+      ],
+      [
+        "remove",
+        "tubes",
+        6
+      ],
+      [
+        "add",
+        "ballast.main_flood_s",
+        3
+      ]
+    ],
+    "sources": [
+      "https://en.wikipedia.org/wiki/British_S-class_submarine_(1931)"
+    ],
+    "estimated": [
+      "days",
+      "changes"
+    ]
+  },
+  "oerlikon": {
+    "name": "20 mm Oerlikon on the bridge",
+    "boats": [
+      "t_class",
+      "s_class",
+      "v_class"
+    ],
+    "from": "1942-06",
+    "standing": 8,
+    "days": 7,
+    "removable": true,
+    "gains": [
+      "Aircraft that attack you on the surface aim worse and may be driven off"
+    ],
+    "costs": [
+      "More hands and ammunition on the bridge: 4 s slower to dive"
+    ],
+    "changes": [
+      [
+        "set",
+        "light_gun",
+        1
+      ],
+      [
+        "add",
+        "ballast.main_flood_s",
+        4
+      ]
+    ],
+    "sources": [
+      "https://en.wikipedia.org/wiki/British_T-class_submarine"
+    ],
+    "estimated": [
+      "days",
+      "changes"
+    ]
+  },
+  "radar_291w": {
+    "name": "Type 291W radar",
+    "boats": [
+      "t_class",
+      "s_class",
+      "u_class",
+      "v_class"
+    ],
+    "from": "1942-09",
+    "standing": 10,
+    "days": 10,
+    "removable": true,
+    "gains": [
+      "On the surface it finds ships in the dark at about three miles and aircraft at about eight",
+      "It gives range better than any eye"
+    ],
+    "costs": [
+      "It gives only a rough bearing",
+      "From late 1942 the Germans can hear it a long way off, and may come to look"
+    ],
+    "changes": [
+      [
+        "set",
+        "radar",
+        {
+          "ship_m": 5500,
+          "aircraft_m": 14000
+        }
+      ]
+    ],
+    "sources": [
+      "https://en.wikipedia.org/wiki/Type_291_radar"
+    ],
+    "estimated": [
+      "from",
+      "days",
+      "changes"
+    ]
+  },
+  "slow_propellers": {
+    "name": "Slow-turning propellers",
+    "boats": [
+      "t_class",
+      "s_class",
+      "u_class",
+      "v_class"
+    ],
+    "from": "1943-03",
+    "standing": 12,
+    "days": 12,
+    "removable": true,
+    "gains": [
+      "Quieter at every speed, and a knot faster before the propellers begin to sing"
+    ],
+    "costs": [
+      "About a knot and a half slower on the surface and a knot slower at full speed under water"
+    ],
+    "changes": [
+      [
+        "add",
+        "noise.base_db",
+        -1.5
+      ],
+      [
+        "add",
+        "noise.cavitation_kn",
+        1.0
+      ],
+      [
+        "scale",
+        "speeds.surfaced.full",
+        0.9
+      ],
+      [
+        "scale",
+        "speeds.submerged.full",
+        0.89
+      ]
+    ],
+    "sources": [],
+    "estimated": [
+      "from",
+      "days",
+      "changes"
+    ]
+  },
+  "extra_torpedoes": {
+    "name": "Two more torpedoes in the messes",
+    "boats": [
+      "t_class",
+      "s_class",
+      "u_class",
+      "v_class"
+    ],
+    "from": "1940-07",
+    "standing": 0,
+    "days": 2,
+    "removable": true,
+    "gains": [
+      "Two more spare torpedoes"
+    ],
+    "costs": [
+      "The sailors sleep where they can and tire sooner",
+      "Less room for air: about a sixth less time under water",
+      "Loading a tube takes longer round the clutter"
+    ],
+    "changes": [
+      [
+        "add",
+        "reloads",
+        2
+      ],
+      [
+        "scale",
+        "air_endurance_h",
+        0.84
+      ],
+      [
+        "scale",
+        "reload_time_s",
+        1.2
+      ],
+      [
+        "set",
+        "cramped",
+        1
+      ]
+    ],
+    "sources": [],
+    "estimated": [
+      "all of it: an improvisation, not a recorded refit"
+    ]
+  }
+}

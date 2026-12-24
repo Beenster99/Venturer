@@ -14,6 +14,7 @@ var dwell_s := 0.0
 var scope := ""              ## "", "search" or "attack"
 var scope_wanted := ""
 var watchers := {}           ## player -> {bearing, until_s}: who is searching with binoculars, and which way
+var radar := false           ## switched on; it works only on the surface
 var lamp := false            ## the signal lamp on the bridge is lit
 var scope_height := 0.0
 var scope_bearing := 0.0
@@ -68,6 +69,7 @@ func step_second(w: SimWorld) -> void:
 		_reckon(w, c)
 	_work_hydrophone(w)
 	_work_lookouts(w)
+	_work_radar(w)
 	for c in contacts:
 		_review(w, c)
 
@@ -88,6 +90,7 @@ func excess_db(w: SimWorld, source_db: float, distance: float, bearing: float) -
 	if w.below_layer(w.boat.depth):
 		background += 5.0
 	background += (1.0 - w.boat.condition("hydrophone")) * 14.0
+	background -= (w.skills.listening - 0.5) * 3.0
 	return source_db - 15.0 * log(maxf(distance, 10.0)) / log(10.0) - background
 
 
@@ -158,7 +161,7 @@ func can_see(w: SimWorld, s: SimShip) -> bool:
 	reach *= clampf(sqrt(s.length() / 100.0), 0.7, 1.35)
 	if w.boat.surfaced() and watched_way(w, w.bearing_to(s)):
 		reach *= 1.2
-	return w.distance_to(s) < minf(horizon, reach)
+	return w.distance_to(s) < minf(horizon, reach * w.skill("lookout", 0.08))
 
 
 func half_field() -> float:
@@ -195,6 +198,25 @@ func _work_lookouts(w: SimWorld) -> void:
 		for s: SimShip in w.ships:
 			if can_see(w, s):
 				_mark(w, s, 1.5)
+
+
+## Good for range and poor for bearing. From the autumn of 1942 the Germans carry receivers that hear it.
+func _work_radar(w: SimWorld) -> void:
+	radar = radar and w.boat.surfaced() and w.boat.spec().has("radar")
+	if not radar or not w.boat.powered("hydrophone"):
+		return
+	var set: Dictionary = w.boat.spec().radar
+	for s: SimShip in w.ships:
+		if s.sunk or s.submerged():
+			continue
+		var distance := w.distance_to(s)
+		var reach: float = set.ship_m * clampf(sqrt(s.length() / 100.0), 0.55, 1.4)
+		if distance < reach and w.rng.randf() < 0.12:
+			var c := _get_or_make(w, s, "radar", 7.0)
+			_measure(w, c, s, 7.0, 0.05, 50.0, 4.0, 0.5)
+		if w.month() >= "1942-09" and s.spec().nationality == "German" and s.is_hunter() and distance < 14000.0 and w.rng.randf() < 0.0012:
+			s.alarm(w, w.boat.x, w.boat.y, 2500.0)
+	w.air.on_radar(w, set.aircraft_m)
 
 
 func _sailor_scope(w: SimWorld) -> void:
@@ -277,7 +299,7 @@ func _get_or_make(w: SimWorld, s: SimShip, source: String, bearing_err: float) -
 			"luck_r": w.rng.randfn(0.0, 0.8), "luck_c": w.rng.randfn(0.0, 0.8), "luck_s": w.rng.randfn(0.0, 0.8), "placed": false,
 			"course_shown": false, "wary": false}
 		contacts.append(c)
-		var text := "Hydrophone effect, bearing %03d." if source == "sound" else "Ship in sight, bearing %03d."
+		var text: String = {"sound": "Hydrophone effect, bearing %03d.", "sight": "Ship in sight, bearing %03d.", "radar": "Radar contact, bearing about %03d."}[source]
 		w.raise("contact_new", "notice", text % (roundi(c.bearing) % 360), {"contact": letter, "bearing_deg": c.bearing})
 		w.stats.first_contact_s = minf(w.stats.first_contact_s, now)
 	elif c.status == "lost":

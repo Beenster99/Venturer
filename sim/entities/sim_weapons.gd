@@ -4,6 +4,7 @@ extends SimObject
 
 var tubes: Array = []       ## {id, state, progress, depth}
 var reloads := 0
+var stock: Array = []        ## what the spare torpedoes are, next to be loaded first
 var loading := 0            ## tube id being loaded, 0 for none
 var run_depth := 3.0
 var gun_manned := false
@@ -16,19 +17,60 @@ var fired_total := 0
 
 var _boat := {}
 var spec_id := "t_class"
+var fit := {}
 
 
-func setup(id: String) -> void:
+## `load` {weapon id: count} is what she sails with; without it every place is filled with her usual torpedoes.
+func setup(id: String, fitting: Dictionary = {}, load: Dictionary = {}) -> void:
 	spec_id = id
+	fit = fitting
 	_restored()
-	reloads = _boat.reloads
 	gun_rounds = _boat.gun.rounds
+	var left := load.duplicate() if not load.is_empty() else full_load(_boat)
 	for t in _boat.tubes:
-		tubes.append({"id": int(t.id), "state": "loaded", "progress": 1.0, "helpers": {}})
+		var weapon := _take(left, t.kind == "external")
+		tubes.append({"id": int(t.id), "state": "loaded" if weapon != "" else "empty", "progress": 1.0 if weapon != "" else 0.0, "helpers": {}, "weapon": weapon})
+	while stock.size() < int(_boat.reloads):
+		var weapon := _take(left, false)
+		if weapon == "":
+			break
+		stock.append(weapon)
+	reloads = stock.size()
+
+
+static func full_load(boat: Dictionary) -> Dictionary:
+	var outside: int = boat.tubes.filter(func(t: Dictionary) -> bool: return t.kind == "external").size()
+	var load := {boat.torpedo: boat.tubes.size() - outside + int(boat.reloads)}
+	if outside > 0:
+		load[boat.external_torpedo] = outside
+	return load
+
+
+## The best left of the kind that fits. External tubes take only their own type.
+func _take(left: Dictionary, outside: bool) -> String:
+	for id: String in ([_boat.external_torpedo] if outside else [_boat.torpedo, "mk4"]):
+		if left.get(id, 0) > 0:
+			left[id] -= 1
+			return id
+	return ""
+
+
+## {weapon id: count} of what is still aboard.
+func aboard() -> Dictionary:
+	var count := {}
+	for id: String in tubes.filter(func(t: Dictionary) -> bool: return t.state != "empty").map(func(t: Dictionary) -> String: return t.weapon) + stock:
+		count[id] = count.get(id, 0) + 1
+	return count
 
 
 func _restored() -> void:
-	_boat = SimData.boat(spec_id)
+	_boat = SimData.fitted(spec_id, fit)
+	if stock.is_empty() and reloads > 0:  # a save from before torpedoes differed
+		for i in reloads:
+			stock.append(_boat.torpedo)
+	for t in tubes:
+		if not t.has("weapon"):
+			t.weapon = _boat.torpedo if tube_spec(t.id).kind == "internal" else _boat.external_torpedo
 
 
 func is_loading() -> bool:
@@ -43,7 +85,7 @@ func tube(id: int) -> Dictionary:
 
 
 func tube_spec(id: int) -> Dictionary:
-	return _boat.tubes[id - 1]
+	return _boat.tubes[id - 1]  # numbered from 1 without gaps
 
 
 func tubes_facing(way: String) -> Array:
@@ -51,7 +93,8 @@ func tubes_facing(way: String) -> Array:
 
 
 func torpedo_for(id: int) -> Dictionary:
-	return SimData.weapon(_boat.torpedo if tube_spec(id).kind == "internal" else _boat.external_torpedo)
+	var weapon: String = tube(id).weapon
+	return SimData.weapon(weapon if weapon != "" else (_boat.torpedo if tube_spec(id).kind == "internal" else _boat.external_torpedo))
 
 
 func ready_tubes() -> Array:
@@ -74,7 +117,7 @@ func step_second(w: SimWorld) -> void:
 		elif t.state == "loading" and not w.boat.silent and absf(w.boat.pitch) < 8.0:
 			var stage := stage_of(t)
 			var hands := (1.0 if w.assist.tubes else 0.0) + 0.6 * mini(helping(w, t), 2)
-			var step: float = hands * w.boat.work_rate("tube_space") * w.boat.condition("tubes") / _boat.reload_time_s
+			var step: float = hands * w.boat.work_rate("tube_space") * w.boat.condition("tubes") * w.skill("torpedoes", 0.25) / _boat.reload_time_s
 			t.progress += step
 			w.boat.trim_moment += step * 0.05
 			if stage_of(t) != stage and t.progress < 1.0:
@@ -140,5 +183,5 @@ func snapshot(w: SimWorld) -> Dictionary:
 			seconds = (1.0 - t.progress) * _boat.reload_time_s / maxf(0.6, (1.0 if w.assist.tubes else 0.0) + 0.6 * mini(helping(w, t), 2))
 		list.append({"id": t.id, "name": s.name, "kind": s.kind, "facing": s.facing, "state": t.state, "progress": t.progress,
 			"seconds_left": seconds, "stage": stage_of(t) if t.state == "loading" else null, "hands": helping(w, t), "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
-	return {"tubes": list, "reloads": reloads, "running": w.ordnance.crew_view(w),
+	return {"tubes": list, "reloads": reloads, "reload_types": stock.duplicate(), "running": w.ordnance.crew_view(w),
 		"gun": {"manned": gun_manned, "ready": gun_progress >= 1.0, "rounds": gun_rounds, "target": gun_target, "firing": gun_firing}}

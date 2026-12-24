@@ -99,9 +99,17 @@ func _look(w: SimWorld, p: Dictionary) -> void:
 
 func _over_the_spot(w: SimWorld, p: Dictionary) -> void:
 	if w.clock.time_s() - p.saw_s < BOMBS_HOLD_S:
+		var spread := 28.0
+		if w.boat.spec().has("light_gun") and w.boat.surfaced():
+			spread = 55.0  # she is shooting back
+			if w.rng.randf() < 0.3:
+				p.bombs = 0
+				p.state = "leave"
+				w.raise("aircraft_driven_off", "notice", "She has turned away, trailing smoke!", {"bearing_deg": w.bearing_to_point(p.x, p.y)})
+				return
 		p.bombs -= 1
 		var setting: float = SimData.weapon(plan.weapon).settings_m[0]
-		w.ordnance.drop(w, p.goal_x + w.rng.randfn(0.0, 28.0), p.goal_y + w.rng.randfn(0.0, 28.0), plan.weapon, setting, 2.0)
+		w.ordnance.drop(w, p.goal_x + w.rng.randfn(0.0, spread), p.goal_y + w.rng.randfn(0.0, spread), plan.weapon, setting, 2.0)
 	_circle(w, p)
 
 
@@ -127,6 +135,16 @@ func _be_seen(w: SimWorld, p: Dictionary) -> void:
 			var bearing := w.bearing_to_point(p.x, p.y)
 			w.raise("aircraft_sighted", "alarm", "Aircraft! Bearing %03d." % (roundi(bearing) % 360), {"bearing_deg": bearing, "range_m": distance})
 		p.seen_s = t
+
+
+## An echo gives warning but no bearing worth having.
+func on_radar(w: SimWorld, reach_m: float) -> void:
+	var t := w.clock.time_s()
+	for p in planes:
+		var distance := w.distance_to_point(p.x, p.y)
+		if distance < reach_m and t - p.seen_s > 300.0 and t - p.get("echo_s", -INF) > 300.0 and w.rng.randf() < 0.1:
+			p.echo_s = t
+			w.raise("aircraft_echo", "alarm", "Radar: aircraft, about %d miles." % maxi(1, roundi(distance / 1852.0)), {"range_m": snappedf(distance, 500.0)})
 
 
 func in_sight(w: SimWorld) -> Array:

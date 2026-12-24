@@ -270,13 +270,13 @@ A tube's `facing` is "bow" or "stern" (S class No. 7). Working out the angle pic
 
 ## Campaign
 
-Being built now. These fields are settled; values and data will grow. Nothing here is a mission: no required result, no order, no list of things to do.
+Nothing here is a mission: no required result, no order, no list of things to do.
 The crew decides where to go, in which boat and when, from what it is told, and some of that is wrong.
 
 `SimCampaign` runs on the host between patrols, as `SimWorld` does during one.
 
 ```
-var campaign := SimCampaign.create({"seed": 7, "difficulty": "normal", "date": "1940-07-01"})   # date optional
+var campaign := SimCampaign.create({"seed": 7, "difficulty": "normal", "date": "1940-07-01", "theatre": "mediterranean", "boat": "t_class"})   # the last three are optional; "boat" is a class
 campaign.command("sail", {"area": "north_of_crete"})        -> {"ok": bool, "reason": String}, as in SimWorld
 var world := SimWorld.create(campaign.patrol.area, campaign.patrol_options())   # after "sail"
 campaign.come_home(world)                                   # when world.outcome is not empty; returns the debrief
@@ -293,10 +293,10 @@ signal event_raised(event)                                  # as in SimWorld; `t
 | `theatre`, `port` | where the boat lies: "norway" or "mediterranean"; `port` {`name`,`lon`,`lat`,`note`}. The Norway port changes with the year |
 | `theatres` | [{`id`,`name`,`port`,`move_days`}] both open from the first day. `move_days` is 0 where we are |
 | `areas` | [{`id` (scenario id),`name`,`theatre`,`lon`,`lat`,`passage_days`,`open`,`closed_reason`,`dark_h` (hours of darkness now),`known`}] `known` {`traffic`,`escorts`,`aircraft`,`water`}: a sentence each, what the staff believes this month. `open` is false only when no enemy traffic exists there at that date |
-| `reports` | [{`id`,`area`,`dated`,`age_days`,`source`,`grade`,`text`,`ship_id` or null,`window` [from, to] dates or null,`checked`}] newest first. `grade` is the staff's opinion "A1" (reliable, confirmed) to "D4"; it is honest but can be mistaken. `checked`: null, "borne_out", "not_seen" once we have been there. Never show more certainty than the text has |
-| `boat` | {`id`,`class_id`,`name`,`hull`,`equipment`: [{`id`,`name`,`condition`}],`leaks`: compartment ids,`torpedoes`: {weapon id: count},`torpedo_room`,`gun_rounds`,`refits`: ids,`repair_days` (to put everything right),`ready_on` (date or null while in dock)} |
-| `boats` | every boat of the flotilla: [{`id`,`class_id`,`name`,`state`: "ours","ready","not_yet","lost",`reason` (why not yet),`from` (date the class arrives),`standing_needed`,`summary`}] |
-| `refits` | for the boat we have: [{`id`,`name`,`fitted`,`available`,`reason`,`days`,`gains`,`costs`,`removable`}]. Each has a cost as well as a gain; show both alike |
+| `reports` | [{`id`,`area`,`dated`,`age_days`,`source`,`grade`,`kind` ("convoy","warship","submarine"),`text`,`window` [from, to] dates,`passed`,`checked`}] newest first. `grade` is the staff's opinion "A1" (reliable, confirmed) to "D4"; it is honest but can be mistaken: about seven reports in ten are right, nearly all of grade A and under half of grade D. `checked`: null, "borne_out", "not_seen" once we have been there. Never show more certainty than the text has |
+| `boat` | {`id`,`class_id`,`name`,`hull`,`equipment`: [{`id`,`name`,`condition`}],`leaks`: compartment ids,`torpedoes`: {weapon id: count},`torpedo_room` {`inside`,`outside`} (places; `outside` takes only mk8_star_e),`gun_rounds`,`refits`: ids,`repair_days` (to put everything right),`ready_on` (date or null while in dock)} |
+| `boats` | every boat of the flotilla: [{`id`,`class_id`,`name`,`state`: "ours","ready","not_yet","lost",`reason` (why not yet),`from` (date the class arrives),`standing_needed`,`summary`,`refits`,`hull`,`repair_days`}] |
+| `refits` | for the boat we have: [{`id`,`name`,`fitted`,`available`,`reason`,`days`,`gains`,`costs`,`removable`,`from`}]. Each has a cost as well as a gain; show both alike |
 | `crew` | {`listening`,`lookout`,`torpedoes`,`engines`,`handling`} 0..1 experience of the sailors, `patrols`, `tired` 0..1 |
 | `depot` | {weapon id: torpedoes in store here}, `next_delivery` date |
 | `standing` | {`value`, `text`}: how the flotilla thinks of the crew. It opens boats and refits and is never spent |
@@ -306,17 +306,23 @@ signal event_raised(event)                                  # as in SimWorld; `t
 | command | args | |
 |---|---|---|
 | `sail` | `area` | leaves now, whatever state the boat is in. Passage takes `passage_days` |
-| `wait` | `days` 1 to 60 | time passes: repairs go on, torpedoes and reports arrive, the crew rests |
+| `wait` | `days` 1 to 60, `until_news` (optional: stop when a report for this theatre comes in) | time passes: repairs go on, torpedoes and reports arrive, the crew rests |
 | `move` | `theatre` | takes the boat to the other theatre; `move_days` pass |
 | `take_boat` | `boat` | hand ours over and take another that is "ready" |
 | `refit`, `unfit` | `refit` | she goes into dock; `ready_on` is set, and `wait` gets us there. `sail` is refused until then |
-| `load` | `torpedoes`: {weapon id: count} | what to take from the depot |
+| `load` | `torpedoes`: {weapon id: count} | everything she is to carry. Without this order she is filled with the best there is before each patrol; the choice lasts for one patrol. Mark IV torpedoes (`mk4`) are slower, so their angle differs: `solution.torpedo` names the one the angle is for |
 | `name_boat` | `name` | |
 
 `debrief` from `come_home`: the new `log` entry plus `date`, `standing_change`, `crew_change`, `damage` (as in `boat`), `reports_checked`: [{`id`,`checked`}], and `lost` with `text`. If the boat was lost the
-crew is picked up, most of its experience is gone, and it goes on in another boat: the campaign never ends by losing.
+crew is picked up, most of its experience is gone, `boat` is null and it takes another with `take_boat`: the campaign never ends by losing.
+
+After `sail` the date is already the day of arrival. While `state` is "at_sea" every order is refused. Save the campaign after `sail` and again after `come_home`; `SimWorld.save_state()` holds the patrol itself.
 
 New option for `SimWorld.create`: `campaign` (a Dictionary only `patrol_options()` fills), which carries hull, equipment, torpedoes, refits, crew and what sails that day into the patrol.
+At sea: `systems.radar` is null without the refit, else {`on`,`works`}; command `radar` {`on`} (surface only); contacts it finds have "radar" in `sources` and a bearing good to about 7 degrees. Events `aircraft_echo` {`range_m`}
+(radar has one, direction unknown) and `aircraft_driven_off` {`bearing_deg`}. `scene_state().boat.refits` lists the refits for drawing. `weapons.reload_types` lists the spare torpedoes, next to be loaded first.
+Some escorts carry radar themselves (`radar_from` in data/ships) and find a surfaced boat in the dark.
+
 New events: `day_passed`, `report_received` {`report`}, `boat_ready`, `boat_available` {`boat`}, `repairs_done`, `delivery`, `enemy_change` {`text`} (something new the staff has learned about the enemy), `war_over`.
 
 ## Traffic
@@ -329,7 +335,7 @@ Two escorts of one ship take a bow each; a third covers her rear.
 ## Patrol areas, dates and seasons
 
 Every file in `data/scenarios` is a playable area, with `area` {`lon`,`lat`,`theatre`: "mediterranean","norway","home"} and `dates` [first, last], the span in which
-its ships really served there. `SimWorld.create(id, {"date": "1942-12-05"})` sets the day. `climate` gives the sea and sky for a few months and the rest lie between:
+its ships really served there. `SimWorld.create(id, {"date": "1942-12-05"})` sets the day. `years` lists periods {`from`,`to`,`known`,`brief`,`skill`,`sailings`,`patrols`,`aircraft`}; `SimTraffic.period(data, date)` finds the one for a date and `SimWorld.create` uses it by itself, so a single patrol on any date meets the enemy of that year. `climate` gives the sea and sky for a few months and the rest lie between:
 `SimWorld.climate(scenario_id, month)` -> {`weather`: list of words it may be ("clear","fair","overcast","rain","snow","heavy snow"), `sea_state` [low, high], `visibility_m` [low, high],
 `cloud` [low, high], `layer_depth_m` [low, high] or null, `water_depth_m`}. A patrol draws its own values from these ranges, and rain or snow then cuts the visibility to 0.6 of what was drawn.
 The moon follows the real calendar.
@@ -365,6 +371,12 @@ test crew behaves; nothing in the sim reads them.
 ```
 godot --headless --script res://sim/crew/run_engagements.gd -- runs=8 only=first_contact policies=attack,hide boat=u_class threads=1
 ```
+
+```
+godot --headless --script res://sim/crew/run_campaign.gd -- seed=1 theatre=norway date=1942-03-01 boat=t_class patrols=8
+```
+
+plays a campaign with a crew that reads the reports, mends its boat and goes where it likes.
 
 The situations in `sim/tests/situations` exist only for these tests and are not part of the game.
 

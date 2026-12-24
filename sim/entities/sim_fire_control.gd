@@ -73,8 +73,14 @@ func _torpedo_speed(w: SimWorld) -> float:
 	return _kind(w).speed_kn
 
 
+## The torpedo the angle is worked out for: the one in the first tube ready at that end.
 func _kind(w: SimWorld) -> Dictionary:
-	return w.tubes.torpedo_for(w.tubes.tubes_facing("stern")[0]) if astern else SimData.weapon(w.boat.spec().torpedo)
+	var tubes := w.tubes.tubes_facing("stern" if astern else "bow")
+	for ready: Array in [w.tubes.ready_tubes(), w.tubes.loaded_tubes()]:
+		for id: int in tubes:
+			if id in ready:
+				return w.tubes.torpedo_for(id)
+	return SimData.weapon(w.boat.spec().torpedo)
 
 
 ## The way the torpedo will run.
@@ -224,7 +230,7 @@ func snapshot(w: SimWorld) -> Dictionary:
 	last_run_s = run / (_torpedo_speed(w) * SimUnits.KN_TO_MPS) if has else 0.0
 	var chance := hit_chance(w)
 	return {"contact": target if target != "" else null, "inputs": {"bearing_deg": bearing, "range_m": range_m, "course_deg": course, "speed_kn": speed} if has else {},
-		"age_s": w.clock.time_s() - input_at if has else 0.0, "solved": solved, "facing": "stern" if astern else "bow", "director_angle_deg": angle, "target_rel_deg": target_rel(w) if has else 0.0,
+		"age_s": w.clock.time_s() - input_at if has else 0.0, "solved": solved, "facing": "stern" if astern else "bow", "torpedo": _kind(w).id, "director_angle_deg": angle, "target_rel_deg": target_rel(w) if has else 0.0,
 		"time_to_fire_s": wait if wait >= 0.0 else null, "torpedo_run_m": run, "torpedo_run_s": last_run_s,
 		"track_angle_deg": absf(SimUnits.wrap180(course - _aim(w))) if has else 0.0, "quality": clampf(1.0 - range_err * 0.6 - course_err / 90.0 - speed_err / 8.0, 0.0, 1.0) if has else 0.0,
 		"hit_chance": chance, "salvo_chance": salvo_chance(w, order.tubes.size() if not order.is_empty() else clampi(w.tubes.ready_tubes().filter(func(t: int) -> bool: return (w.tubes.tube_spec(t).facing == "stern") == astern).size(), 1, 6), 5.0) if has else 0.0, "wary": w.sensors.contact(target).get("wary", false) if has else false, "stale": stale(w), "fire_order": {"tubes": order.tubes.duplicate(), "interval_s": order.interval_s} if not order.is_empty() else null,

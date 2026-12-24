@@ -1,0 +1,68 @@
+{
+  "norway": {
+    "name": "Norway and the North Sea",
+    "ports": [
+      {
+        "from": "1940-06-01",
+        "name": "Rosyth",
+        "lon": -3.43,
+        "lat": 56.02,
+        "note": "The flotilla lies in the Forth. It is a long way to the far north."
+      },
+      {
+        "from": "1941-01-01",
+        "name": "Holy Loch",
+        "lon": -4.93,
+        "lat": 55.99,
+        "note": "The depot ship lies in the Clyde, and boats go north through the Minches."
+      },
+      {
+        "from": "1942-01-01",
+        "name": "Lerwick",
+        "lon": -1.14,
+        "lat": 60.15,
+        "note": "Boats leave and return by Shetland. The flotilla's own base is further south."
+      }
+    ]
+  },
+  "mediterranean": {
+    "name": "The Mediterranean",
+    "ports": [
+      {
+        "from": "1940-06-01",
+        "name": "Alexandria",
+        "lon": 29.88,
+        "lat": 31.18,
+        "note": "Safe, but far from the convoy routes."
+      },
+      {
+        "from": "1941-01-10",
+        "name": "Malta",
+        "lon": 14.51,
+        "lat": 35.89,
+        "note": "Across the enemy's road to Africa, and bombed most days. Stores are short."
+      },
+      {
+        "from": "1942-05-01",
+        "name": "Haifa",
+        "lon": 35.0,
+        "lat": 32.82,
+        "note": "Malta became too dangerous to lie in this spring."
+      },
+      {
+        "from": "1942-07-25",
+        "name": "Malta",
+        "lon": 14.51,
+        "lat": 35.89,
+        "note": "The flotilla is back. Stores are still short."
+      },
+      {
+        "from": "1943-12-12",
+        "name": "La Maddalena",
+        "lon": 9.41,
+        "lat": 41.21,
+        "note": "An Italian base in Sardinia, close to the last of the traffic."
+      }
+    ]
+  }
+}

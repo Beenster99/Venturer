@@ -1,0 +1,104 @@
+{
+  "classes": {
+    "t_class": {
+      "from": "1940-06-01",
+      "standing": 0,
+      "names": [
+        "Tamarisk",
+        "Tarragon",
+        "Tristram",
+        "Tyrian"
+      ]
+    },
+    "u_class": {
+      "from": "1940-06-01",
+      "standing": 0,
+      "names": [
+        "Undertow",
+        "Umber",
+        "Ulva",
+        "Unsung"
+      ]
+    },
+    "s_class": {
+      "from": "1942-06-01",
+      "standing": 8,
+      "names": [
+        "Sandpiper",
+        "Seafarer",
+        "Sorrel",
+        "Stormcock"
+      ]
+    },
+    "v_class": {
+      "from": "1943-09-01",
+      "standing": 16,
+      "names": [
+        "Vesper",
+        "Verity",
+        "Vanessa",
+        "Vireo"
+      ]
+    }
+  },
+  "boats_each": 2,
+  "replace_days": 90,
+  "deliveries": {
+    "every_days": 14,
+    "periods": [
+      {
+        "from": "1940-06-01",
+        "norway": {
+          "mk8_2star": 5,
+          "mk4": 5,
+          "mk8_star_e": 3
+        },
+        "mediterranean": {
+          "mk8_2star": 3,
+          "mk4": 6,
+          "mk8_star_e": 2
+        }
+      },
+      {
+        "from": "1942-01-01",
+        "norway": {
+          "mk8_2star": 9,
+          "mk4": 2,
+          "mk8_star_e": 4
+        },
+        "mediterranean": {
+          "mk8_2star": 5,
+          "mk4": 5,
+          "mk8_star_e": 3
+        }
+      },
+      {
+        "from": "1943-01-01",
+        "norway": {
+          "mk8_2star": 14,
+          "mk8_star_e": 6
+        },
+        "mediterranean": {
+          "mk8_2star": 12,
+          "mk8_star_e": 5
+        }
+      }
+    ],
+    "most": {
+      "mk8_2star": 30,
+      "mk4": 18,
+      "mk8_star_e": 14
+    },
+    "at_first": {
+      "mk8_2star": 6,
+      "mk4": 14,
+      "mk8_star_e": 8
+    }
+  },
+  "estimated": [
+    "standing",
+    "deliveries",
+    "replace_days",
+    "names (all fictional)"
+  ]
+}

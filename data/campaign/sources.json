@@ -1,0 +1,45 @@
+{
+  "air": {
+    "name": "Air reconnaissance",
+    "letter": "B",
+    "right": 0.85,
+    "often": 3,
+    "opening": "Air reconnaissance has seen"
+  },
+  "secret": {
+    "name": "Most secret source",
+    "letter": "A",
+    "right": 0.96,
+    "often": 1.2,
+    "opening": "A most secret source speaks of"
+  },
+  "watchers": {
+    "name": "Coast watchers",
+    "letter": "B",
+    "right": 0.82,
+    "often": 2,
+    "theatre": "norway",
+    "opening": "Coast watchers report"
+  },
+  "agents": {
+    "name": "Agents ashore",
+    "letter": "C",
+    "right": 0.62,
+    "often": 2,
+    "opening": "Agents ashore tell of"
+  },
+  "submarine": {
+    "name": "A submarine homeward bound",
+    "letter": "B",
+    "right": 0.8,
+    "often": 1.2,
+    "opening": "A submarine homeward bound expects"
+  },
+  "rumour": {
+    "name": "Harbour talk",
+    "letter": "D",
+    "right": 0.35,
+    "often": 1.5,
+    "opening": "Harbour talk has it that there will be"
+  }
+}
