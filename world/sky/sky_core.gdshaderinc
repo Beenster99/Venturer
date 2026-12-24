@@ -151,6 +151,28 @@ vec4 high_cloud(sampler3D shape, vec3 dir, vec3 light_dir, vec3 light_col, vec3 
 	return vec4(lit * d, 1.0 - d);
 }
 
+// Northern lights: curtains hanging between 100 and 250 km up, folded by slow noise and combed into rays.
+vec3 aurora(sampler3D shape, vec3 dir, float strength, float time, float jitter) {
+	if (strength <= 0.0 || dir.y < 0.03) return vec3(0.0);
+	vec3 sum = vec3(0.0);
+	for (int i = 0; i < 22; i++) {
+		float k = (float(i) + jitter) / 22.0;
+		float h = 100.0 + k * 150.0;
+		vec2 p = dir.xz * h / (dir.y + 0.10);
+		float fold = textureLod(shape, vec3(p / 1300.0, time * 0.0012), 1.0).r;
+		float sheet = textureLod(shape, vec3(p.x / 2600.0 + fold * 0.35, p.y / 900.0 + 0.2, 0.4 + time * 0.0007), 1.0).r;
+		float edge = sheet - 0.52;
+		// Sharp on one side, trailing off on the other, with a second fainter fold behind.
+		float curtain = exp(-max(edge, 0.0) * 75.0) * exp(-max(-edge, 0.0) * 16.0) + 0.35 * exp(-abs(sheet - 0.60) * 60.0);
+		float rays = 0.15 + 1.7 * smoothstep(0.35, 0.7, textureLod(shape, vec3(p / 150.0, 0.7 + time * 0.004), 0.0).r);
+		float up = k;
+		vec3 tint = mix(vec3(0.16, 1.0, 0.42), vec3(0.42, 0.20, 0.75), smoothstep(0.25, 0.9, up)) * exp(-up * 2.6) * smoothstep(0.0, 0.08, up + 0.02);
+		sum += tint * curtain * rays;
+	}
+	float place = smoothstep(-0.5, 0.5, -dir.z) * smoothstep(0.03, 0.16, dir.y);
+	return sum * strength * place * 0.0013;
+}
+
 // rgb = light from the cloud, a = how much sky shows through
 vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, vec3 light_col, vec3 amb_top, vec3 amb_low,
 		vec2 drift, float cover, float kind, float top, int steps, float jitter) {
@@ -217,7 +239,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 			float ls = 55.0;
 			vec3 lp = p;
 			// Close by the fine detail counts; further into the cloud its rough shape is enough, at half the price.
-			for (int j = 0; j < (trans > 0.35 ? 5 : 3); j++) {
+			for (int j = 0; j < 5; j++) {
 				lp += light_dir * ls;
 				float ld = cloud_density(shape, detail, lp, cover, kind, top, lod + 1.0, j > 0);
 				if (j > 0) ld = clamp(ld * 1.25, 0.0, 1.0) * smoothstep(0.08, 0.45, ld);

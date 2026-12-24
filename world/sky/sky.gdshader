@@ -32,10 +32,10 @@ vec3 star_points(vec3 d, float pixel, float time) {
 		vec2 cell = floor(g);
 		vec2 key = cell + face * 71.0 + float(layer) * 313.0;
 		float pick = hash12(key + 5.1);
-		if (pick > 0.55) continue;
+		if (pick > (layer == 0 ? 0.5 : 0.34)) continue;
 		vec2 at = cell + 0.15 + 0.7 * vec2(hash12(key), hash12(key.yx + 17.7));
 		float dist = length(g - at) / n / sqrt(scale);
-		float bright = layer == 0 ? 1.2 + 9.0 * pow(hash12(key + 31.3), 5.0) : 0.25 + 0.9 * pow(hash12(key + 31.3), 3.0);
+		float bright = layer == 0 ? 1.2 + 9.0 * pow(hash12(key + 31.3), 5.0) : 0.12 + 0.9 * pow(hash12(key + 31.3), 4.0);
 		float hue = hash12(key + 57.0);
 		vec3 tint = mix(vec3(1.0, 0.82, 0.65), vec3(0.75, 0.86, 1.0), smoothstep(0.15, 0.6, hue));
 		float twinkle = 0.75 + 0.25 * sin(time * (6.0 + hue * 7.0) + hue * 80.0);
@@ -57,7 +57,7 @@ void sky() {
 			float jitter = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715))));
 			vec4 c = march_clouds(shape_tex, detail_tex, up, light_dir.xyz, v(2).rgb, v(3).rgb, v(4).rgb,
 				v(7).xy, cloud.x, cloud.y, cloud.z, cloud_steps, jitter);
-			COLOR = c.rgb;
+			COLOR = c.rgb + aurora(shape_tex, up, v(7).z, v(7).w, jitter) * c.a;
 			ALPHA = c.a;
 		} else {
 			vec3 base = textureLod(lut, sky_lut_uv(up, sun.xyz), 0.0).rgb * sun.w;

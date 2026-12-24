@@ -13,7 +13,7 @@ var sky_on_deck := Vector3.ZERO       # the sky's light, for ordinary materials
 var state := {
 	"sun_elevation_deg": 40.0, "sun_azimuth_deg": 160.0, "moon_elevation_deg": -20.0, "moon_azimuth_deg": 90.0,
 	"moon": 0.5, "cloud": 0.35, "cloud_kind": 1.0, "cloud_top": 2300.0, "visibility_m": 25000.0, "haze": 1.0,
-	"wind_deg": 300.0, "wind_kn": 10.0, "rain": 0.0, "lightning": 0.0,
+	"wind_deg": 300.0, "wind_kn": 10.0, "rain": 0.0, "lightning": 0.0, "aurora": 0.0,
 }
 
 const LUT_SIZE := Vector2i(256, 128)
@@ -117,7 +117,7 @@ func _light() -> void:
 	var cloud_light := moon_t if use_moon else (_cpu.cloud_sun as Vector3)
 	# Under a full layer of cloud the light loses its colour.
 	var grey_sun := cloud_light.dot(Vector3(0.2126, 0.7152, 0.0722)) * Vector3(0.96, 1.0, 1.05)
-	cloud_light = cloud_light.lerp(grey_sun, hidden * 0.85)
+	cloud_light = cloud_light.lerp(grey_sun, hidden * 0.97)
 	var fog := clampf(1.0 - (state.visibility_m - 600.0) / 7000.0, 0.0, 1.0)
 	var direct := (moon_t if use_moon else sun_t) * (1.0 - hidden * 0.985) * (1.0 - fog * 0.94) / PI
 	var night_sky := Vector3(0.12, 0.17, 0.27) * 0.0015 * night * (1.0 + moon_up * 5.0) * (1.0 - hidden * 0.5)
@@ -128,21 +128,27 @@ func _light() -> void:
 	var dark := lerpf(1.0, 0.5, smoothstep(0.75, 1.0, cover)) * (1.0 - 0.45 * float(state.rain))
 	var grey_v := (above * 0.52 + zenith * 0.8 + horizon * 0.15) * dark
 	var grey_l := grey_v.dot(Vector3(0.2126, 0.7152, 0.0722))
-	var grey := grey_v.lerp(Vector3(0.95, 1.0, 1.06) * grey_l, 0.65)
+	var grey := grey_v.lerp(Vector3(0.95, 1.0, 1.06) * grey_l, 0.85)
 	var mean_sky := (zenith * 0.6 + horizon * 0.4).lerp(grey, hidden)
 	var flash := Vector3(0.8, 0.9, 1.0) * float(state.lightning) * 0.9
 	mean_sky += flash
 	var haze_v := (horizon * 0.85).lerp(grey * 0.95, hidden) + flash * 0.5
 	haze_v = haze_v.lerp((mean_sky + sun_t * maxf(light_dir.y, 0.0) * 0.16 * (1.0 - hidden)) * 0.95, fog)
+	# No sunset colours in air that the sun does not reach.
+	haze_v = haze_v.lerp(Vector3(0.95, 1.0, 1.05) * haze_v.dot(Vector3(0.2126, 0.7152, 0.0722)), hidden * 0.8)
 	haze_col = Color(haze_v.x, haze_v.y, haze_v.z)
 	var haze_amount := clampf(0.25 + fog * 0.75, 0.0, 1.0) if hidden < 0.5 or fog > 0.0 else 0.7
 	var haze_height := lerpf(14.0, 0.9, fog)
 	var amb_top := (zenith * 0.9 + horizon * 0.25).lerp(grey, hidden * 0.5) + flash
 	var amb_low := mean_sky * 0.45 + direct * maxf(light_dir.y, 0.0) * 0.06
 	if hidden > 0.0:
+		var weights := Vector3(0.2126, 0.7152, 0.0722)
+		amb_top = amb_top.lerp(Vector3(0.95, 1.0, 1.05) * amb_top.dot(weights), hidden * 0.8)
+		amb_low = amb_low.lerp(Vector3(0.95, 1.0, 1.05) * amb_low.dot(weights), hidden * 0.8)
 		amb_top *= dark
 		amb_low *= lerpf(1.0, dark, hidden)
 	var clouds := Vector4(cover, state.cloud_kind, state.cloud_top, dark)
+	var aurora: float = state.aurora * (1.0 - smoothstep(-0.26, -0.14, sun.y))
 	_params = PackedFloat32Array([
 		sun.x, sun.y, sun.z, 1.0,
 		light_dir.x, maxf(light_dir.y, 0.03), light_dir.z, 0.0,
@@ -151,7 +157,7 @@ func _light() -> void:
 		amb_low.x, amb_low.y, amb_low.z, 0.0,
 		night_sky.x, night_sky.y, night_sky.z, haze_amount,
 		clouds.x, clouds.y, clouds.z, clouds.w,
-		_drift.x, _drift.y, 0.0, 0.0,
+		_drift.x, _drift.y, aurora * (1.0 - moon_up * 0.4), fmod(_sky_time, 100000.0),
 		haze_col.r, haze_col.g, haze_col.b, haze_height])
 	for i in 9:
 		_live_img.set_pixel(i, 0, Color(_params[i * 4], _params[i * 4 + 1], _params[i * 4 + 2], _params[i * 4 + 3]))

@@ -66,9 +66,11 @@ vec3 sky_ambient(vec3 n) {
 
 // --- Under water --------------------------------------------------------------
 
-const vec3 WATER_K = vec3(0.110, 0.034, 0.027);   // daylight lost per metre of depth
-const vec3 WATER_TINT = vec3(0.0070, 0.0240, 0.0340); // what the water sends back of the light in it
-const vec3 WATER_SIDE = vec3(0.050, 0.005, 0.0);  // colour lost on the way to the eye
+// Clear blue Mediterranean at one end, cold green northern water full of life at the other. sea_deep.w tells which.
+#define COLD_WATER clamp((sea_deep.w - 0.0175) / 0.0095, 0.0, 1.0)
+#define WATER_K mix(vec3(0.110, 0.034, 0.027), vec3(0.120, 0.039, 0.043), COLD_WATER)            // daylight lost per metre of depth
+#define WATER_TINT mix(vec3(0.0070, 0.0240, 0.0340), vec3(0.0085, 0.0290, 0.0280), COLD_WATER)   // what the water sends back of the light in it
+#define WATER_SIDE mix(vec3(0.050, 0.005, 0.0), vec3(0.050, 0.0, 0.006), COLD_WATER)             // colour lost on the way to the eye
 
 vec3 daylight_at(float y) {
 	return (sea_sun_col.rgb * max(sea_sun_dir.y, 0.0) + sea_amb.rgb) * exp(min(y, 0.0) * WATER_K);
