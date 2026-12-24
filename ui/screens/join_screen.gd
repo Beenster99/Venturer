@@ -2,6 +2,8 @@ class_name JoinScreen
 extends Screen
 ## Type the host's code, see progress, and land in the lobby.
 
+const LONGEST := 1024     ## A long code is many times the usual one
+
 var _code: LineEdit
 var _go: Button
 var _status: Label
@@ -25,7 +27,7 @@ func build() -> void:
 	box.add_child(Kit.spacer(false, Vector2(0, 14)))
 	_code = LineEdit.new()
 	_code.placeholder_text = "Code"
-	_code.max_length = 64
+	_code.max_length = LONGEST
 	_code.context_menu_enabled = true
 	_code.custom_minimum_size = Vector2(620, 84)
 	_code.size_flags_horizontal = SIZE_SHRINK_BEGIN
@@ -39,12 +41,13 @@ func build() -> void:
 	_go = Kit.button("Join", "Primary", _join)
 	buttons.add_child(_go)
 	buttons.add_child(Kit.button("Paste the code", "", func() -> void:
-		_code.text = DisplayServer.clipboard_get().strip_edges().left(64)
+		_code.text = DisplayServer.clipboard_get().strip_edges().left(LONGEST)
 		_refresh()))
 	box.add_child(buttons)
 	_status = Kit.label("", "", true)
 	_status.custom_minimum_size.x = 700
 	box.add_child(_status)
+	box.add_child(ConnectionScreen.way_in(""))
 	if not UI.crew.join_failed.is_connected(_on_failed):
 		UI.crew.join_failed.connect(_on_failed)
 		UI.crew.connection_text.connect(_on_text)
@@ -99,6 +102,8 @@ func _on_failed(reason: String) -> void:
 func _on_state(state: String) -> void:
 	if _busy and state == "lobby":
 		_busy = false
-		Settings.set_profile("crew", "last_code", _code.text.strip_edges())
+		# A long code has the host's address in it, so it is used once and not kept
+		var code := _code.text.strip_edges()
+		Settings.set_profile("crew", "last_code", code if code.length() <= 16 else "")
 		UI.pop()
 		UI.push(LobbyScreen.new())

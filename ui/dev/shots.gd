@@ -113,6 +113,8 @@ func _ready() -> void:
 			await _coast(id)
 	if "asked-at-sea" in _only:
 		await _asked_at_sea()
+	if _want("connection"):
+		await _connection()
 	if "asked-line" in _only:
 		await _asked_line()
 	if _want("patrol-hud"):
@@ -270,6 +272,30 @@ func _asked_at_sea() -> void:
 	await get_tree().create_timer(4.0).timeout
 	await _shot("asked-at-sea")
 	UI.close_panel()
+
+
+## The connection test with a made-up result, a real one when "connection-real" is asked for, and the ways in.
+func _connection() -> void:
+	UI.push(JoinScreen.new())
+	await _shot("connection-join")
+	var page := ConnectionScreen.new()
+	UI.push(page)
+	if "connection-real" in _only:
+		while page._report.get("running", false):
+			await get_tree().process_frame
+		print(page._report)
+		await _shot("connection-real")
+	UI.crew.stop_connection_check()
+	page.show_report({"running": true, "doing": "Asking the router to open a way in"})
+	await _shot("connection-running")
+	page.show_report({"running": false, "verdict": "fair", "copy": "x", "hosting": "Friends may not be able to reach a boat on this computer. Somebody else in the crew could host.",
+		"joining": "This computer can join almost any boat.", "rows": [
+		{"name": "Internet", "state": "good", "text": "The internet answers.", "fix": ""},
+		{"name": "Router", "state": "poor", "text": "The router did not open a way in when it was asked.", "fix": "Look for UPnP in the router’s settings and turn it on, or open the port by hand."},
+		{"name": "Introduction service", "state": "unknown", "text": "It was not tried.", "fix": ""}]})
+	await _shot("connection")
+	UI.pop()
+	UI.pop()
 
 
 ## Three boats across one ship's way, seen close to and far out.
