@@ -53,6 +53,9 @@ var training := false         ## an exercise in home waters: practice torpedoes,
 
 const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
 
+const UNHEARD_S := 180.0      ## a contact not heard or seen for so long holds nobody at a slow clock
+const MINDED_S := 900.0       ## and after so long away she is news again
+
 const SAVE_FORMAT := 3        ## raise it whenever an older save would no longer make sense
 const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "ordnance", "air", "sensors", "fire_control", "advice", "weather", "flotsam", "wireless", "requests"]
 
@@ -408,6 +411,25 @@ func _sunlight() -> void:
 	environment.daylight = smoothstep(-9.0, 4.0, environment.sun_elevation_deg)
 
 
+## Whether there is something about a contact that the crew has not had a chance to think about: she is new, or come back
+## after a long while, or near now, or has turned our way. Each is told once, from what the plot says and not from what is true.
+func _worth_a_look(c: Dictionary, gap: float, t: float) -> String:
+	var news := ""
+	if t - c.get("minded_s", -INF) > MINDED_S:
+		news = "Contact %s is new" % c.id if not c.has("minded_s") else "Contact %s is back" % c.id
+	c.minded_s = t
+	if gap < 3000.0 and not c.get("minded_near", false):
+		news = "Contact %s is close" % c.id
+	c.minded_near = gap < (4000.0 if c.get("minded_near", false) else 3000.0)
+	if c.course_err < 30.0 and gap < 9000.0:
+		var off := absf(SimUnits.wrap180(c.course - bearing_to_point(c.x, c.y) - 180.0))
+		if off < 20.0 and c.get("minded_course", 0.0) > 45.0 and news == "":
+			news = "Contact %s has turned towards us" % c.id
+		if off < 20.0 or off > 45.0:
+			c.minded_course = off
+	return news
+
+
 func _limit_time() -> void:
 	var most := 60
 	var reason := ""
@@ -422,12 +444,23 @@ func _limit_time() -> void:
 		most = 1
 		reason = "We are being hunted"
 	else:
+		var news := ""
 		for c in sensors.contacts:
-			if c.status in ["tracked", "fading"]:
-				var limit := 1 if sensors.range_to(self, c) < 9000.0 else 5
-				if limit < most:
-					most = limit
-					reason = "Contact %s is close" % c.id if limit == 1 else "Contact %s is being tracked" % c.id
+			if not c.status in ["tracked", "fading"] or t - c.last_s > UNHEARD_S:
+				continue  # nobody has heard or seen her for some minutes, so she holds nobody up
+			var gap := sensors.range_to(self, c)
+			var limit := 5 if gap < 9000.0 else 15
+			if gap < 4000.0 and advice.is_warship(self, c):
+				limit = 1
+			if limit < most:
+				most = limit
+				reason = "Contact %s is close" % c.id if limit < 15 else "Contact %s is being tracked" % c.id
+			var told := _worth_a_look(c, gap, t)
+			news = told if news == "" else news
+		# Something has changed: everybody is brought back to real time once, and may then agree to go on faster.
+		if news != "" and most > 1 and clock.multiplier > 1:
+			clock.drop()
+			raise("time_changed", "notice", "%s. Real time." % news, {"multiplier": 1, "reason": news})
 	if clock.limit(most, reason):
 		raise("time_changed", "notice", "%s. Real time." % reason if most == 1 else "%s. Slowing down." % reason, {"multiplier": clock.multiplier, "reason": reason})
 

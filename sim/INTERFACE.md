@@ -39,6 +39,8 @@ clockwise from north; relative bearings end `_rel_deg` (-180 to 180, starboard p
 
 `clock`: `time_s` since start, `date` "1942-05-14", `time_of_day_h`, `multiplier`, `max_multiplier`, `limit_reason`, `steps`,
 `votes` {player: wanted multiplier}, `paused`, `pause_votes` [player]. Steps are 1, 5, 15, 30, 60.
+The clock drops to 1 once when a contact is new or back after 15 minutes, comes inside 3 km, or turns towards us; the crew may then agree to go faster again. `max_multiplier` is 15 with a contact on the plot, 5 with one inside 9 km, and 1 only with a warship inside
+4 km, weapons in the water, aircraft in sight, or while we are hunted. A contact nobody has heard or seen for 3 minutes does not count.
 
 `boat`: `class_id`, `name`, `x_m`, `y_m`, `heading_deg`, `turn_rate_dps`, `speed_kn`, `depth_m`, `depth_rate_mps`, `pitch_deg`,
 `roll_deg`, `surfaced`, `bottomed`, `at_periscope_depth`, `periscope_depth_m`, `under_keel_m`, `test_depth_m`, `rudder_deg`, `ordered_heading_deg` (null when
