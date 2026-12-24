@@ -58,5 +58,12 @@
     "sensors",
     "weapons.gun",
     "commonness"
+  ],
+  "serves": [
+    [
+      "mediterranean",
+      "1941-06",
+      "1943-01"
+    ]
   ]
 }

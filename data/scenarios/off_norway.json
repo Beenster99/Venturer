@@ -384,8 +384,8 @@
     "theatre": "norway"
   },
   "dates": [
-    "1942-02-20",
-    "1942-05-16"
+    "1940-07-01",
+    "1945-04-30"
   ],
   "climate": {
     "2": {
@@ -496,5 +496,738 @@
       2,
       5
     ]
-  }
+  },
+  "lanes": {
+    "south": {
+      "bearing_deg": [
+        30,
+        48
+      ],
+      "pass_m": [
+        -2500,
+        6000
+      ],
+      "bend_deg": [
+        0,
+        10
+      ]
+    },
+    "north": {
+      "bearing_deg": [
+        205,
+        225
+      ],
+      "pass_m": [
+        -6000,
+        2500
+      ],
+      "bend_deg": [
+        -10,
+        0
+      ]
+    }
+  },
+  "beat": {
+    "bearing_deg": [
+      195,
+      235
+    ],
+    "range_m": [
+      14000,
+      22000
+    ],
+    "course_deg": [
+      25,
+      45
+    ],
+    "beat_m": [
+      14000,
+      22000
+    ]
+  },
+  "years": [
+    {
+      "from": "1940-07-01",
+      "to": "1941-06-21",
+      "skill": 0.85,
+      "known": {
+        "traffic": "Coastal steamers, many without escort.",
+        "escorts": "Armed trawlers, and a minesweeper now and then. They have no sonar.",
+        "aircraft": "Seaplanes now and then on clear days.",
+        "water": "Good water for hiding, with islands and shallows close in. Snow and rain shut the sea off without warning."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            4,
+            7
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            4,
+            7
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.15
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "trawler",
+          0.6
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          4,
+          8
+        ]
+      },
+      "brief": "Ore and supplies move along this coast in coastal steamers. Patrol the approaches to Trondheim, do what damage you can, and bring the boat home."
+    },
+    {
+      "from": "1941-06-22",
+      "to": "1942-02-19",
+      "skill": 0.95,
+      "known": {
+        "traffic": "More ships since the war with Russia began.",
+        "escorts": "A minesweeper or trawler with most convoys, listening only.",
+        "aircraft": "Seaplanes most clear days.",
+        "water": "Good water for hiding, with islands and shallows close in. Snow and rain shut the sea off without warning."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              0.7
+            ],
+            [
+              "trawler",
+              0.5
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            4,
+            7
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              0.7
+            ],
+            [
+              "trawler",
+              0.5
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            4,
+            7
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.35
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "m35",
+          0.5
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          3,
+          6
+        ]
+      },
+      "brief": "Ore and supplies move along this coast in coastal steamers. Patrol the approaches to Trondheim, do what damage you can, and bring the boat home."
+    },
+    {
+      "from": "1942-02-20",
+      "to": "1942-05-16",
+      "known": {
+        "traffic": "Coastal convoys, and German heavy ships on passage to and from Trondheim.",
+        "escorts": "Minesweepers with the convoys, large destroyers with the heavy ships.",
+        "aircraft": "Seaplanes most clear days.",
+        "water": "Good water for hiding, with islands and shallows close in. Snow and rain shut the sea off without warning."
+      }
+    },
+    {
+      "from": "1942-05-17",
+      "to": "1943-02-08",
+      "skill": 1.0,
+      "known": {
+        "traffic": "Coastal convoys. Heavy ships move between Trondheim and the far north, seldom and fast.",
+        "escorts": "Minesweepers and trawlers, and large destroyers with radar.",
+        "aircraft": "Seaplanes every clear day.",
+        "water": "Good water for hiding, with islands and shallows close in. Snow and rain shut the sea off without warning."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.5
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            4,
+            8
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.5
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            4,
+            8
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.45
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "admiral_hipper",
+              0.12
+            ]
+          ],
+          "screen": [
+            [
+              "z_1936a",
+              1
+            ],
+            [
+              "z_1936a",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            17,
+            22
+          ],
+          "first_h": [
+            1.5,
+            6
+          ],
+          "every_h": [
+            8,
+            14
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "m35",
+          0.8
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          2.5,
+          5
+        ]
+      }
+    },
+    {
+      "from": "1943-02-09",
+      "to": "1944-05-31",
+      "skill": 1.05,
+      "known": {
+        "traffic": "Coastal convoys, larger and better guarded.",
+        "escorts": "Minesweepers, now with radar, and trawlers with sonar.",
+        "aircraft": "Seaplanes every clear day.",
+        "water": "Good water for hiding, with islands and shallows close in. Snow and rain shut the sea off without warning. Many U-boats pass."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.6
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.8
+            ],
+            [
+              "trawler",
+              0.3
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            5,
+            9
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.6
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.8
+            ],
+            [
+              "trawler",
+              0.3
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            5,
+            9
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.55
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "m35",
+          1
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          2.5,
+          5
+        ]
+      },
+      "brief": "Ore and supplies move along this coast in coastal steamers. Patrol the approaches to Trondheim, do what damage you can, and bring the boat home."
+    },
+    {
+      "from": "1944-06-01",
+      "to": "1945-04-30",
+      "skill": 1.05,
+      "known": {
+        "traffic": "Convoys creep from fjord to fjord and wait for darkness.",
+        "escorts": "Several to each convoy, with radar and sonar.",
+        "aircraft": "Fewer than there were.",
+        "water": "Good water for hiding, with islands and shallows close in. Snow and rain shut the sea off without warning. Many U-boats pass since they left France."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              1
+            ],
+            [
+              "trawler",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            6,
+            10
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              1
+            ],
+            [
+              "trawler",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.7
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "trawler",
+          1
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          5,
+          10
+        ]
+      },
+      "brief": "Ore and supplies move along this coast in coastal steamers. Patrol the approaches to Trondheim, do what damage you can, and bring the boat home."
+    }
+  ]
 }

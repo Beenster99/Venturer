@@ -204,6 +204,10 @@ func _look(w: SimWorld) -> void:
 			* (0.7 + absf(boat.speed) * 0.16) / (0.35 + w.environment.sea_state * 0.31)  # a periscope shows for miles on a flat sea
 		chance = 0.05 * clampf(1.15 - distance / reach, 0.0, 1.0) * _spec.sensors.lookout * (3.0 if alert > 0.3 else 1.0)
 		accuracy = 90.0
+	if boat.surfaced() and w.radar_fitted(self) and w.boat.depth < boat.spec().draught_m + 1.0:
+		# Radar finds a surfaced boat in the dark as easily as by day; a rough sea hides her small echo.
+		var reach: float = _spec.sensors.radar_range_m * (1.0 - w.environment.sea_state * 0.08)
+		chance = maxf(chance, 0.05 * clampf(1.2 - distance / reach, 0.0, 1.0))
 	if chance > 0.0 and w.rng.randf() < chance:
 		last_visual = w.clock.time_s()
 		alarm(w, boat.x, boat.y, accuracy)

@@ -1,0 +1,751 @@
+{
+  "id": "vestfjord",
+  "title": "The Vestfjord",
+  "brief": "Ore ships leave Narvik by the Vestfjord, and the heavy ships in the far north use it too. Patrol its mouth, do what damage you can, and bring the boat home.",
+  "date": "1942-09-10",
+  "time": "09:30",
+  "seabed": {
+    "depth_m": 260,
+    "relief_m": 110,
+    "slope_m_per_km": 7,
+    "shoals_towards_deg": 110,
+    "least_m": 18,
+    "coast": {
+      "distance_m": 15000,
+      "bearing_deg": 110,
+      "snow_line_m": 150,
+      "skerries": 0.8,
+      "fjords": 1.0
+    }
+  },
+  "environment": {
+    "latitude": 67.4,
+    "wind_deg": [
+      180,
+      330
+    ]
+  },
+  "boat_id": "t_class",
+  "boat": {
+    "heading_deg": [
+      0,
+      40
+    ],
+    "battery": [
+      0.8,
+      0.92
+    ],
+    "air": 0.95,
+    "telegraph": "slow"
+  },
+  "ships": [],
+  "stakes": {
+    "items": [
+      {
+        "id": "sink",
+        "text": "Sink ships carrying ore and supplies"
+      },
+      {
+        "id": "home",
+        "text": "Bring the boat home"
+      }
+    ]
+  },
+  "traffic": [],
+  "area": {
+    "lon": 13.2,
+    "lat": 67.4,
+    "theatre": "norway"
+  },
+  "dates": [
+    "1940-07-01",
+    "1945-04-30"
+  ],
+  "climate": {
+    "2": {
+      "weather": [
+        "overcast",
+        "snow",
+        "overcast",
+        "fair",
+        "heavy snow"
+      ],
+      "sea_state": [
+        2.6,
+        4.2
+      ],
+      "visibility_m": [
+        8000,
+        15000
+      ],
+      "cloud": [
+        0.6,
+        0.95
+      ],
+      "layer_depth_m": [
+        60,
+        95
+      ]
+    },
+    "5": {
+      "weather": [
+        "fair",
+        "overcast",
+        "clear"
+      ],
+      "sea_state": [
+        1.8,
+        3.2
+      ],
+      "visibility_m": [
+        13000,
+        19000
+      ],
+      "cloud": [
+        0.3,
+        0.7
+      ],
+      "layer_depth_m": [
+        25,
+        45
+      ]
+    },
+    "8": {
+      "weather": [
+        "fair",
+        "overcast",
+        "rain"
+      ],
+      "sea_state": [
+        1.8,
+        3.4
+      ],
+      "visibility_m": [
+        11000,
+        17000
+      ],
+      "cloud": [
+        0.4,
+        0.8
+      ],
+      "layer_depth_m": [
+        20,
+        35
+      ]
+    },
+    "11": {
+      "weather": [
+        "overcast",
+        "rain",
+        "snow"
+      ],
+      "sea_state": [
+        3.0,
+        4.6
+      ],
+      "visibility_m": [
+        8000,
+        14000
+      ],
+      "cloud": [
+        0.6,
+        0.95
+      ],
+      "layer_depth_m": [
+        50,
+        80
+      ]
+    }
+  },
+  "aircraft": {
+    "type": "he115",
+    "weapon": "sc250",
+    "bombs": 2,
+    "speed_kn": 115,
+    "first_h": [
+      0.7,
+      3
+    ],
+    "every_h": [
+      2,
+      5
+    ]
+  },
+  "lanes": {
+    "south": {
+      "bearing_deg": [
+        18,
+        36
+      ],
+      "pass_m": [
+        -2500,
+        6000
+      ],
+      "bend_deg": [
+        0,
+        10
+      ]
+    },
+    "north": {
+      "bearing_deg": [
+        195,
+        215
+      ],
+      "pass_m": [
+        -6000,
+        2500
+      ],
+      "bend_deg": [
+        -10,
+        0
+      ]
+    }
+  },
+  "beat": {
+    "bearing_deg": [
+      180,
+      220
+    ],
+    "range_m": [
+      14000,
+      22000
+    ],
+    "course_deg": [
+      15,
+      35
+    ],
+    "beat_m": [
+      14000,
+      22000
+    ]
+  },
+  "years": [
+    {
+      "from": "1940-07-01",
+      "to": "1941-06-21",
+      "skill": 0.85,
+      "known": {
+        "traffic": "Narvik was wrecked in 1940 and little ore moves yet.",
+        "escorts": "Seldom any.",
+        "aircraft": "Rare.",
+        "water": "Far from home. No sun in midwinter and no night at midsummer, so there may be nowhere to charge unseen."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.2
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              0.4
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            7,
+            12
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.2
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              0.4
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            7,
+            12
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.1
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "trawler",
+          0.4
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          6,
+          12
+        ]
+      }
+    },
+    {
+      "from": "1941-06-22",
+      "to": "1942-06-30",
+      "skill": 0.95,
+      "known": {
+        "traffic": "Ore ships again, and supplies for the army in the far north.",
+        "escorts": "Trawlers and an occasional minesweeper.",
+        "aircraft": "Seaplanes on clear days.",
+        "water": "Far from home. No sun in midwinter and no night at midsummer, so there may be nowhere to charge unseen."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              1
+            ],
+            [
+              "m35",
+              0.4
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            5,
+            9
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              1
+            ],
+            [
+              "m35",
+              0.4
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            5,
+            9
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.35
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "trawler",
+          0.7
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          3,
+          6
+        ]
+      }
+    },
+    {
+      "from": "1942-07-01",
+      "to": "1943-02-08",
+      "skill": 1.0,
+      "known": {
+        "traffic": "Ore ships, supplies, and heavy ships that lie at Narvik and Altafjord.",
+        "escorts": "Minesweepers, and large destroyers with radar.",
+        "aircraft": "Seaplanes every clear day.",
+        "water": "Far from home. No sun in midwinter and no night at midsummer, so there may be nowhere to charge unseen."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.5
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            5,
+            9
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.5
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            5,
+            9
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.55
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "admiral_hipper",
+              0.25
+            ]
+          ],
+          "screen": [
+            [
+              "z_1936a",
+              1
+            ],
+            [
+              "z_1936a",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            17,
+            22
+          ],
+          "first_h": [
+            1.5,
+            6
+          ],
+          "every_h": [
+            8,
+            14
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "m35",
+          0.8
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          2.5,
+          5
+        ]
+      }
+    },
+    {
+      "from": "1943-02-09",
+      "to": "1945-04-30",
+      "skill": 1.05,
+      "known": {
+        "traffic": "Ore ships in guarded convoys.",
+        "escorts": "Minesweepers with radar, trawlers with sonar.",
+        "aircraft": "Seaplanes on clear days.",
+        "water": "Far from home. No sun in midwinter and no night at midsummer, so there may be nowhere to charge unseen. U-boats work from here against the Arctic convoys."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "ore_steamer",
+              1
+            ],
+            [
+              "ore_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            1.8,
+            3.2
+          ],
+          "every_h": [
+            6,
+            10
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.5
+            ]
+          ],
+          "screen": [
+            [
+              "m35",
+              1
+            ],
+            [
+              "trawler",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            3,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        },
+        {
+          "lane": "south",
+          "column": [
+            [
+              "type_viic",
+              0.8
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "m35",
+          0.8
+        ]
+      ],
+      "aircraft": {
+        "type": "he115",
+        "weapon": "sc250",
+        "bombs": 2,
+        "speed_kn": 115,
+        "first_h": [
+          0.7,
+          4
+        ],
+        "every_h": [
+          3,
+          6
+        ]
+      }
+    }
+  ]
+}

@@ -5,8 +5,8 @@
   "date": "1942-10-08",
   "time": "12:20",
   "dates": [
-    "1942-08-10",
-    "1942-12-31"
+    "1941-06-10",
+    "1944-10-10"
   ],
   "area": {
     "lon": 24.9,
@@ -378,6 +378,385 @@
             12
           ]
         }
+      ]
+    }
+  ],
+  "lanes": {
+    "west": {
+      "bearing_deg": [
+        262,
+        282
+      ],
+      "pass_m": [
+        -6000,
+        3000
+      ],
+      "bend_deg": [
+        -8,
+        0
+      ]
+    },
+    "east": {
+      "bearing_deg": [
+        78,
+        98
+      ],
+      "pass_m": [
+        -3000,
+        6000
+      ],
+      "bend_deg": [
+        0,
+        8
+      ]
+    }
+  },
+  "beat": {
+    "bearing_deg": [
+      70,
+      95
+    ],
+    "range_m": [
+      15000,
+      22000
+    ],
+    "course_deg": [
+      80,
+      100
+    ],
+    "beat_m": [
+      14000,
+      22000
+    ]
+  },
+  "years": [
+    {
+      "from": "1941-06-10",
+      "to": "1942-08-09",
+      "skill": 0.95,
+      "brief": "Crete has fallen, and the garrison and the desert army are supplied along her northern shore. Patrol there, do what damage you can, and bring the boat home.",
+      "known": {
+        "traffic": "Small steamers from Piraeus, by day and night.",
+        "escorts": "Usually one Italian torpedo boat, sometimes none.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water close to a bold coast. The layer is strong in summer."
+      },
+      "sailings": [
+        {
+          "lane": "west",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.35
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              0.75
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            5,
+            9
+          ],
+          "start": true
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              0.5
+            ]
+          ],
+          "speed_kn": [
+            8,
+            11
+          ],
+          "first_h": [
+            1.5,
+            4
+          ],
+          "every_h": [
+            5,
+            9
+          ]
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "type_viic",
+              0.2
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "orsa",
+          0.6
+        ]
+      ]
+    },
+    {
+      "from": "1942-08-10",
+      "to": "1942-12-31",
+      "known": {
+        "traffic": "Large supply ships for the desert army, with the pick of the escorts.",
+        "escorts": "Italian torpedo boats, some with sonar, and one German destroyer.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water close to a bold coast. The layer is strong in summer. U-boats pass on their way to Salamis."
+      }
+    },
+    {
+      "from": "1943-01-01",
+      "to": "1943-09-08",
+      "skill": 1.05,
+      "brief": "The garrison of Crete lives by sea. Patrol her northern shore, do what damage you can, and bring the boat home.",
+      "known": {
+        "traffic": "Steamers for the garrison, fewer than last year.",
+        "escorts": "Italian torpedo boats, most now with sonar.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water close to a bold coast. The layer is strong in summer."
+      },
+      "sailings": [
+        {
+          "lane": "west",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              1
+            ],
+            [
+              "orsa",
+              0.4
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            6,
+            10
+          ],
+          "start": true
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              1
+            ]
+          ],
+          "speed_kn": [
+            8,
+            11
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "type_viic",
+              0.25
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "orsa",
+          0.8
+        ]
+      ]
+    },
+    {
+      "from": "1943-09-09",
+      "to": "1944-10-10",
+      "skill": 1.05,
+      "brief": "Italy has changed sides, and the Germans hold the islands alone. Their garrisons live by sea. Patrol the northern shore of Crete, do what damage you can, and bring the boat home.",
+      "known": {
+        "traffic": "Old steamers, valuable because so few are left.",
+        "escorts": "Armed trawlers working in groups, patient and heavily loaded. Some have sonar.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water close to a bold coast. The layer is strong in summer."
+      },
+      "sailings": [
+        {
+          "lane": "west",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.3
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              1
+            ],
+            [
+              "trawler",
+              0.8
+            ],
+            [
+              "trawler",
+              0.3
+            ]
+          ],
+          "speed_kn": [
+            7,
+            9
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            7,
+            12
+          ],
+          "start": true
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              1
+            ],
+            [
+              "trawler",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            7,
+            9
+          ],
+          "first_h": [
+            2,
+            6
+          ],
+          "every_h": [
+            7,
+            12
+          ]
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "type_viic",
+              0.15
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "trawler",
+          1
+        ]
       ]
     }
   ]

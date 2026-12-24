@@ -82,5 +82,12 @@
     "hunt",
     "sensors.active_from",
     "commonness"
+  ],
+  "serves": [
+    [
+      "mediterranean",
+      "1940-06",
+      "1943-09"
+    ]
   ]
 }

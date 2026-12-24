@@ -1,0 +1,373 @@
+{
+  "id": "gulf_of_genoa",
+  "title": "The Gulf of Genoa",
+  "brief": "The roads and railways are bombed daily, so the German army in Italy is supplied along this coast by sea. Patrol the gulf, do what damage you can, and bring the boat home.",
+  "date": "1944-05-16",
+  "time": "13:00",
+  "dates": [
+    "1943-09-20",
+    "1945-04-20"
+  ],
+  "area": {
+    "lon": 8.7,
+    "lat": 44.0,
+    "theatre": "mediterranean"
+  },
+  "seabed": {
+    "depth_m": 380,
+    "relief_m": 130,
+    "slope_m_per_km": 14,
+    "shoals_towards_deg": 350,
+    "least_m": 18,
+    "coast": {
+      "distance_m": 15000,
+      "bearing_deg": 350,
+      "snow_line_m": 1400,
+      "skerries": 0.0,
+      "fjords": 0.1
+    }
+  },
+  "environment": {
+    "latitude": 44.0,
+    "wind_deg": [
+      0,
+      360
+    ]
+  },
+  "climate": {
+    "1": {
+      "weather": [
+        "overcast",
+        "rain",
+        "fair"
+      ],
+      "sea_state": [
+        3.0,
+        4.8
+      ],
+      "visibility_m": [
+        9000,
+        15000
+      ],
+      "cloud": [
+        0.5,
+        0.9
+      ],
+      "layer_depth_m": null
+    },
+    "4": {
+      "weather": [
+        "fair",
+        "clear"
+      ],
+      "sea_state": [
+        2.0,
+        3.4
+      ],
+      "visibility_m": [
+        13000,
+        18000
+      ],
+      "cloud": [
+        0.2,
+        0.6
+      ],
+      "layer_depth_m": [
+        25,
+        40
+      ]
+    },
+    "8": {
+      "weather": [
+        "clear"
+      ],
+      "sea_state": [
+        2.4,
+        3.8
+      ],
+      "visibility_m": [
+        15000,
+        20000
+      ],
+      "cloud": [
+        0,
+        0.2
+      ],
+      "layer_depth_m": [
+        30,
+        45
+      ]
+    },
+    "10": {
+      "weather": [
+        "fair",
+        "clear"
+      ],
+      "sea_state": [
+        1.8,
+        3.2
+      ],
+      "visibility_m": [
+        13000,
+        18000
+      ],
+      "cloud": [
+        0.2,
+        0.55
+      ],
+      "layer_depth_m": [
+        45,
+        62
+      ]
+    }
+  },
+  "boat_id": "u_class",
+  "boat": {
+    "heading_deg": [
+      60,
+      120
+    ],
+    "battery": [
+      0.8,
+      0.92
+    ],
+    "air": 0.95,
+    "telegraph": "slow"
+  },
+  "stakes": {
+    "items": [
+      {
+        "id": "sink",
+        "text": "Sink supply ships bound for Crete and Africa"
+      },
+      {
+        "id": "home",
+        "text": "Bring the boat home"
+      }
+    ]
+  },
+  "lanes": {
+    "west": {
+      "bearing_deg": [
+        245,
+        262
+      ],
+      "pass_m": [
+        -5000,
+        3000
+      ],
+      "bend_deg": [
+        -6,
+        2
+      ]
+    },
+    "east": {
+      "bearing_deg": [
+        72,
+        92
+      ],
+      "pass_m": [
+        -3000,
+        5000
+      ],
+      "bend_deg": [
+        -2,
+        6
+      ]
+    }
+  },
+  "beat": {
+    "bearing_deg": [
+      60,
+      90
+    ],
+    "range_m": [
+      14000,
+      20000
+    ],
+    "course_deg": [
+      70,
+      90
+    ],
+    "beat_m": [
+      14000,
+      20000
+    ]
+  },
+  "years": [
+    {
+      "from": "1943-09-20",
+      "to": "1944-08-31",
+      "skill": 1.05,
+      "known": {
+        "traffic": "Seized steamers creeping along the coast, mostly by night.",
+        "escorts": "Former Italian corvettes with German crews, who know their business, and armed trawlers.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water, a mountainous shore and thick weather in winter."
+      },
+      "sailings": [
+        {
+          "lane": "west",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.35
+            ]
+          ],
+          "screen": [
+            [
+              "uj_corvette",
+              0.9
+            ],
+            [
+              "trawler",
+              0.6
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            2,
+            4
+          ],
+          "every_h": [
+            5,
+            9
+          ],
+          "start": true
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "trawler",
+              1
+            ],
+            [
+              "uj_corvette",
+              0.35
+            ]
+          ],
+          "speed_kn": [
+            8,
+            10
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "uj_corvette",
+          0.7
+        ]
+      ]
+    },
+    {
+      "from": "1944-09-01",
+      "to": "1945-04-20",
+      "skill": 1.05,
+      "known": {
+        "traffic": "Very little: a ship now and then, never without company.",
+        "escorts": "Every hunter they have left is here.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water, a mountainous shore and thick weather in winter."
+      },
+      "sailings": [
+        {
+          "lane": "west",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "uj_corvette",
+              1
+            ],
+            [
+              "trawler",
+              0.7
+            ]
+          ],
+          "speed_kn": [
+            7,
+            9
+          ],
+          "first_h": [
+            2,
+            6
+          ],
+          "every_h": [
+            9,
+            15
+          ],
+          "start": true
+        },
+        {
+          "lane": "east",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "uj_corvette",
+              0.8
+            ],
+            [
+              "trawler",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            7,
+            9
+          ],
+          "first_h": [
+            3,
+            8
+          ],
+          "every_h": [
+            9,
+            15
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "uj_corvette",
+          1
+        ],
+        [
+          "trawler",
+          0.5
+        ]
+      ]
+    }
+  ],
+  "ships": [],
+  "traffic": []
+}

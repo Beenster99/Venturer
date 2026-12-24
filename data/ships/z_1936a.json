@@ -35,7 +35,9 @@
     "self_noise_db_per_kn": 3.0,
     "active_range_m": 2100,
     "active_max_kn": 16,
-    "active_from": "1942-03"
+    "active_from": "1942-03",
+    "radar_range_m": 5500,
+    "radar_from": "1941-06"
   },
   "weapons": {
     "gun": {
@@ -88,5 +90,12 @@
     "draught_m",
     "weapons.charges.count",
     "cruise_speed_kn"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1941-01",
+      "1944-12"
+    ]
   ]
 }

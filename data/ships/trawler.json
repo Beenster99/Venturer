@@ -1,0 +1,103 @@
+{
+  "id": "trawler",
+  "name": "Armed trawler",
+  "type": "escort",
+  "nationality": "German",
+  "ships": [
+    "Vorpostenboot",
+    "UJ-boat"
+  ],
+  "in_service_from": "1939",
+  "commonness": 1.2,
+  "worth": 7,
+  "displacement_t": 700,
+  "grt": 0,
+  "length_m": 42,
+  "beam_m": 7.4,
+  "draught_m": 3.6,
+  "mast_height_m": 18,
+  "max_speed_kn": 12,
+  "cruise_speed_kn": 9,
+  "turning_radius_m": 150,
+  "acceleration_time_s": 45,
+  "noise": {
+    "base_db": 102,
+    "per_knot_db": 1.2,
+    "kind": "steam_recip",
+    "blades": 4,
+    "rpm_per_kn": 11
+  },
+  "sensors": {
+    "lookout": 1.0,
+    "hydrophone_db": 60,
+    "self_noise_from_kn": 5,
+    "self_noise_db_per_kn": 3.0,
+    "active_range_m": 1300,
+    "active_max_kn": 10,
+    "active_from": "1943-06"
+  },
+  "weapons": {
+    "gun": {
+      "name": "88 mm",
+      "count": 1,
+      "range_m": 8000,
+      "rate_per_min": 7,
+      "damage": 0.09
+    },
+    "charges": {
+      "weapon": "wbd",
+      "count": 24,
+      "pattern": 4,
+      "throwers": 2,
+      "stern_racks": 1
+    }
+  },
+  "hunt": {
+    "listen_kn": 4,
+    "search_kn": 8,
+    "attack_kn": 11,
+    "patience_s": 3600,
+    "skill": 0.95,
+    "creep": false
+  },
+  "toughness": 0.5,
+  "looks": "A fishing trawler in grey paint, with a gun on the bow and depth charges at the stern.",
+  "sounds": "One slow steam engine and a single propeller, easily taken for a fishing boat.",
+  "tactics": "Jogs along the convoy's side and listens. She is slow, but there are often several and they do not tire.",
+  "weak_points": [
+    "Slow: she cannot catch a surfaced submarine",
+    "No sonar until late in the war",
+    "Few depth charges in each attack"
+  ],
+  "sources": [
+    "Navypedia and patrol histories on uboat.net (collected by the reference thread)"
+  ],
+  "estimated": [
+    "acceleration_time_s",
+    "commonness",
+    "displacement_t",
+    "draught_m",
+    "hunt",
+    "length_m",
+    "mast_height_m",
+    "noise",
+    "sensors",
+    "turning_radius_m",
+    "weapons.charges",
+    "weapons.gun",
+    "weapons.gun.range_m",
+    "weapons.gun.rate_per_min"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-06",
+      "1945-05"
+    ],
+    [
+      "mediterranean",
+      "1943-09",
+      "1945-05"
+    ]
+  ]
+}

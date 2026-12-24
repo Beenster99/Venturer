@@ -101,5 +101,17 @@
     "weapons.torpedoes.reload_s",
     "hunt",
     "commonness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-10",
+      "1945-05"
+    ],
+    [
+      "mediterranean",
+      "1941-09",
+      "1944-09"
+    ]
   ]
 }

@@ -65,5 +65,12 @@
     "sensors",
     "weapons.gun",
     "commonness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-06",
+      "1945-05"
+    ]
   ]
 }

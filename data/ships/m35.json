@@ -32,7 +32,9 @@
     "self_noise_from_kn": 6,
     "self_noise_db_per_kn": 3.0,
     "active_range_m": 0,
-    "active_max_kn": 0
+    "active_max_kn": 0,
+    "radar_range_m": 3800,
+    "radar_from": "1943-06"
   },
   "weapons": {
     "gun": {
@@ -82,5 +84,12 @@
     "weapons.charges",
     "hunt",
     "commonness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1940-06",
+      "1945-05"
+    ]
   ]
 }

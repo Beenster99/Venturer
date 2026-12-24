@@ -28,7 +28,9 @@
     "voice": "cruiser"
   },
   "sensors": {
-    "lookout": 1.2
+    "lookout": 1.2,
+    "radar_range_m": 6500,
+    "radar_from": "1941-01"
   },
   "weapons": {
     "main_battery": {
@@ -63,5 +65,12 @@
     "sensors",
     "weapons.gun",
     "commonness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1942-02",
+      "1942-05"
+    ]
   ]
 }

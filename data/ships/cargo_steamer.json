@@ -1,0 +1,80 @@
+{
+  "id": "cargo_steamer",
+  "name": "Cargo steamer",
+  "type": "merchant",
+  "nationality": "Italian or German",
+  "ships": [
+    "Cargo steamer"
+  ],
+  "in_service_from": "1925",
+  "commonness": 2.5,
+  "worth": 32,
+  "displacement_t": 6800,
+  "grt": 3500,
+  "length_m": 118,
+  "beam_m": 16.2,
+  "draught_m": 6.4,
+  "mast_height_m": 30,
+  "max_speed_kn": 12,
+  "cruise_speed_kn": 9.5,
+  "turning_radius_m": 370,
+  "acceleration_time_s": 170,
+  "noise": {
+    "base_db": 106,
+    "per_knot_db": 1.2,
+    "kind": "steam_recip",
+    "blades": 4,
+    "rpm_per_kn": 7.5
+  },
+  "sensors": {
+    "lookout": 0.55
+  },
+  "weapons": {
+    "gun": {
+      "name": "Defensive stern gun",
+      "count": 1,
+      "range_m": 6000,
+      "rate_per_min": 3,
+      "damage": 0.1
+    }
+  },
+  "toughness": 0.85,
+  "looks": "An ordinary single-funnelled steamer, straight-stemmed and rust-streaked, with cargo on deck.",
+  "sounds": "Slow steam pistons and one heavy propeller.",
+  "tactics": "Keeps her place behind the escort and zigzags in daylight. When alarmed she turns away and hopes.",
+  "weak_points": [
+    "Slow: a surfaced submarine overtakes her easily",
+    "One good hit usually sinks her",
+    "Few lookouts"
+  ],
+  "sources": [],
+  "estimated": [
+    "displacement_t",
+    "grt",
+    "length_m",
+    "beam_m",
+    "draught_m",
+    "max_speed_kn",
+    "cruise_speed_kn",
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun",
+    "commonness"
+  ],
+  "serves": [
+    [
+      "mediterranean",
+      "1940-06",
+      "1945-05"
+    ],
+    [
+      "norway",
+      "1940-06",
+      "1945-05"
+    ]
+  ],
+  "model": "ore_steamer"
+}

@@ -100,3 +100,66 @@ func test_old_saves_are_refused() -> String:
 		return "a good save was refused or lost something"
 	save.format = 1
 	return "" if SimWorld.from_save(save) == null and SimWorld.from_save({}) == null else "an unreadable save was accepted"
+
+
+func test_the_enemy_changes_with_the_years() -> String:
+	for id: String in SimWorld.scenario_ids():
+		var data := SimData.scenario(id)
+		if data.get("training", false):
+			continue
+		var next: String = data.dates[0]
+		for p: Dictionary in data.years:
+			if p.from != next:
+				return "%s: nothing is said about %s" % [id, next]
+			next = Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(p.to) + 86400)
+			if not p.known.has_all(["traffic", "escorts", "aircraft", "water"]):
+				return "%s from %s: the staff knows too little" % [id, p.from]
+			for date: String in [p.from, p.to]:
+				var then := SimTraffic.on_date(data, date)
+				var groups: Array = [then.ships] + then.traffic.map(func(s: Dictionary) -> Array: return s.ships)
+				if then.traffic.size() < 2:
+					return "%s is empty on %s" % [id, date]
+				for group: Array in groups:
+					for s: Dictionary in group:
+						if not SimSensors.serves(SimData.ship(s.ship), data.area.theatre, date.left(7)):
+							return "%s: %s was not there on %s" % [id, s.ship, date]
+				if p.known.aircraft.begins_with("None") != then.get("aircraft", {}).is_empty():
+					return "%s on %s: the staff is wrong about aircraft" % [id, date]
+		if Time.get_date_string_from_unix_time(Time.get_unix_time_from_datetime_string(data.dates[1]) + 86400) != next:
+			return "%s: the periods end on the wrong day" % id
+	return ""
+
+
+func test_convoys_differ_between_years() -> String:
+	var seen := {}
+	for date: String in ["1940-08-10", "1942-07-10", "1944-02-10"]:
+		var hunters := 0
+		for seed_value in range(1, 13):
+			var w := SimWorld.create("off_lister", {"seed": seed_value, "date": date})
+			hunters += w.ships.filter(func(s: SimShip) -> bool: return s.is_escort()).size()
+			for i in 5 * 60:
+				w.tick()
+			if w.ships.any(func(s: SimShip) -> bool: return w.terrain.depth_m(s.x, s.y) < 8.0):
+				return "a ship starts on land on %s" % date
+		seen[date] = hunters
+	return "" if seen["1940-08-10"] < seen["1942-07-10"] and seen["1942-07-10"] < seen["1944-02-10"] else "escorts by year %s" % seen
+
+
+func test_radar_finds_a_boat_in_the_dark() -> String:
+	var found := {}
+	for date: String in ["1942-11-14", "1944-11-14"]:
+		var n := 0
+		for seed_value in range(1, 9):
+			var w := SimWorld.create("off_norway", {"seed": seed_value, "date": date})
+			w.ships.clear()
+			w.traffic.clear()
+			w.environment.moon = 0.0
+			w.environment.daylight = 0.0
+			w.environment.sea_state = 2.0
+			w._add_ship({"id": "m", "ship": "m35", "bearing_deg": 0.0, "range_m": 2900.0, "course_deg": 90.0, "speed_kn": 2.0})
+			w.boat.depth = w.boat.spec().draught_m
+			for i in 120:
+				w.ships[0]._look(w)
+			n += int(w.ships[0].alert > 0.3)
+		found[date] = n
+	return "" if found["1942-11-14"] <= 2 and found["1944-11-14"] >= 6 else "found by %s" % found

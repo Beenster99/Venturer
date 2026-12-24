@@ -1,0 +1,26 @@
+{
+  "id": "mk4",
+  "name": "21-inch Mark IV",
+  "speed_kn": 35,
+  "range_m": 7300,
+  "warhead_kg": 234,
+  "weight_t": 1.45,
+  "arming_run_m": 250,
+  "min_depth_m": 2.0,
+  "max_depth_m": 13.4,
+  "gyro_error_deg": 0.9,
+  "depth_error_m": 0.8,
+  "failure_chance": 0.1,
+  "wake": 1.0,
+  "summary": "The last war's torpedo, brought out of store when better ones run short. Slower, with a smaller warhead and poorer depth keeping, but it runs a long way.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/British_21-inch_torpedo"
+  ],
+  "estimated": [
+    "arming_run_m",
+    "gyro_error_deg",
+    "depth_error_m",
+    "failure_chance",
+    "weight_t"
+  ]
+}

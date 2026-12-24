@@ -84,5 +84,12 @@
     "weapons.charges.pattern",
     "hunt",
     "commonness"
+  ],
+  "serves": [
+    [
+      "mediterranean",
+      "1942-10",
+      "1943-09"
+    ]
   ]
 }

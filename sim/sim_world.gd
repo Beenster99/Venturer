@@ -43,6 +43,7 @@ var advice := SimAdvice.new()
 var ships: Array = []
 var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
+var theatre := ""            ## "mediterranean", "norway" or "home"
 var training := false         ## an exercise in home waters: practice torpedoes, and nobody hunts us
 
 const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
@@ -71,16 +72,18 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		seed_value = 1
 	rng.seed = seed_value
 	difficulty = options.get("difficulty", "normal")
-	enemy_skill = SKILL.get(difficulty, 0.85)
+	var date: String = options.get("date", "")
+	if date == "":
+		date = data.date
+	data = SimTraffic.on_date(data, date)
+	theatre = data.get("area", {}).get("theatre", "")
+	enemy_skill = SKILL.get(difficulty, 0.85) * data.get("skill", 1.0)
 	stakes = data.stakes.duplicate(true)
 	stakes.title = data.title
 	stakes.brief = data.brief
 	seabed = data.get("seabed", {}).duplicate(true)
 	terrain = SimTerrain.new(seabed, seed_value)
 	training = data.get("training", false)
-	var date: String = options.get("date", "")
-	if date == "":
-		date = data.date
 	clock.start_unix = Time.get_unix_time_from_datetime_string(date + "T" + data.time + ":00")
 	var e: Dictionary = data.environment.duplicate(true)
 	if data.has("climate"):
@@ -121,7 +124,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	sensors.scope_bearing = boat.heading
 	sensors.scope_wanted_bearing = boat.heading
 	for s in data.ships:
-		if s.has("chance") and rng.randf() >= s.chance:
+		if s.has("chance") and rng.randf() >= s.chance or s.has("near") and ship(s.near) == null:
 			continue  # not every patrol meets the same traffic
 		_add_ship(s)
 	for sailing in data.get("traffic", []):
@@ -477,9 +480,16 @@ func sight_range(day_m: float, night_m: float) -> float:
 	return minf(lerpf(night_m * (0.7 + 1.1 * moonlight), day_m, environment.daylight), environment.visibility_m)
 
 
+func month() -> String:
+	return Time.get_date_string_from_unix_time(clock.start_unix).left(7)
+
+
 func active_sonar_fitted(s: SimShip) -> bool:
-	var from: String = s.spec().sensors.get("active_from", "9999")
-	return Time.get_date_string_from_unix_time(clock.start_unix).left(7) >= from
+	return month() >= s.spec().sensors.get("active_from", "9999")
+
+
+func radar_fitted(s: SimShip) -> bool:
+	return month() >= s.spec().sensors.get("radar_from", "9999")
 
 
 func alarm_everyone(px: float, py: float, error_m: float, reach_m: float) -> void:
@@ -653,7 +663,7 @@ func scene_state() -> Dictionary:
 func save_state() -> Dictionary:
 	var own := {}
 	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stats", "outcome", "signals", "stakes", "seabed", "traffic",
-			"training", "tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
+			"training", "theatre", "tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
 		var value: Variant = get(key)
 		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	var parts := {}

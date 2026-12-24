@@ -373,6 +373,8 @@ func matches(w: SimWorld, c: Dictionary) -> Array:
 		var other := SimData.ship(id)
 		var weight: float = other.commonness
 		if id != truth.id:
+			if not serves(other, w.theatre, w.month()):
+				continue
 			weight *= pow(1.0 - minf(c.identity, 1.0), 1.2)
 			if other.type != truth.type:
 				weight *= pow(maxf(0.0, 1.0 - c.identity * 1.7), 1.5)
@@ -387,6 +389,11 @@ func matches(w: SimWorld, c: Dictionary) -> Array:
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.likelihood > b.likelihood)
 	_matches[key] = list
 	return list.duplicate(true)
+
+
+## Whether a ship of this kind could be met there in that month.
+static func serves(spec: Dictionary, theatre: String, month: String) -> bool:
+	return theatre in ["", "home"] or spec.get("serves", []).any(func(s: Array) -> bool: return s[0] == theatre and month >= s[1] and month <= s[2])
 
 
 func _review(w: SimWorld, c: Dictionary) -> void:

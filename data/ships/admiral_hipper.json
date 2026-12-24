@@ -1,0 +1,78 @@
+{
+  "id": "admiral_hipper",
+  "name": "Heavy cruiser Admiral Hipper",
+  "type": "warship",
+  "nationality": "German",
+  "ships": [
+    "Admiral Hipper"
+  ],
+  "in_service_from": "1939-04",
+  "commonness": 0.15,
+  "worth": 88,
+  "displacement_t": 18200,
+  "grt": 0,
+  "length_m": 205.9,
+  "beam_m": 21.3,
+  "draught_m": 7.2,
+  "mast_height_m": 40,
+  "max_speed_kn": 32,
+  "cruise_speed_kn": 20,
+  "turning_radius_m": 620,
+  "acceleration_time_s": 130,
+  "noise": {
+    "base_db": 108,
+    "per_knot_db": 1.0,
+    "kind": "turbine",
+    "blades": 3,
+    "rpm_per_kn": 9.5,
+    "voice": "cruiser"
+  },
+  "sensors": {
+    "lookout": 1.2,
+    "radar_range_m": 6500,
+    "radar_from": "1941-01"
+  },
+  "weapons": {
+    "main_battery": {
+      "name": "203 mm",
+      "count": 8
+    },
+    "gun": {
+      "name": "105 mm",
+      "count": 6,
+      "range_m": 14000,
+      "rate_per_min": 8,
+      "damage": 0.12
+    }
+  },
+  "toughness": 1.7,
+  "looks": "Long and handsome, with a raked bow, one large capped funnel and four twin turrets. Hard to tell from Prinz Eugen, her sister.",
+  "sounds": "Three heavy propellers turning fast under a deep turbine note.",
+  "tactics": "She passes at speed, zigzags, and leaves her destroyers to deal with you. If alarmed she is gone in minutes.",
+  "weak_points": [
+    "You will get one chance, from a place you chose beforehand",
+    "Large enough to hit at long range",
+    "One hit may cripple her without sinking her"
+  ],
+  "sources": [
+    "https://en.wikipedia.org/wiki/German_cruiser_Admiral_Hipper",
+    "https://kbismarck.com/admiral-hipper.html"
+  ],
+  "estimated": [
+    "mast_height_m",
+    "turning_radius_m",
+    "acceleration_time_s",
+    "noise",
+    "sensors",
+    "weapons.gun",
+    "commonness"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1942-03",
+      "1943-02"
+    ]
+  ],
+  "model": "prinz_eugen"
+}

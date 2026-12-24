@@ -1,0 +1,511 @@
+{
+  "id": "off_naples",
+  "title": "The Bay of Naples",
+  "brief": "Convoys for Africa form up at Naples. Patrol the approaches, do what damage you can, and bring the boat home.",
+  "date": "1941-08-12",
+  "time": "14:10",
+  "dates": [
+    "1940-07-01",
+    "1943-09-08"
+  ],
+  "area": {
+    "lon": 13.9,
+    "lat": 40.4,
+    "theatre": "mediterranean"
+  },
+  "seabed": {
+    "depth_m": 330,
+    "relief_m": 120,
+    "slope_m_per_km": 12,
+    "shoals_towards_deg": 60,
+    "least_m": 18,
+    "coast": {
+      "distance_m": 16000,
+      "bearing_deg": 60,
+      "snow_line_m": 5000,
+      "skerries": 0.1,
+      "fjords": 0.0
+    }
+  },
+  "environment": {
+    "latitude": 40.4,
+    "wind_deg": [
+      200,
+      320
+    ]
+  },
+  "climate": {
+    "1": {
+      "weather": [
+        "overcast",
+        "rain",
+        "fair"
+      ],
+      "sea_state": [
+        3.0,
+        4.8
+      ],
+      "visibility_m": [
+        9000,
+        15000
+      ],
+      "cloud": [
+        0.5,
+        0.9
+      ],
+      "layer_depth_m": null
+    },
+    "4": {
+      "weather": [
+        "fair",
+        "clear"
+      ],
+      "sea_state": [
+        2.0,
+        3.4
+      ],
+      "visibility_m": [
+        13000,
+        18000
+      ],
+      "cloud": [
+        0.2,
+        0.6
+      ],
+      "layer_depth_m": [
+        25,
+        40
+      ]
+    },
+    "8": {
+      "weather": [
+        "clear"
+      ],
+      "sea_state": [
+        2.4,
+        3.8
+      ],
+      "visibility_m": [
+        15000,
+        20000
+      ],
+      "cloud": [
+        0,
+        0.2
+      ],
+      "layer_depth_m": [
+        30,
+        45
+      ]
+    },
+    "10": {
+      "weather": [
+        "fair",
+        "clear"
+      ],
+      "sea_state": [
+        1.8,
+        3.2
+      ],
+      "visibility_m": [
+        13000,
+        18000
+      ],
+      "cloud": [
+        0.2,
+        0.55
+      ],
+      "layer_depth_m": [
+        45,
+        62
+      ]
+    }
+  },
+  "boat_id": "u_class",
+  "boat": {
+    "heading_deg": [
+      300,
+      400
+    ],
+    "battery": [
+      0.8,
+      0.92
+    ],
+    "air": 0.95,
+    "telegraph": "slow"
+  },
+  "stakes": {
+    "items": [
+      {
+        "id": "sink",
+        "text": "Sink supply ships bound for Crete and Africa"
+      },
+      {
+        "id": "home",
+        "text": "Bring the boat home"
+      }
+    ]
+  },
+  "lanes": {
+    "south": {
+      "bearing_deg": [
+        165,
+        195
+      ],
+      "pass_m": [
+        -3000,
+        6000
+      ],
+      "bend_deg": [
+        -12,
+        4
+      ]
+    },
+    "north": {
+      "bearing_deg": [
+        325,
+        345
+      ],
+      "pass_m": [
+        -6000,
+        3000
+      ],
+      "bend_deg": [
+        -4,
+        12
+      ]
+    }
+  },
+  "beat": {
+    "bearing_deg": [
+      170,
+      200
+    ],
+    "range_m": [
+      14000,
+      20000
+    ],
+    "course_deg": [
+      325,
+      345
+    ],
+    "beat_m": [
+      14000,
+      20000
+    ]
+  },
+  "years": [
+    {
+      "from": "1940-07-01",
+      "to": "1941-05-31",
+      "skill": 0.85,
+      "known": {
+        "traffic": "Troop and supply ships, always close to their own harbours.",
+        "escorts": "One or two torpedo boats with listening gear.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water with a steep shore. There is nowhere shallow to lie quiet."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              0.9
+            ]
+          ],
+          "speed_kn": [
+            9,
+            11
+          ],
+          "first_h": [
+            1.5,
+            4
+          ],
+          "every_h": [
+            4,
+            7
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              0.4
+            ]
+          ],
+          "speed_kn": [
+            9,
+            11
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            4,
+            8
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "orsa",
+          1
+        ]
+      ]
+    },
+    {
+      "from": "1941-06-01",
+      "to": "1942-09-30",
+      "skill": 1.0,
+      "known": {
+        "traffic": "The busiest convoy water in the Mediterranean.",
+        "escorts": "Two torpedo boats with most convoys. Sonar appears in 1942.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water with a steep shore. There is nowhere shallow to lie quiet."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "ankara",
+              0.4
+            ],
+            [
+              "cargo_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              1
+            ],
+            [
+              "orsa",
+              0.7
+            ]
+          ],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1.5,
+            3.5
+          ],
+          "every_h": [
+            3.5,
+            6
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.4
+            ]
+          ],
+          "screen": [
+            [
+              "orsa",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            9,
+            11
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            4,
+            8
+          ]
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "type_viic",
+              0.2
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "orsa",
+          1
+        ],
+        [
+          "orsa",
+          0.4
+        ]
+      ]
+    },
+    {
+      "from": "1942-10-01",
+      "to": "1943-09-08",
+      "skill": 1.1,
+      "known": {
+        "traffic": "Everything for Tunisia and Sicily sails from here.",
+        "escorts": "Torpedo boats and the new corvettes, nearly all with sonar. The German destroyer Hermes works here in the spring of 1943.",
+        "aircraft": "None is expected to trouble you.",
+        "water": "Deep water with a steep shore. There is nowhere shallow to lie quiet."
+      },
+      "sailings": [
+        {
+          "lane": "south",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ],
+            [
+              "cargo_steamer",
+              0.6
+            ],
+            [
+              "cargo_steamer",
+              0.3
+            ]
+          ],
+          "screen": [
+            [
+              "gabbiano",
+              1
+            ],
+            [
+              "orsa",
+              0.8
+            ],
+            [
+              "orsa",
+              0.3
+            ]
+          ],
+          "speed_kn": [
+            9,
+            11
+          ],
+          "first_h": [
+            1.5,
+            3.5
+          ],
+          "every_h": [
+            4,
+            7
+          ],
+          "start": true
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "cargo_steamer",
+              1
+            ]
+          ],
+          "screen": [
+            [
+              "gabbiano",
+              0.8
+            ]
+          ],
+          "speed_kn": [
+            9,
+            11
+          ],
+          "first_h": [
+            2,
+            5
+          ],
+          "every_h": [
+            5,
+            9
+          ]
+        },
+        {
+          "lane": "north",
+          "column": [
+            [
+              "type_viic",
+              0.2
+            ]
+          ],
+          "screen": [],
+          "speed_kn": [
+            10,
+            12
+          ],
+          "first_h": [
+            1,
+            6
+          ],
+          "every_h": [
+            6,
+            10
+          ]
+        }
+      ],
+      "patrols": [
+        [
+          "gabbiano",
+          1
+        ],
+        [
+          "orsa",
+          0.6
+        ]
+      ]
+    }
+  ],
+  "ships": [],
+  "traffic": []
+}

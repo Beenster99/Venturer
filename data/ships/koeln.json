@@ -1,0 +1,80 @@
+{
+  "id": "koeln",
+  "name": "Light cruiser Köln",
+  "type": "warship",
+  "nationality": "German",
+  "ships": [
+    "Köln"
+  ],
+  "in_service_from": "1930-01",
+  "commonness": 0.12,
+  "worth": 65,
+  "displacement_t": 7700,
+  "grt": 0,
+  "length_m": 174.0,
+  "beam_m": 16.6,
+  "draught_m": 6.0,
+  "mast_height_m": 35,
+  "max_speed_kn": 32,
+  "cruise_speed_kn": 20,
+  "turning_radius_m": 520,
+  "acceleration_time_s": 110,
+  "noise": {
+    "base_db": 106.5,
+    "per_knot_db": 1.0,
+    "kind": "turbine",
+    "blades": 3,
+    "rpm_per_kn": 11,
+    "voice": "cruiser"
+  },
+  "sensors": {
+    "lookout": 1.2,
+    "radar_range_m": 6500,
+    "radar_from": "1941-01"
+  },
+  "weapons": {
+    "main_battery": {
+      "name": "150 mm",
+      "count": 9
+    },
+    "gun": {
+      "name": "88 mm",
+      "count": 6,
+      "range_m": 12000,
+      "rate_per_min": 8,
+      "damage": 0.1
+    }
+  },
+  "toughness": 1.3,
+  "looks": "Slim, with two upright funnels, one turret forward and two aft, set a little off the centre line.",
+  "sounds": "Two fast propellers under a turbine whine, lighter than a heavy cruiser's.",
+  "tactics": "She passes at speed behind destroyers. If alarmed she is gone in minutes.",
+  "weak_points": [
+    "You will get one chance, from a place you chose beforehand",
+    "Lightly built for her length",
+    "Her two funnels tell her from the heavy cruisers"
+  ],
+  "sources": [
+    "https://www.feldgrau.com/koln.html",
+    "Navypedia, class figures collected by the reference thread"
+  ],
+  "estimated": [
+    "acceleration_time_s",
+    "commonness",
+    "displacement_t",
+    "mast_height_m",
+    "noise",
+    "sensors",
+    "toughness",
+    "turning_radius_m",
+    "weapons.gun"
+  ],
+  "serves": [
+    [
+      "norway",
+      "1942-08",
+      "1943-02"
+    ]
+  ],
+  "model": "karlsruhe"
+}
