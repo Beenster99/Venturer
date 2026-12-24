@@ -85,3 +85,58 @@ for take, shots in enumerate([[0.02], [0.02, 0.63, 0.81, 1.72], [0.02, 0.27, 1.0
     x = sum(rifle(n, at, r.uniform(2200, 2900), r) * r.uniform(0.7, 1) for at in shots)
     x[-SR // 4 :] *= np.linspace(1, 0, SR // 4)
     write(f"rifle_far_{take + 1}", x, 0.79, LIBRARY)
+
+
+def blast(seconds, deep, top, hold, echoes, r):
+    """A heavy charge or a shell bursting on land some miles off: a thud, then the hills rolling it about."""
+    n = int(seconds * SR); t = np.arange(n) / SR; x = np.zeros(n)
+    for i in range(echoes + 1):
+        late = 0.02 if i == 0 else 0.02 + r.uniform(0.12, seconds * 0.45)
+        k = np.clip(t - late, 0, None); on = t > late
+        rise = 1 - np.exp(-k / (0.004 if i == 0 else 0.05))
+        x += band(r.standard_normal(n) * rise * np.exp(-k / (hold if i == 0 else hold * 2.2)) * on, 38, top if i == 0 else top * 0.45) * (1 if i == 0 else r.uniform(0.12, 0.35))
+        if i == 0:
+            x += 0.32 * np.sin(2 * np.pi * (deep * k + deep * 0.05 * (1 - np.exp(-k / 0.05)))) * np.exp(-k / (hold * 1.6)) * rise * on
+    x += band(r.standard_normal(n), 40, 260) * np.clip(t / 0.3, 0, 1) * np.exp(-t / (seconds * 0.22)) * 0.16
+    x[-SR // 2 :] *= np.linspace(1, 0, SR // 2)
+    return x
+
+
+r = np.random.default_rng(11)
+write("explosion_ashore", blast(6.5, 44, 700, 0.22, 9, r), 0.79, LIBRARY)
+for take in range(2):
+    write(f"shell_ashore_{take + 1}", blast(3.4, 62, 1300, 0.09, 5, r), 0.79, LIBRARY)
+
+MORSE = {"A": ".-", "B": "-...", "D": "-..", "F": "..-.", "G": "--.", "K": "-.-", "L": ".-..", "N": "-.", "O": "---", "R": ".-.", "S": "...", "U": "..-", "V": "...-", "X": "-..-", "Z": "--.."}
+
+
+def key_click(down, r):
+    """Brass contacts meeting, or the arm falling back on its stop, with the table under them."""
+    n = int(0.05 * SR); t = np.arange(n) / SR
+    x = band(r.standard_normal(n), 900, 7000) * np.exp(-t / 0.0022)
+    for hz, much, dies in [(2350 if down else 1900, 0.30, 0.006), (3900 if down else 3300, 0.16, 0.004), (310, 0.35, 0.012)]:
+        x += much * np.sin(2 * np.pi * hz * r.uniform(0.98, 1.02) * t) * np.exp(-t / dies)
+    return x * (1.0 if down else 0.6) * r.uniform(0.8, 1.1)
+
+
+def morse(groups, r):
+    """A practised hand at about eighteen words a minute, and the note he hears, leaking from his headphones."""
+    dot = 1.2 / 18; at = 0.05; marks = []
+    for group in groups.split():
+        for letter in group:
+            for sign in MORSE[letter]:
+                long = dot * (3 if sign == "-" else 1) * r.uniform(0.92, 1.1)
+                marks.append((at, long)); at += long + dot * r.uniform(0.9, 1.15)
+            at += dot * 2.1
+        at += dot * 4
+    n = int((at + 0.15) * SR); x = np.zeros(n); note = np.zeros(n)
+    for start, long in marks:
+        for when, down in ((start, True), (start + long, False)):
+            c = key_click(down, r); i = int(when * SR); x[i : i + len(c)] += c[: n - i]
+        i, m = int(start * SR), int(long * SR); t = np.arange(m) / SR
+        edge = np.clip(np.minimum(t, t[::-1]) / 0.005, 0, 1)
+        note[i : i + m] += np.sin(2 * np.pi * 820 * t) * edge
+    return x + 0.045 * note
+
+
+write("morse_key", morse("VVV GKXR BZLN", np.random.default_rng(3)), 0.6, LIBRARY)

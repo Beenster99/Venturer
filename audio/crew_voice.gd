@@ -14,7 +14,7 @@ const GAP_S := 0.35
 const DIRECT_LOSS_DB := 9.0  ## Quieter than this through the doors, he uses the telephone.
 const LEVEL_DB := -1.0
 const PHONE_DB := 0.0
-const AFTER := {"torpedo_fired": 0.8, "torpedo_hit": 1.8, "gun_hit": 0.7, "charge_explosion": 1.0, "leak": 0.6, "fire_started": 0.5, "contact_sunk": 1.0}
+const AFTER := {"torpedo_fired": 0.8, "torpedo_hit": 1.8, "gun_hit": 0.7, "charge_explosion": 1.0, "leak": 0.6, "fire_started": 0.5, "contact_sunk": 1.0, "wireless_sent": 9.5}
 ## Who reports what. Where it depends on more than the type, see who_says.
 const REPORTS := {
 	"contact_new": "hydrophone", "contact_lost": "hydrophone", "contact_regained": "hydrophone", "torpedo_hit": "hydrophone", "torpedo_missed": "hydrophone",
@@ -24,7 +24,7 @@ const REPORTS := {
 	"leak": "engines", "leak_stopped": "engines", "equipment_damaged": "engines", "equipment_repaired": "engines", "fire_started": "engines", "fire_out": "engines",
 	"power_lost": "engines", "power_restored": "engines", "engine_started": "engines", "engine_stopped": "engines", "engine_stifled": "engines",
 	"battery_grouped": "engines", "battery_explosion": "engines", "valve_flooding": "engines", "hatch_flooding": "engines",
-	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout", "weather": "lookout", "shore_light": "lookout", "folboat": "lookout",
+	"aircraft_sighted": "lookout", "aircraft_driven_off": "lookout", "sighting": "lookout", "picked_up": "lookout", "weather": "lookout", "shore_light": "lookout", "shore_explosion": "lookout", "wireless_sent": "hydrophone", "folboat": "lookout",
 }
 const STATIONS := {"lieutenant": "periscope", "hydrophone": "hydrophone", "helm": "helm"}
 const PLACES := {"torpedo": "tube_space", "engines": "engine_room", "lookout": "bridge"}

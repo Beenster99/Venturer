@@ -518,6 +518,12 @@ func _on_event(event: Dictionary) -> void:
 		"shell_splash", "gun_hit":
 			var near := clampf(1.0 - e.get("range_m", 200.0) / 4000.0, 0.0, 1.0)
 			Audio.play("shell_splash", _direction(bearing) * 7.0 + Vector3.UP * 2.0, lerpf(-22.0, 2.0, near))
+		"shore_shell":  # The flash is seen at once, and the sound follows at 330 metres a second.
+			_ashore("shell_ashore", bearing, e.get("range_m", 3000.0), 3.0 if e.get("hit", false) else 0.0)
+		"shore_explosion":
+			_ashore("explosion_ashore", bearing, e.get("range_m", 3000.0))
+		"wireless_sent":
+			Audio.play("morse_key", _acoustics.along("control_room", 0.9, 1.2, 1.0))
 		"order_ack":
 			if e.get("command", "") == "crash_dive":
 				Audio.play("klaxon", Vector3(0.6, 2.0, 1.2))
@@ -532,6 +538,11 @@ func _on_event(event: Dictionary) -> void:
 			Audio.ui("hint")
 		"ended":
 			_finish(e.get("outcome", {}))
+
+
+func _ashore(id: String, bearing: float, distance: float, db := 0.0) -> void:
+	await get_tree().create_timer(clampf(distance / 330.0, 0.1, 25.0)).timeout
+	Audio.play(id, _direction(bearing) * 8.0 + Vector3.UP * 1.5, db - 14.0 * clampf(distance / 8000.0, 0.0, 1.0))
 
 
 ## The folboat leaves the fore casing, stroke by stroke, and is soon out of hearing.

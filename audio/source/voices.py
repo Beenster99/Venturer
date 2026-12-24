@@ -166,6 +166,16 @@ def landings():
         pieces(n, [("It is flashing the letter", "it is flashing the letter"), (c + ".", key(c) + " $")])
 
 
+def missions():
+    """What the other requests from base give the crew to say."""
+    n = "lookout"
+    line("hydrophone", "Signal sent.")
+    line("lieutenant", "Folboat struck down below again.", says="Fole boat struck down below again.")
+    line("lieutenant", "She has touched the bottom.")
+    bearings(n, ["A red flare low over the water,", "bearing"], count=1); bearings(n, ["An explosion ashore,", "bearing"], count=1)
+    line(n, "They have their soundings."); line(n, "All three are back."); line(n, "They could not get near it.")
+
+
 def example(template, slot, i):
     """Something to say in a gap, so that the words around it are spoken as part of a sentence."""
     if slot == "b":
@@ -276,7 +286,7 @@ def jobs():
 
 
 if __name__ == "__main__":
-    write_lines(); wordings(); tense(); second_takes(); chatter(); landings()
+    write_lines(); wordings(); tense(); second_takes(); chatter(); landings(); missions()
     out, most = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
     have = set()
     for f in glob.glob(f"{out}/*_*.json"):
