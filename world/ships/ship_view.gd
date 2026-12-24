@@ -27,6 +27,12 @@ var _heave := 0.0
 var _flash_seen := -1.0
 var _foam_t := 0.0
 var _wobble := randf() * 10.0
+var _diver := false            # a U-boat: she can go under
+var _under := 0.0
+var _going := 0.0              # metres a second, down positive
+var _scope := 0.0
+var _turns := 0.0
+var _rest := {}
 
 ## Where smoke leaves the funnel, by ship: metres from amidships (aft positive) and height.
 const FUNNEL := {"orsa": Vector3(0, 11.4, -5.2), "ankara": Vector3(0, 19.4, 11.2)}
@@ -53,6 +59,10 @@ func setup(ship: Dictionary, fx: SeaFx) -> void:
 		e.position = Vector3(s * model.beam_m * 0.16, 0.6, -model.length_m * 0.47)
 		add_child(e)
 		_spray.append(e)
+	_diver = model.parts.has("periscope_fwd")
+	_under = float(ship.get("depth_m", 0.0))
+	for name: String in model.parts:
+		_rest[name] = (model.parts[name] as Node3D).position
 	_from = ship
 	_to = ship
 	_take(1.0)
@@ -71,6 +81,7 @@ func _now() -> Dictionary:
 	d.x_m = x
 	d.y_m = -z
 	d.heading_deg = rad_to_deg(heading)
+	d.depth_m = _under
 	return d
 
 
@@ -79,11 +90,15 @@ func _take(f: float) -> void:
 	z = -lerpf(_from.y_m, _to.y_m, f)
 	heading = lerp_angle(deg_to_rad(_from.heading_deg), deg_to_rad(_to.heading_deg), f)
 	speed = lerpf(_from.get("speed_kn", 0.0), _to.get("speed_kn", 0.0), f) * 0.5144
+	_under = lerpf(_from.get("depth_m", 0.0), _to.get("depth_m", 0.0), f)
 
 
 func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> void:
 	_blend = minf(_blend + delta / maxf(_span, 0.02), 1.6)   # runs on a little if the next report is late
+	var was := _under
 	_take(_blend)
+	_going = lerpf(_going, (_under - was) / maxf(delta, 0.001), 0.1)
+	var awash := clampf(1.0 - _under / 9.0, 0.0, 1.0) if _diver else 1.0     # how much the waves still move her
 	var rel := Vector2(x - ox, z - oz)
 	var fwd := Vector2(sin(heading), -cos(heading))
 	var side := Vector2(-fwd.y, fwd.x)
@@ -101,17 +116,20 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 	_pitch = lerpf(_pitch, atan2(bow - stern, 2.0 * l) * 0.8, ease)
 	_roll = lerpf(_roll, atan2(port - star, 2.0 * b) * 0.55, ease * 1.3)
 	var drop := (Vector2(eye.x, eye.z) - rel).length_squared() / (2.0 * 7400000.0)
-	position = Vector3(rel.x, _heave * (1.0 - sinking) - drop - float(_to.get("depth_m", 0.0)), rel.y)
-	rotation = Vector3(_pitch + deg_to_rad(_to.get("pitch_deg", 0.0)), -heading, -(_roll + deg_to_rad(float(_to.get("roll_deg", 0.0)) + float(_to.get("list_deg", 0.0)))))
+	position = Vector3(rel.x, _heave * (1.0 - sinking) * awash - drop - _under, rel.y)
+	rotation = Vector3(_pitch * awash + deg_to_rad(_to.get("pitch_deg", 0.0)), -heading, -(_roll * awash + deg_to_rad(float(_to.get("roll_deg", 0.0)) + float(_to.get("list_deg", 0.0)))))
 	var sunk: bool = _to.get("sunk", false)
-	var afloat := sinking < 0.6 and not sunk
-	_funnel.emitting = afloat and float(_to.get("smoke", 0.4)) > 0.02
+	var afloat := sinking < 0.6 and not sunk and not (_diver and _under > 5.0)
+	_funnel.emitting = afloat and not _diver and float(_to.get("smoke", 0.4)) > 0.02
 	_funnel.amount_ratio = clampf(0.3 + float(_to.get("smoke", 0.4)) * 0.7, 0.05, 1.0)
 	var bow_power := clampf((speed - 2.5) / 9.0, 0.0, 1.0)
 	for s in _spray:
-		s.emitting = bow_power > 0.03 and afloat
+		s.emitting = bow_power > 0.03 and afloat and not (_diver and _under > 1.5)
 		s.amount_ratio = clampf(bow_power, 0.05, 1.0)
-	trail.lay(x - fwd.x * model.length_m * 0.48, z - fwd.y * model.length_m * 0.48, clampf(speed / 7.0, 0.0, 1.0) if afloat else 0.0)
+	trail.lay(x - fwd.x * model.length_m * 0.48, z - fwd.y * model.length_m * 0.48, clampf(speed / 7.0, 0.0, 1.0) * (clampf(1.0 - _under / 5.0, 0.0, 1.0) if _diver else 1.0) if afloat else 0.0)
+	_turn_screws(delta)
+	if _diver:
+		_dive(delta, ocean, fwd, sunk or sinking > 0.02)
 	var alight: bool = bool(_to.get("burning", false)) and position.y > -model.length_m * 0.12 and not sunk
 	if alight and _fire == null:
 		_fire = _fx.burning(clampf(model.length_m / 110.0, 0.6, 1.3))
@@ -135,6 +153,34 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 				_fx.burst("mist", Vector3(rel.x + fwd.x * k, 0.5, rel.y + fwd.y * k), {"count": 14, "life": 5.0, "speed": [2.0, 7.0], "spread": 30.0, "drag": [1.0, 2.0], "size": [3.0, 14.0], "color": Color(0.9, 0.92, 0.94, 0.4), "radius": 5.0, "burst": 0.3})
 	_searchlight(delta)
 	_gun()
+
+
+func _turn_screws(delta: float) -> void:
+	_turns = fmod(_turns + speed * delta * 1.9, TAU)
+	for s: String in ["screw_p", "screw_s"]:
+		if model.parts.has(s):
+			(model.parts[s] as Node3D).rotation.z = _turns * (1.0 if s == "screw_p" else -1.0)
+
+
+## What a U-boat does besides float: clears her bridge, boils the water as she goes under or comes up, shows a periscope.
+func _dive(delta: float, ocean: Ocean, fwd: Vector2, lost: bool) -> void:
+	var p := model.parts
+	if p.has("watch"):
+		(p.watch as Node3D).visible = _under < 0.3 and _going < 0.02 and not lost
+	var tilt := clampf(_going * 25.0, -20.0, 20.0) if not lost else 0.0
+	for s: String in ["fore_plane_p", "fore_plane_s", "after_planes"]:
+		if p.has(s):
+			var n: Node3D = p[s]
+			n.rotation.x = lerpf(n.rotation.x, deg_to_rad(-tilt if s != "after_planes" else tilt), 1.0 - exp(-delta * 0.8))
+	# Lens about a metre out of the water while she waits at periscope depth, all the way down when she is deeper.
+	var want := clampf(_under - 4.9, 0.0, 4.8) if _under > 5.0 and _under < 10.0 and absf(_going) < 0.12 and not lost else 0.0
+	_scope = move_toward(_scope, want, delta * 1.2)
+	(p.periscope_fwd as Node3D).position = (_rest.periscope_fwd as Vector3) + Vector3(0, _scope, 0)
+	_foam_t -= delta
+	if not lost and _foam_t < 0.0 and _under > 0.4 and _under < 9.0 and absf(_going) > 0.03:
+		_foam_t = 0.8
+		var k := randf_range(-0.35, 0.35) * model.length_m
+		ocean.add_boil(x + fwd.x * k + randf_range(-2.5, 2.5), z + fwd.y * k + randf_range(-2.5, 2.5), randf_range(2.5, 5.5), 0.7, 6.0)
 
 
 func _searchlight(delta: float) -> void:

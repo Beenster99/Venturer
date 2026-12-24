@@ -201,6 +201,32 @@ class Ship:
         self.lathe(q(0, 0, 1.52), [(.05, 0), (.085, .06), (.1, .14), (.09, .22), (.04, .27)], 'skin', 10)
         self.lathe(q(-.01, 0, 1.70), [(.108, 0), (.115, .03), (.105, .08), (.05, .1)], 'cap', 10)
 
+    def foil(self, pts_root, pts_tip, t0, t1, mat):   # lens-shaped wing between a root chord and a tip chord
+        a0, a1 = map(np.array, pts_root); b0, b1 = map(np.array, pts_tip); up = np.cross(a1 - a0, b0 - a0); up = up / np.linalg.norm(up); rows = []
+        for v in np.linspace(0, 1, 6):
+            k = v if v < 1 else 1; p, q = a0 + (b0 - a0) * k, a1 + (b1 - a1) * k; th = (t0 + (t1 - t0) * v) * (1 if v < 1 else .15); row = []
+            us = np.linspace(0, 1, 9)
+            for u in us: row.append(p + (q - p) * u + up * th * math.sin(math.pi * u ** .75) ** .8)
+            for u in us[::-1][1:-1]: row.append(p + (q - p) * u - up * th * math.sin(math.pi * u ** .75) ** .8)
+            rows.append(row)
+        self.loft(rows, mat)
+
+    def wall(self, o, z0, tops, mat, th=.05, closed=True):       # upstand with an inside face and a rolled edge
+        o = np.array(o, float); n = len(o); c = o.mean(0); z0 = np.broadcast_to(z0, n); tops = np.broadcast_to(tops, n)
+        nx = np.roll(o, -1, 0) - np.roll(o, 1, 0); nm = np.stack([nx[:, 1], -nx[:, 0]], 1); nm /= np.linalg.norm(nm, axis=1)[:, None] + 1e-9
+        sg = np.sign((nm * (o - c)).sum(1)); nm *= np.where(sg == 0, 1, sg)[:, None]; i2 = o - nm * th
+        m = n if closed else n - 1; vo = [(*o[i], z0[i]) for i in range(n)] + [(*o[i], tops[i]) for i in range(n)] + [(*i2[i], tops[i]) for i in range(n)] + [(*i2[i], z0[i]) for i in range(n)]
+        f = []
+        for i in range(m):
+            j = (i + 1) % n; f += [(i, j, n + j, n + i), (n + i, n + j, 2 * n + j, 2 * n + i), (2 * n + i, 2 * n + j, 3 * n + j, 3 * n + i), (3 * n + i, 3 * n + j, j, i)]
+        self.add(vo, f, mat, True, solid=True)
+        for i in range(m):
+            j = (i + 1) % n; self.rod((*((o[i] + i2[i]) / 2), tops[i]), (*((o[j] + i2[j]) / 2), tops[j]), .035, mat, seg=6, caps=False)
+
+    def wire(self, a, b, sag=.25, n=8):
+        a, b = np.array(a, float), np.array(b, float); p = [a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)] for u in np.linspace(0, 1, n)]; self.pipe(p, .018, 'wire', 3)
+        for u in (.06, .1): q = a + (b - a) * u - [0, 0, sag * 4 * u * (1 - u)]; e = (b - a) / np.linalg.norm(b - a); self.lathe(q, [(.03, 0), (.06, .05), (.04, .1), (.06, .15), (.03, .2)], 'metal', 8, e)
+
     # ---- output ----
     def build(self, ao_size=2048, ao_samples=48, out=None):
         out = out or os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), '..', self.name)
@@ -245,3 +271,7 @@ class Ship:
 
 def smooth(t): t = min(max(t, 0), 1); return t * t * (3 - 2 * t)
 def interp(x, xs, ys): return float(np.interp(x, xs, ys))
+def rounded(x0, x1, w, nose, tail, n=12):
+    """Plan outline with elliptical ends, starboard side from aft to forward and then back down the port side."""
+    st = [(x0 + tail * (1 - math.sin(a)), w * math.sin(a)) for a in np.linspace(0, math.pi / 2, n)] + [(x1 - nose + nose * math.sin(a), w * math.cos(a)) for a in np.linspace(0, math.pi / 2, n)]
+    return st + [(x, -y) for x, y in reversed(st[1:-1])]
