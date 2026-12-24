@@ -8,6 +8,7 @@ def curve(xs, ys): return lambda x: interp(x, xs, ys)
 def mirrored(half): return half + [(x, -y) for x, y in reversed(half) if y > .001]     # an outline from its starboard half
 
 class Warship(Ship):
+    port, pane = 'dark', 'glass'      # what shows through scuttles and cabin windows; a ship lit at night names others
     aft = (2.2, 1.9)      # how slowly the stern draws in, at the keel and how much more at the deck
     def lines(self, beam, keel, stem, tail, mid, full=(1.75, .62), shoulder=1.3, bilge=.75, flare=.13):
         """keel, stem, tail are curves; full = how full the bow and the stern are."""
@@ -83,7 +84,7 @@ class Warship(Ship):
 
     def scuttles(self, xs, z, r=.16):
         for x in xs:
-            for s in (1, -1): zz = z(x) if callable(z) else z; self.porthole(x, s * self.half(x, zz), zz, s, r=r, nx=(self.half(x, zz) - self.half(x + .5, zz)) * 2)
+            for s in (1, -1): zz = z(x) if callable(z) else z; self.porthole(x, s * self.half(x, zz), zz, s, self.port, r=r, nx=(self.half(x, zz) - self.half(x + .5, zz)) * 2)
 
     def deck_rail(self, xs, top, inset=.1):
         for s in (1, -1): self.rail([(x, s * max(self.half(x, top(x)) - inset, .02), top(x) + .02) for x in xs])
@@ -115,6 +116,33 @@ class Warship(Ship):
                 self.add([q(.2, -.12, -.1), q(.7, -.38, -.22), q(1.15, -.1, -.1), q(1.12, .15, .1), q(.7, .34, .2), q(.2, .12, .1)], [(0, 1, 2, 3, 4, 5), (5, 4, 3, 2, 1, 0)], 'brass', False)
             self.part('body')
 
+    # ---- marks on the side, and lamps ----
+    def mark(self, x0, x1, z0, z1, mat, off=.035):
+        """A painted patch that follows the hull on both sides."""
+        xs = [x0] + [x for x in self.stations() if x0 + .2 < x < x1 - .2] + [x1]; zs = np.linspace(z0, z1, max(2, int((z1 - z0) / .6) + 1))
+        for s in (1, -1):
+            r = [[(self.lean(x, z), s * (self.half(self.lean(x, z), z) + off), z) for z in zs] for x in xs]
+            self.loft(r if s > 0 else [q[::-1] for q in r], mat, cap=False, closed=False)
+
+    def cross(self, x, z, size=4.2, mat='red', put=None):
+        """A red cross of five equal squares, by default on both sides of the hull."""
+        a, b = size / 2, size / 6; put = put or self.mark; put(x - b, x + b, z - a, z + a, mat); put(x - a, x - b, z - b, z + b, mat); put(x + b, x + a, z - b, z + b, mat)
+
+    def flag(self, x, y, z, ln, h, rows, lee=-1):
+        """A flag blowing aft from its halyard at (x, y), hanging down from z. rows(u, v) gives the cloth's colour, u along and v down, both 0..1."""
+        nu, nv = 18, 12; P = lambda i, j: (x + lee * ln * i / nu * .95, y + .16 * ln * (i / nu) ** .8 * math.sin(i / nu * 8.5 + j * .12), z - h * j / nv - .10 * ln * (i / nu) ** 2)
+        for i in range(nu):
+            for j in range(nv):
+                m = rows((i + .5) / nu, (j + .5) / nv); self.add([P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], [(0, 1, 2, 3), (3, 2, 1, 0)], m, True)
+
+    def bulb(self, x, y, z, kind=0, r=.09):
+        """An electric lamp that burns when the ship is lit: 0 plain, 1 red, 2 green, 3 masthead. Its place is also written into the scene."""
+        self.lathe((x, y, z - r), [(.001, 0), (r * .8, r * .4), (r, r), (r * .8, r * 1.6), (.001, r * 2)], 'bulb', 8); self.lamps = getattr(self, 'lamps', []) + [(y, z, self.L / 2 - x, kind)]
+
+    def write_lamps(self):
+        p = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), '..', self.name + '.tscn'); t = [q for q in open(p).read().split('\n') if not q.startswith('lamps = ')]
+        t.insert(next(i for i, q in enumerate(t) if q.startswith('model = ')), 'lamps = PackedVector4Array(%s)' % ', '.join('%.2f, %.2f, %.2f, %d' % q for q in self.lamps)); open(p, 'w').write('\n'.join(t))
+
     # ---- houses ----
     def house(self, o, z0, z1, over=.12, ports=None, port_x=(), doors=(), rail=True, r=.15):
         """A deckhouse with a deck on top that overhangs a little."""
@@ -122,17 +150,17 @@ class Warship(Ship):
         self.deck(o2, z1 + .06, 'deck', .12, 'paint')
         half = sorted([(x, y) for x, y in o if y > 0]); side = lambda x: interp(x, [p[0] for p in half], [p[1] for p in half])
         for s in (1, -1):
-            for x in port_x: self.porthole(x, s * side(x), ports or (z0 + 1.6), s, r=r)
+            for x in port_x: self.porthole(x, s * side(x), ports or (z0 + 1.6), s, self.port, r=r)
             for x in doors: self.door(x, s * side(x), z0 - .05, s)
         if rail: self.rail([(x, y, z1 + .06) for x, y in o2], closed=True)
 
-    def windows(self, poly, z0, z1, first, last, centre, wd=.52, gap=.17):
+    def windows(self, poly, z0, z1, first, last, centre, wd=.52, gap=.17, mat='glass'):
         for i in range(first, last):
             a, b = np.array(poly[i], float), np.array(poly[i + 1], float); d = b - a; ln = np.linalg.norm(d); d /= ln; nrm = np.array([d[1], -d[0]])
             if np.dot(nrm, (a + b) / 2 - [centre, 0]) < 0: nrm = -nrm
             k = int((ln + gap) / (wd + gap)); st = (ln - k * wd - (k - 1) * gap) / 2
             for j in range(k):
-                p = a + d * (st + j * (wd + gap)) + nrm * .012; q = p + d * wd; self.add([(*p, z0), (*q, z0), (*q, z1), (*p, z1)], [(0, 1, 2, 3), (3, 2, 1, 0)], 'glass', False); f = nrm * .02
+                p = a + d * (st + j * (wd + gap)) + nrm * .012; q = p + d * wd; self.add([(*p, z0), (*q, z0), (*q, z1), (*p, z1)], [(0, 1, 2, 3), (3, 2, 1, 0)], mat, False); f = nrm * .02
                 for u, za, w, zb in ((p, z0, q, z0), (p, z1, q, z1), (p, z0, p, z1), (q, z0, q, z1)): self.rod((*(u + f), za), (*(w + f), zb), .025, 'trim', seg=4)
 
     def bulwark(self, o, z, h=1.0):

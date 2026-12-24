@@ -140,7 +140,7 @@ func _light() -> void:
 	# No sunset colours in air that the sun does not reach.
 	haze_v = haze_v.lerp(Vector3(0.95, 1.0, 1.05) * haze_v.dot(Vector3(0.2126, 0.7152, 0.0722)), hidden * 0.8)
 	haze_col = Color(haze_v.x, haze_v.y, haze_v.z)
-	var haze_amount := clampf(0.25 + fog * 0.75, 0.0, 1.0) if hidden < 0.5 or fog > 0.0 else 0.7
+	var haze_amount := clampf(maxf(0.25 + fog * 0.75, lerpf(0.25, 0.7, smoothstep(0.4, 0.6, hidden))), 0.0, 1.0)
 	var haze_height := lerpf(14.0, 0.9, fog)
 	# Rain hangs in curtains below the cloud and shuts the horizon in.
 	haze_amount = lerpf(haze_amount, 0.96, smoothstep(0.1, 0.6, state.rain))

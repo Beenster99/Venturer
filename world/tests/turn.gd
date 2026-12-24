@@ -9,6 +9,9 @@ func _ready() -> void:
 	var ship: Node3D = load(a[0]).instantiate()
 	w.add_child(ship)
 	w.set_process(false)
+	if OS.has_environment("LIT") and ship is ShipModel:      # LIT=1 shows her by night with her lamps burning
+		(ship as ShipModel).light_up(1.0)
+		w.sky.state.merge({"sun_elevation_deg": -24.0, "sun_azimuth_deg": 330.0}, true)
 	for i in range(2, a.size()):
 		var p := a[i].split_floats(",")
 		var b := deg_to_rad(p[0])

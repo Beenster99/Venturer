@@ -11,10 +11,14 @@ extends Node3D
 @export var ao: Texture2D
 ## Material name -> settings for ship.gdshader. "all" applies to every one.
 @export var paint: Dictionary = {}
+## Electric lamps of a ship that shows herself at night: place, and kind (0 plain, 1 red, 2 green, 3 masthead).
+@export var lamps: PackedVector4Array = []
 
 const NOISE := preload("res://world/sky/cloud_shape.res")
 const SHADER := preload("res://assets/ships/ship.gdshader")
 const WIRE := preload("res://assets/ships/wire.gdshader")
+const LAMP := preload("res://assets/ships/lamp.gdshader")
+const LAMP_COLOURS: Array[Color] = [Color(1.0, 0.74, 0.44), Color(1.0, 0.10, 0.05), Color(0.10, 1.0, 0.35), Color(1.0, 0.88, 0.66)]
 const BASE := {
 	"metal": {"paint": Color(0.16, 0.16, 0.17), "rough": 0.5, "metal": 0.6}, "gun": {"paint": Color(0.19, 0.21, 0.23), "rough": 0.42, "metal": 0.35},
 	"dark": {"paint": Color(0.025, 0.025, 0.028), "rough": 0.8}, "brass": {"paint": Color(0.52, 0.36, 0.14), "rough": 0.38, "metal": 0.9},
@@ -28,6 +32,8 @@ const BASE := {
 
 var parts: Dictionary = {}
 var _materials: Array[ShaderMaterial] = []
+var _lit := 0.0
+var _lights: MultiMeshInstance3D
 
 
 func _ready() -> void:
@@ -61,6 +67,40 @@ func _material(id: String) -> ShaderMaterial:
 			mat.set_shader_parameter(key, source[key])
 	_materials.append(mat)
 	return mat
+
+
+## Lamps on (1) or off (0). Far off each lamp is still a point of light, too small to be seen as a bulb.
+func light_up(on: float) -> void:
+	if is_equal_approx(on, _lit) or not is_inside_tree():
+		return
+	_lit = on
+	for m in _materials:
+		m.set_shader_parameter("lit", on)
+	if _lights == null and not lamps.is_empty():
+		_lights = MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		var quad := QuadMesh.new()
+		quad.size = Vector2.ONE
+		mm.mesh = quad
+		mm.instance_count = lamps.size()
+		for i in lamps.size():
+			var l := lamps[i]
+			mm.set_instance_transform(i, Transform3D(Basis(), Vector3(l.x, l.y, l.z)))
+			var c := LAMP_COLOURS[int(l.w)]
+			c.a = 3.0 if l.w > 0.5 else 1.0
+			mm.set_instance_color(i, c)
+		_lights.multimesh = mm
+		var mat := ShaderMaterial.new()
+		mat.shader = LAMP
+		_lights.material_override = mat
+		_lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lights.extra_cull_margin = 4.0
+		add_child(_lights)
+	if _lights:
+		_lights.visible = on > 0.0
+		(_lights.material_override as ShaderMaterial).set_shader_parameter("lit", on)
 
 
 ## Turns a gun or searchlight: degrees clockwise from the bow.

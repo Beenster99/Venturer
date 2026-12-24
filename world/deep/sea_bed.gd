@@ -32,9 +32,10 @@ var _dune := FastNoiseLite.new()
 var _features: Dictionary = {}
 var _feature_cell := Vector2i(1 << 20, 0)
 var _origin := Vector2.ZERO
+var _footholds: Dictionary = {}   # ship -> places where weed can take hold
 
 const GONE := {"dissolve": 2.0}      ## people, lamps and canvas do not last
-const WRECKS := {"ankara": 0.50, "orsa": 0.50, "trawler": 0.62}
+const WRECKS := {"ankara": 0.72, "orsa": 0.70, "trawler": 0.75}      ## how much of the hull below her waterline lies in the bottom
 
 
 func _init() -> void:
@@ -304,10 +305,17 @@ func _feature(f: Dictionary) -> Node3D:
 			ship.paint = _drowned(Color(0.17, 0.11, 0.075))
 			var s: float = f.size_m / ship.length_m
 			ship.scale = Vector3.ONE * s
-			# Lying over on one side, bow or stern dug in, partly swallowed by the bottom.
-			var list := deg_to_rad(rng.randf_range(24.0, 58.0)) * (1.0 if rng.randf() < 0.5 else -1.0)
-			ship.rotation = Vector3(deg_to_rad(rng.randf_range(-4.0, 4.0)), 0, list)
-			ship.position.y = (ship.beam_m * 0.5 * absf(sin(list)) + ship.draught_m * cos(list)) * s * (1.0 - WRECKS[id])
+			# Lying over on one side and following the slope, one end deeper than the other, half swallowed by the bottom.
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			var list := deg_to_rad(rng.randf_range(20.0, 46.0)) * side
+			var ahead: Vector2 = Vector2(sin(root.rotation.y), cos(root.rotation.y)) * -f.size_m * 0.36
+			var bow := _height(x + ahead.x, z + ahead.y)
+			var stern := _height(x - ahead.x, z - ahead.y)
+			ship.rotation = Vector3(atan2(bow - stern, f.size_m * 0.72) + deg_to_rad(rng.randf_range(0.5, 1.6)) * (1.0 if rng.randf() < 0.5 else -1.0), 0, list)
+			var deep := (ship.beam_m * 0.5 * absf(sin(list)) + ship.draught_m * cos(list)) * s
+			ship.position.y = (bow + stern) * 0.25 + root.position.y * 0.5 - root.position.y + deep * (1.0 - WRECKS[id])
+			root.add_child(_drift(ship.beam_m * s, f.size_m, -side, rng, root))
+			_overgrow(ship, id, rng)
 			root.add_child(ship)
 			root.add_child(_strew(rng, f.size_m * 0.6, 26, 0.3, 1.5, x, z, root.rotation.y))
 		"ridge":
@@ -331,6 +339,94 @@ func _feature(f: Dictionary) -> Node3D:
 		fish.position.y = rng.randf_range(4.0, 7.0) + i * 3.0
 		root.add_child(fish)
 	return root
+
+
+## Silt banked up against a wreck by the current, higher on one side, and dark where it meets her.
+func _drift(beam: float, length: float, high: float, rng: RandomNumberGenerator, root: Node3D) -> MeshInstance3D:
+	var along := 56
+	var across := 36
+	var seed_at := rng.randf() * 1000.0
+	var top := clampf(beam * 0.24, 1.0, 3.6)
+	var at := func(i: int, j: int) -> Array:
+		var t := (float(i) / along * 2.0 - 1.0) * 1.22
+		var v := (float(j) / across * 2.0 - 1.0) * beam * 2.1
+		var hull := beam * 0.52 * maxf(1.0 - pow(absf(t), 2.6), 0.0)
+		var off := maxf(absf(v) - hull, 0.0) + maxf(absf(t) - 0.98, 0.0) * length * 0.5
+		var lee := 0.5 + 0.5 * tanh(v * high / beam * 3.0)
+		var bank := top * lerpf(0.45, 1.0, lee) * (0.75 + 0.9 * _dune.get_noise_2d(t * length * 1.3 + seed_at, v * 0.8))
+		var p := Vector3(v, 0, t * length * 0.5)
+		var q := p.rotated(Vector3.UP, root.rotation.y)
+		var heap := exp(-pow(off / (beam * lerpf(0.34, 0.62, lee)), 1.5))
+		p.y = _height(root.position.x + q.x, root.position.z + q.z) - root.position.y + bank * heap - 0.35
+		# Silt by the hull, thinning into whatever ground lies round about.
+		var ground := terrain.kind(root.position.x + q.x, -root.position.z - q.z)
+		var c := Color(1.0 if ground == "rock" else 0.0, 1.0 if ground == "weed" else 0.0, 1.0 if ground == "mud" else 0.0).lerp(Color(0.0, 0.0, 0.35), smoothstep(0.12, 0.6, heap))
+		c.a = clampf(0.30 + off / (beam * lerpf(0.55, 0.30, lee)), 0.0, 1.0)
+		return [p, c]
+	var v := PackedVector3Array()
+	var nn := PackedVector3Array()
+	var cc := PackedColorArray()
+	var idx := PackedInt32Array()
+	for i in along + 1:
+		for j in across + 1:
+			var here: Array = at.call(i, j)
+			v.append(here[0])
+			cc.append(here[1])
+	var row := across + 1
+	for i in along + 1:
+		for j in row:
+			var a := v[mini(i + 1, along) * row + j] - v[maxi(i - 1, 0) * row + j]
+			var b := v[i * row + mini(j + 1, across)] - v[i * row + maxi(j - 1, 0)]
+			nn.append(a.cross(b).normalized())
+			if i < along and j < across:
+				var k := i * row + j
+				idx.append_array([k, k + 1, k + row, k + 1, k + row + 1, k + row])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = nn
+	arrays[Mesh.ARRAY_COLOR] = cc
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = _ground
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return node
+
+
+## Weed and soft growth on whatever of her faces up. The places are found once for each kind of ship.
+func _overgrow(ship: ShipModel, id: String, rng: RandomNumberGenerator) -> void:
+	if not _footholds.has(id):
+		var found: Array[Transform3D] = []
+		var scene := ship.model.instantiate()
+		var body := scene.find_child("body", true, false) as MeshInstance3D
+		for i in body.mesh.get_surface_count():
+			var made_of := body.mesh.surface_get_material(i)
+			if made_of == null or made_of.resource_name not in ["hull", "deck", "wood", "wooddeck", "paint", "white"]:
+				continue
+			var arrays := body.mesh.surface_get_arrays(i)
+			var pts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var ups: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var tries := mini(pts.size(), 700)
+			for t in tries:
+				var k := rng.randi() % pts.size()
+				if pts[k].y > -ship.draught_m * 0.6:
+					var up := ups[k]
+					found.append(Transform3D(Basis(Quaternion(Vector3.UP, up)) if up.y > -0.99 else Basis.FLIP_Y, pts[k]))
+		scene.free()
+		_footholds[id] = found
+	var tilt := ship.transform.basis.orthonormalized()
+	var places: Array[Transform3D] = []
+	for t: Transform3D in _footholds[id]:
+		var up := tilt * t.basis.y
+		if up.y > 0.25 and rng.randf() < 0.55 * amount:
+			# It grows towards the light, not square to the plate.
+			var lean := tilt.inverse() * up.lerp(Vector3.UP, 0.6).normalized()
+			places.append(Transform3D(Basis(Quaternion(Vector3.UP, lean)) * Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(0.8, 0.55, 0.8) * rng.randf_range(0.5, 1.5) / ship.scale.x), t.origin))
+	if not places.is_empty():
+		ship.add_child(_many(_tuft, places, _weed, 120.0))
 
 
 func _drowned(rust: Color) -> Dictionary:

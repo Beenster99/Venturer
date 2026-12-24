@@ -19,10 +19,15 @@ uniform float masonry = 0.0;          // height of a course of stone; 0 = not st
 uniform float ragged = 0.0;           // 0 = sawn blocks, 1 = rough field stone
 uniform float snow = 0.0;             // snow lying on level surfaces
 uniform float glow = 0.0;
+uniform float lit = 0.0;              // 1 = her lamps are burning
+uniform float flood = 0.0;            // how much of that lamplight falls on this paint
+uniform float burn = 0.0;             // how brightly this shines itself: lamps and cabin windows
 uniform sampler2D ao_tex : hint_default_white, filter_linear_mipmap_anisotropic;
 uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float dissolve = 0.0;
 uniform float growth = 0.0;           // weed, silt and shells on a wreck
+
+const float LAMPLIGHT = 0.03;
 
 varying vec3 op;
 varying vec3 on;
@@ -158,6 +163,13 @@ void fragment() {
 	mirror *= smoothstep(-0.25, 0.05, wp.y); // no shine under water
 	vec3 f0 = mix(vec3(fr), ALBEDO, metal);
 	EMISSION = paint * glow + (dry * (1.0 - metal * 0.7) * amb * sunk + mirror * f0) * ao;
+	if (lit > 0.0) {
+		// Lamps hang every six metres under the edge of each deck and throw overlapping pools down her side.
+		float pool = 0.5 + 0.5 * cos(op.z * 6.2832 / 6.1);
+		pool = mix(mix(0.16, 1.0, pool * pool), 0.8, smoothstep(1.6, 2.4, flood)) * mix(0.35, 1.0, smoothstep(0.0, 6.0, op.y));
+		float some = burn > 2.0 ? 1.0 : step(0.3, n3(floor(op / 1.55) * 0.377, 0.0)) * (0.6 + 0.8 * small);
+		EMISSION += lit * vec3(1.0, 0.66, 0.33) * LAMPLIGHT * (dry * flood * pool * (0.4 + 0.6 * side) * ao * smoothstep(-0.5, 0.3, wp.y) + burn * some);
+	}
 	if (dissolve > 0.0 && dissolve > small) discard;
 	if (CAMERA_POSITION_WORLD.y > -0.15) {
 		float t = air_clear(dist);

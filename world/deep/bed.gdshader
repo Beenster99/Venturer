@@ -10,6 +10,7 @@ varying vec3 w;
 varying vec3 tp;
 varying vec3 gn;
 varying vec4 kind;
+varying float contact;        // vertex colour a: dark where something heavy lies in the silt
 
 // The noise repeats after one unit, so two copies at odd angles are laid over each other to hide it.
 float n3(vec3 p, float lod) {
@@ -42,6 +43,7 @@ void vertex() {
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	tp = vec3(w.x + origin.x, w.y, w.z + origin.y);
 	gn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	contact = COLOR.a;
 	kind = stone ? vec4(1.0, 0.0, 0.0, 0.0) : vec4(COLOR.rgb, max(1.0 - COLOR.r - COLOR.g - COLOR.b, 0.0));
 }
 
@@ -81,6 +83,7 @@ void fragment() {
 	// Hollows are dark.
 	float shade = mix(1.0, clamp(0.30 + h * 0.8, 0.22, 1.1), clamp(k.r + k.g, 0.0, 1.0));
 	shade *= mix(1.0, clamp(0.62 + h * 2.2, 0.5, 1.25), k.w);
+	shade *= contact;
 	vec3 day = daylight_at(w.y);
 	// The light comes slanting, so that every ripple and ledge has a dark side.
 	vec2 across = sea_sun_dir.xz + vec2(0.10, 0.06);

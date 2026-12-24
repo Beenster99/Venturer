@@ -1,7 +1,8 @@
 """A typical coal-burning ore steamer of about 5,000 gross tons, as ran down the Norwegian coast: three islands, straight stem, tall thin funnel,
 loaded deep. A type, not one named ship, so the layout is a composite. 118 m by 16.2 m."""
 from warship import *
-S = Warship('ore_steamer', 118); L = 118; PO, B0, B1, FC = 13.0, 46.0, 69.0, 106.5
+N = getattr(Warship, 'neutral', False)      # neutral_steamer.py builds the same ship without guns, with lamps
+S = Warship('neutral_steamer' if N else 'ore_steamer', 118); S.port = 'cabin' if N else 'dark'; L = 118; PO, B0, B1, FC = 13.0, 46.0, 69.0, 106.5
 main = curve([0, 20, 59, 95, 118], [2.7, 2.15, 1.95, 2.3, 3.5]); isle = lambda x: main(x) + 2.45
 S.lines(16.2, curve([0, 3, 9, 15, 108, 115, 118], [-1.4, -2.6, -6.4, -7.1, -7.1, -7.0, -6.2]), curve([-7.1, -5.5, 0, 6], [115.6, 116.9, 117.6, 118]), curve([-7.1, -3, -1, 0, 1.5, 5], [11, 7.5, 5.2, 2.8, .4, -.15]), 58, (3.1, .52), 1.6, .32, 0)
 for a, b, top in ((None, PO, isle), (PO, B0, main), (B0, B1, isle), (B1, FC, main), (FC, None, isle)): xs = S.stations(a, b); S.sides(xs, top); S.weather_deck(xs, top, 'deck' if top is main else 'wood', .2)
@@ -40,9 +41,10 @@ for s in (1, -1):
     S.deck([(47.4, s * 3.5), (59.0, s * 3.5), (59.0, s * 6.6), (47.4, s * 6.6)][::s], 6.95, 'deck', .1, 'paint'); S.rail([(47.5, s * 6.5, 6.95), (58.9, s * 6.5, 6.95)])
     for x in (48.4, 52, 58.6): S.rod((x, s * 6.4, D), (x, s * 6.4, 6.85), .06, 'paint', seg=6)
     for x, y, h, r in ((58.3, 2.6, 2.6, .5), (55.0, 2.7, 2.2, .45), (48.9, 2.4, 1.9, .42)): S.cowl(x, s * y, 7.0, h, r)
-    S.raft(61, s * 5.15, 6.0, tilt=s * 1.3); S.gun_aa(61.2, s * 3.0, 9.5, 1, 1.4, 35)
+    S.raft(61, s * 5.15, 6.0, tilt=s * 1.3); N or S.gun_aa(61.2, s * 3.0, 9.5, 1, 1.4, 35)
 # ---- poop: steering house, a gun on its platform ----
-S.house(mirrored([(3.2, 2.6), (9.8, 3.4), (9.8, .001)]), isle(6) - .1, 7.4, port_x=(4.6, 6.4, 8.6), ports=6.4, doors=()); S.lathe((5.8, 0, 7.4), [(1.8, 0), (1.8, .3)], 'paint', 24); S.shield_gun('gun_aft', 5.8, 7.7, -1, SHIELD_105, 1.05, .07, 3.6)
+S.house(mirrored([(3.2, 2.6), (9.8, 3.4), (9.8, .001)]), isle(6) - .1, 7.4, port_x=(4.6, 6.4, 8.6), ports=6.4, doors=())
+if not N: S.lathe((5.8, 0, 7.4), [(1.8, 0), (1.8, .3)], 'paint', 24); S.shield_gun('gun_aft', 5.8, 7.7, -1, SHIELD_105, 1.05, .07, 3.6)
 S.aerial((28.6, 0, 26.5), (86.8, 0, 26.5), 1.6, 16); S.wires(((86.8, 0, 26), (117.4, 0, 7.4)), ((28.6, 0, 26), (1, 0, 9))); S.rod((117.5, 0, 6), (117.8, 0, 9), .05, 'mast'); S.rod((.6, 0, 5.1), (-1.0, 0, 8.6), .06, 'mast')
 S.men((66.2, 3.2, 9.5, 0, 'look'), (65.4, -6.6, 9.5, -.8, 'look'), (65.8, 1.9, 9.5, 0), (110.6, 1.8, isle(110), 2.6), (104, 5.4, main(104), 1.4), (45, -5.6, main(45), -1.6), (22, 5.2, main(22), 1.2), (7.6, 1.6, 7.4, 3), (7.4, -1.7, 7.4, 2.8), (54.0, 5.9, 6.95, 1.5))
 if __name__ == '__main__': S.build(int(os.environ.get('AO', 2048)))
