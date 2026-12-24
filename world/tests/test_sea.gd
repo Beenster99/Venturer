@@ -177,7 +177,7 @@ func test_northern_winter_is_accepted() -> String:
 	sea.apply_scene({"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 4.5}, "ships": [], "sun_elevation_deg": -30.0, "environment": {"latitude": 68.0, "weather": "heavy snow", "cloud": 0.9}})
 	await tree.process_frame
 	await tree.process_frame
-	var ok: bool = sea.coast.get_child_count() == 2 and sea.sky.state.aurora > 0.3 and sea._cold == 1.0 and sea._rain != null
+	var ok: bool = sea.coast.get_child_count() >= 2 and sea.sky.state.aurora > 0.3 and sea._cold == 1.0 and sea._rain != null
 	sea.queue_free()
 	return "" if ok else "coast, northern lights, cold water or snow missing"
 
@@ -342,5 +342,67 @@ func test_weather_never_jumps() -> String:
 	sea.apply_scene({"boat": {"x_m": 9000.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 12.0}, "ships": [], "environment": fair})
 	if wrong == "" and (sea.sky.state.visibility_m < 23999.0 or sea.sky.state.rain > 0.0):
 		wrong = "old weather follows us into a new patrol"
+	sea.queue_free()
+	return wrong
+
+
+func test_morse_is_sent_as_written() -> String:
+	# K is long, short, long: 9 dots' time, then dark until the letter starts again.
+	var sent := ""
+	for i in int(ShoreLight.EVERY_S / ShoreLight.DOT_S):
+		sent += "#" if ShoreLight.on_at("K", (i + 0.5) * ShoreLight.DOT_S) else "."
+	if not sent.begins_with("###.#.###.") or sent.count("#") != 7:
+		return "K is flashed as " + sent
+	for l: String in ShoreLight.CODE:
+		var last := 0.0
+		for i in 400:
+			if ShoreLight.on_at(l, i * 0.02):
+				last = i * 0.02
+		if last > ShoreLight.EVERY_S - 2.0:
+			return "no pause after " + l
+	return ""
+
+
+func test_a_night_landing_is_drawn() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	sea.set_coast(CoastShape.new({"distance_m": 4000.0, "bearing_deg": 90.0, "skerries": 0.3, "fjords": 0.2}, 7))
+	var canoe := {"id": "f", "kind": "folboat", "x_m": 2700.0, "y_m": 0.0, "heading_deg": 90.0, "people": 3, "speed_kn": 3.0, "seen": true}
+	var ship := {"id": "s", "ship_id": "coaster", "seen": true, "x_m": 3200.0, "y_m": 300.0, "heading_deg": 10.0, "speed_kn": 0.0, "anchored": true}
+	var scene := {"boat": {"x_m": 2600.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 2.0}, "ships": [ship], "environment": {}, "objects": [canoe],
+		"shore_lights": [{"id": "l", "x_m": 3850.0, "y_m": -240.0, "letter": "K", "since_s": 0.0}], "anchorage": {"x_m": 3500.0, "y_m": -100.0}}
+	sea.apply_scene(scene)
+	for i in 20:
+		canoe.x_m += 0.15
+		sea._since = 0.1
+		sea.apply_scene(scene)
+		sea._process(0.1)
+	var wrong := ""
+	var f := sea._objects.f as Folboat
+	if f == null or absf(f.x - float(canoe.x_m)) > 1.0:
+		wrong = "the canoe is not where the rules have it"
+	elif (f._model.parts.man_2 as Node3D).visible != true:
+		wrong = "a man is missing from the canoe"
+	elif not (sea._ships.s as ShipView)._cable.visible:
+		wrong = "no chain on a ship at anchor"
+	elif sea.coast._patch == null or sea.coast._hamlet == null:
+		wrong = "the shore near by is not drawn finely, or has no huts"
+	elif (sea._shore_lights.l as ShoreLight).up < 1.4:
+		wrong = "the signal light is under the water"
+	scene.shore_lights = []
+	scene.anchorage = null
+	ship.anchored = false
+	sea.apply_scene(scene)
+	sea._process(0.1)
+	if wrong == "" and (not sea._shore_lights.is_empty() or sea.coast._hamlet != null or (sea._ships.s as ShipView)._cable.visible):
+		wrong = "what is over is still drawn"
+	sea.play_event({"type": "sighting", "kind": "flare", "bearing_deg": 90.0, "range_m": 1300.0})
+	if wrong == "" and sea._shore_lights.size() != 1:
+		wrong = "no flare"
+	for i in 160:
+		sea._process(0.1)
+	if wrong == "" and not sea._shore_lights.is_empty():
+		wrong = "the flare never goes out"
 	sea.queue_free()
 	return wrong
