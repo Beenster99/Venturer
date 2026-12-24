@@ -78,7 +78,9 @@ func dress(called: String) -> void:
 		_curl_axis[side] = (_at("middle_01" + s) - _at("hand" + s)).cross(_at("middle_03" + s) - _at("middle_02" + s)).normalized()
 	for mesh: MeshInstance3D in _frame.find_children("*", "MeshInstance3D", true, false):
 		mesh.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
+		# He receives the baked light but must not add to it: one man marked as moving makes every room in view work its
+		# light out afresh each frame, a third of the drawing time or more.
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		for surface in mesh.mesh.get_surface_count():
 			var given := mesh.mesh.surface_get_material(surface)
 			if given and given.resource_name == "suit":
