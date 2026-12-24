@@ -58,6 +58,7 @@ var hunt_since := -1.0       ## when this hunt began
 var wary_until := -1.0       ## shot at: keeps her distance until then
 
 var loiter := false         ## fishing: goes nowhere in particular
+var anchored := false       ## lying in an anchorage with her fires low
 var unmasked := false       ## a trap that has dropped her screens
 var tells := false          ## a fisherman who will report what he saw
 var saw_us_s := -1.0
@@ -122,7 +123,7 @@ func top_speed() -> float:
 func noise_db() -> float:
 	if sunk:
 		return 0.0
-	if state == "wait" or loiter and speed < 0.4:
+	if anchored or state == "wait" or loiter and speed < 0.4:
 		return 88.0  # everything stopped, and nobody speaks
 	if creeping:
 		return _spec.hunt.creep_db
@@ -194,6 +195,13 @@ func step_second(w: SimWorld) -> void:
 		_keep_off_shore(w)
 		return
 	_look(w)
+	if anchored:
+		# A merchant ship cannot raise steam in time to matter. An escort is under way in some minutes.
+		speed_order = 0.0
+		heading_order = heading
+		if is_escort() and alarmed_at >= 0.0 and w.clock.time_s() - alarmed_at > 400.0:
+			anchored = false
+		return
 	if is_escort():
 		_listen_for_boat(w)
 		if sigma >= 0.0:
@@ -412,18 +420,39 @@ func _follow_route() -> void:
 func _keep_off_shore(w: SimWorld) -> void:
 	if not w.terrain.has_coast():
 		return
+	var ahead := 60.0 + speed * 8.0
+	if w.chart_depth(x + sin(deg_to_rad(heading)) * ahead, y + cos(deg_to_rad(heading)) * ahead) - depth < 5.0:
+		# Too near to turn in time: engines astern, and she is worked round on the spot.
+		speed = maxf(minf(speed, 1.0), speed * 0.88)
+		heading = SimUnits.wrap360(heading + clampf(SimUnits.wrap180(heading_order - heading), -3.0, 3.0))
+	var best := heading_order
+	var most := -1.0
 	for off: float in [0.0, 20.0, -20.0, 45.0, -45.0, 75.0, -75.0, 110.0, -110.0, 160.0, -160.0]:
 		var way := deg_to_rad(heading_order + off)
 		var clear := true
-		for out: float in [450.0, 1000.0, 1800.0]:
-			clear = clear and w.chart_depth(x + sin(way) * out, y + cos(way) * out) > depth + 15.0
+		var room := 0.0
+		for out: float in [60.0, 130.0, 200.0, 280.0, 360.0, 450.0, 600.0, 800.0, 1000.0, 1400.0, 1800.0]:
+			var under_her := w.chart_depth(x + sin(way) * out, y + cos(way) * out) - depth
+			clear = clear and under_her > 15.0
+			if under_her < 5.0:
+				break
+			room += minf(under_her, 15.0)
 		if clear:
 			heading_order += off
 			return
+		if room > most:
+			most = room
+			best = heading_order + off
+	# Shoals all round: the way with the most water, and slowly.
+	heading_order = best
+	speed_order = minf(speed_order, 5.0)
 
 
 func dodge_torpedo(w: SimWorld, t: Dictionary) -> void:
 	if practice:
+		return
+	if anchored:
+		alarm(w, t.from_x, t.from_y, 350.0)
 		return
 	var comb := SimUnits.wrap360(t.heading + 180.0)
 	if absf(SimUnits.wrap180(comb - heading)) > 90.0:

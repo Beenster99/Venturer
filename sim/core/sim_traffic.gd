@@ -115,7 +115,12 @@ static func _way_of(how: String, data: Dictionary, lane: Dictionary, rng: Random
 			var towards: Array = [0, 360] if shore == null else [shore - 80.0, shore + 80.0]
 			return {"bearing_deg": towards, "range_m": [5000, 13000], "course_deg": [0, 360], "speed_kn": [1, 3]}
 		"cross":
-			return {"bearing_deg": [0, 360], "pass_m": [-6000, 6000], "bend_deg": [-15, 15], "range_m": far}
+			# Along the coast where there is one, never out of the land or into it.
+			var from: Array = [0, 360]
+			if shore != null:
+				var along: float = shore + (90.0 if rng.randf() < 0.5 else -90.0)
+				from = [along - 12.0, along + 12.0]
+			return {"bearing_deg": from, "pass_m": [-6000, 6000], "bend_deg": [-15, 15] if shore == null else [-6, 6], "range_m": far}
 		"coast":
 			lane.range_m = far
 			if shore == null:

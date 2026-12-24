@@ -269,3 +269,42 @@ func test_she_comes_off_the_bottom_when_told() -> String:
 		if absf(w.boat.depth - w.boat.depth_order) > 2.0:
 			return "%s: still at %.0f m after a quarter of an hour" % [order, w.boat.depth]
 	return ""
+
+
+## Going astern turns the work of the planes round, and the men on them know it.
+func test_she_keeps_her_depth_going_astern() -> String:
+	var data: Dictionary = SimData.scenario("first_contact").duplicate(true)
+	data.ships = []
+	data.traffic = []
+	var w := SimWorld.create("first_contact", {"seed": 3, "strays": false, "scenario_data": data})
+	w.command("depth", {"depth_m": 30.0})
+	_run(w, 500.0)
+	w.command("telegraph", {"order": "slow_astern"})
+	_run(w, 900.0)
+	if absf(w.boat.depth - 30.0) > 5.0:
+		return "at %.0f m going astern at 30" % w.boat.depth
+	w.command("surface")
+	_run(w, 500.0)
+	return "" if w.boat.surfaced() else "told to surface going astern, she is at %.0f m" % w.boat.depth
+
+
+## With no way on her the planes do nothing. The pump holds her near her depth, and she still comes up when told.
+func test_a_stopped_boat_holds_her_depth_and_can_surface() -> String:
+	for boat: String in SimData.ids("boats"):
+		var data: Dictionary = SimData.scenario("first_contact").duplicate(true)
+		data.ships = []
+		data.traffic = []
+		var w := SimWorld.create("first_contact", {"seed": 3, "boat": boat, "strays": false, "scenario_data": data})
+		w.command("depth", {"depth_m": 30.0})
+		_run(w, 500.0)
+		w.command("telegraph", {"order": "stop"})
+		for i in 6:
+			_run(w, 600.0)
+			if absf(w.boat.depth - 30.0) > 8.0:
+				return "%s: at %.0f m after %d minutes stopped at 30" % [boat, w.boat.depth, (i + 1) * 10]
+		w.command("surface")
+		w.command("telegraph", {"order": "stop"})
+		_run(w, 400.0)
+		if not w.boat.surfaced():
+			return "%s: told to surface and stop, she lies at %.0f m" % [boat, w.boat.depth]
+	return ""

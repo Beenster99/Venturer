@@ -64,6 +64,7 @@ const CATALOGUE := {
 	"radar": {"station": "bridge", "help": "Switch the radar on or off. It works only on the surface, and the enemy may hear it.", "args": {"on": {"kind": "bool"}}},
 	"hand_gear": {"station": "after_ends", "help": "Work the steering or after planes by hand. Slow, but it works when the power gear does not.", "args": {"gear": {"kind": "choice", "options": ["steering", "after_planes"]}, "on": {"kind": "bool"}}},
 	"pick_up": {"station": "bridge", "help": "Take the men off a raft. Lie alongside with the way off her; it takes some minutes.", "args": {"object": {"kind": "text"}}},
+	"folboat_launch": {"station": "bridge", "help": "Get the folding canoe up and send it to the beach. Lie stopped on the surface; it takes some minutes.", "args": {"request": {"kind": "text"}}},
 	"end_patrol": {"station": "command", "help": "Set course for home. The patrol is over once we are clear.", "args": {}},
 	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair", "engines"]}, "on": {"kind": "bool"}}},
 	"time_vote": {"station": "any", "help": "Ask for a faster or slower clock.", "args": {"multiplier": {"kind": "number", "min": 1.0, "max": 60.0}}},
@@ -398,6 +399,11 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				b.hand_steering = args.on
 			else:
 				b.hand_planes = args.on
+		"folboat_launch":
+			var not_now := w.requests.launch(w, args.request)
+			if not_now != "":
+				return no(not_now)
+			return OK
 		"pick_up":
 			var why := w.flotsam.pick_up(w, args.object)
 			if why != "":

@@ -23,6 +23,7 @@ const STANDING := [[0.0, "New to the flotilla"], [6.0, "Finding their feet"], [1
 const COMMANDS := {
 	"sail": {"area": TYPE_STRING}, "wait": {"days": TYPE_FLOAT}, "move": {"theatre": TYPE_STRING}, "take_boat": {"boat": TYPE_STRING},
 	"refit": {"refit": TYPE_STRING}, "unfit": {"refit": TYPE_STRING}, "load": {"torpedoes": TYPE_DICTIONARY}, "name_boat": {"name": TYPE_STRING},
+	"embark": {"request": TYPE_STRING}, "disembark": {},
 }
 const OK := {"ok": true, "reason": ""}
 
@@ -44,6 +45,8 @@ var patrol: Dictionary = {}         ## {area, sailed_day, arrived_day, passage}
 var log: Array = []
 var names_used := {}                ## class -> how many of its names are taken
 var next_event := 1
+var requests: Array = []            ## what the staff would like done, see SimStaff
+var next_request := 1
 
 var rng := RandomNumberGenerator.new()
 var intelligence := SimIntelligence.new()
@@ -68,6 +71,7 @@ static func create(options: Dictionary = {}) -> SimCampaign:
 	for i in 12:
 		c.day += 1
 		c.intelligence.new_day(c)
+		SimStaff.new_day(c)
 	return c
 
 
@@ -103,6 +107,7 @@ func _pass_days(count: int, in_port: bool) -> void:
 		_deliveries()
 		_flotilla_day()
 		intelligence.new_day(self)
+		SimStaff.new_day(self)
 		for news: Dictionary in SimData.record_list("campaign", "news"):
 			if news.date == date():
 				raise("enemy_change", "notice", news.text, {"theatre": news.theatre})
@@ -332,6 +337,14 @@ func command(name: String, args: Dictionary = {}) -> Dictionary:
 		"take_boat": return _take_boat(args.boat)
 		"refit", "unfit": return _refit(args.refit, name == "refit")
 		"load": return _load(args.torpedoes)
+		"embark":
+			var why := SimStaff.embark(self, args.request)
+			return OK if why == "" else _no(why)
+		"disembark":
+			var party := SimStaff.party(self)
+			if party.is_empty():
+				return _no("We have no passengers.")
+			party.aboard = false
 		"name_boat":
 			var wanted: String = args.name.strip_edges().left(24)
 			if boat().is_empty() or wanted == "":
@@ -448,6 +461,7 @@ func patrol_options() -> Dictionary:
 	return {"seed": seed_value * 1000 + patrols + 1, "difficulty": difficulty, "date": date_on(patrol.arrived_day), "boat": b.class_id,
 		"campaign": {"fit": {"name": b.name, "refits": b.refits.duplicate()}, "hull": b.hull, "equipment": b.equipment.duplicate(), "leaks": b.leaks.duplicate(),
 			"torpedoes": b.torpedoes.duplicate(), "gun_rounds": b.gun_rounds, "skills": skills,
+			"requests": SimStaff.for_patrol(self),
 			"sailings": intelligence.sailings(self, patrol.area, patrol.arrived_day, float(start[0]) + float(start[1]) / 60.0)}}
 
 
@@ -483,6 +497,7 @@ func come_home(world: SimWorld) -> Dictionary:
 		b.torpedoes = world.tubes.aboard()
 		b.gun_rounds = world.tubes.gun_rounds
 	var entry := _entry(world, b, lost)
+	var asked := SimStaff.come_home(self, world, lost)
 	_pass_days(last_day - day + (RESCUED_DAYS if lost else int(patrol.passage)), false)
 	entry.home = date()
 	log.append(entry)
@@ -494,7 +509,7 @@ func come_home(world: SimWorld) -> Dictionary:
 	else:
 		_fill()
 	var debrief := entry.duplicate(true)
-	debrief.merge({"date": date(), "standing_change": standing - standing_before, "crew_change": {}, "damage": null if lost else _boat_view(b), "reports_checked": checked})
+	debrief.merge({"date": date(), "standing_change": standing - standing_before, "crew_change": {}, "damage": null if lost else _boat_view(b), "reports_checked": checked, "requests": asked})
 	for job: String in JOBS:
 		debrief.crew_change[job] = crew[job] - before[job]
 	return debrief
@@ -551,7 +566,7 @@ func snapshot() -> Dictionary:
 			words = s[1]
 	return {"date": date(), "day": day, "state": state, "theatre": theatre, "port": port_on(theatre, date()).duplicate(),
 		"theatres": theatres.keys().map(func(id: String) -> Dictionary: return {"id": id, "name": theatres[id].name, "port": port_on(id, date()).name, "move_days": 0 if id == theatre else MOVE_DAYS}),
-		"areas": area_ids().map(_area_view), "reports": intelligence.snapshot(self), "boat": null if boat().is_empty() else _boat_view(boat()), "boats": boats.map(_boat_line),
+		"areas": area_ids().map(_area_view), "reports": intelligence.snapshot(self), "requests": SimStaff.snapshot(self), "boat": null if boat().is_empty() else _boat_view(boat()), "boats": boats.map(_boat_line),
 		"refits": _refit_views(), "crew": crew.merged({"patrols": patrols, "tired": tired}), "depot": depots[theatre].duplicate(), "next_delivery": date_on(delivery_day),
 		"standing": {"value": standing, "text": words},
 		"patrol": null if patrol.is_empty() else {"area": patrol.area, "sailed": date_on(patrol.sailed_day), "arrives": date_on(patrol.arrived_day)}, "log": log.duplicate(true)}

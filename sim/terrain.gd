@@ -45,6 +45,10 @@ func depth_m(x_m: float, y_m: float) -> float:
 	return depth if _coast == null else clampf(-_coast.height(x_m, y_m), 0.0, depth)
 
 
+func coast() -> CoastShape:
+	return _coast
+
+
 func has_coast() -> bool:
 	return _coast != null
 
