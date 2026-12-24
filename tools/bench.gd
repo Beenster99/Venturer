@@ -5,7 +5,7 @@ extends "res://world/tests/cost_worst.gd"
 ## It changes settings, so it runs only when its user folder is not the player's own: set APPDATA (XDG_DATA_HOME on Linux) to a folder with "bench" in its name.
 
 const WORST := ["menu", "convoy", "shore", "night", "room"]
-const BOAT := ["control_room", "engine_room", "stowage", "red", "bridge", "outside", "under", "periscope"]
+const BOAT := ["port", "control_room", "engine_room", "stowage", "red", "bridge", "outside", "under", "periscope"]
 
 var _seconds := 4.0
 var _out := ""
@@ -76,6 +76,14 @@ func _aboard(places: Array) -> void:
 	while Game.state != &"PATROL":
 		await get_tree().process_frame
 	await _run_for(6.0)
+	var film := UI.top()
+	if film is PortScreen:
+		if "port" in places:
+			_views = [film.find_children("*", "SubViewport", true, false)[0].get_viewport_rid()]
+			await _measure("port", "")
+		film.on_back()
+		await _run_for(1.5)
+	places.erase("port")
 	var player: LocalPlayer = get_tree().root.find_children("*", "LocalPlayer", true, false)[0]
 	var stations: Node = get_tree().root.find_child("Stations", true, false)
 	_views = [get_tree().root.get_viewport_rid(), Game.patrol.sea_view.get_viewport_rid()]
@@ -89,18 +97,21 @@ func _aboard(places: Array) -> void:
 			"stowage":
 				player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -22.0)))
 			"bridge":
-				player.place(Transform3D(Basis.IDENTITY, Vector3(0.0, stations.bridge_deck + 0.05, -0.4)))
+				player.place(Transform3D(Basis.IDENTITY, (stations._interior.find_child("Climb_bridge", true, false) as Node3D).global_position + Vector3.UP * 0.05))
 			"under":
 				world.boat.depth = 28.0
 		if s == "red":
 			Game.patrol.interior.set_lighting("red", true)
 		if s in ["outside", "under"]:
 			stations.outside.look()
+			for part: Array in [["_yaw", 140.0], ["_pitch", 9.0], ["_distance", 90.0], ["_distance_now", 90.0]]:
+				stations.outside.set(part[0], part[1])
 		if s == "periscope":
 			world.boat.depth = 9.0
+			Net.send_command("periscope", {"raise": "search"})
 			stations.outside.close()
 			stations.periscope.look()
-		await _run_for(3.0)
+		await _run_for(8.0 if s in ["under", "periscope"] else 3.0)
 		await _measure(s, "")
 		if s == "outside" or s == "under":
 			stations.outside.close()
