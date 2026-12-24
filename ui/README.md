@@ -15,6 +15,7 @@ Pages, labels, limits and help text come from `settings/settings_schema.gd`; key
 | Settings | Acted on by |
 |---|---|
 | `graphics/*` (window, resolution scale, shadows, light, reflections, brightness) | `Settings`, on the viewport and each `Environment` |
+| `graphics/automatic` | `GraphicsTuner` (`UI.tuner`): picks a quality for the card, measures the first patrol, only ever steps down, and stops when the player sets quality by hand. Off when drawing in software |
 | `graphics/detail`, `graphics/water`, `graphics/fog` | world, boat-art |
 | `sound/*` volumes, background mute | `Settings` |
 | `sound/output_device`, `sound/night_mode` | `Audio` |

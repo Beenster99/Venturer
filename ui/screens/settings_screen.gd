@@ -113,6 +113,8 @@ func _explain(row: Dictionary) -> void:
 	_card_body.add_child(Kit.label(row.help, "PaperBody", true))
 	if row.key == "graphics/brightness" or row.key == "graphics/contrast":
 		_card_body.add_child(BrightnessBars.new())
+	elif row.key in ["graphics/automatic", "graphics/measure"]:
+		_card_body.add_child(Kit.label(UI.tuner.words(), "PaperNote", true))
 	elif row.key.begins_with("accessibility/subtitle") or row.key == "accessibility/speaker_names":
 		_card_body.add_child(SubtitleSample.new())
 	elif row.key.begins_with("accessibility/colour"):

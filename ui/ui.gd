@@ -14,6 +14,9 @@ var stack: Array[Screen] = []
 var hud: Hud
 var handbook: Handbook
 var in_patrol := false
+var station_view := ""             ## "periscope", "outside" or nothing, as the player's code last said
+var tuner: GraphicsTuner
+var _patrol_began := 0
 var crew: CrewLink
 var keeper: PatrolKeeper           ## Saves the patrol
 var campaign: CampaignKeeper
@@ -71,6 +74,8 @@ func _ready() -> void:
 		if not top() is JoinScreen: notice(reason, "caution"))
 	crew.join_request_ended.connect(_on_join_request_ended)
 	crew.page_shared.connect(_on_page_shared)
+	tuner = GraphicsTuner.new()
+	add_child(tuner)
 	_on_setting("graphics/brightness", null)
 	_on_setting("accessibility/colour_mode", null)
 
@@ -126,6 +131,8 @@ func finish_loading() -> void:
 
 func enter_patrol() -> void:
 	in_patrol = true
+	station_view = ""
+	_patrol_began = Time.get_ticks_msec()
 	_close_all()
 	_loading = null
 	keeper.patrol_begun()
@@ -192,13 +199,22 @@ func _close_all() -> void:
 
 
 func _set_mouse_for_play() -> void:
-	if in_patrol and stack.is_empty() and not handbook.visible and not has_dialog() and panel == null:
+	if is_playing():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## For things that sit above every screen, such as notices.
 func add_over(part: Control) -> void:
 	_over_root.add_child(part)
+
+
+## The boat is in front of the player, with no menu, board or handbook over it.
+func is_playing() -> bool:
+	return in_patrol and stack.is_empty() and panel == null and not handbook.visible and not has_dialog()
+
+
+func patrol_seconds() -> float:
+	return (Time.get_ticks_msec() - _patrol_began) / 1000.0
 
 
 func has_dialog() -> bool:
@@ -291,6 +307,7 @@ func close_panel() -> void:
 
 ## A full-screen view has started ("periscope", "outside") or ended (""). The display steps aside.
 func set_station_view(kind: String, _info := {}) -> void:
+	station_view = kind
 	hud.set_view(kind)
 
 

@@ -84,6 +84,9 @@ func set_value(key: String, value: Variant) -> void:
 	if not items.has(key) or not is_valid(key, value) or _values[key] == value:
 		return
 	_values[key] = value
+	if (key == "graphics/preset" or SettingsSchema.PRESETS.low.has(key)) and _values["graphics/automatic"]:
+		_values["graphics/automatic"] = false       # The player has chosen, so the game no longer does
+		changed.emit("graphics/automatic", false)
 	if key == "graphics/preset" and value != "custom":
 		_batch = true
 		for other: String in SettingsSchema.PRESETS[value]:
@@ -97,6 +100,22 @@ func set_value(key: String, value: Variant) -> void:
 			changed.emit("graphics/preset", match_id)
 	_apply(key)
 	changed.emit(key, value)
+	queue_save()
+
+
+## The game's own choice of quality. Unlike set_value() it leaves "graphics/automatic" on, and the preset
+## keeps its name though fewer pixels are drawn.
+func choose_graphics(preset: String, scale: float) -> void:
+	var chosen: Dictionary = SettingsSchema.PRESETS[preset].duplicate()
+	chosen["graphics/preset"] = preset
+	chosen["graphics/render_scale"] = scale
+	if scale < 1.0:
+		chosen["graphics/upscaling"] = "fsr1" if preset == "low" else "fsr2"
+	var different := chosen.keys().filter(func(key: String) -> bool: return not _same(_values[key], chosen[key]))
+	_values.merge(chosen, true)
+	_apply_quality()
+	for key: String in different:
+		changed.emit(key, _values[key])
 	queue_save()
 
 
@@ -117,6 +136,8 @@ func reset_page(page: String) -> void:
 	for key: String in items:
 		if key.begins_with(page + "/") and key != "multiplayer/player_name":
 			set_value(key, items[key].default)
+	if page == "graphics":
+		set_value("graphics/automatic", true)       # The rows above will have turned it off
 	if page == "controls":
 		reset_bindings()
 
@@ -235,6 +256,9 @@ func _load() -> void:
 		var stored: Variant = cfg.get_value("settings", key, items[key].default)
 		if is_valid(key, stored):
 			_values[key] = stored
+	if not cfg.has_section_key("settings", "graphics/automatic"):
+		# Settings from before the game could choose. Any quality but the one it came with was the player's choice.
+		_values["graphics/automatic"] = matching_preset() == "high"
 	for id: String in _bindings:
 		var stored: Variant = cfg.get_value("bindings", id, [])
 		if stored is Array and stored.size() == 3:

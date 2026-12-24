@@ -56,12 +56,17 @@ const PRESETS := {
 
 const ROWS := [
 	# --- Graphics -------------------------------------------------------------------------------
-	{"section": "Quality", "key": "graphics/preset", "type": "choice", "label": "Quality preset", "default": "high",
+	{"section": "Quality", "key": "graphics/automatic", "type": "toggle", "label": "Automatic quality", "default": true,
+		"help": "The game picks a quality for your graphics card, then measures how smoothly it runs on your first patrol and lowers it if it has to. Changing the quality yourself turns this off."},
+	{"key": "graphics/preset", "type": "choice", "label": "Quality preset", "default": "high",
 		"options": [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"], ["custom", "Custom"]],
 		"help": "Sets the picture options below in one go. Changing any of them yourself turns this to Custom."},
-	{"key": "graphics/measure", "type": "action", "label": "Choose settings for this computer", "action": "measure_graphics",
-		"button": "Run the check",
-		"help": "Draws a test scene for a few seconds, measures how smoothly it runs and picks the best preset that stays above 60 frames a second."},
+	{"key": "graphics/measure", "type": "action", "label": "Measure this computer", "action": "measure_graphics",
+		"button": "Measure again",
+		"help": "Turns automatic quality on and starts afresh. It measures for a few seconds when you are next in one of the boat’s rooms, and again when you look at the sea."},
+	{"key": "graphics/report", "type": "action", "label": "Graphics report", "action": "graphics_report",
+		"button": "Show the file",
+		"help": "A small text file with your graphics card, these settings and the speeds measured. Send it to us if the game runs badly. It holds no names and no folders."},
 	{"section": "Display", "key": "graphics/window_mode", "type": "choice", "label": "Window mode", "default": "borderless",
 		"options": [["windowed", "Windowed"], ["borderless", "Borderless full screen"], ["fullscreen", "Exclusive full screen"]],
 		"help": "Borderless switches between programs quickly. Exclusive can give slightly steadier frame times."},

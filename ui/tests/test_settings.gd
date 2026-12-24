@@ -108,3 +108,41 @@ func test_volumes_act() -> String:
 		settings.set_value(key, before)
 		if absf(half + 12.04) > 0.1 or not silent: return key + " does not set its volume"
 	return ""
+
+
+## The game may choose the quality only until the player does.
+func test_choosing_quality_by_hand_ends_automatic() -> String:
+	var settings := _node("Settings")
+	var before: Dictionary = settings._values.duplicate()
+	settings.set_value("graphics/automatic", true)
+	settings.choose_graphics("medium", 0.67)
+	var kept: bool = settings.get_value("graphics/automatic") and settings.get_value("graphics/preset") == "medium"
+	settings.set_value("graphics/shadows", "ultra")
+	var ended: bool = not settings.get_value("graphics/automatic")
+	settings.reset_page("graphics")
+	var back: bool = settings.get_value("graphics/automatic") and settings.get_value("graphics/preset") == "high"
+	settings._values = before
+	settings.apply_all()
+	return "" if kept and ended and back else "kept %s, ended %s, back after a reset %s" % [kept, ended, back]
+
+
+func test_first_quality_for_a_card() -> String:
+	var hd := 1920 * 1080
+	var own := RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
+	var part := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	for c: Array in [["NVIDIA GeForce RTX 4090", own, hd, 0], ["NVIDIA GeForce RTX 4060", own, hd, 1], ["NVIDIA GeForce RTX 3060 Laptop GPU", own, hd, 2],
+			["NVIDIA GeForce GTX 1060 6GB", own, hd, 4], ["AMD Radeon RX 7800 XT", own, hd, 0], ["AMD Radeon RX 6600", own, hd, 1], ["Radeon RX 580 Series", own, hd, 4],
+			["Intel(R) Arc(TM) A770 Graphics", own, hd, 2], ["Intel(R) UHD Graphics 630", part, hd, 6], ["AMD Radeon(TM) Graphics", part, hd, 6],
+			["NVIDIA GeForce RTX 3080", own, 3840 * 2160, 2], ["Something new", own, hd, 3]]:
+		var step := GraphicsTuner.first_step(c[0], c[1], c[2])
+		if step != c[3]: return "%s starts at step %d, not %d" % [c[0], step, c[3]]
+	if not GraphicsTuner.is_software("llvmpipe (LLVM 20.1.2, 256 bits)", RenderingDevice.DEVICE_TYPE_CPU): return "software drawing not noticed"
+	return ""
+
+
+func test_judging_the_speed() -> String:
+	var wanted := GraphicsTuner.wanted_fps(60.0, 0)
+	for c: Array in [[60.0, 12.0, wanted, "smooth"], [31.0, 30.0, wanted, "card"], [31.0, 0.0, wanted, "card"], [31.0, 6.0, wanted, "processor"],
+			[30.0, 8.0, GraphicsTuner.wanted_fps(60.0, 30), "smooth"], [30.0, 8.0, GraphicsTuner.wanted_fps(30.0, 0), "smooth"]]:
+		if GraphicsTuner.judge(c[0], c[1], c[2]) != c[3]: return "%s should be %s" % [c, c[3]]
+	return ""

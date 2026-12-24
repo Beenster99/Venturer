@@ -207,7 +207,11 @@ func _run_action() -> void:
 			Settings.clear_profile("hints")
 			UI.notice("All hints will show again.")
 		"measure_graphics":
-			UI.push(GraphicsCheck.new())
+			Settings._values["graphics/automatic"] = false
+			Settings.set_value("graphics/automatic", true)
+			UI.notice("The game will measure again on patrol.")
+		"graphics_report":
+			UI.tuner.show_report()
 
 
 func _gui_input(event: InputEvent) -> void:
