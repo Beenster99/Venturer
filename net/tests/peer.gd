@@ -109,9 +109,13 @@ func obey(order: Dictionary) -> void:
 			net.world_factory = func(o: Dictionary) -> Object:
 				return load("res://sim/sim_world.gd").create("first_contact", {"boat": o.boat_id, "seed": int(order.seed), "difficulty": o.difficulty, "scenario_data": data})
 		"hands":  # work a station through its real controls
-			hands = load("res://net/tests/mender.gd" if order.job in ["repair", "home"] else "res://player/rehearsal.gd").new()
+			var plays: String = order.job
+			hands = load("res://net/tests/errand.gd" if plays.begins_with("errand") else "res://net/tests/mender.gd" if plays in ["repair", "home"]
+				else "res://player/rehearsal.gd").new()
 			hands.job = order.job
-			hands.haste = false
+			hands.haste = plays == "errand"
+			if plays.begins_with("errand"):
+				hands.share = dir.path_join("orders.json")
 			if order.get("near", false):
 				hands.near = true
 			root.add_child(hands)
