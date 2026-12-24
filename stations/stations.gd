@@ -54,6 +54,9 @@ func _rig_ladder() -> void:
 		shape.shape = box
 		area.add_child(shape)
 		rungs.add_child(area)
+		var seen := BoxMesh.new()
+		seen.size = Vector3(0.37, part[2], 0.05)
+		rungs.add_child(Outline.shape_for(seen))
 		foot.get_parent().add_child(rungs)
 		rungs.global_position = Vector3(foot.global_position.x, part[1], foot.global_position.z + 0.3)
 		_adopt(rungs)
@@ -75,7 +78,7 @@ func _adopt(node: Node) -> void:
 		controls[control.id] = control
 		if control.entry.is_empty():
 			push_warning("No use is defined for control " + control.id)
-	if node is Node3D and node.has_meta("gauge"):
+	if node is Node3D and (node.has_meta("gauge") or node.has_meta("telegraph")):
 		var gauge := Gauge.new()
 		add_child(gauge)
 		gauge.setup(node)

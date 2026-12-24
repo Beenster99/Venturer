@@ -290,8 +290,9 @@ func leave_station() -> void:
 
 func _go(next: Mode) -> void:
 	_zoomed = false
-	if mode in [Mode.PERISCOPE, Mode.OUTSIDE] or next in [Mode.PERISCOPE, Mode.OUTSIDE]:
-		UI.set_station_view({Mode.PERISCOPE: "periscope", Mode.OUTSIDE: "outside"}.get(next, ""))
+	var seen := [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS]
+	if mode in seen or next in seen:
+		UI.set_station_view({Mode.PERISCOPE: "periscope", Mode.OUTSIDE: "outside", Mode.GLASS: "binoculars" if _glass != null and _glass.id.begins_with("lookout_") else "sight"}.get(next, ""))
 	mode = next
 	mode_changed.emit(mode)
 
