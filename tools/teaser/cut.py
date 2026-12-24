@@ -21,8 +21,8 @@ EDIT = [("passing", 5, 0.0), ("diving", 3, 0.15), ("control", 3, 0.2), ("listeni
 GOLD, PALE = (222, 178, 104), (232, 226, 212)
 
 
-def words(text, font, size, colour, spacing, y, weight=None):
-    """A line of spaced capitals in the middle of the picture, with a soft shadow so that it reads on bright sky."""
+def words(text, font, size, colour, spacing, y, weight=None, x_mid=0.5):
+    """A line of spaced capitals centred on x_mid, across the picture, with a soft shadow so that it reads on bright sky."""
     f = ImageFont.truetype(os.path.join(FONTS, font), round(size * H / 1080))
     if weight:
         f.set_variation_by_axes([weight] if len(f.get_variation_axes()) == 1 else [weight, 100])
@@ -37,16 +37,16 @@ def words(text, font, size, colour, spacing, y, weight=None):
     small = im.resize((im.width // 8, im.height // 8))
     from PIL import ImageFilter
     shade = small.filter(ImageFilter.GaussianBlur(f.size / 8 * 0.28)).resize(im.size, Image.BILINEAR)
-    at = ((W - im.width) // 2, round(y * PH) - im.height // 2)
-    return np.asarray(im, np.float32)[..., None] / 255, np.minimum(np.asarray(shade, np.float32)[..., None] / 255 * 0.9, 0.55), np.array(colour, np.float32), at
+    at = (round(W * x_mid) - im.width // 2, round(y * PH) - im.height // 2)
+    return np.asarray(im, np.float32)[..., None] / 255, np.minimum(np.asarray(shade, np.float32)[..., None] / 255 * 1.3, 0.7), np.array(colour, np.float32), at
 
 
 # words, first picture, last picture, pictures to fade in and out
-TITLES = [(words("THE MEDITERRANEAN, 1942", "Cabin.ttf", 27, PALE, 0.32, 0.86, 500), 26, 92, 14, 14),
-          (words("ONE BOAT.  ONE CREW.", "Cabin.ttf", 27, PALE, 0.32, 0.86, 500), 168, 214, 8, 8),
-          (words("EVERY DECISION IS YOURS.", "Cabin.ttf", 27, PALE, 0.32, 0.86, 500), 446, 486, 8, 8),
+TITLES = [(words("THE MEDITERRANEAN, 1942", "Cabin.ttf", 38, PALE, 0.28, 0.85, 500, 0.77), 26, 92, 14, 14),
+          (words("ONE BOAT.  ONE CREW.", "Cabin.ttf", 38, PALE, 0.28, 0.85, 500), 168, 214, 8, 8),
+          (words("EVERY DECISION IS YOURS.", "Cabin.ttf", 38, PALE, 0.28, 0.85, 500), 446, 486, 8, 8),
           (words("VENTURER", "Cabin.ttf", 118, GOLD, 0.30, 0.30, 600), 606, 720, 16, 1),
-          (words("CREW WANTED", "Cabin.ttf", 30, PALE, 0.46, 0.47, 500), 640, 720, 14, 1)]
+          (words("CREW WANTED", "Cabin.ttf", 40, PALE, 0.42, 0.48, 500), 640, 720, 14, 1)]
 
 frames, black = [], {}
 for shot, beats, skip in EDIT:
