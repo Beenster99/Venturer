@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_dis
 varying float power;
 void vertex() {
 	vec4 c = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
-	float px = -c.z * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
+	float px = -c.z * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y);
 	POSITION = PROJECTION_MATRIX * (c + vec4(VERTEX.xy * px * 7.0, 0.0, 0.0));
 	power = INSTANCE_CUSTOM.x * (0.85 + 0.15 * sin(TIME * (2.0 + INSTANCE_CUSTOM.y * 5.0) + INSTANCE_CUSTOM.z * 40.0));
 }
