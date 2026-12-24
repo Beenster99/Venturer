@@ -48,6 +48,10 @@ func build() -> void:
 	_add("Credits", func() -> void: UI.push(CreditsScreen.new()))
 	_add("Quit", _quit)
 
+	_tell_of_last_session()
+	if not UI.last_session.ended_badly.is_connected(_tell_of_last_session):
+		UI.last_session.ended_badly.connect(_tell_of_last_session)
+
 	var version := Kit.label("Version " + Version.number, "Small")
 	version.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
 	version.offset_left = -330
@@ -57,6 +61,48 @@ func build() -> void:
 	version.add_theme_color_override("font_outline_color", VTheme.colour("night"))
 	version.add_theme_constant_override("outline_size", 8)
 	add_child(version)
+
+
+## The game did not close properly last time. Said once, to one side, and never in the way.
+func _tell_of_last_session() -> void:
+	if UI.last_session.last.is_empty() or has_node("LastTime"):
+		return
+	var card := PanelContainer.new()
+	card.name = "LastTime"
+	card.set_anchors_preset(PRESET_BOTTOM_RIGHT)
+	card.grow_horizontal = GROW_DIRECTION_BEGIN
+	card.grow_vertical = GROW_DIRECTION_BEGIN
+	card.offset_right = -96
+	card.offset_bottom = -96
+	card.custom_minimum_size.x = 560
+	var col := Kit.column(12)
+	card.add_child(col)
+	col.add_child(Kit.label("The game did not close properly last time", "Subheading", true))
+	var save := UI.last_session.save_left()
+	var was_at_sea: bool = UI.last_session.last.get("place", "") == "on patrol"
+	col.add_child(Kit.label("The patrol was saved at %s, and you can go on from there." % save_time(save) if not save.is_empty()
+		else "A patrol was under way, and nothing of it could be saved." if was_at_sea and int(UI.last_session.last.get("crew", 1)) == 1
+		else "Nothing was lost.", "Quiet", true))
+	var ways := Kit.row(12)
+	col.add_child(ways)
+	var done := func() -> void:
+		UI.last_session.last = {}
+		card.queue_free()
+		UI.quiet_focus(first_focus())
+	if not save.is_empty():
+		ways.add_child(Kit.button("Carry on", "Primary", func() -> void:
+			UI.last_session.last = {}
+			card.queue_free()
+			SavesScreen.carry_on(save)))
+	ways.add_child(Kit.button("What went wrong", "", func() -> void: UI.push(ProblemScreen.new())))
+	ways.add_child(Kit.button("Close", "", done))
+	add_child(card)
+	Kit.appear(card, 0.5)
+
+
+static func save_time(save: Dictionary) -> String:
+	var then := Time.get_datetime_dict_from_unix_time(int(save.saved_at) + int(Time.get_time_zone_from_system().bias) * 60)
+	return Units.clock(then.hour + then.minute / 60.0)
 
 
 func _add(text: String, action: Callable, about := "") -> void:

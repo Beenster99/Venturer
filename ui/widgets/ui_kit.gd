@@ -55,15 +55,16 @@ static func margin(child: Control, left: int, top := -1, right := -1, bottom := 
 
 
 ## One line that has to stay one line: the letters get smaller, down to two thirds, before any are cut.
-static func shrink_to_fit(l: Label) -> void:
+static func shrink_to_fit(l: Control, edges := 0.0) -> void:
 	var fit := func() -> void:
 		if not l.is_inside_tree() or l.get_meta("fitting", false):
 			return
 		l.set_meta("fitting", true)   # A new size of letters can itself resize the label
 		l.remove_theme_font_size_override("font_size")
 		var full: int = l.get_theme_font_size("font_size")
-		var wide := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, full).x + 2.0
-		var best: int = full if wide <= l.size.x or l.size.x <= 0.0 else maxi(floori(full * l.size.x / wide), roundi(full * 0.66))
+		var wide := l.get_theme_font("font").get_string_size(l.get("text"), HORIZONTAL_ALIGNMENT_LEFT, -1, full).x + 2.0
+		var room := l.size.x - edges
+		var best: int = full if wide <= room or room <= 0.0 else maxi(floori(full * room / wide), roundi(full * 0.66))
 		if best != l.get_theme_font_size("font_size"):
 			l.add_theme_font_size_override("font_size", best)
 		l.set_meta("fitting", false)

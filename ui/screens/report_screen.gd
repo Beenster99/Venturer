@@ -22,10 +22,16 @@ func build() -> void:
 	centre.offset_bottom = -90
 	add_child(centre)
 	var sheet := PaperPanel.new(56)
-	sheet.custom_minimum_size = Vector2(980, 0)
 	centre.add_child(sheet)
 	var col := Kit.column(12)
-	sheet.add_child(col)
+	col.custom_minimum_size.x = 780
+	var plotted := PatrolTrack.points.size() > 1
+	if plotted:
+		var chart := TrackPlate.new()
+		chart.custom_minimum_size = Vector2(740, 640)
+		sheet.add_child(Kit.row(48, [col, chart]))
+	else:
+		sheet.add_child(col)
 	var top := Kit.row(20)
 	var heads := Kit.column(4)
 	heads.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -40,7 +46,7 @@ func build() -> void:
 		col.add_child(Kit.label(reason, "Typed", true))
 	# What the crew did, without the simulation's points: the report does not mark anyone
 	for deed: Dictionary in o.get("achievements", []):
-		if deed.text not in o.get("reasons", []):
+		if deed.text not in o.get("reasons", []) and deed.text != "Brought the boat home":      # The first line has said so
 			col.add_child(Kit.label(deed.text + ("" if deed.text.ends_with(".") else "."), "Typed", true))
 	col.add_child(Kit.spacer(false, Vector2(0, 6)))
 	var stats: Dictionary = o.get("stats", {})
@@ -56,7 +62,23 @@ func build() -> void:
 			var name := Kit.label(line[0], "Typed")
 			name.custom_minimum_size.x = 420
 			col.add_child(Kit.row(10, [name, Kit.label(line[1], "TypedStrong", true)]))
-	col.add_child(Kit.spacer(false, Vector2(0, 14)))
+	if plotted and not PatrolTrack.marks.is_empty():
+		col.add_child(Kit.spacer(false, Vector2(0, 6)))
+		var key := Kit.column(4)
+		for i in PatrolTrack.marks.size():
+			var mark: Dictionary = PatrolTrack.marks[i]
+			var number := Kit.label(str(i + 1), "TypedStrong")
+			number.custom_minimum_size.x = 34
+			var at := Kit.label(mark.clock, "Typed")
+			at.custom_minimum_size.x = 84
+			var words := Kit.label(PatrolTrack.words(mark), "Typed", true)
+			words.size_flags_horizontal = SIZE_EXPAND_FILL
+			key.add_child(Kit.row(6, [number, at, words]))
+		var holder := Kit.scroll(Kit.fill(Kit.margin(key, 0, 0, 14, 0)))
+		holder.custom_minimum_size.y = minf(30.0 * PatrolTrack.marks.size() * VTheme.size(100) / 100.0, 250.0)
+		holder.size_flags_vertical = SIZE_FILL
+		col.add_child(holder)
+	col.add_child(Kit.spacer(true, Vector2(0, 14)))
 	var buttons := Kit.row(14)
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	if o.get("result", "") == "lost":

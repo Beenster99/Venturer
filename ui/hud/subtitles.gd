@@ -3,7 +3,7 @@ extends VBoxContainer
 ## What the crew say, from the simulation's finished lines.
 
 ## The names of the men whose voices are heard, as CrewVoice knows them.
-const SPEAKERS := {"lieutenant": "First lieutenant", "hydrophone": "Hydrophone", "helm": "Helm", "torpedo": "Torpedo room", "engines": "Engine room", "lookout": "Lookout"}
+const SPEAKERS := {"lieutenant": "First lieutenant", "hydrophone": "Hydrophone", "helm": "Helm", "torpedo": "Torpedo room", "engines": "Engine room", "lookout": "Lookout", "stoker": "Stoker", "cook": "Cook"}
 const NOT_SPOKEN := ["time_changed", "hull_creak", "charge_explosion", "shell_splash", "objective_done", "ended"]
 
 
@@ -15,6 +15,18 @@ func _init() -> void:
 	alignment = BoxContainer.ALIGNMENT_END
 	add_theme_constant_override("separation", 5)
 	mouse_filter = MOUSE_FILTER_IGNORE
+	CrewVoice.subtitles_follow = true     # So the crew may vary their words, and the line below still matches
+
+
+## With a board or the chart up, the keys for it are at the bottom left, so the words move clear of them.
+func _process(_delta: float) -> void:
+	var aside := 300.0 if UI.panel != null else 0.0
+	if not is_equal_approx(position.x + size.x * 0.5 - get_parent_area_size().x * 0.5, aside):
+		position.x = get_parent_area_size().x * 0.5 + aside - size.x * 0.5
+
+
+func _ready() -> void:
+	Audio.overheard.connect(overhear)
 
 
 static func make_line(speaker: String, text: String) -> PanelContainer:
@@ -49,17 +61,32 @@ func add_event(event: Dictionary) -> void:
 	var speaker: String = SPEAKERS.get(CrewVoice.who_says(event, surfaced), "")
 	if speaker == "Lookout" and not surfaced:
 		speaker = "Periscope"
-	say(speaker, text)
+	say(speaker, CrewVoice.wording(event, surfaced))
 
 
-func say(speaker: String, text: String) -> void:
+## Talk among the crew, which carries no news: quieter, and never in the way of a report.
+func overhear(who: String, text: String) -> void:
+	if not Settings.get_value("accessibility/idle_talk") or get_children().any(func(c: Node) -> bool: return not c.has_meta("idle")):
+		return
+	say(SPEAKERS.get(who, "Sailor"), text, true)
+
+
+func say(speaker: String, text: String, idle := false) -> void:
 	if not Settings.get_value("accessibility/subtitles"):
 		return
+	if not idle:
+		for child in get_children():
+			if child.has_meta("idle"):
+				remove_child(child)
+				child.queue_free()
 	while get_child_count() > 2:
 		var old := get_child(0)
 		remove_child(old)
 		old.queue_free()
 	var line := make_line(speaker, text)
+	if idle:
+		line.set_meta("idle", true)
+		line.modulate.a = 0.72
 	add_child(line)
 	await get_tree().create_timer(clampf(1.8 + text.length() * 0.06, 2.6, 8.0)).timeout
 	if is_instance_valid(line):

@@ -12,6 +12,7 @@ const GROUPS := [
 		["move_left", "Left", ["key:A", "", "axis:0-"]],
 		["move_right", "Right", ["key:D", "", "axis:0+"]],
 		["crouch", "Crouch", ["key:Ctrl", "key:C", "pad:8"]],
+		["hand_lamp", "Hand lamp", ["key:L", "", ""]],
 		["lean_left", "Lean left", ["key:Q", "", ""]],
 		["lean_right", "Lean right", ["key:R", "", ""]],
 	]},

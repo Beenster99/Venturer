@@ -77,6 +77,7 @@ func _fill() -> void:
 		_page.add_child(Kit.label("Every report", "PaperHeading"))
 		_page.add_child(_switch("Back to %s" % _area().get("name", "the chart")))
 		_add_reports(reports, true)
+		_add_requests(Requests.in_port(seen), true)
 		return
 	var area := _area()
 	if area.is_empty():
@@ -99,6 +100,7 @@ func _fill() -> void:
 	_add_reports(here, false)
 	if not reports.is_empty():
 		_page.add_child(_switch("Every report"))
+	_add_requests(Requests.in_port(seen, _id), false)
 	_page.add_child(Kit.spacer(false, Vector2(0, 8)))
 	if not area.open:
 		_page.add_child(Kit.label(area.closed_reason, "PaperBody", true))
@@ -110,6 +112,14 @@ func _fill() -> void:
 		_page.add_child(_action("Lay a course here", _take))
 	elif seen.boat != null:
 		_page.add_child(_action("Take the boat to %s, %s" % [_theatre(area.theatre).get("port", ""), CampaignKeeper.days(int(_theatre(area.theatre).get("move_days", 0)))], _move.bind(area.theatre)))
+
+
+func _add_requests(requests: Array, with_area: bool) -> void:
+	if requests.is_empty():
+		return
+	_page.add_child(Kit.margin(Kit.label("Requests", "PaperSubheading"), 0, 12, 0, 0))
+	for request: Dictionary in requests:
+		_page.add_child(Requests.port_entry(request, with_area, UI.crew.is_host()))
 
 
 func _add_reports(reports: Array, with_area: bool) -> void:

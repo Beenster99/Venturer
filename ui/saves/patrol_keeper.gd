@@ -4,6 +4,7 @@ extends Node
 ## Also remembers which saved patrol the crew in the lobby is about to carry on with.
 
 const EVERY_S := 180.0
+const LOG_KEPT := 15
 
 var patrol_id := ""             ## The save this patrol writes to
 var resuming := ""              ## The save the lobby will carry on from
@@ -73,7 +74,7 @@ func save_on_leaving() -> bool:
 func open_lobby(about: Dictionary) -> void:
 	resuming = about.id
 	var options: Dictionary = about.get("options", {}).duplicate()
-	options.merge({"solo": false, "resume_title": "%s, %s" % [about.date_text, Units.clock(about.hour)]}, true)
+	options.merge({"solo": false, "resume_title": "%s, %s" % [about.date_text, Units.clock(about.hour)], "resume_log": about.get("log", []), "resume_track": about.get("track", {})}, true)
 	UI.crew.host(options)
 	UI.push(LobbyScreen.new())
 
@@ -89,4 +90,12 @@ func _about() -> Dictionary:
 		if Game.session.has(key): kept[key] = Game.session[key]
 	return {"id": patrol_id, "title": words.title, "date_text": Units.date(clock.get("date", words.date)), "hour": clock.get("time_of_day_h", 0.0), "elapsed_s": clock.get("time_s", 0.0),
 		"saved_at": Time.get_unix_time_from_system(), "boat": Library.boat(Game.session.get("boat_id", "t_class")).display_name,
-		"crew": crew, "options": kept}
+		"crew": crew, "options": kept, "log": ContactLog.entries.slice(-LOG_KEPT), "track": PatrolTrack.to_save(), "state": _state_words()}
+
+
+## One line for the list of saves.
+static func _state_words() -> String:
+	var held: int = Net.snapshot.get("contacts", []).filter(func(c: Dictionary) -> bool: return c.status not in ["sunk", "lost"]).size()
+	var words := PackedStringArray([Recap.steering(Net.snapshot), "%s." % ("No contacts" if held == 0 else "1 contact" if held == 1 else "%d contacts" % held)])
+	words.append("Damaged." if DamagePanel.troubles(Net.snapshot.get("damage", {})).size() > 0 or Net.snapshot.get("damage", {}).get("hull", 1.0) < 0.995 else "Nothing damaged.")
+	return " ".join(words)

@@ -97,7 +97,7 @@ func _hull(at: Vector2, dir: Vector2, length: float, beam: float, fill: Color) -
 func _axes(plot: Rect2, x_label: String, y_label: String) -> void:
 	_line(plot.position, Vector2(plot.position.x, plot.end.y))
 	_line(Vector2(plot.position.x, plot.end.y), plot.end)
-	_write(Vector2(plot.get_center().x, plot.end.y + 42), x_label, _soft, 1, _italic)
+	_write(Vector2(plot.get_center().x, plot.end.y + 22.0 + _fs * 1.1), x_label, _soft, 1, _italic)
 	_write(plot.position + Vector2(-4, -26), y_label, _soft, 0, _italic)
 
 
@@ -180,14 +180,15 @@ func _endurance() -> void:
 				hours = p.y
 		var dot: Vector2 = place.call(kn, hours)
 		draw_circle(dot, 6.0, _red, true, -1, true)
-		_write(dot + (Vector2(44, 4) if pair[0] == "silent" else Vector2(12, -16)), "%s, %s" % [pair[1], Units.hours(hours)], _red, 2 if pair[0] == "full" else 0)
+		_write(dot + (Vector2(40.0 + _fs, _fs * 0.7) if pair[0] == "silent" else Vector2(12, -16)), "%s, %s" % [pair[1], Units.hours(hours)], _red, 2 if pair[0] == "full" else 0)
 
 
 func _noise() -> void:
 	var b := _boat()
 	var n: Dictionary = b.get("noise", {})
 	var top := float(b.get("speeds", {}).get("submerged", {}).get("full", 9.0))
-	var plot := Rect2(118, 34, _width() - 190, size.y - 94)
+	var names := _italic.get_string_size("Noticeable", HORIZONTAL_ALIGNMENT_LEFT, -1, _fs).x + 18.0
+	var plot := Rect2(names, 34, _width() - names - 72.0, size.y - 94)
 	_axes(plot, "Speed under water, knots", "")
 	var level := func(db: float) -> float: return clampf((db - 102.0) / 22.0, 0.0, 1.0)
 	var place := func(kn: float, l: float) -> Vector2: return Vector2(plot.position.x + plot.size.x * kn / (top + 0.5), plot.end.y - plot.size.y * l)

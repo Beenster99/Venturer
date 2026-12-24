@@ -18,6 +18,7 @@ func _init(id: String, title: String) -> void:
 		var b := Kit.button("", "Slot", _listen.bind(i))
 		b.custom_minimum_size = Vector2(196, 0)
 		b.clip_text = true
+		Kit.shrink_to_fit(b, 28.0)
 		slots.append(b)
 		add_child(b)
 
@@ -33,6 +34,7 @@ func refresh() -> void:
 		var text := Settings.get_binding(action, i)
 		slots[i].text = InputCatalogue.label(text, Settings.pad_is_playstation) if text != "" else "–"
 		slots[i].modulate.a = 1.0 if text != "" else 0.6
+		(slots[i].get_meta("fit") as Callable).call()
 
 
 func _listen(slot: int) -> void:

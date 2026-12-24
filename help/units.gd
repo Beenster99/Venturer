@@ -45,13 +45,13 @@ static func duration(seconds: float) -> String:
 	var s := maxi(roundi(seconds), 0)
 	if s < 90: return "%d s" % s
 	if s < 5400: return "%d min" % roundi(s / 60.0)
-	return "%.1f h" % (s / 3600.0)
+	return hours(s / 3600.0) if s < 36000 else "%d h" % roundi(s / 3600.0)
 
 
 static func hours(h: float) -> String:
 	if h > 72.0: return "days"
 	if h >= 10.0: return "%d h" % roundi(h)
-	if h >= 1.5: return "%.1f h" % h
+	if h >= 1.5: return ("%.1f" % h).trim_suffix(".0") + " h"
 	return "%d min" % roundi(h * 60.0)
 
 

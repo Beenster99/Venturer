@@ -128,3 +128,83 @@ If the sea bed is less than {boat.test_depth_m|depth} down, and soft, you can se
 > Waiting costs air. Know how many hours you have before you begin.
 
 ~ boat-noise hunt boat-air shallow-water
+
+
+@ requests | tactics | Requests from others | request signal shore agents army staff ask optional landing fetch look u-boat
+Other people know that a submarine is off this coast, and some of them ask for something. The army wants to know about a beach. A staff officer has two passengers. A U-boat is expected on passage.
+
+A request is a signal, and nothing more. It stays in the log and on the chart whether anybody acts on it or not. Nobody counts the ones you leave, and you may stop halfway through one. What came of it, if anything did, is written under the request.
+
+- **On the chart** a request is a square, with a ring round it as wide as the doubt about the place.
+- **Look at the water.** A beach is shallow for a long way out. The chart gives the soundings, and the patrol’s other business goes on meanwhile.
+- **In port,** a campaign shows requests beside the reports for each area. Passengers have to come aboard there, before you sail.
+
+~ landings reconnaissance uboat-hunt signals
+
+
+@ landings | tactics | Landing people, and bringing them off | landing beach agent commando canoe folboat folbot shore light letter torch passengers fetch rescue
+The folboat is a canvas canoe that comes apart. It lies in the torpedo stowage in pieces and goes up through the hatch, so the boat has to be on the surface to launch it.
+
+# The paddle in
+
+It takes about 4 minutes to put together on the casing, with the boat nearly stopped and the sea not too rough. Then it paddles at about 3 knots, so a mile takes 20 minutes, and it has to come back. It stays about 10 minutes at the beach, and returns to the place where it was launched.
+
+How it went ashore is only known when the canoe is alongside again. The heaving line on the bridge brings the men back aboard.
+
+| Launched close in | Launched further out |
+| A short paddle | A long one, there and back |
+| Little water to dive in | Room to dive |
+| Easier to see and hear from the shore | Harder for the canoe to find you |
+
+# The light on the shore
+
+If friends are waiting, the request says which letter they will show, flashed in Morse with a torch. They do it for 5 minutes in every 15, all night, and the lookout calls out the letter. Sometimes nobody comes. A letter can be the wrong one, and even the right one only says that whoever holds the torch knows it.
+
+# Bringing people off
+
+It is the same journey the other way about. The canoe goes in with room to spare and can bring off three.
+
+# If you have to leave
+
+The men in the canoe know that a submarine may have to dive. They go back to where they were launched and wait there for about an hour and a half. On a dark night they can make out the boat from about 700 yards. A signal lamp on the bridge carries two miles, and anybody else can see it too.
+
+A sentry who sees a submarine close in fires a flare, and tells every ship that will listen.
+
+~ requests shallow-water daylight limni-1941 rhodes-1941
+
+
+@ reconnaissance | tactics | Looking at a coast | reconnaissance photograph beach harbour look survey periscope soundings anchorage count ships
+Somebody has no photograph of an anchorage and would like to know what lies there. A submarine can look for hours from a mile away with one small lens above the water.
+
+# What can be seen from where
+
+- **Range.** From 2 miles you can count ships. To say what they are takes a mile or less.
+- **Light.** With the sun behind you the shore is clear, and the periscope is hard to see against the glare. With the sun ahead it is the other way about.
+- **Calm water.** The view is steady, and a periscope’s feather shows from far off.
+
+# What it costs
+
+The boat is in shallow water, near an enemy’s shore, for as long as the look lasts. Nothing needs to be fired, and a coast that has not noticed you goes on as usual. What was seen counts as soon as it is in the log.
+
+~ requests station-periscope shallow-water rhodes-1941
+
+
+@ uboat-hunt | tactics | Meeting a U-boat | u-boat uboat submarine hunt surfaced dived snorkel ambush
+A U-boat is a target that can do everything you can.
+
+# On the surface
+
+Most U-boats cross on the surface at night and dive by day. A surfaced one is low and small, does 10 to 17 knots, and has several men looking out. Through the hydrophone she is a light, busy diesel beat.
+
+# Under water
+
+She runs on motors at 2 to 4 knots, and may stop altogether. Then she makes nearly no sound, and she is listening as well. Two submarines can pass close by each other without either knowing.
+
+- A bearing by ear says nothing of how deep she is.
+- Her torpedoes are as good as yours. A thin, rising buzz is one of them.
+
+# A report of one
+
+The staff may say that a U-boat is expected, with an hour and a course. It comes from what others have pieced together, and she does not always come. Aircraft report them too, and by the time the signal reaches you she has moved. A U-boat at 12 knots is 24 miles away after two hours. The report also gives her course, if anybody saw it.
+
+~ requests judging ship-type_viic venturer-u864 unbeaten-u374

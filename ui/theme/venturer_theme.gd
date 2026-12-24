@@ -228,6 +228,11 @@ static func build() -> Theme:
 	t.set_type_variation("PaperButton", "PaperItem")
 	_button(t, "PaperButton", box(Color.TRANSPARENT, colour("ink_soft"), [1, 1, 1, 1], [16, 6, 16, 6], 2),
 		box(colour("ink", 0.08), colour("ink"), [1, 1, 1, 1], [16, 6, 16, 6], 2), box(Color.TRANSPARENT, colour("ink_red"), [ring, ring, ring, ring], [0, 0, 0, 0], 2))
+	# The one that is chosen is printed the other way about, so nobody has to judge a shade
+	for state: String in ["pressed", "hover_pressed"]:
+		t.set_stylebox(state, "PaperButton", box(colour("ink", 0.88), colour("ink"), [1, 1, 1, 1], [16, 6, 16, 6], 2))
+	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		t.set_color(state, "PaperButton", colour("paper"))
 	t.set_font("font", "PaperButton", font("sans_medium"))
 	t.set_font_size("font_size", "PaperButton", size(19))
 

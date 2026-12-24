@@ -23,6 +23,7 @@ var _copy: Button
 var _link: Label
 var _port: Button
 var _difficulty: Control
+var _map: SeaMap
 
 
 func _init() -> void:
@@ -85,6 +86,7 @@ func _fill_orders() -> void:
 		return
 	_orders_for = signature
 	Kit.clear(_orders)
+	_show_place(options)
 	if UI.campaign.running():
 		_fill_port(options)
 		return
@@ -107,6 +109,21 @@ func _fill_orders() -> void:
 			other.tooltip_text = boat.get("summary", "")
 			ways.add_child(other)
 		_orders.add_child(ways)
+
+
+## The chart beside the settings: the area on the chart table, and the port in a campaign.
+func _show_place(options: Dictionary) -> void:
+	var id: String = options.get("scenario_id", "first_contact")
+	var here: Dictionary = {}
+	if UI.campaign.running():
+		var seen := UI.campaign.view()
+		_map.port = seen.port
+		for area: Dictionary in seen.areas:
+			if area.id == id: here = {"id": id, "title": area.name, "lon": area.lon, "lat": area.lat}
+	else:
+		for area: Dictionary in Library.areas():
+			if area.id == id: here = area
+	_map.show_only(here)
 
 
 ## Between the patrols of a campaign: where she lies, what the last days brought, and the ways to look further.
@@ -232,8 +249,29 @@ func _build_side() -> void:
 		col.add_child(Kit.margin(Kit.label("The host sets these.", "Small"), 18, 10, 0, 0))
 	_help = Kit.label("", "Quiet", true)
 	col.add_child(Kit.margin(_help, 18, 14, 18, 0))
-	orders.add_child(Kit.scroll(col))
+	var rows := Kit.scroll(col)
+	orders.add_child(rows)
 	_side.add_child(orders)
+	# The rows take the room they need, and the chart of where she is bound has the rest, if there is enough of it
+	orders.size_flags_vertical = SIZE_FILL
+	_map = SeaMap.new()
+	_map.size_flags_vertical = SIZE_EXPAND_FILL
+	_map.mouse_filter = MOUSE_FILTER_IGNORE
+	_map.small = true
+	_side.add_child(_map)
+	var fit := func() -> void:
+		var others := 0.0
+		for part: Control in _side.get_children():
+			if part != orders and part != _map and part.visible: others += part.get_combined_minimum_size().y + 16.0
+		var room := _side.size.y - others - 24.0
+		var needed := col.get_combined_minimum_size().y
+		var edges := orders.get_theme_stylebox("panel").get_minimum_size().y
+		_map.visible = room - needed - edges > 140.0
+		orders.size_flags_vertical = SIZE_FILL if _map.visible else SIZE_EXPAND_FILL
+		rows.custom_minimum_size.y = minf(needed, maxf(room - edges, 120.0))
+	_side.resized.connect(fit)
+	col.minimum_size_changed.connect(fit)
+	_side.minimum_size_changed.connect(fit)
 
 	_note = Kit.label("", "Quiet", true)
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

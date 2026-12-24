@@ -205,6 +205,38 @@ British accounts say that two ships were hit and probably sunk, and that 40 dept
 ~ judging shallow-water
 
 
+@ limni-1941 | history | Soldiers off a beach in Crete, 1941 | limni preveli crete thrasher torbay miers evacuation soldiers folboat beach t class
+When Crete fell in May 1941 thousands of soldiers were left behind. Some hid in the hills, fed by villagers and by the monks of Preveli.
+
+Late in July men on the hillside above Limni Bay flashed SOS out to sea. HMS Thrasher came in at night until she touched the bottom, about 75 yards from the beach. She took off 78 people and had to leave more than 100 standing there.
+
+In August HMS Torbay came for the others, on two nights. Petty Officer Philip Le Gros swam to the beach with a line, and the soldiers came out along it. She took 130 passengers to Alexandria, about 60 of them from New Zealand, in a boat built for a crew of 59.
+
+# What decided it
+
+People on the shore with a light, water deep enough close to the beach, and crews ready to lie on the surface beside an enemy shore while the men came out.
+
+# Accounts disagree
+
+- The signal was seen on 26 July, or on the 28th.
+
+~ landings torbay-corfu
+
+
+@ rhodes-1941 | history | A swim ashore at Rhodes, 1941 | rhodes triumph willmott courtney reconnaissance beach folboat canoe survey t class
+Early in 1941 the staff in Egypt was planning to land on Rhodes, from charts that turned out to be badly wrong. Lieutenant-Commander Nigel Willmott wanted to go and look. Captain Roger Courtney had canvas canoes. HMS Triumph took them.
+
+On the night of 30 March Triumph came in to a little over a mile from the shore. The two men paddled on, and stopped about 100 yards out. Willmott swam the rest. For some three hours he waded up and down a beach with sentries along the road above it, feeling how the bottom sloped. Then he swam out and flashed the letter R to seaward with a shaded torch, until the canoe found him.
+
+There were two more nights. On the last, Courtney was ashore when a dog began to growl at him, and he was taken with cramp. Willmott brought the canoe right up to the beach for him. By daylight they drew the coast through the periscope, and Triumph once ran on to a shoal that was on no chart, broke surface, and slid off into deeper water without a shot from the coast.
+
+# What they learned
+
+The beach meant for tanks was too steep for them. Off another lay a hidden bank that would have stopped the landing craft short. The landing was put off, and never took place. Willmott went on to found the teams that surveyed beaches for the later landings.
+
+~ reconnaissance landings
+
+
 @ seraph-missions | history | Seraph’s special jobs, 1942 and 1943 | seraph jewell giraud mincemeat spain secret
 Not every patrol was about sinking ships. HMS Seraph, under Lieutenant Bill Jewell, had a run of the strangest errands of the war.
 
@@ -216,7 +248,7 @@ In April 1943 she sailed for Spain with a body in a sealed container. The man wa
 
 Not being seen. A submarine’s best weapon is that nobody knows she was there.
 
-~ hide navigation
+~ hide landings
 
 
 @ tarpon-trap | history | Tarpon and the trap, 1940 | tarpon schiff 40 schurbek q-ship decoy norway north sea t class loss wreck

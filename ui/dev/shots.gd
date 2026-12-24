@@ -37,6 +37,8 @@ func _ready() -> void:
 	if _want("submarines"):
 		UI.push(SubmarinesScreen.new())
 		await _shot("submarines")
+		(UI.top() as SubmarinesScreen)._show("together")
+		await _shot("submarines-together")
 		(UI.top() as SubmarinesScreen)._show("u_class")
 		await _shot("submarines")
 		UI.pop()
@@ -72,6 +74,7 @@ func _ready() -> void:
 		await _shot("loading")
 	if _want("report"):
 		UI._close_all()
+		_plot_a_patrol()
 		UI.push(ReportScreen.new({"result": "victory", "title": "Target sunk and clear away", "reasons": ["The target was sunk.", "We got away."], "achievements": [{"text": "Brought a damaged boat home", "points": 12}], "stats": {"fired": 4, "sunk": ["target"], "detected": 1}, "time_s": 5400}))
 		await _shot("report")
 	for id: String in ["first_contact", "north_of_crete", "off_norway"]:
@@ -120,6 +123,10 @@ func _campaign() -> void:
 	await _shot("campaign-menu")
 	UI.push(NewCampaignScreen.new())
 	await _shot("campaign-new")
+	(UI.top() as NewCampaignScreen)._begin_on(2)
+	(UI.top() as NewCampaignScreen)._sail_from("norway")
+	await get_tree().create_timer(2.0).timeout
+	await _shot("campaign-new-north")
 	UI.pop()
 	UI.campaign.begin({"seed": 7, "date": "1942-02-01", "theatre": "norway"})
 	UI.campaign.order("wait", {"days": 7})
@@ -131,6 +138,26 @@ func _campaign() -> void:
 	(UI.top() as ChartRoomScreen)._choose("first_contact")
 	await get_tree().create_timer(2.0).timeout
 	await _shot("campaign-far")
+	if _want("campaign-request"):
+		for i in 12:
+			if Requests.in_port(UI.campaign.view()).any(func(r: Dictionary) -> bool: return r.kind == "landing" and not r.passed): break
+			UI.campaign.order("wait", {"days": 7})
+		for asked: Dictionary in Requests.in_port(UI.campaign.view()):
+			print("request ", asked)
+			if asked.kind == "landing" and not asked.passed:
+				(UI.top() as ChartRoomScreen)._choose(asked.area)
+				var board := UI.top().find_child("Board_*", true, false) as Button
+				if board == null:
+					print("no way to take them aboard")
+					break
+				board.pressed.emit()
+				await get_tree().create_timer(1.5).timeout
+				(UI.top() as ChartRoomScreen)._scroll.scroll_vertical = 2000
+				await _shot("campaign-request")
+				(UI.top() as ChartRoomScreen)._take()
+				UI.push(ChartRoomScreen.new())
+				print("sails with ", UI.campaign.sail().get("campaign_options", {}).get("requests"))
+				break
 	UI.pop()
 	for page: Array in PortOfficeScreen.PAGES:
 		UI.push(PortOfficeScreen.new(page[0]))
@@ -224,6 +251,13 @@ func _patrol() -> void:
 				(UI.panel as DamagePanel)._choose("engine_room")
 			await _shot("patrol-" + id)
 			UI.close_panel()
+	if _want("patrol-requests"):
+		_ask_things()
+		Net.snapshot_changed.connect(_ask_things)
+		UI.open_panel("chart", "requests")
+		await _shot("patrol-requests")
+		UI.close_panel()
+		Net.snapshot_changed.disconnect(_ask_things)
 	if _want("patrol-log"):
 		UI.toggle_map()
 		await _shot("patrol-log")
@@ -304,6 +338,33 @@ func _misfits() -> PackedStringArray:
 					out.append("lies over “%s”: %s" % [other[1], words])
 			seen.append([here, words, c])
 	return out
+
+
+## A long patrol off Norway, for the chart in the report.
+func _plot_a_patrol() -> void:
+	Game.session.merge({"scenario_id": "off_norway", "seed": 11}, true)
+	Net.snapshot = {"clock": {"time_s": 0.0, "time_of_day_h": 17.0}, "boat": {}}
+	PatrolTrack.start()
+	var at := Vector2(-9000, -7000)
+	var events := {40: ["aircraft_sighted", "Aircraft, green four-five!"], 95: ["torpedo_fired", ""], 96: ["torpedo_fired", ""], 97: ["torpedo_fired", ""], 99: ["torpedo_hit", ""], 101: ["contact_sunk", "Contact A has gone down."],
+		106: ["charge_explosion", ""], 107: ["charge_explosion", ""], 108: ["charge_explosion", ""], 150: ["picked_up", "We have three airmen aboard."]}
+	for i in 190:
+		var course := 0.9 if i < 60 else (0.35 if i < 100 else (2.6 if i < 130 else 4.0 + (i - 130) * 0.012))
+		at += Vector2(sin(course), cos(course)) * 170.0
+		Net.snapshot.boat = {"x_m": at.x, "y_m": at.y}
+		Net.snapshot.clock = {"time_s": i * 110.0, "time_of_day_h": fmod(17.0 + i * 110.0 / 3600.0, 24.0)}
+		PatrolTrack.follow(Net.snapshot)
+		if events.has(i): PatrolTrack.add_event({"type": events[i][0], "text": events[i][1]})
+
+
+## Requests as the simulation gives them, whatever this patrol has.
+func _ask_things() -> void:
+	var here := Vector2(Net.snapshot.boat.x_m, Net.snapshot.boat.y_m)
+	Net.snapshot["requests"] = {"party": {"request": "r1", "people": 2}, "list": [
+		{"id": "r1", "kind": "landing", "text": "Two agents are to be put ashore on the beach marked, by night. Friends there will show the letter R.", "received_s": 0.0, "place": {"x_m": here.x + 2500, "y_m": here.y - 2800, "error_m": 300.0}, "letter": "R", "facts": ["The beach is sand, with 5 fathoms about half a mile out."], "result": null},
+		{"id": "r2", "kind": "uboat", "text": "Aircraft reports a U-boat on the surface at 1240, steering about 080.", "received_s": 900.0, "place": {"x_m": here.x - 3500, "y_m": here.y + 3000, "error_m": 1800.0}, "letter": null, "facts": [], "result": null},
+		{"id": "r3", "kind": "look", "text": "The staff would like to know what ships are lying in the bay.", "received_s": 300.0, "place": {"x_m": here.x + 5200, "y_m": here.y + 2600, "error_m": 0.0}, "letter": null, "facts": [], "result": "We sent them what we saw: two coasters and a trawler."}]}
+	if UI.panel: UI.panel.update(Net.snapshot)
 
 
 ## A bad ten minutes, so the damage board has something to show.

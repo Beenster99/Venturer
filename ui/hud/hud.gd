@@ -66,6 +66,7 @@ func rebuild() -> void:
 
 func enter() -> void:
 	ContactLog.start()
+	PatrolTrack.start()
 	TrainingCard.start()
 	station = &""
 	_active = true
@@ -90,6 +91,7 @@ func _on_snapshot() -> void:
 	else:
 		prompt.update(Net.snapshot, &"eyepiece" if view == "periscope" else station)
 	contact_log.update(Net.snapshot)
+	PatrolTrack.follow(Net.snapshot)
 	if UI.panel:
 		UI.panel.update(Net.snapshot)
 
@@ -99,6 +101,7 @@ func _on_event(event: Dictionary) -> void:
 		return
 	subtitles.add_event(event)
 	contact_log.add_event(event)
+	PatrolTrack.add_event(event)
 	cues.add_event(event)
 	prompt.learn_from(event)
 	if UI.top() is PortScreen:
