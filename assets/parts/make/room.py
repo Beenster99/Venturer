@@ -19,11 +19,14 @@ class Room:
         self.name, self.z0, self.z1, self.chunk, self.fast = name, z0, z1, chunk, fast
         self.r = radius if callable(radius) else (lambda z: radius)
         self.rnd = np.random.default_rng(seed); self.nodes, self.chunks, self.n_solid = [], {}, 0; self.uv = {}
+        self.paint = {}                 # paints this boat uses in place of the usual ones
+        self.riveted = True             # False for a welded hull
 
     # ---------- placing things ----------
     def put(self, part, m=I4, swap=None):
         """Add fixed geometry to the piece of room it stands in, so that unseen pieces are not drawn."""
         if not part.items: return
+        if self.paint: swap = {**self.paint, **{k: self.paint.get(v, v) for k, v in (swap or {}).items()}}
         pt = m[:3, 3]
         if np.allclose(pt, 0):
             v = np.concatenate([g.v for _, g in part.items]); pt = (m @ np.append((v.min(0)+v.max(0))/2, 1))[:3]
@@ -37,6 +40,7 @@ class Room:
         self.nodes.append(Node(f"Solid_{self.n_solid}", T(*c) @ R("y", yaw), None, None, solid=list(s))); self.n_solid += 1
 
     def node(self, name, m, parent=None, part=None, **meta):
+        if self.paint and part is not None: q = Part(); q.put(part, I4, self.paint); part = q
         n = Node(name, m, parent, part, **meta); self.nodes.append(n); return n
 
     def face(self, name, w, h, m): self.put(plate(self.uv[name], w, h), m)
@@ -84,7 +88,8 @@ class Room:
         return math.sqrt(max((self.r(self.z0 if z is None else z)-out)**2-y*y, 0))
 
     # ---------- structure ----------
-    def shell(self, mat="cork", frame_mat="cream", skip=None, pitch=.52, low=-93, first=.26):
+    def shell(self, mat="cork", frame_mat="cream", skip=None, pitch=.52, low=-93, first=.26, gap=None):
+        """gap = (from z, to z, degrees): frames there stop short of the crown, to clear a trunk."""
         zs = np.arange(self.z0, self.z1+.049, .1); ph = np.radians(np.arange(low, -low+.1, 2.5 if not self.fast else 5)); rr = np.array([self.r(z)-.012 for z in zs])[:, None]
         zz, pp = np.meshgrid(zs, ph, indexing="ij"); V = np.stack([rr*np.sin(pp), rr*np.cos(pp), zz], -1).reshape(-1, 3); N = np.stack([-np.sin(pp), -np.cos(pp), 0*pp], -1).reshape(-1, 3)
         f = _grid_faces(len(zs), len(ph), False); c = V[f].mean(1)
@@ -93,11 +98,12 @@ class Room:
             s = f[(c[:, 2] >= a) & (c[:, 2] < a+self.chunk)]
             if len(s): self.add(mat, Geo(V, N, None, None, s))
         for z in np.arange(self.z0+first, self.z1-.1, pitch):
-            r = self.r(z); a = np.radians(np.arange(low+3, -low-2.9, 4 if not self.fast else 9)); path = np.stack([(r-.075)*np.sin(a), (r-.075)*np.cos(a), 0*a+z], 1)
+            r = self.r(z); spans = [(low+3, -low-3)] if not gap or not gap[0] < z < gap[1] else [(low+3, -gap[2]), (gap[2], -low-3)]
             t, W, H = .008, .038, .07; sec = [(-W, H-t), (-t/2, H-t), (-t/2, -H), (t/2, -H), (t/2, H-t), (W, H-t), (W, H), (-W, H)]
-            p = Part().add(frame_mat, sweep(path, section=sec, up=(0, 0, 1))); rv = rivet(.0085)
+            p = Part(); rv = rivet(.0085)
+            for a0, a1 in spans: a = np.radians(np.arange(a0, a1+.1, 4 if not self.fast else 9)); p.add(frame_mat, sweep(np.stack([(r-.075)*np.sin(a), (r-.075)*np.cos(a), 0*a+z], 1), section=sec, up=(0, 0, 1)))
             q = np.arange(low+5, -low-4, 3.4)
-            for s in (-1, 1): p.add(frame_mat, merge([rv.moved(self.over(k, z+s*.022, .147)) for k in q]))
+            for s in (-1, 1) if self.riveted else (): p.add(frame_mat, merge([rv.moved(self.over(k, z+s*.022, .147)) for k in q]))
             self.put(p)
 
     def bulkhead(self, z, side, doors=(), stiff=(), mat="cream", rim=None, below=0.0, thick=.012, back=False):
@@ -114,7 +120,7 @@ class Room:
                 if abs(x-mx*dx) < w/2+.07: lo = h+sill+.07
             if hi-lo < .1: continue
             p.add(mat, box(.012, hi-lo, .07, .002).moved(T(x, (lo+hi)/2, .045))); p.add(mat, box(.06, hi-lo, .010, .002).moved(T(x, (lo+hi)/2, .082)))
-            p.add(mat, merge([rivet(.007).moved(T(x+s, y, .087)) for y in np.arange(lo+.06, hi, .13) for s in (-.02, .02)]))
+            if self.riveted: p.add(mat, merge([rivet(.007).moved(T(x+s, y, .087)) for y in np.arange(lo+.06, hi, .13) for s in (-.02, .02)]))
         self.put(p, m); return m
 
     def door_leaf(self, x, z, side, w=.62, h=1.80, sill=.07, hinge=1, angle=100, mat="cream", to=None, title="Watertight door", tag=""):

@@ -341,8 +341,7 @@ def planes_wheel(R0=.36):
     c, s = math.cos(math.radians(30)), math.sin(math.radians(30)); p.add("wood_dark", lathe([(0, .02), (.013, .02), (.018, .05), (.016, .10), (.019, .13), (.012, .145), (0, .147)], 18, 0).moved(T(R0*c, R0*s, 0))); return p
 
 
-def planes():
-    face_p = (1, -.10, 0)
+def plane_wheels():
     for z, cid, title, path in ((.55, "fore_planes", "Fore planes", "boat.fore_planes_deg"), (1.85, "after_planes", "After planes", "boat.after_planes_deg")):
         m = frame((-1.24, .80, z), (1, 0, 0)); control(cid, title, m, planes_wheel(), ((0, 0, .03), (.80, .80, .16)), -360, 360, kind="wheel")
         g = Part(); g.add("steel", cyl(.026, .42, 20, .001, -.44).moved(I4)); g.add("cream", lathe([(0, -.36), (.07, -.36), (.085, -.30), (.085, -.20), (.05, -.17), (.05, -.10)], 26, .003))
@@ -358,7 +357,10 @@ def planes():
         h = Part(); h.add("needle_dark", extrude([(-.004, .25), (.004, .25), (.003, .468), (0, .473), (-.003, .468)], .002, .0004)); pointer(path, sm @ T(0, 0, .010), .5, 60, -60, -30, 30, part=h)
         put(plate(uv["p_"+cid], .20, .045), sm @ T(0, .335, .02))
         put(seat(True), T(-.62, 0, z) @ R("y", 90)); solid((-.62, .25, z), (.36, .5, .40)); solid((-.42, .7, z), (.08, .55, .38)); solid((-1.34, .75, z), (.16, 1.4, .86))
-    # gauge board
+
+
+def gauge_board():
+    face_p = (1, -.10, 0)
     for z, u, path, hi, ln in ((.55, "shallow", "boat.depth_m", 100*.3048, "Shallow"), (1.85, "deep", "boat.depth_m", 500*.3048, "Deep")):
         g, zz = gauge(.50, uv[u], "blue_grey", "cream", bolts_n=16, depth=.10); m = frame((-1.60, 1.545, z), face_p); put(g, m); pointer(path, m @ T(0, 0, zz), .19, 135, -135, 0, hi, z=.012)
         for s in (-1, 1): put(pipe([(-1.58, 1.33, z+s*.10), (-1.62, 1.18, z+s*.10), (-1.90, 1.02, z+s*.10), (-1.96, .5, z+s*.10)], .010, "copper" if s > 0 else "cream")); put(union(.010), frame((-1.60, 1.24, z+s*.10), (0, 1, .0)))
@@ -371,6 +373,9 @@ def planes():
     for y in (1.36, 1.72): b.add("steel", box(1.95, .035, .008, .002).moved(frame((-1.66, y, 1.2), (1, 0, 0))))
     for z in (.18, .82, 1.58, 2.2): b.add("steel", sweep([(-1.66, 1.10, z), (-1.66, 1.76, z)], .012, 10)); b.add("steel", sweep([(-1.80, 1.88, z), (-1.52, 2.0-.16, z)], .009, 8)) if False else None
     put(b)
+
+
+def behind_planes():
     for i in range(9):   # small-bore air and gauge lines behind the board
         z = .2+i*.24; put(pipe([(-1.93, .35, z), (-1.93, 1.0, z), (-1.86, 1.25+.03*(i % 3), z+.05), (-1.76, 1.62, z+.05), (-1.48, 1.80, z+.03)], .008 if i % 3 else .013, "cream" if i % 4 else "copper"))
         put(clip(.008 if i % 3 else .013), frame((-1.93, .72, z), (0, 1, 0), (1, 0, 0)))
@@ -380,6 +385,9 @@ def planes():
         for q in np.arange(-L/2+.02, L/2-.2, .36): k.add("wood", box(.33, .34, .012, .004).moved(T(q+.175, .24, .004))); k.add("brass", torus(.018, .003, 16, 6).moved(T(q+.175, .24, .012)))
         put(k, frame((-1.62, 0, (z0+z1)/2), (1, 0, 0)))
     solid((-1.95, 1.0, 1.1), (.5, 2.0, 3.0))
+
+
+def planes(): plane_wheels(); gauge_board(); behind_planes()
 
 
 # ---------- starboard ----------

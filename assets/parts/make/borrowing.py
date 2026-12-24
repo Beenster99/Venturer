@@ -1,6 +1,6 @@
 """Lets one class's room use pieces written for another class's: placed elsewhere, turned, painted differently, or with some values changed.
 A room script can be borrowed from when its building calls stand under `if __name__ == "__main__"`."""
-import copy
+import copy, importlib.util
 from room import *
 
 
@@ -25,3 +25,8 @@ def borrow(module, room, x=0.0, y=0.0, z=0.0, turn=0.0, paint=None, **values):
     module.RM = rm
     for k, v in values.items(): assert hasattr(module, k), k; setattr(module, k, v)
     return module
+
+
+def script(path):
+    """Another class's room script as a module, by path, since every class calls its rooms by the same names."""
+    name = "_".join(os.path.normpath(path).split(os.sep)[-4:])[:-3]; spec = importlib.util.spec_from_file_location(name, path); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
