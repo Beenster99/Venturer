@@ -3,8 +3,7 @@ extends RefCounted
 
 
 func _norway(options: Dictionary = {}) -> SimWorld:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://sim/tests/situations/off_norway.json"))
-	return SimWorld.create("off_norway", {"seed": 4, "scenario_data": data}.merged(options))
+	return SimWorld.create("off_norway", {"seed": 4}.merged(options, true))
 
 
 func test_every_area_builds_through_its_dates() -> String:

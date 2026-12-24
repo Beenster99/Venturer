@@ -55,7 +55,7 @@
   "ships": [
     {
       "id": "target ship",
-      "ship": "ankara",
+      "ship": "ore_steamer",
       "practice": true,
       "zigzag": false,
       "bearing_deg": [
