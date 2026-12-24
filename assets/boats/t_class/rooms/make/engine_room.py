@@ -5,6 +5,7 @@ from furniture import *
 F, M, A = 10.2, 19.0, 24.5             # forward bulkhead, archway between engines and motors, after bulkhead
 RM = Room("engine_room", F, A, seed=98, fast="--fast" in sys.argv); RM.uv = uv = faces.uv; put, solid, add, control = RM.put, RM.solid, RM.add, RM.control
 SIDES = ((-1, "port", "Port"), (1, "starboard", "Starboard")); E0, NCYL, PITCH = 12.15, 6, 1.02
+COOLING = 17.0                           # where the cooling-water flange that can weep stands; other classes put it elsewhere
 
 
 def structure():
@@ -85,7 +86,7 @@ def forward_bulkhead():
         g, z = gauge(.30, uv[u], "brass", "cream", bolts_n=8, depth=.08); put(g, m @ T(x, 1.55, 0)); h = Part(); h.add("needle_dark", extrude([(-.010, -.03), (.010, -.03), (.006, .115), (0, .125), (-.006, .115)], .003, .0005)); h.add("brass", lathe([(0, 0), (.022, 0), (.022, .008), (0, .010)], 20, .001)); RM.node(f"Repeater_{name.lower()}", m @ T(x, 1.55, z+.003), None, h, telegraph=name.lower(), axis=[0, 0, 1], min_deg=120, max_deg=-120)
     RM.dial(.18, "clock", m @ T(-1.30, 1.55, 0), -60, needle_mat="needle_dark"); RM.dial(.18, "depth", m @ T(.60, 1.86, 0), 100); [put(junction_box(w, h, .1, "cream", (3, 1)), m @ T(x, y, 0)) for x, y, w, h in ((-1.65, 1.35, .22, .26), (1.62, 1.2, .24, .30), (-.80, .85, .2, .24), (.80, .95, .24, .2))]
     for i in range(5): put(pipe([(.95+i*.16, -.4, .06), (.95+i*.16, .9-.05*i, .06), (1.05+i*.13, 1.28, .05)], (.02, .012, .026, .014, .018)[i], ("cream", "copper", "cream", "brass", "red_paint")[i]), m)
-    RM.leak("engine_room_1", "Weeping cooling-water flange", frame((-.98, 1.66, 17.0), (.9, -.2, 0)), .13); RM.leak("engine_room_2", "Weeping fuel joint", frame((.98, 1.66, 14.9), (-.9, -.2, 0)), .13)
+    RM.leak("engine_room_1", "Weeping cooling-water flange", frame((-.98, 1.66, COOLING), (.9, -.2, 0)), .13); RM.leak("engine_room_2", "Weeping fuel joint", frame((.98, 1.66, 14.9), (-.9, -.2, 0)), .13)
     # spanners, an oilcan and cotton waste where the stokers left them
     oc = Part(); oc.add("copper", lathe([(0, 0), (.06, 0), (.062, .01), (.05, .07), (.018, .11), (.012, .125), (0, .126)], 26, .001), R("x", -90)); oc.add("copper", sweep([(0, .12, 0), (.03, .19, 0), (.11, .25, 0)], .005, 8, radii=[.009, .006, .003])); oc.add("copper", sweep(fillet([(-.045, .08, 0), (-.10, .09, 0), (-.09, .03, 0), (-.058, .025, 0)], .02), .004, 6)); put(oc, T(-.98, .985, 11.93) @ R("y", 40)); put(oc, T(1.02, 1.115, 14.65) @ R("y", 150))
 

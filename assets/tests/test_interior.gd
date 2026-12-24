@@ -68,7 +68,7 @@ func test_flanges_stand_where_they_leak() -> String:
 
 ## Each compartment has two flanges that can weep, and both are inside it: the crew is sent to a room by its name.
 func _flanges_stand_where_they_leak(id: String) -> String:
-	var boat: Node3D = _boat(id)
+	var boat: Node3D = await _aboard(id)
 	var problems := PackedStringArray()
 	var rooms: BoatRooms = boat.get_node("Rooms")
 	for place: String in ["tube_space", "stowage", "messes", "wardroom", "control_room", "engine_room", "motor_room", "after_ends", "conning_tower"]:
