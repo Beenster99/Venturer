@@ -649,10 +649,10 @@ func raise(type: String, severity: String, text: String, extra: Dictionary) -> v
 		last_ping_s = clock.time_s()
 	elif type == "charge_explosion":
 		last_blast_s = clock.time_s()
-	elif type in ["contact_new", "contact_regained", "torpedo_incoming", "sighting", "wire_scrape", "shore_light", "request_received"] or (type == "folboat" and extra.state in ["away", "lost"]) or (type == "waypoint_reached" and extra.last):
+	elif type in ["contact_new", "contact_regained", "torpedo_incoming", "sighting", "wire_scrape", "shore_light", "request_received", "aground"] or (type == "folboat" and extra.state in ["away", "lost"]) or (type == "waypoint_reached" and extra.last):
 		if clock.multiplier > 1:
 			clock.drop()
-			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": {"torpedo_incoming": "Torpedo", "waypoint_reached": "End of our route", "sighting": "Something in sight", "wire_scrape": "A noise against the hull", "shore_light": "A light ashore", "request_received": "A signal", "folboat": "The folboat"}.get(type, "New contact")})
+			event_raised.emit({"id": next_event, "type": "time_changed", "t": clock.time_s(), "severity": "notice", "text": "Real time.", "multiplier": 1, "reason": {"torpedo_incoming": "Torpedo", "waypoint_reached": "End of our route", "sighting": "Something in sight", "wire_scrape": "A noise against the hull", "shore_light": "A light ashore", "request_received": "A signal", "aground": "Aground", "folboat": "The folboat"}.get(type, "New contact")})
 			next_event += 1
 	event_raised.emit(e)
 
@@ -703,7 +703,7 @@ func _boat_view() -> Dictionary:
 	var spec := boat.spec()
 	return {"class_id": boat.spec_id, "name": spec.name, "x_m": boat.x, "y_m": boat.y, "heading_deg": boat.heading, "turn_rate_dps": boat.turn_rate,
 		"speed_kn": boat.speed, "depth_m": boat.depth, "depth_rate_mps": boat.depth_rate, "pitch_deg": boat.pitch, "roll_deg": boat.roll, "surfaced": boat.surfaced(),
-		"at_periscope_depth": absf(boat.depth - spec.periscope_depth_m) < 1.2, "under_keel_m": chart_depth(boat.x, boat.y) - boat.depth, "bottomed": boat.bottomed,
+		"at_periscope_depth": absf(boat.depth - spec.periscope_depth_m) < 1.2, "under_keel_m": chart_depth(boat.x, boat.y) - boat.depth, "bottomed": boat.bottomed, "aground": boat.aground,
 		"test_depth_m": spec.test_depth_m, "periscope_depth_m": spec.periscope_depth_m, "rudder_deg": boat.rudder, "ordered_heading_deg": boat.heading_order if boat.auto_helm else null,
 		"ordered_depth_m": boat.depth_order if boat.auto_depth else null, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes,
 		"telegraph": boat.telegraph, "propulsion": boat.propulsion, "rpm": absf(boat.speed) * (24.0 if boat.surfaced() else 30.0), "alive": boat.alive,
