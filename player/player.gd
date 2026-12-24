@@ -15,6 +15,7 @@ const CROUCH_HEIGHT := 1.18
 const REACH := 1.9
 const CLIMB_SPEED := 0.85
 const STEP_UP := 0.28
+const HEAD_BELOW := 1.0         ## how far the first steps take him down from the bridge by themselves
 const LEAN_REACH := 0.32
 const RAIL_REACH := Vector3(0.0, 0.16, -0.80)
 const PIXELS_PER_STEP := 11.0
@@ -41,6 +42,7 @@ var _lit: BoatControl = null
 var _tilt := Basis.IDENTITY
 var _shock := Vector3.ZERO
 var _shock_speed := Vector3.ZERO
+var _rattle := Vector3.ZERO    ## the light gun's shaking: radians across and up, and metres back
 var _bob := 0.0
 var _bob_size := 0.0
 var _zoomed := false          # by one press, in the setting that keeps it so until the next
@@ -58,6 +60,7 @@ var _step_ease := 0.0
 var _scope := "search"
 var _pushed := 0.0           ## how long the climber has been pushing at a shut hatch; below zero while he gets his breath
 var _climbing := false      ## holding the ladder; everything in reach can still be used
+var _going_down := false    ## stepping in at the hatch, until he is well on to the rungs
 var _to_ladder := 0.0       ## seconds of turning to face the rungs
 var _glass: BoatControl = null
 var _glass_wait := 0.0
@@ -349,6 +352,7 @@ func _take_ladder() -> void:
 		Net.command_refused.emit("ladder", "The hatch is shut.")
 		return
 	_climbing = true
+	_going_down = global_position.y > stations.upper_hatch - 0.5
 	_crouched = false
 	_to_ladder = 0.5
 	velocity = Vector3.ZERO
@@ -364,6 +368,10 @@ func _climb(delta: float) -> void:
 	var way := 0.0
 	if mode == Mode.WALK and not _busy():
 		way = Input.get_axis("move_back", "move_forward")
+	if way != 0.0 or global_position.y < stations.bridge_deck - HEAD_BELOW:
+		_going_down = false
+	elif _going_down:
+		way = -1.0
 	var feet := global_position
 	var before := feet.y
 	feet.y += way * CLIMB_SPEED * delta
@@ -637,7 +645,9 @@ func _move_camera(delta: float) -> void:
 		var mount := GunMount.of(people, gunner.gun) if people != null else null
 		if mount != null:
 			var at_gun := gunner.eye(people, mount)
-			at_gun.basis *= jolt
+			at_gun.basis *= jolt * Basis.from_euler(Vector3(_rattle.y, _rattle.x, 0.0) * motion)
+			at_gun.origin += at_gun.basis.z * _rattle.z * motion
+			_rattle *= exp(-delta * 26.0)
 			eye = eye.interpolate_with(at_gun, smoothstep(0.0, 1.0, gunner.into))
 		stations.bridge.look(eye, _fov)
 	else:
@@ -683,10 +693,20 @@ func _look_over_the_side(delta: float) -> void:
 	_over = lerpf(_over, 1.0 if _pushed_s > 0.3 else 0.0, 1.0 - exp(-delta * 5.0))
 
 
+## One round from the light gun in his hands. It shakes him, but the sight stays on what he aims at.
+func feel_the_gun() -> void:
+	var size := deg_to_rad(0.5) * clampf(_fov / 62.0, 0.0, 1.0)
+	_rattle = Vector3(randf_range(-0.6, 0.6) * size, randf_range(0.5, 1.0) * size * (1.0 if randf() < 0.5 else -1.0), 0.014)
+	Settings.vibrate(0.25, 0.5, 0.08)
+
+
 func _on_event(event: Dictionary) -> void:
-	if event.get("type") == "gun_fired" and event.get("by") == "us" and mode == Mode.GUN:
-		_shock_speed += Vector3(0.0, 0.7, 0.6)
-		Settings.vibrate(0.3, 0.8, 0.25)
+	if event.get("type") == "gun_fired" and event.get("by") == "us" and stations.bridge.showing:
+		# At the gun it lifts him off his feet; from the bridge it is a thump under them.
+		var at_it: bool = mode == Mode.GUN and gunner.gun == "deck"
+		var through: float = lerpf(0.4, 1.0, clampf(_fov / 48.0, 0.0, 1.0))
+		_shock_speed += (Vector3(randf_range(-0.25, 0.25), 1.7, 1.1) if at_it else Vector3(0.0, 0.5, 0.25)) * through
+		Settings.vibrate(0.5 if at_it else 0.2, 1.0 if at_it else 0.4, 0.3)
 	if event.get("type") != "charge_explosion":
 		return
 	var shock: float = event.get("shock", 0.0)
@@ -696,34 +716,65 @@ func _on_event(event: Dictionary) -> void:
 	Settings.vibrate(strength * 0.6, strength, 0.25 + shock * 0.6)
 
 
+static func _is_meant(this: BoatControl, other: BoatControl, from: Vector3, ahead: Vector3) -> bool:
+	if this.target_size < other.target_size * 0.6 or other.target_size < this.target_size * 0.6:
+		return this.target_size < other.target_size
+	return (this.middle() - from).cross(ahead).length() < (other.middle() - from).cross(ahead).length()
+
+
+## The control on the line from his eye, or null.
+func control_ahead(from: Vector3, ahead: Vector3) -> BoatControl:
+	var found: BoatControl = null
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 4)
+	ray.collide_with_areas = true
+	ray.collide_with_bodies = false
+	# Everything along the line of sight counts, and a much smaller thing wins: a lever can be reached through the
+	# spokes of a wheel, and a book lying on the chart table can be picked up. In a row of like things, seen from
+	# the side, it is the one whose middle he looks at.
+	var passed: Array[RID] = []
+	var reach_end := INF
+	for i in 6:
+		ray.exclude = passed
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty():
+			break
+		passed.append(hit.rid)
+		if reach_end == INF:
+			var stop := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1))
+			# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
+			reach_end = REACH if stop.is_empty() else from.distance_to(stop.position) + 0.4
+		if from.distance_to(hit.position) > reach_end:
+			break
+		var control: BoatControl = stations.control_at(hit.collider)
+		if control != null and control.id == "ladder_bridge" and not _hatch_open("conning_tower_bridge"):
+			continue      # the shut lid is in the way, and it is the lid he wants
+		if control != null and control.usable() and (found == null or _is_meant(control, found, from, ahead)):
+			found = control
+	return found
+
+
+## On the bridge, looking down at the open hatch or the deck close round it, even past the edge of the open lid.
+func _means_the_hatch(from: Vector3, ahead: Vector3, within: float) -> bool:
+	if from.y < stations.bridge.head_out_m or ahead.y > -0.3 or not stations.controls.has("ladder_bridge") or not _hatch_open("conning_tower_bridge"):
+		return false
+	var to: Vector3 = stations.controls.ladder_bridge.middle() - from
+	if to.length() > HatchMouth.REACH_M or to.cross(ahead).length() > within:
+		return false
+	# Not through the periscope standard. The lid stands at the edge of the hatch, so it does not count.
+	var stop := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + to, 1))
+	return stop.is_empty() or (stop.position as Vector3).distance_to(from + to) < 0.6
+
+
 func _look_for_controls() -> void:
 	var found: BoatControl = held
 	if mode == Mode.WALK and not _busy():
-		var space := get_world_3d().direct_space_state
 		var from := camera.global_position
 		var ahead := -camera.global_transform.basis.z
-		var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 4)
-		ray.collide_with_areas = true
-		ray.collide_with_bodies = false
-		# Everything along the line of sight counts, and the smallest wins: a lever can be reached through the spokes
-		# of a wheel, and a book lying on the chart table can be picked up.
-		var passed: Array[RID] = []
-		var reach_end := INF
-		for i in 6:
-			ray.exclude = passed
-			var hit := space.intersect_ray(ray)
-			if hit.is_empty():
-				break
-			passed.append(hit.rid)
-			if reach_end == INF:
-				var stop := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1))
-				# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
-				reach_end = REACH if stop.is_empty() else from.distance_to(stop.position) + 0.4
-			if from.distance_to(hit.position) > reach_end:
-				break
-			var control: BoatControl = stations.control_at(hit.collider)
-			if control != null and control.usable() and (found == null or control.target_size < found.target_size):
-				found = control
+		found = control_ahead(from, ahead)
+		if found == null and _means_the_hatch(from, ahead, HatchMouth.NEAR_M) \
+				or found != null and found.id == "door_conning_tower_bridge" and _means_the_hatch(from, ahead, HatchMouth.MOUTH_M):
+			found = stations.controls.ladder_bridge
 		if found == null and stations.bridge.showing:
 			found = stations.gun_in_sight(from, ahead)
 	elif mode == Mode.GLASS:

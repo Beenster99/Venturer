@@ -498,4 +498,4 @@ Alone he may load for himself with `gun_load`, at a bit under half their speed; 
 - Shells fly and fall. One hits if it meets a hull or a building on its way down. The scatter is a little over a tenth of a degree, and more in a sea.
 - Bullets need a lead: aim where she will be. Even near misses spoil a pilot's aim. A plane that is hurt goes home (`aircraft_driven_off`) or comes down (`aircraft_shot_down`);
   `scene_state().aircraft` has `smoking` and `falling`. On ships the light gun keeps a gun's crew down, and does harm only to small ones.
-- With no player at the light gun, sailors use the Oerlikon against aircraft as before. The clock stays at real time while a player's gun is firing.
+- With no player at the light gun, sailors man it against an aircraft in sight within 4 km (`crewed`), follow it at the gun's own rates, and fire bursts of 2 seconds once it is in reach, with the same `light_gun` event and `firing`. A player who takes the gun simply gets it. The clock stays at real time while a player's gun is firing.

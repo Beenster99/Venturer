@@ -31,7 +31,7 @@ func _ready() -> void:
 	Net.snapshot_changed.connect(_on_snapshot)
 
 
-## The ladder through the conning tower. boat-art marks where a climber stands at each level; the rungs are just aft.
+## The ladder through the conning tower. Its head on the bridge is HatchMouth's. boat-art marks where a climber stands at each level; the rungs are just aft.
 func _rig_ladder() -> void:
 	var foot := _interior.find_child("Climb_control_room", true, false) as Marker3D
 	if foot == null:
@@ -41,7 +41,7 @@ func _rig_ladder() -> void:
 	bridge_deck = (_interior.find_child("Climb_bridge", true, false) as Node3D).global_position.y
 	upper_hatch = bridge_deck - 0.1
 	bridge.head_out_m = bridge_deck + 0.2
-	for part: Array in [["ladder_control_room", 1.7, 1.6], ["ladder_conning_tower", (lower_hatch + upper_hatch) / 2.0 + 0.3, 1.6], ["ladder_bridge", bridge_deck + 0.1, 0.3]]:
+	for part: Array in [["ladder_control_room", 1.7, 1.6], ["ladder_conning_tower", (lower_hatch + upper_hatch) / 2.0 + 0.3, 1.6]]:
 		var rungs := Node3D.new()
 		rungs.name = part[0]
 		rungs.set_meta("control_id", part[0])

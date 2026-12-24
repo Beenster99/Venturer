@@ -222,3 +222,39 @@ func test_guns_are_saved_and_older_saves_get_them() -> String:
 	save.parts.erase("gunnery")
 	var old := SimWorld.from_save(save)
 	return "" if old.snapshot(["weapons"]).weapons.guns.light.in_drum == 96 else "no guns after an older save"
+
+
+func test_sailors_work_the_light_gun_until_a_player_wants_it() -> String:
+	for fit: Dictionary in [{}, {"name": "Test", "refits": ["oerlikon"]}]:
+		var w := _world("t_class", fit)
+		w.air.setup(w, {"type": "hudson", "speed_kn": 150, "bombs": 1, "weapon": "sc250", "first_h": 900, "every_h": 900})
+		w.air.planes.append({"id": "a", "type": "hudson", "x": w.boat.x + 3500.0, "y": w.boat.y, "height": 45.0, "heading": 270.0, "speed": 150.0, "state": "attack",
+			"goal_x": w.boat.x, "goal_y": w.boat.y, "saw_s": w.clock.time_s(), "seen_s": w.clock.time_s(), "told": true, "bombs": 1, "until_s": 0.0})
+		var bursts := []
+		w.event_raised.connect(func(e: Dictionary) -> void:
+			if e.type == "light_gun":
+				bursts.append([e.firing, w.clock.time_s(), w.distance_to_point(w.air.planes[0].x, w.air.planes[0].y)]))
+		_seconds(w, 5)
+		var view: Dictionary = w.snapshot(["weapons"]).weapons.guns.light
+		if not view.crewed or view.gunner != null or absf(view.train_deg - 90.0) > 6.0 or not bursts.is_empty():
+			return "not laid on her: %s, %s" % [view, bursts]
+		var before: int = view.rounds
+		var i := 0
+		while bursts.size() < 3 and i < 300:
+			w.tick()
+			i += 1
+		if bursts.size() < 3 or not bursts[0][0] or bursts[1][0] or bursts[1][1] - bursts[0][1] > 2.3 or bursts[0][2] > view.range_m * 1.35:
+			return "bursts: %s" % str(bursts)
+		if w.snapshot(["weapons"]).weapons.guns.light.rounds >= before:
+			return "no ammunition was used"
+		if not w.command("gun_take", {"gun": "light", "on": true}).ok:
+			return "they would not let go"
+		view = w.snapshot(["weapons"]).weapons.guns.light
+		if view.crewed or view.firing or view.gunner != 1:
+			return "after a player took it: %s" % view
+		w.command("gun_take", {"gun": "light", "on": false})
+		w.command("dive")
+		_seconds(w, 1)
+		if w.snapshot(["weapons"]).weapons.guns.light.crewed:
+			return "somebody was left at the gun"
+	return ""

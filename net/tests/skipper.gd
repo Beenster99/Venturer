@@ -65,6 +65,9 @@ class Errand extends SimErrandCrew:
 	func step() -> void:
 		var due := world.clock.time_s() >= _next_s
 		super()
+		if due and world.boat.bottomed and not world.boat.surfaced():
+			world.command("depth", {"depth_m": maxf(world.boat.depth - 15.0, 14.0)}, player)      # she does not steam through the mud
+			world.command("telegraph", {"order": "slow"}, player)
 		if due:
 			attacking = aim in ["attack", "defend"] and not _prey().is_empty()
 
@@ -73,7 +76,7 @@ class Errand extends SimErrandCrew:
 
 	## Sent to land, fetch or find somebody, she lets passing ships go: a fight brings hunters down on the errand.
 	func _change(to: String) -> void:
-		var after_ships: bool = _s.get("requests", {}).get("list", []).any(func(r: Dictionary) -> bool: return r.kind in ["ship", "uboat", "report", "line", "harbour"])
+		var after_ships: bool = world.requests.list.any(func(r: Dictionary) -> bool: return r.kind in ["ship", "uboat", "report", "line", "harbour"])
 		super("hide" if to == "attack" and not after_ships else to)
 
 	## Looks for the men from the surface, but where an escort has been about she waits for the dark, dived.

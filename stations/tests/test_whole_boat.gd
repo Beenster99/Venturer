@@ -127,3 +127,37 @@ func test_turn_goes_on() -> String:
 
 func test_sailors_make_way() -> String:
 	return ""
+
+
+## Looking at the middle of a control picks that one and not the next in the row, from nearly wherever one can stand.
+func test_looking_at_a_control_picks_it() -> String:
+	await _open()
+	var space := player.get_world_3d().direct_space_state
+	var problems := []
+	for id: String in stations.controls:
+		var control: BoatControl = stations.controls[id]
+		var at := control.middle()
+		if absf(at.z) > 6.0 or at.y > 2.3 or not control.usable():
+			continue
+		var seen := 0
+		var right := 0
+		var instead := {}
+		for cell: Vector2i in cells:
+			var eye := Vector3(cell.x * CELL, LocalPlayer.STAND_EYE, cell.y * CELL)
+			var to := at - eye
+			if to.length() > LocalPlayer.REACH - 0.15 or Vector2(to.x, to.z).length() < 0.4:
+				continue
+			var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, at, 1))
+			if not wall.is_empty() and wall.position.distance_to(at) >= 0.3:
+				continue
+			seen += 1
+			var picked := player.control_ahead(eye, to.normalized())
+			if picked == control:
+				right += 1
+			else:
+				var other: String = picked.id if picked != null else "nothing"
+				instead[other] = instead.get(other, 0) + 1
+		if right < seen * 0.8:
+			problems.append("%s is picked from %d of %d spots, otherwise %s" % [id, right, seen, instead])
+	await _close()
+	return "; ".join(problems)

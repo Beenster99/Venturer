@@ -11,6 +11,7 @@ var entry := {}
 var part: Node3D               ## the first of its moving parts, the one a hand reaches for
 var title := ""
 var target_size := 0.0       ## how much room it takes up, to choose between two that overlap
+var _middle: Node3D          ## what a player looks at to mean this one
 var also_lit: Array = []     ## what else belongs to it and is outlined with it
 var _parts: Array[Dictionary] = []      # {node, rest, axis, min, max, slide}; a pair of doors has two
 var _solid: Array[StaticBody3D] = []    # what a door blocks the way with
@@ -36,9 +37,15 @@ func setup(node: Node3D) -> void:
 	name = "Drive_" + id
 	for area: Area3D in node.find_children("*", "Area3D", true, false):
 		for shape: CollisionShape3D in area.find_children("*", "CollisionShape3D", true, false):
+			if _middle == null:
+				_middle = shape
 			target_size += shape.shape.get_debug_mesh().get_aabb().size.length()
 	_shown = ControlTable.ratio(entry, ControlTable.value(entry, Net.snapshot)) if not entry.is_empty() else 0.0
 	add_part(node)
+
+
+func middle() -> Vector3:
+	return _middle.global_position if _middle != null else part.global_position
 
 
 ## Another node that moves with this control, such as the other leaf of a pair of doors.

@@ -182,6 +182,23 @@ func test_every_class_has_her_planes_the_right_way_round() -> String:
 	return "; ".join(problems)
 
 
+## A crew on the sea bed is told why the engines do nothing, and what to do.
+func test_the_telegraph_says_when_she_lies_on_the_bottom() -> String:
+	var telegraph := ControlTable.find("telegraph_port")
+	var half := SimCommands.TELEGRAPH.find("half")
+	var lying := {"boat": {"bottomed": true, "surfaced": false, "depth_m": 60.0, "ordered_depth_m": 78.0}}
+	var problems := []
+	if "surface" not in ControlTable.words(telegraph, half, lying) or "surface" not in ControlTable.words(ControlTable.find("depth_order"), 78.0, lying):
+		problems.append("nothing says she is on the bottom")
+	lying.boat.ordered_depth_m = 30.0
+	if "lifting" not in ControlTable.words(telegraph, half, lying):
+		problems.append("nothing says she is being lifted off")
+	lying.boat.bottomed = false
+	if "bottom" in ControlTable.words(telegraph, half, lying):
+		problems.append("she is said to be on the bottom when she is not")
+	return "; ".join(problems)
+
+
 func test_all_telegraphs_agree() -> String:
 	await _open()
 	var problems := []

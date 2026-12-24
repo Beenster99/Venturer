@@ -13,6 +13,7 @@ var _softness := {}          # peer id -> decibels, for voices
 var _unwatched := 0.0        # seconds a raised periscope has had no player at it
 var _watch_wait := 0.0
 var _watch: WatchBill
+var _light_gunner: CrewBody        # the sailor at the light gun, while there is one
 var _rooms: Node3D            # BoatRooms, when the whole boat is here
 var _spawns: Array[Transform3D] = []
 
@@ -169,14 +170,41 @@ func _turn_the_guns(delta: float) -> void:
 		var now := Gunner.state(id)
 		if player.gunner.gun == id:
 			mount.lay(player.gunner.train, player.gunner.barrel(), true)
-		elif Gunner.holder(id) != 0:
+		elif Gunner.holder(id) != 0 or id == "light" and now.get("crewed", false):
 			var ease := 1.0 - exp(-delta * 9.0)
 			mount.lay(mount.train + SimUnits.wrap180(now.train_deg - mount.train) * ease, lerpf(mount.elevation, now.elevation_deg, ease), true)
 		elif id == "light":
 			mount.lay(mount.train + clampf(SimUnits.wrap180(mount.rest_deg - mount.train), -40.0 * delta, 40.0 * delta), move_toward(mount.elevation, 0.0, 25.0 * delta))
 		else:
 			mount.lay(-rad_to_deg(mount.node.rotation.y), move_toward(mount.elevation, 3.0 if Net.snapshot.get("weapons", {}).get("gun", {}).get("firing", false) else 0.0, 4.0 * delta))
-		mount.step(delta, now)
+		if mount.step(delta, now) > 0 and player.gunner.gun == id:
+			player.feel_the_gun()
+		if id == "light":
+			_man_the_light_gun(outside, mount, now, delta)
+
+
+## A sailor stands behind the light gun while the boat's own men work it.
+func _man_the_light_gun(outside: Node3D, mount: GunMount, now: Dictionary, delta: float) -> void:
+	var wanted: bool = now.get("crewed", false) and Gunner.holder("light") == 0
+	if not wanted:
+		if is_instance_valid(_light_gunner):
+			_light_gunner.queue_free()
+		_light_gunner = null
+		return
+	if not is_instance_valid(_light_gunner):
+		_light_gunner = CrewBody.new()
+		outside.add_child(_light_gunner)
+		_light_gunner.dress("leading_seaman")
+	var at := mount.gunner(outside)
+	_light_gunner.position = at
+	_light_gunner.upright = Basis(Vector3.UP, -deg_to_rad(mount.train))
+	_light_gunner.basis = _light_gunner.upright
+	_light_gunner.look_pitch = deg_to_rad(mount.elevation)
+	_light_gunner.stoop_more = 0.14
+	_light_gunner.hands = mount.grips()
+	if now.get("firing", false):
+		_light_gunner.shake(0.02, Vector2.ZERO)
+	_light_gunner.move(delta)
 
 
 ## Sailors step aside for whoever comes through: you, or a friend.

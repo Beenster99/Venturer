@@ -110,13 +110,15 @@ func _over_the_spot(w: SimWorld, p: Dictionary) -> void:
 		var spread := 28.0
 		if w.gunnery.manned("light"):
 			spread = lerpf(28.0, 75.0, p.get("shaken", 0.0))  # as well as the gunner makes him duck
-		elif w.boat.spec().has("light_gun") and w.boat.surfaced():
+		elif w.boat.spec().has("light_gun") and w.gunnery.light_answers(w):
 			spread = 55.0  # she is shooting back
 			if w.rng.randf() < 0.3:
 				p.bombs = 0
 				p.state = "leave"
 				w.raise("aircraft_driven_off", "notice", "She has turned away, trailing smoke!", {"bearing_deg": w.bearing_to_point(p.x, p.y)})
 				return
+		elif w.gunnery.light_answers(w):
+			spread = 36.0  # a machine gun puts him off a little
 		p.bombs -= 1
 		var setting: float = SimData.weapon(plan.weapon).settings_m[0]
 		w.ordnance.drop(w, p.goal_x + w.rng.randfn(0.0, spread), p.goal_y + w.rng.randfn(0.0, spread), plan.weapon, setting, 2.0)
