@@ -161,6 +161,10 @@ func obey(order: Dictionary) -> void:
 			net.introducer.base_url = order.url
 		"stop":
 			OS.delay_msec(int(order.ms))
+		"census":  # what is still held after a patrol
+			say({"census": {"objects": Performance.get_monitor(Performance.OBJECT_COUNT), "resources": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
+				"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT), "orphans": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+				"mb": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0}})
 		"quit":
 			quit()
 		"report":

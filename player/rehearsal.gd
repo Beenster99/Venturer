@@ -76,6 +76,10 @@ class Captain extends SimTestCrew:
 			_past[c.id] = _now
 		return _past.has(c.id) and _now - _past[c.id] < 3600.0
 
+	## A ship at anchor crosses no angle. The boat is pointed at her instead.
+	static func lies_still(c: Dictionary) -> bool:
+		return c.speed_kn < 1.5 and c.speed_err_kn < 2.0
+
 	## With nobody to attack: the nearest ship whose name is still a guess. A second look may show that she was misjudged.
 	func doubtful() -> Dictionary:
 		var best := {}
@@ -93,6 +97,11 @@ class Captain extends SimTestCrew:
 	func approach(target: Dictionary) -> void:
 		orders.clear()
 		_order("silent_running", {"on": false})
+		if lies_still(target):
+			_firing = target.bearing_deg
+			_order("helm", {"heading_deg": target.bearing_deg})
+			_order("telegraph", {"order": "slow"})
+			return
 		if target.course_err_deg > 40.0:
 			# Which way is she going? Until that is known, only draw nearer.
 			_firing = -1.0
@@ -690,6 +699,12 @@ func _attack(target: Dictionary) -> void:
 		_salvo["marks_used"] = _marks
 		await _work_out_angle()
 	f = Net.snapshot.solution
+	if _captain.lies_still(target):
+		if f.torpedo_run_m < 1800.0 and absf(wrapf(f.target_rel_deg - f.director_angle_deg, -180.0, 180.0)) < 2.0 and f.hit_chance > 0.3 \
+				and not ControlTable.salvo(Net.snapshot).is_empty() and await _press("fire_now"):
+			_say("fire now, at a ship lying still: run %.0f m, chance of a hit %.0f%%" % [f.torpedo_run_m, f.get("salvo_chance", f.hit_chance) * 100.0])
+			await _wait(30.0)
+		return
 	# After hours of waiting a crew takes a longer shot than it would at first.
 	var hungry := _now() > 3600.0
 	if f.time_to_fire_s != null and f.time_to_fire_s < 40.0 and f.torpedo_run_m < (3500.0 if hungry else 2500.0) \
