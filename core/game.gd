@@ -32,6 +32,23 @@ func go_to_menu() -> void:
 func _on_net_state(net_state: String) -> void:
 	if net_state == "offline" and state in [&"LOADING", &"PATROL"]:
 		go_to_menu()
+	elif net_state == "lobby" and state in [&"LOADING", &"PATROL"]:
+		_return_to_lobby()
+
+
+## After a campaign patrol the crew stays together.
+func _return_to_lobby() -> void:
+	var was := state
+	_set_state(&"MENU")
+	_drop_patrol()
+	if was == &"LOADING":
+		UI.finish_loading()
+	else:
+		UI.leave_patrol()
+	if UI.has_method("show_lobby"):
+		UI.call("show_lobby")
+	else:
+		UI.show_main_menu()
 
 
 ## Host only. options: scenario_id, boat_id, seed, difficulty.

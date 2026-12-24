@@ -33,6 +33,13 @@ func _spare_the_graphics_card() -> void:
 	for mesh: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		if mesh.gi_mode == GeometryInstance3D.GI_MODE_DYNAMIC:
 			mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	# With every door open the whole boat is in view, and moving sailors redraw the shadows of every lamp near them.
+	# Beyond about nine metres, through a doorway, the shadows are too small to miss.
+	for lamp: Light3D in interior.find_children("*", "Light3D", true, false):
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 40.0
+		lamp.distance_fade_length = 10.0
+		lamp.distance_fade_shadow = 9.0
 
 
 func _add(path: String, node_name: String) -> Node:
