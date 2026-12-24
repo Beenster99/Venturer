@@ -485,11 +485,14 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 			if entry.get("order", [""])[0] == "gun":
 				return _gun_words(v, state, metric)
 			var option: Variant = entry.options[clampi(v, 0, entry.options.size() - 1)]
-			return entry.names[option] if entry.has("names") else str(option)
+			var says: String = entry.names[option] if entry.has("names") else str(option)
+			if entry.get("order", [""])[0] == "telegraph" and str(option) not in ["stop", "silent"]:
+				says += _on_the_bottom(state)
+			return says
 		"dial":
 			match entry.get("unit", ""):
 				"bearing": return "%03d°" % (roundi(v) % 360)
-				"depth": return "%.0f m" % v if metric else "%.0f feet" % SimUnits.feet(v)
+				"depth": return ("%.0f m" % v if metric else "%.0f feet" % SimUnits.feet(v)) + _on_the_bottom(state)
 				"range": return "%.0f m" % v if metric else "%.0f yards" % SimUnits.yards(v)
 				"speed": return "%.1f knots" % v
 				"rudder": return "Amidships" if absf(v) < 0.6 else "%.0f° %s" % [absf(v), "starboard" if v > 0.0 else "port"]
@@ -514,6 +517,15 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 	if entry.has("order") and entry.order[0] == "folboat_launch":
 		return _canoe_words(state)
 	return ""
+
+
+## Why the engines do not move her: she cannot steam through mud.
+static func _on_the_bottom(state: Dictionary) -> String:
+	var boat: Dictionary = state.get("boat", {})
+	if not boat.get("bottomed", false) or boat.get("surfaced", false):
+		return ""
+	var ordered: Variant = boat.get("ordered_depth_m")      # null when nobody has given a depth
+	return ". She is on the bottom and lifting" if ordered != null and ordered < boat.get("depth_m", 0.0) - 2.0 else ". She is on the bottom. Order her shallower, or surface"
 
 
 ## The planes' angle, and what the boat is making of it.

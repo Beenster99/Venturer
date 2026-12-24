@@ -76,7 +76,7 @@ class Errand extends SimErrandCrew:
 
 	## Sent to land, fetch or find somebody, she lets passing ships go: a fight brings hunters down on the errand.
 	func _change(to: String) -> void:
-		var after_ships: bool = _s.get("requests", {}).get("list", []).any(func(r: Dictionary) -> bool: return r.kind in ["ship", "uboat", "report", "line", "harbour"])
+		var after_ships: bool = world.requests.list.any(func(r: Dictionary) -> bool: return r.kind in ["ship", "uboat", "report", "line", "harbour"])
 		super("hide" if to == "attack" and not after_ships else to)
 
 	## Looks for the men from the surface, but where an escort has been about she waits for the dark, dived.
