@@ -15,7 +15,15 @@ signal join_request_ended(id: int)
 signal page_shared(from_name: String, page_id: String)
 
 
+var _station := ""      ## Chosen by the host before Net had a seat to put it on
+
+
 func _ready() -> void:
+	connection_changed.connect(func(now: String) -> void:
+		if now == "lobby" and is_host() and _station != "":
+			Net.set_station(_station)
+		if now != "hosting":
+			_station = "")
 	_link("roster_changed", func() -> void: roster_changed.emit())
 	_link("options_changed", func() -> void: options_changed.emit())
 	_link("speed_vote_changed", func() -> void: vote_changed.emit())
@@ -80,8 +88,12 @@ func code() -> String:
 
 ## [{peer_id, name, station, ready, is_host, is_local, ping_ms, load_progress, load_label, connected, talking, stand_in}]
 func roster() -> Array:
-	return _call("get_roster", [], [{"peer_id": 1, "name": Settings.get_value("multiplayer/player_name"), "station": "", "ready": true,
-		"is_host": true, "is_local": true, "ping_ms": 0, "load_progress": 0.0, "connected": true}])
+	var out: Array = _call("get_roster", [], [])
+	if out.is_empty() and (is_host() or state() == "offline"):
+		# Net seats the host once the router has answered; until then we are here all the same
+		out = [{"peer_id": 1, "name": Settings.get_value("multiplayer/player_name"), "station": _station, "ready": true,
+			"is_host": true, "is_local": true, "ping_ms": 0, "load_progress": 0.0, "connected": true}]
+	return out
 
 
 func me() -> Dictionary:
@@ -113,7 +125,9 @@ func set_ready(on: bool) -> void:
 
 
 func set_station(id: String) -> void:
-	if Net.has_method("set_station"):
+	if state() == "hosting":
+		_station = id
+	elif Net.has_method("set_station"):
 		Net.set_station(id)
 	else:
 		_call("claim_station", [id])
