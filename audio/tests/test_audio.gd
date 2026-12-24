@@ -226,3 +226,48 @@ func test_events_with_unknown_details_are_survived() -> String:
 	sound.free()
 	Net.snapshot = before
 	return "" if alarm and pinged else "alarm %s, asdic %s" % [alarm, pinged]
+
+
+func test_a_film_hushes_the_boat_and_gives_it_back() -> String:
+	var film: HarbourFilm = Audio._film
+	var hull: AudioEffectAmplify = film._hush[&"HullEffects"]
+	Audio.film("lerwick", false, 27.0)
+	for i in 60:
+		film._process(0.05)
+	var hushed := hull.volume_db
+	var playing := film._music.playing
+	Audio.film_over()
+	for i in 60:
+		film._process(0.05)
+	Audio.film_over()  # Leaving afterwards may call it again.
+	if hushed > -55.0 or not playing:
+		return "hushed to %.0f dB, music %s" % [hushed, playing]
+	return "" if hull.volume_db == 0.0 and not film._music.playing and not film._loops.gulls.playing else "the boat did not come back"
+
+
+func test_leaving_the_game_ends_a_film() -> String:
+	Audio.film("malta", true, 27.0)
+	Audio._on_state(&"MENU", &"PATROL")
+	var stopped := not Audio._film.running
+	for i in 60:
+		Audio._film._process(0.05)
+	Audio._on_state(&"BOOT", &"MENU")
+	Audio._menu.stop()
+	Audio._menu_target = Audio.MUSIC_FLOOR_DB
+	return "" if stopped else "still running"
+
+
+func test_the_closing_piece_waits_for_the_homecoming_film() -> String:
+	var heard: Array[bool] = []
+	for film_first: bool in [true, false]:
+		if film_first:
+			Audio.film("malta", true, 27.0)
+			Audio.cue("success")
+		else:
+			Audio.cue("success")
+			Audio.film("malta", true, 27.0)
+		var early := Audio._cue.playing
+		Audio.film_over()
+		heard.append(not early and Audio._cue.playing and Audio._cue_id == "success")
+		Audio._cue.stop()
+	return "" if heard == [true, true] else "film first %s, piece first %s" % heard

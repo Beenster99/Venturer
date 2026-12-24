@@ -396,6 +396,57 @@ def door(name, shut):
     return x + fftconvolve(x, room(0.9, 5))[:n] * 0.4
 
 
+def gulls():
+    """A few herring gulls well off across the harbour, with long gaps between them."""
+    r = rng("gulls")
+    n = SR * 24
+    x = np.zeros(n)
+    for start, calls, base, level in ((1.4, 4, 1050, 1.0), (7.9, 6, 930, 0.7), (13.2, 3, 1190, 0.45), (18.6, 5, 1010, 0.8)):
+        at = start
+        for call in range(calls):
+            length = r.uniform(0.24, 0.42) * (1.5 if call == 0 else 1.0)
+            m = int(length * SR)
+            u = np.linspace(0, 1, m)
+            pitch = base * r.uniform(0.96, 1.05) * (0.78 + 0.34 * np.sin(np.pi * u**0.6) - 0.16 * u)
+            phase = 2 * np.pi * np.cumsum(pitch) / SR
+            rasp = 1 + 0.35 * np.sin(2 * np.pi * r.uniform(52, 68) * u * length)
+            voice = sum(g * np.sin(k * phase) for k, g in ((1, 0.5), (2, 1.0), (3, 0.62), (4, 0.3), (5, 0.16))) * rasp
+            cry = voice * np.sin(np.pi * u) ** 0.7 * level * r.uniform(0.7, 1)
+            i = int(at * SR)
+            x[i : i + m] += cry
+            at += length + r.uniform(0.05, 0.16)
+    far = sosfilt(butter(1, (700, 3600), "band", fs=SR, output="sos"), x)
+    return far * 0.55 + np.fft.irfft(np.fft.rfft(far) * np.fft.rfft(room(1.6, 21), n), n) * 0.6
+
+
+def bosuns_pipe():
+    """Piping the side: the low note, the rise to the high one, a held trill, and the fall away."""
+    n = int(SR * 6.2)
+    t = np.arange(n) / SR
+    low, high = 2050.0, 2720.0
+    pitch = np.interp(t, (0, 0.12, 1.1, 1.5, 3.9, 4.5, 5.4), (low * 0.95, low, low, high, high, low, low * 0.97))
+    level = np.interp(t, (0, 0.1, 1.1, 1.6, 3.9, 4.6, 5.3, 5.5), (0, 0.55, 0.6, 1, 0.95, 0.6, 0.35, 0))
+    waver = 1 + 0.006 * np.sin(2 * np.pi * 5.3 * t) * np.clip((t - 1.6) / 0.8, 0, 1)
+    phase = 2 * np.pi * np.cumsum(pitch * waver) / SR
+    r = rng("pipe")
+    breath = sosfilt(butter(2, (1700, 3300), "band", fs=SR, output="sos"), r.normal(size=n)) * 0.09
+    x = (np.sin(phase) + 0.12 * np.sin(2 * phase) + 0.05 * np.sin(3 * phase) + breath) * level
+    return x * 0.7 + fftconvolve(x, room(1.5, 31))[:n] * 0.45
+
+
+def harbour_water():
+    """Sheltered water: a low wash, and small waves slapping stone."""
+    r = rng("harbour")
+    n = SR * 16
+    x = noise(n, r, band(180, 1100, 1.2)) * 0.32 * (1 + 0.3 * noise(n, r, band(0.15, 0.6, 3)))
+    for _ in range(46):
+        at, m = r.integers(n), int(SR * r.uniform(0.25, 0.7))
+        u = np.arange(m) / m
+        slap = np.fft.irfft(np.fft.rfft(r.normal(size=m)) * band(260, r.uniform(700, 1900), 1.3)(np.maximum(np.fft.rfftfreq(m, 1 / SR), 1)), m)
+        x[(at + np.arange(m)) % n] += slap / np.abs(slap).max() * np.sin(np.pi * u**0.5) ** 2 * r.uniform(0.2, 1) ** 2 * 1.7
+    return x
+
+
 def room_tone():
     """The control room at rest: ventilation, a mains hum that never quite settles, a gyro singing."""
     r = rng("room")
@@ -450,13 +501,15 @@ for kind, speeds in MANIFEST.items():
         save(f"hydro_{kind}_{rpm}", contact(kind, rpm), rms=-20)
 for name, make in (("hydro_torpedo", torpedo), ("hydro_pump", pump), ("hydro_sea", sea_bed), ("hydro_receiver", receiver), ("hydro_own", own_noise)):
     save(name, make(), rms=-20)
-for name, make in (("hull_flow", hull_flow), ("wind_sea", wind), ("rain", rain), ("underwater", underwater), ("fire", fire), ("switchboard", switchboard), ("shafts", shafts), ("intake", intake), ("chain_hoist", chain_hoist), ("steering", steering), ("quarters", quarters), ("hollow", hollow), ("amb_control_room", room_tone)):
+for name, make in (("hull_flow", hull_flow), ("wind_sea", wind), ("rain", rain), ("underwater", underwater), ("fire", fire), ("switchboard", switchboard), ("shafts", shafts), ("intake", intake), ("chain_hoist", chain_hoist), ("steering", steering), ("quarters", quarters), ("hollow", hollow), ("harbour_water", harbour_water), ("amb_control_room", room_tone)):
     save(name, make(), rms=-22)
 save("hydro_asdic", asdic("phones", 2350, 0.11, False))
 save("asdic_hull_1", asdic("hull1", 1480, 0.09, True))
 save("asdic_hull_2", asdic("hull2", 1510, 0.09, True))
 save("klaxon", klaxon())
 save("alarm_bell", alarm_bell())
+save("gulls", gulls())
+save("bosuns_pipe", bosuns_pipe())
 for i in (1, 2):
     save(f"door_open_{i}", door(f"open{i}", False))
     save(f"door_shut_{i}", door(f"shut{i}", True))

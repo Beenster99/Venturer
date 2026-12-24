@@ -36,7 +36,10 @@ var _hold := 0.0
 var _calm_wait := 60.0
 var _next_calm := 0
 var _cue_important := false
+var _cue_id := ""
 var _in_patrol := false
+var _film: HarbourFilm
+var _held_cue := ""     ## The end-of-patrol piece, kept until the film of coming home is over.
 
 
 func _ready() -> void:
@@ -50,6 +53,8 @@ func _ready() -> void:
 		_tension_stream.set_sync_stream(i, SoundTable.stream(LAYERS[i], true))
 		_tension_stream.set_sync_stream_volume(i, MUSIC_FLOOR_DB)
 	_tension = _player(_tension_stream)
+	_film = HarbourFilm.new()
+	add_child(_film)
 	for key in ["sound/night_mode", "sound/output_device"]:
 		_on_setting(key, Settings.get_value(key))
 	Settings.changed.connect(_on_setting)
@@ -76,6 +81,8 @@ func _exit_tree() -> void:
 # --- Single sounds ----------------------------------------------------------
 
 func ui(sound: String) -> void:
+	if _film.running and sound in ["warning", "hint"]:
+		return
 	play("ui_" + sound)
 
 
@@ -180,6 +187,9 @@ func _on_setting(key: String, value: Variant) -> void:
 
 func _on_state(state: StringName, _previous: StringName) -> void:
 	_in_patrol = state == &"PATROL"
+	if state != &"PATROL":
+		_held_cue = ""
+		_film.finish()
 	match state:
 		&"MENU":
 			listening = false
@@ -202,8 +212,33 @@ func set_danger(level: int) -> void:
 	danger = level
 
 
+## A harbour film has begun. place: "malta" or "lerwick". The boat is hushed until film_over().
+func film(place: String, coming_home: bool, seconds: float) -> void:
+	if _film.running:
+		return
+	if _cue.playing:
+		if coming_home and _cue_id == "success":
+			_held_cue = _cue_id
+		_cue.stop()
+	_film.begin(place, coming_home, seconds)
+
+
+func film_over() -> void:
+	if not _film.running:
+		return
+	_film.finish()
+	if _held_cue != "":
+		cue(_held_cue)
+		_held_cue = ""
+
+
 ## A short piece for one moment: "contact", "hit", "evaded", "success", "loss".
 func cue(id: String) -> void:
+	if _film.running:
+		if id == "success":  # The end of the patrol may be heard just after the film has begun.
+			_held_cue = id
+		return
+	_cue_id = id
 	_cue_important = true
 	_cue.stream = SoundTable.stream("cue_" + id)
 	_cue.volume_db = 3.0
@@ -215,13 +250,14 @@ func _set_listening(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	_menu.volume_db = move_toward(_menu.volume_db, _menu_target, delta * (8.0 if _menu_target > _menu.volume_db else 14.0))
+	var menu_rate := 8.0 if _menu_target > _menu.volume_db else (45.0 if _film.running else 14.0)
+	_menu.volume_db = move_toward(_menu.volume_db, _menu_target, delta * menu_rate)
 	if _menu.playing and _menu.volume_db <= MUSIC_FLOOR_DB + 0.1:
 		_menu.stop()
 	_process_tension(delta)
 	_process_calm(delta)
 	# Music steps well back while this player is listening for ships.
-	var duck := -17.0 if listening else 0.0
+	var duck := -17.0 if listening and not _film.running else 0.0
 	AudioServer.set_bus_volume_db(_score_bus, move_toward(AudioServer.get_bus_volume_db(_score_bus), duck, delta * 14.0))
 
 
@@ -229,7 +265,7 @@ func _process_tension(delta: float) -> void:
 	_hold = maxf(0.0, _hold - delta)
 	var any := false
 	for i in LAYERS.size():
-		var target := LAYER_DB[i] if i <= danger else MUSIC_FLOOR_DB
+		var target := LAYER_DB[i] if i <= danger and not _film.running else MUSIC_FLOOR_DB
 		if _cue_important and _cue.playing:
 			target -= 8.0
 		var now := _layer_now[i]
@@ -258,13 +294,14 @@ func _process_calm(delta: float) -> void:
 				_cue.stop()
 		return
 	_cue_important = false
-	if not _in_patrol or danger >= 0 or _tension.playing:
+	if not _in_patrol or danger >= 0 or _tension.playing or _film.running:
 		_calm_wait = maxf(_calm_wait, 45.0)
 		return
 	_calm_wait -= delta
 	if _calm_wait <= 0.0:
 		_calm_wait = randf_range(CALM_GAP.x, CALM_GAP.y)
 		_next_calm = 1 - _next_calm
+		_cue_id = "underway"
 		_cue.stream = SoundTable.stream("underway_%d" % (_next_calm + 1))
 		_cue.volume_db = 1.0
 		_cue.play()
