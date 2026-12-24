@@ -346,6 +346,8 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				w.machinery.stop_diesel(w, args.side)
 			w.assist.engines = false
 		"engine_clutch":
+			if w.machinery.electric:
+				return no("She has no engine clutches. Her diesels only make current.")
 			w.machinery.side(args.side).clutch = args["in"]
 			w.assist.engines = false
 		"main_motor":
@@ -473,5 +475,8 @@ static func _fire(w: SimWorld, args: Dictionary, on_angle: bool) -> Dictionary:
 			return no("Work out the angle first.")
 		if w.fire_control.time_to_fire(w) < 0.0:
 			return no("She will not cross our sights. Turn towards her track.")
+		var end := "stern" if w.fire_control.astern else "bow"
+		if chosen.any(func(id: int) -> bool: return w.tubes.tube_spec(id).facing != end):
+			return no("The angle is worked out for the %s tubes." % end if end == "bow" else "The angle is worked out for the stern tube.")
 	w.fire_control.order_fire(w, chosen, args.get("interval_s", 6.0), on_angle)
 	return OK

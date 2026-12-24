@@ -95,10 +95,11 @@ func _notice_work() -> void:
 	if b.surfaced and on_top:
 		for side in ["port", "starboard"]:
 			var m: Dictionary = _s.machinery[side]
-			var mode := "charge" if y.battery < 0.97 else "off"
+			var electric: bool = _s.machinery.drive == "electric"
+			var mode := "charge" if y.battery < 0.97 else ("drive" if electric else "off")
 			if m.diesel == "stopped":
 				wanted["start " + side] = ["engine_room", 5.0]
-			elif m.diesel == "running" and (not m.clutch or m.motor != mode):
+			elif m.diesel == "running" and (not (m.clutch or electric) or m.motor != mode):
 				wanted["connect " + side] = ["motor_room", 5.0]
 		if y.hp_air < 0.9 and not y.compressor:
 			wanted["compressor on"] = ["motor_room", 3.0]
@@ -208,8 +209,8 @@ func _carry_on(i: int, key: String) -> bool:
 			world.command("diesel", {"side": what, "on": true}, player)
 			people[i].busy_s = 12.0
 		"connect":
-			world.command("engine_clutch", {"side": what, "in": true}, player)
-			world.command("main_motor", {"side": what, "mode": "charge" if world.boat.battery < 0.97 else "off"}, player)
+			world.command("engine_clutch", {"side": what, "in": true}, player)  # refused in a boat that has none
+			world.command("main_motor", {"side": what, "mode": "charge" if world.boat.battery < 0.97 else ("drive" if world.machinery.electric else "off")}, player)
 			people[i].busy_s = 4.0
 		"compressor":
 			world.command("compressor", {"on": what == "on"}, player)

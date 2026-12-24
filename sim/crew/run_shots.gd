@@ -1,12 +1,12 @@
 extends SceneTree
 ## Compares the hit chance the board shows with what the torpedoes then do. A competent attack, over and over:
 ## in position abeam of the target's track, three periscope marks, solve, four fired as she crosses the angle.
-##   godot --headless --script res://sim/crew/run_shots.gd -- [scenario=first_contact] [ranges=1000,1500,2200] [runs=40] [seed=1] [marks=3] [blind=0]
+##   godot --headless --script res://sim/crew/run_shots.gd -- [scenario=first_contact] [ranges=1000,1500,2200] [runs=40] [seed=1] [marks=3] [blind=0] [boat=s_class] [stern=0]
 ## `blind` is how many seconds before firing the periscope goes down and stays down.
 
 
 func _initialize() -> void:
-	var options := {"scenario": "first_contact", "ranges": "1000,1500,2200", "runs": "40", "seed": "1", "marks": "3", "blind": "0"}
+	var options := {"scenario": "first_contact", "ranges": "1000,1500,2200", "runs": "40", "seed": "1", "marks": "3", "blind": "0", "boat": "", "stern": "0"}
 	for arg in OS.get_cmdline_user_args():
 		if "=" in arg:
 			options[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
@@ -14,7 +14,7 @@ func _initialize() -> void:
 	for wanted: String in options.ranges.split(","):
 		var groups := {false: [], true: []}
 		for i in int(options.runs):
-			var shot := attack(options.scenario, int(options.seed) + i, float(wanted), int(options.marks), float(options.blind))
+			var shot := attack(options.scenario, int(options.seed) + i, float(wanted), int(options.marks), float(options.blind), options.boat, options.stern == "1")
 			if not shot.is_empty():
 				groups[shot.alarmed].append(shot)
 		for alarmed: bool in groups:
@@ -29,17 +29,18 @@ static func tally(list: Array) -> Dictionary:
 	var sum := {"shown": 0.0, "hit": 0.0, "salvo_shown": 0.0, "salvo_hit": 0.0}
 	for shot: Dictionary in list:
 		sum.shown += shot.shown / list.size()
-		sum.hit += shot.hits / 4.0 / list.size()
+		sum.hit += shot.hits / float(shot.fired) / list.size()
 		sum.salvo_shown += shot.salvo_shown / list.size()
 		sum.salvo_hit += float(shot.hits > 0) / list.size()
 	return sum
 
 
 ## One attack from `abeam` metres off her track. Empty when no shot was possible.
-static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted: int = 3, blind_s: float = 0.0) -> Dictionary:
+static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted: int = 3, blind_s: float = 0.0, boat: String = "", stern: bool = false) -> Dictionary:
 	var data: Dictionary = SimData.scenario(scenario).duplicate(true)
 	data.traffic = []
-	var w := SimWorld.create(scenario, {"seed": seed_value, "scenario_data": data})
+	var w := SimWorld.create(scenario, {"seed": seed_value, "scenario_data": data, "boat": boat if boat != "" else data.boat_id})
+	var tubes: Array = w.tubes.tubes_facing("stern" if stern else "bow").slice(0, 4)
 	var prey: SimShip = w.ships[0]
 	for i in 5 * (200 + (seed_value * 197) % 840):  # so that her zigzag is met at every stage
 		w.tick()
@@ -48,20 +49,20 @@ static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted
 	var place := Vector2(prey.x, prey.y) + along * (1500.0 + abeam * 0.27) + Vector2(along.y, -along.x) * side * abeam
 	w.boat.x = place.x
 	w.boat.y = place.y
-	w.boat.heading = SimUnits.wrap360(prey.heading - 90.0 * side)
+	w.boat.heading = SimUnits.wrap360(prey.heading + (90.0 if stern else -90.0) * side)
 	w.boat.heading_order = w.boat.heading
 	w.boat.speed = 2.0
 	w.assist.periscope = false
 	w.command("telegraph", {"order": "silent"})
 	w.command("torpedo_depth", {"depth_m": 4.0})
-	for id in [1, 2, 3, 4]:
+	for id in tubes:
 		w.command("tube_ready", {"tube": id, "ready": true})
 	var marks := 0
 	var shot := {}
 	var down := false
 	for second in 900:
 		var bearing := w.bearing_to(prey)
-		var nearly: bool = marks >= marks_wanted and absf(SimUnits.wrap180(bearing - w.boat.heading)) < 40.0
+		var nearly: bool = marks >= marks_wanted and absf(SimUnits.wrap180(bearing - w.boat.heading - (180.0 if stern else 0.0))) < 40.0
 		var until := w.fire_control.time_to_fire(w)
 		down = down or (marks >= marks_wanted and blind_s > 0.0 and until >= 0.0 and until < blind_s)
 		var up: bool = shot.is_empty() and not down and (second % 60 < 14 or nearly)
@@ -78,11 +79,11 @@ static func attack(scenario: String, seed_value: int, abeam: float, marks_wanted
 			w.command("solve")
 		var wait := w.fire_control.time_to_fire(w)
 		if shot.is_empty() and marks >= marks_wanted and w.fire_control.order.is_empty() and wait >= 0.0 and wait < 25.0:
-			w.command("fire_on_angle", {"tubes": [1, 2, 3, 4], "interval_s": 5.0})
+			w.command("fire_on_angle", {"tubes": tubes.duplicate(), "interval_s": 5.0})
 		for i in 5:
 			w.tick()
 			if shot.is_empty() and w.stats.fired > 0:
-				shot = {"shown": w.fire_control.hit_chance(w), "salvo_shown": w.fire_control.salvo_chance(w, 4, 5.0), "alarmed": prey.alarmed_at >= 0.0, "at_s": w.clock.time_s(), "age_s": w.clock.time_s() - w.fire_control.input_at}
+				shot = {"shown": w.fire_control.hit_chance(w), "salvo_shown": w.fire_control.salvo_chance(w, tubes.size(), 5.0), "fired": tubes.size(), "alarmed": prey.alarmed_at >= 0.0, "at_s": w.clock.time_s(), "age_s": w.clock.time_s() - w.fire_control.input_at}
 		if not shot.is_empty() and w.clock.time_s() > shot.at_s + 230.0:
 			shot.hits = w.ordnance.hits
 			return shot

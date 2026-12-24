@@ -203,7 +203,7 @@ interior's `Door_<from>_<to>`; `doors` in data/boats lists each pair, and `openi
 and clears slowly, or quickly on the surface with a diesel running. A compartment without power has no working electrical equipment.
 
 `machinery` (section): `port` and `starboard`, each {`on` (starting or running), `diesel` ("stopped","starting","running"), `clutch` (bool, engine to motor), `motor` ("drive","charge","off"),
-`turning` (bool), `rpm` (shaft), `engine_rpm` (diesel)}, `sailors` (bool, `assist.engines`), `charge_per_h` (battery share per hour now, 0 when not charging), `hours_to_full` (null when not charging).
+`turning` (bool), `rpm` (shaft), `engine_rpm` (diesel)}, `drive`, `sailors` (bool, `assist.engines`), `charge_per_h` (battery share per hour now, 0 when not charging), `hours_to_full` (null when not charging).
 `systems.charging` and `boat.propulsion` follow from what the machinery is really doing.
 
 Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","haul","shut") and `hands` (players helping now).
@@ -241,6 +241,68 @@ sooner and further); `klaxon` sounds the alarm (event `klaxon`) and crash-dives;
 
 `hit_chance` is for one torpedo and `solution.salvo_chance` that at least one of a salvo hits (the tubes on order, or all that are ready, 5 s apart). They share one aim, so they mostly hit or miss
 together. Both fall when she is seen to be alarmed (`contacts[].wary`, `solution.wary`). `sim/crew/run_shots.gd` compares them with what the torpedoes do.
+
+## Classes of submarine
+
+`data/boats`: `t_class`, `s_class` (from 1942), `u_class`, `v_class` (from 1943). All have the same nine compartments. In the S class the bulkhead is between messes and wardroom, and the wardroom is
+open to the control room: read `doors` and `openings`, never assume them.
+
+`engines.drive` "electric" (U and V): the diesels only make current. `machinery.drive` is "electric" or "direct". An electric boat has no clutches (`engine_clutch` is refused and `clutch` is always false); one engine
+can turn both shafts; and without her motors she does not move even on the surface. Her `main_motor` modes on the surface: "drive" turns the shaft, "charge" turns it with what is left while that side's engine charges the battery, "off" stops it.
+
+A tube's `facing` is "bow" or "stern" (S class No. 7). Working out the angle picks the end by where the target lies: `solution.facing`. With "stern" the `director_angle_deg` is still measured from the bow, so it is near 180.
+`fire_on_angle` refuses tubes at the other end. `solution.salvo_chance` counts only tubes at that end. U and V have no external tubes.
+
+## Campaign
+
+Being built now. These fields are settled; values and data will grow. Nothing here is a mission: no required result, no order, no list of things to do.
+The crew decides where to go, in which boat and when, from what it is told, and some of that is wrong.
+
+`SimCampaign` runs on the host between patrols, as `SimWorld` does during one.
+
+```
+var campaign := SimCampaign.create({"seed": 7, "difficulty": "normal", "date": "1940-07-01"})   # date optional
+campaign.command("sail", {"area": "north_of_crete"})        -> {"ok": bool, "reason": String}, as in SimWorld
+var world := SimWorld.create(campaign.patrol.area, campaign.patrol_options())   # after "sail"
+campaign.come_home(world)                                   # when world.outcome is not empty; returns the debrief
+campaign.save_state() / SimCampaign.from_save(state)        # null when it cannot be read; save it beside the patrol's own save
+signal event_raised(event)                                  # as in SimWorld; `t` is the day number
+```
+
+`campaign.snapshot()`:
+
+| field | |
+|---|---|
+| `date`, `day` | "1941-03-02", and whole days since the campaign began |
+| `state` | "in_port", "at_sea" or "over" (the war in Europe has ended, 8 May 1945) |
+| `theatre`, `port` | where the boat lies: "norway" or "mediterranean"; `port` {`name`,`lon`,`lat`,`note`}. The Norway port changes with the year |
+| `theatres` | [{`id`,`name`,`port`,`move_days`}] both open from the first day. `move_days` is 0 where we are |
+| `areas` | [{`id` (scenario id),`name`,`theatre`,`lon`,`lat`,`passage_days`,`open`,`closed_reason`,`dark_h` (hours of darkness now),`known`}] `known` {`traffic`,`escorts`,`aircraft`,`water`}: a sentence each, what the staff believes this month. `open` is false only when no enemy traffic exists there at that date |
+| `reports` | [{`id`,`area`,`dated`,`age_days`,`source`,`grade`,`text`,`ship_id` or null,`window` [from, to] dates or null,`checked`}] newest first. `grade` is the staff's opinion "A1" (reliable, confirmed) to "D4"; it is honest but can be mistaken. `checked`: null, "borne_out", "not_seen" once we have been there. Never show more certainty than the text has |
+| `boat` | {`id`,`class_id`,`name`,`hull`,`equipment`: [{`id`,`name`,`condition`}],`leaks`: compartment ids,`torpedoes`: {weapon id: count},`torpedo_room`,`gun_rounds`,`refits`: ids,`repair_days` (to put everything right),`ready_on` (date or null while in dock)} |
+| `boats` | every boat of the flotilla: [{`id`,`class_id`,`name`,`state`: "ours","ready","not_yet","lost",`reason` (why not yet),`from` (date the class arrives),`standing_needed`,`summary`}] |
+| `refits` | for the boat we have: [{`id`,`name`,`fitted`,`available`,`reason`,`days`,`gains`,`costs`,`removable`}]. Each has a cost as well as a gain; show both alike |
+| `crew` | {`listening`,`lookout`,`torpedoes`,`engines`,`handling`} 0..1 experience of the sailors, `patrols`, `tired` 0..1 |
+| `depot` | {weapon id: torpedoes in store here}, `next_delivery` date |
+| `standing` | {`value`, `text`}: how the flotilla thinks of the crew. It opens boats and refits and is never spent |
+| `patrol` | null in port; at sea {`area`,`sailed`,`arrives`} |
+| `log` | [{`number`,`area`,`area_name`,`sailed`,`home`,`boat`,`class_id`,`sunk`: [names],`damaged`,`tonnage`,`torpedoes_fired`,`hull`,`text`,`lost`}] newest last |
+
+| command | args | |
+|---|---|---|
+| `sail` | `area` | leaves now, whatever state the boat is in. Passage takes `passage_days` |
+| `wait` | `days` 1 to 60 | time passes: repairs go on, torpedoes and reports arrive, the crew rests |
+| `move` | `theatre` | takes the boat to the other theatre; `move_days` pass |
+| `take_boat` | `boat` | hand ours over and take another that is "ready" |
+| `refit`, `unfit` | `refit` | she goes into dock; `ready_on` is set, and `wait` gets us there. `sail` is refused until then |
+| `load` | `torpedoes`: {weapon id: count} | what to take from the depot |
+| `name_boat` | `name` | |
+
+`debrief` from `come_home`: the new `log` entry plus `date`, `standing_change`, `crew_change`, `damage` (as in `boat`), `reports_checked`: [{`id`,`checked`}], and `lost` with `text`. If the boat was lost the
+crew is picked up, most of its experience is gone, and it goes on in another boat: the campaign never ends by losing.
+
+New option for `SimWorld.create`: `campaign` (a Dictionary only `patrol_options()` fills), which carries hull, equipment, torpedoes, refits, crew and what sails that day into the patrol.
+New events: `day_passed`, `report_received` {`report`}, `boat_ready`, `boat_available` {`boat`}, `repairs_done`, `delivery`, `enemy_change` {`text`} (something new the staff has learned about the enemy), `war_over`.
 
 ## Traffic
 

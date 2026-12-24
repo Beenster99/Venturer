@@ -127,7 +127,7 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 		traffic.append({"ships": sailing.ships.duplicate(true), "every_h": sailing.every_h, "next_s": _pick(sailing.first_h) * 3600.0, "count": 0})
 	air.setup(self, data.get("aircraft", {}))
 	rooms.setup(boat)
-	machinery.settle(boat.propulsion)
+	machinery.settle(boat.propulsion, boat.spec().engines.get("drive", "") == "electric")
 	boat._noise(self)
 
 
@@ -506,7 +506,7 @@ func fire_tube(id: int) -> void:
 	tubes.fired_total += 1
 	stats.fired += 1
 	boat.trim_t -= 0.4
-	boat.trim_moment -= 0.05
+	boat.trim_moment += 0.05 if tubes.tube_spec(id).facing == "stern" else -0.05
 	boat.transient_db = maxf(boat.transient_db, 13.0)
 	ordnance.launch(self, id)
 

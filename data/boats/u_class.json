@@ -4,7 +4,7 @@
   "name": "H.M. Submarine Undertow",
   "fictional_name": true,
   "in_service_from": "1940",
-  "summary": "A small, quiet boat that turns quickly. She has four tubes, a shallower safe depth and little speed to spare.",
+  "summary": "A small, quiet boat that turns quickly and shows little of herself. Her diesels only make current, so the motors always turn the propellers. Four tubes, a shallow safe depth and little speed to spare.",
   "displacement_surfaced_t": 630,
   "displacement_submerged_t": 732,
   "length_m": 58.2,
@@ -116,7 +116,6 @@
     }
   ],
   "torpedo": "mk8_2star",
-  "external_torpedo": "mk8_star_e",
   "reloads": 4,
   "reload_time_s": 540,
   "tube_ready_s": 10,
@@ -283,7 +282,8 @@
   ],
   "repair_teams": 2,
   "sources": [
-    "https://en.wikipedia.org/wiki/British_U-class_submarine"
+    "https://en.wikipedia.org/wiki/British_U-class_submarine",
+    "Navypedia and uboat.net, checked by the reference thread"
   ],
   "estimated": [
     "awash_depth_m",
@@ -329,7 +329,8 @@
     ]
   ],
   "engines": {
-    "start_s": 12
+    "start_s": 12,
+    "drive": "electric"
   },
   "openings": [
     [

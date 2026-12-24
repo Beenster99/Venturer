@@ -1,0 +1,16 @@
+{
+  "id": "qf3in",
+  "name": "3-inch QF",
+  "rate_per_min": 12,
+  "range_m": 9000,
+  "effective_m": 2700,
+  "damage": 0.024,
+  "man_s": 30,
+  "summary": "The usual gun of the smaller boats from 1941. Good against small craft, slow work against a steamer.",
+  "sources": [],
+  "estimated": [
+    "rate_per_min",
+    "effective_m",
+    "damage"
+  ]
+}

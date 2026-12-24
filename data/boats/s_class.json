@@ -1,0 +1,366 @@
+{
+  "id": "s_class",
+  "class_name": "S class (third group)",
+  "name": "H.M. Submarine Sandpiper",
+  "fictional_name": true,
+  "in_service_from": "1942",
+  "summary": "A middle-sized boat: six bow tubes and one that fires astern, good speed on the surface and a deep, partly welded hull. Her wardroom opens straight into the control room, so water in one is soon in the other.",
+  "displacement_surfaced_t": 842,
+  "displacement_submerged_t": 990,
+  "length_m": 66.1,
+  "beam_m": 7.24,
+  "draught_m": 4.4,
+  "awash_depth_m": 8.3,
+  "periscope_depth_m": 11.8,
+  "crew": 48,
+  "test_depth_m": 107,
+  "collapse_depth_m": 170,
+  "dive_time_s": 50,
+  "speeds": {
+    "submerged": {
+      "silent": 2.0,
+      "slow": 3.2,
+      "half": 5.5,
+      "full": 9.0,
+      "slow_astern": -2.5,
+      "full_astern": -5
+    },
+    "surfaced": {
+      "silent": 3,
+      "slow": 6,
+      "half": 10.0,
+      "full": 14.75,
+      "slow_astern": -4,
+      "full_astern": -7.5
+    }
+  },
+  "acceleration_time_s": 38,
+  "turning_radius_submerged_m": 210,
+  "turning_radius_surfaced_m": 260,
+  "battery": {
+    "endurance": [
+      [
+        2.5,
+        46
+      ],
+      [
+        9.0,
+        1.0
+      ]
+    ],
+    "hotel_per_hour": 0.002,
+    "charge_hours": 7
+  },
+  "fuel_range_nm": 6000,
+  "fuel_range_at_kn": 10,
+  "air_endurance_h": 28,
+  "hp_air": {
+    "blow_per_s": 0.0022,
+    "q_blow": 0.02,
+    "recharge_hours": 4
+  },
+  "ballast": {
+    "main_t": 148,
+    "main_flood_s": 31,
+    "main_blow_s": 68,
+    "q_t": 8,
+    "q_flood_s": 7,
+    "trim_range_t": 16,
+    "trim_pump_tps": 0.095,
+    "compress_t_per_m": 0.023
+  },
+  "noise": {
+    "base_db": 99,
+    "per_knot_db": 2.3,
+    "cavitation_kn": 4.6,
+    "cavitation_per_m": 0.045,
+    "cavitation_db": 6,
+    "compressor_db": 114,
+    "ballast_pump_db": 109,
+    "bilge_pump_db": 111,
+    "blow_db": 124,
+    "tube_load_db": 108,
+    "repair_db": 105,
+    "diesel_db": 121
+  },
+  "hydrophone": {
+    "set": "Type 129 asdic, used for listening",
+    "threshold_db": 60,
+    "beam_deg": 11,
+    "stern_blind_deg": 18
+  },
+  "tubes": [
+    {
+      "id": 1,
+      "name": "No. 1",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 2,
+      "name": "No. 2",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 3,
+      "name": "No. 3",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 4,
+      "name": "No. 4",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 5,
+      "name": "No. 5",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 6,
+      "name": "No. 6",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 7,
+      "name": "No. 7 external, stern",
+      "kind": "external",
+      "facing": "stern"
+    }
+  ],
+  "torpedo": "mk8_2star",
+  "external_torpedo": "mk8_star_e",
+  "reloads": 6,
+  "reload_time_s": 540,
+  "tube_ready_s": 10,
+  "gun": {
+    "id": "qf3in",
+    "name": "3-inch QF",
+    "rounds": 90
+  },
+  "compartments": [
+    {
+      "id": "tube_space",
+      "name": "Tube space",
+      "volume_t": 62,
+      "arm": 1.0,
+      "pump_tps": 0.036,
+      "fire_risk": 0
+    },
+    {
+      "id": "stowage",
+      "name": "Torpedo stowage",
+      "volume_t": 92,
+      "arm": 0.68,
+      "pump_tps": 0.045,
+      "fire_risk": 0
+    },
+    {
+      "id": "messes",
+      "name": "Messes",
+      "volume_t": 105,
+      "arm": 0.38,
+      "pump_tps": 0.03,
+      "fire_risk": 0.5
+    },
+    {
+      "id": "wardroom",
+      "name": "Wardroom",
+      "volume_t": 31,
+      "arm": 0.15,
+      "pump_tps": 0.02,
+      "fire_risk": 0.2
+    },
+    {
+      "id": "control_room",
+      "name": "Control room",
+      "volume_t": 96,
+      "arm": 0,
+      "pump_tps": 0.06,
+      "fire_risk": 0.4
+    },
+    {
+      "id": "conning_tower",
+      "name": "Conning tower",
+      "volume_t": 7,
+      "arm": 0,
+      "pump_tps": 0.03,
+      "fire_risk": 0
+    },
+    {
+      "id": "engine_room",
+      "name": "Engine room",
+      "volume_t": 95,
+      "arm": -0.35,
+      "pump_tps": 0.05,
+      "fire_risk": 1.0
+    },
+    {
+      "id": "motor_room",
+      "name": "Motor room",
+      "volume_t": 49,
+      "arm": -0.6,
+      "pump_tps": 0.042,
+      "fire_risk": 0.9
+    },
+    {
+      "id": "after_ends",
+      "name": "After ends",
+      "volume_t": 60,
+      "arm": -1.0,
+      "pump_tps": 0.036,
+      "fire_risk": 0
+    }
+  ],
+  "equipment": [
+    {
+      "id": "tubes",
+      "name": "Torpedo tubes",
+      "compartment": "tube_space"
+    },
+    {
+      "id": "fore_planes",
+      "name": "Fore planes",
+      "compartment": "stowage"
+    },
+    {
+      "id": "hydrophone",
+      "name": "Asdic and hydrophones",
+      "compartment": "wardroom",
+      "electric": true
+    },
+    {
+      "id": "battery",
+      "name": "Main battery",
+      "compartment": "messes"
+    },
+    {
+      "id": "search_periscope",
+      "name": "Search periscope",
+      "compartment": "control_room"
+    },
+    {
+      "id": "attack_periscope",
+      "name": "Attack periscope",
+      "compartment": "control_room"
+    },
+    {
+      "id": "gyro",
+      "name": "Gyro compass",
+      "compartment": "control_room",
+      "electric": true
+    },
+    {
+      "id": "hp_air",
+      "name": "High-pressure air",
+      "compartment": "control_room"
+    },
+    {
+      "id": "ballast_pump",
+      "name": "Ballast pump",
+      "compartment": "control_room",
+      "electric": true
+    },
+    {
+      "id": "lighting",
+      "name": "Lighting",
+      "compartment": "control_room",
+      "electric": true
+    },
+    {
+      "id": "gun",
+      "name": "Deck gun",
+      "compartment": "control_room"
+    },
+    {
+      "id": "diesels",
+      "name": "Main engines",
+      "compartment": "engine_room"
+    },
+    {
+      "id": "motors",
+      "name": "Main motors",
+      "compartment": "motor_room",
+      "electric": true
+    },
+    {
+      "id": "after_planes",
+      "name": "After planes",
+      "compartment": "after_ends"
+    },
+    {
+      "id": "steering",
+      "name": "Steering gear",
+      "compartment": "after_ends"
+    }
+  ],
+  "repair_teams": 3,
+  "sources": [
+    "https://en.wikipedia.org/wiki/British_S-class_submarine_(1931)",
+    "As-fitted drawings of 1945, Royal Museums Greenwich NPC2285 and NPC2286, measured by the reference thread",
+    "Navypedia, checked by the reference thread"
+  ],
+  "estimated": [
+    "awash_depth_m",
+    "collapse_depth_m",
+    "turning_radius_submerged_m",
+    "turning_radius_surfaced_m",
+    "battery.charge_hours",
+    "air_endurance_h",
+    "hp_air",
+    "ballast.main_flood_s",
+    "ballast.q_t",
+    "ballast.compress_t_per_m",
+    "noise",
+    "reload_time_s",
+    "compartments.volume_t",
+    "engines",
+    "compartments.fire_risk",
+    "periscope_depth_m",
+    "gun.rounds"
+  ],
+  "doors": [
+    [
+      "tube_space",
+      "stowage"
+    ],
+    [
+      "stowage",
+      "messes"
+    ],
+    [
+      "messes",
+      "wardroom"
+    ],
+    [
+      "control_room",
+      "conning_tower"
+    ],
+    [
+      "control_room",
+      "engine_room"
+    ],
+    [
+      "motor_room",
+      "after_ends"
+    ]
+  ],
+  "engines": {
+    "start_s": 12
+  },
+  "openings": [
+    [
+      "wardroom",
+      "control_room"
+    ],
+    [
+      "engine_room",
+      "motor_room"
+    ]
+  ]
+}

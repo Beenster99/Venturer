@@ -17,6 +17,7 @@ var solved := false
 var solved_at := 0.0
 var solved_heading := 0.0
 var angle := 0.0             ## director angle, relative to the bow
+var astern := false          ## worked out for a stern tube, because she lies abaft the beam
 var range_err := 0.3
 var course_err := 30.0
 var speed_err := 3.0
@@ -63,18 +64,28 @@ func solve(w: SimWorld) -> bool:
 	solved = true
 	solved_at = w.clock.time_s()
 	solved_heading = w.boat.heading
-	angle = _director_angle(w.boat.heading)
+	astern = absf(target_rel(w)) > 90.0 and not w.tubes.tubes_facing("stern").is_empty()
+	angle = SimUnits.wrap180(_director_angle(_aim(w), _torpedo_speed(w)) + (180.0 if astern else 0.0))
 	return true
 
 
 func _torpedo_speed(w: SimWorld) -> float:
-	return SimData.weapon(w.boat.spec().torpedo).speed_kn
+	return _kind(w).speed_kn
+
+
+func _kind(w: SimWorld) -> Dictionary:
+	return w.tubes.torpedo_for(w.tubes.tubes_facing("stern")[0]) if astern else SimData.weapon(w.boat.spec().torpedo)
+
+
+## The way the torpedo will run.
+func _aim(w: SimWorld) -> float:
+	return SimUnits.wrap360(w.boat.heading + (180.0 if astern else 0.0))
 
 
 ## The lead a straight-running torpedo needs, from both speeds and the target's course.
-func _director_angle(torpedo_course: float) -> float:
+func _director_angle(torpedo_course: float, torpedo_speed: float) -> float:
 	var phi := deg_to_rad(course - torpedo_course)
-	return rad_to_deg(atan(speed * sin(phi) / (speed * cos(phi) - 45.5)))
+	return rad_to_deg(atan(speed * sin(phi) / (speed * cos(phi) - torpedo_speed)))
 
 
 ## Somebody has her in the periscope now, so her bearing is seen rather than reckoned.
@@ -156,7 +167,7 @@ func _holds_on(w: SimWorld, run: float, c: Dictionary) -> float:
 func _chance(w: SimWorld, spread: float) -> float:
 	if input_at < 0.0:
 		return 0.0
-	var kind := SimData.weapon(w.boat.spec().torpedo)
+	var kind := _kind(w)
 	var run := run_metres(w)
 	if run > kind.range_m or run < kind.arming_run_m:
 		return 0.0
@@ -213,10 +224,10 @@ func snapshot(w: SimWorld) -> Dictionary:
 	last_run_s = run / (_torpedo_speed(w) * SimUnits.KN_TO_MPS) if has else 0.0
 	var chance := hit_chance(w)
 	return {"contact": target if target != "" else null, "inputs": {"bearing_deg": bearing, "range_m": range_m, "course_deg": course, "speed_kn": speed} if has else {},
-		"age_s": w.clock.time_s() - input_at if has else 0.0, "solved": solved, "director_angle_deg": angle, "target_rel_deg": target_rel(w) if has else 0.0,
+		"age_s": w.clock.time_s() - input_at if has else 0.0, "solved": solved, "facing": "stern" if astern else "bow", "director_angle_deg": angle, "target_rel_deg": target_rel(w) if has else 0.0,
 		"time_to_fire_s": wait if wait >= 0.0 else null, "torpedo_run_m": run, "torpedo_run_s": last_run_s,
-		"track_angle_deg": absf(SimUnits.wrap180(course - w.boat.heading)) if has else 0.0, "quality": clampf(1.0 - range_err * 0.6 - course_err / 90.0 - speed_err / 8.0, 0.0, 1.0) if has else 0.0,
-		"hit_chance": chance, "salvo_chance": salvo_chance(w, order.tubes.size() if not order.is_empty() else clampi(w.tubes.ready_tubes().size(), 1, 6), 5.0) if has else 0.0, "wary": w.sensors.contact(target).get("wary", false) if has else false, "stale": stale(w), "fire_order": {"tubes": order.tubes.duplicate(), "interval_s": order.interval_s} if not order.is_empty() else null,
+		"track_angle_deg": absf(SimUnits.wrap180(course - _aim(w))) if has else 0.0, "quality": clampf(1.0 - range_err * 0.6 - course_err / 90.0 - speed_err / 8.0, 0.0, 1.0) if has else 0.0,
+		"hit_chance": chance, "salvo_chance": salvo_chance(w, order.tubes.size() if not order.is_empty() else clampi(w.tubes.ready_tubes().filter(func(t: int) -> bool: return (w.tubes.tube_spec(t).facing == "stern") == astern).size(), 1, 6), 5.0) if has else 0.0, "wary": w.sensors.contact(target).get("wary", false) if has else false, "stale": stale(w), "fire_order": {"tubes": order.tubes.duplicate(), "interval_s": order.interval_s} if not order.is_empty() else null,
 		"advice": _advice(w, has, run, wait, chance)}
 
 
@@ -225,7 +236,7 @@ func _advice(w: SimWorld, has: bool, run: float, wait: float, chance: float) -> 
 		return "Choose a target from the plot."
 	if not has:
 		return "Set her range, course and speed."
-	if run > SimData.weapon(w.boat.spec().torpedo).range_m:
+	if run > _kind(w).range_m:
 		return "Out of torpedo range. Close in."
 	if course_err > 25.0:
 		return "Her course is a guess. Take a periscope observation."

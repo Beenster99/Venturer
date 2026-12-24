@@ -46,6 +46,10 @@ func tube_spec(id: int) -> Dictionary:
 	return _boat.tubes[id - 1]
 
 
+func tubes_facing(way: String) -> Array:
+	return tubes.filter(func(t: Dictionary) -> bool: return tube_spec(t.id).facing == way).map(func(t: Dictionary) -> int: return t.id)
+
+
 func torpedo_for(id: int) -> Dictionary:
 	return SimData.weapon(_boat.torpedo if tube_spec(id).kind == "internal" else _boat.external_torpedo)
 

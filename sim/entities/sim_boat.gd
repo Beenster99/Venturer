@@ -176,6 +176,8 @@ func speed_in(order: String, mode: String) -> float:
 	if mode == "diesel_charge":
 		wanted *= 0.7
 	var machine := condition("diesels") if on_diesels else condition("motors")
+	if _spec.engines.get("drive", "") == "electric":
+		machine = minf(machine, condition("motors"))
 	wanted *= sqrt(clampf(machine, 0.0, 1.0))
 	if not on_diesels:
 		wanted *= clampf(battery / 0.04, 0.0, 1.0)

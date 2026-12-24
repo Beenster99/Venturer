@@ -105,7 +105,7 @@ func _consider_firing() -> void:
 	var f: Dictionary = _s.solution
 	var ready: Array = []
 	for t in _s.weapons.tubes:
-		if t.state == "ready":
+		if t.state == "ready" and t.facing == f.facing:
 			ready.append(t.id)
 	if world.stats.fired > salvo_from and f.fire_order == null:
 		salvo_from = world.stats.fired

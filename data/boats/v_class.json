@@ -1,0 +1,347 @@
+{
+  "id": "v_class",
+  "class_name": "V class",
+  "name": "H.M. Submarine Vesper",
+  "fictional_name": true,
+  "in_service_from": "1943",
+  "summary": "HMS Venturer's class: a U class boat with a welded hull and finer lines. She can go much deeper than the U class, and is still small and quiet. She has only four tubes.",
+  "displacement_surfaced_t": 660,
+  "displacement_submerged_t": 740,
+  "length_m": 62.3,
+  "beam_m": 4.9,
+  "draught_m": 4.65,
+  "awash_depth_m": 8.1,
+  "periscope_depth_m": 11.9,
+  "crew": 33,
+  "test_depth_m": 91,
+  "collapse_depth_m": 155,
+  "dive_time_s": 45,
+  "speeds": {
+    "submerged": {
+      "silent": 2.0,
+      "slow": 3.2,
+      "half": 5.7,
+      "full": 10.0,
+      "slow_astern": -2.5,
+      "full_astern": -5
+    },
+    "surfaced": {
+      "silent": 3,
+      "slow": 5,
+      "half": 8.5,
+      "full": 11.25,
+      "slow_astern": -3.5,
+      "full_astern": -6
+    }
+  },
+  "acceleration_time_s": 33,
+  "turning_radius_submerged_m": 185,
+  "turning_radius_surfaced_m": 230,
+  "battery": {
+    "endurance": [
+      [
+        2.0,
+        54
+      ],
+      [
+        10.0,
+        1.0
+      ]
+    ],
+    "hotel_per_hour": 0.002,
+    "charge_hours": 7
+  },
+  "fuel_range_nm": 4700,
+  "fuel_range_at_kn": 10,
+  "air_endurance_h": 27,
+  "hp_air": {
+    "blow_per_s": 0.0022,
+    "q_blow": 0.02,
+    "recharge_hours": 4
+  },
+  "ballast": {
+    "main_t": 80,
+    "main_flood_s": 28,
+    "main_blow_s": 60,
+    "q_t": 6,
+    "q_flood_s": 7,
+    "trim_range_t": 12,
+    "trim_pump_tps": 0.08,
+    "compress_t_per_m": 0.017
+  },
+  "noise": {
+    "base_db": 97.5,
+    "per_knot_db": 2.3,
+    "cavitation_kn": 4.6,
+    "cavitation_per_m": 0.045,
+    "cavitation_db": 6,
+    "compressor_db": 114,
+    "ballast_pump_db": 109,
+    "bilge_pump_db": 111,
+    "blow_db": 124,
+    "tube_load_db": 108,
+    "repair_db": 105,
+    "diesel_db": 119
+  },
+  "hydrophone": {
+    "set": "Type 129 asdic, used for listening",
+    "threshold_db": 60,
+    "beam_deg": 11,
+    "stern_blind_deg": 18
+  },
+  "tubes": [
+    {
+      "id": 1,
+      "name": "No. 1",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 2,
+      "name": "No. 2",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 3,
+      "name": "No. 3",
+      "kind": "internal",
+      "facing": "bow"
+    },
+    {
+      "id": 4,
+      "name": "No. 4",
+      "kind": "internal",
+      "facing": "bow"
+    }
+  ],
+  "torpedo": "mk8_2star",
+  "reloads": 4,
+  "reload_time_s": 540,
+  "tube_ready_s": 10,
+  "gun": {
+    "id": "qf3in",
+    "name": "3-inch QF",
+    "rounds": 80
+  },
+  "compartments": [
+    {
+      "id": "tube_space",
+      "name": "Tube space",
+      "volume_t": 46,
+      "arm": 1.0,
+      "pump_tps": 0.03,
+      "fire_risk": 0
+    },
+    {
+      "id": "stowage",
+      "name": "Torpedo stowage",
+      "volume_t": 94,
+      "arm": 0.7,
+      "pump_tps": 0.036,
+      "fire_risk": 0
+    },
+    {
+      "id": "messes",
+      "name": "Messes",
+      "volume_t": 60,
+      "arm": 0.42,
+      "pump_tps": 0.022,
+      "fire_risk": 0.5
+    },
+    {
+      "id": "wardroom",
+      "name": "Wardroom",
+      "volume_t": 40,
+      "arm": 0.2,
+      "pump_tps": 0.018,
+      "fire_risk": 0.2
+    },
+    {
+      "id": "control_room",
+      "name": "Control room",
+      "volume_t": 74,
+      "arm": 0,
+      "pump_tps": 0.048,
+      "fire_risk": 0.4
+    },
+    {
+      "id": "conning_tower",
+      "name": "Conning tower",
+      "volume_t": 6,
+      "arm": 0,
+      "pump_tps": 0.03,
+      "fire_risk": 0
+    },
+    {
+      "id": "engine_room",
+      "name": "Engine room",
+      "volume_t": 104,
+      "arm": -0.35,
+      "pump_tps": 0.042,
+      "fire_risk": 1.0
+    },
+    {
+      "id": "motor_room",
+      "name": "Motor room",
+      "volume_t": 64,
+      "arm": -0.65,
+      "pump_tps": 0.036,
+      "fire_risk": 0.9
+    },
+    {
+      "id": "after_ends",
+      "name": "After ends",
+      "volume_t": 42,
+      "arm": -1.0,
+      "pump_tps": 0.03,
+      "fire_risk": 0
+    }
+  ],
+  "equipment": [
+    {
+      "id": "tubes",
+      "name": "Torpedo tubes",
+      "compartment": "tube_space"
+    },
+    {
+      "id": "fore_planes",
+      "name": "Fore planes",
+      "compartment": "stowage"
+    },
+    {
+      "id": "hydrophone",
+      "name": "Asdic and hydrophones",
+      "compartment": "wardroom",
+      "electric": true
+    },
+    {
+      "id": "battery",
+      "name": "Main battery",
+      "compartment": "messes"
+    },
+    {
+      "id": "search_periscope",
+      "name": "Search periscope",
+      "compartment": "control_room"
+    },
+    {
+      "id": "attack_periscope",
+      "name": "Attack periscope",
+      "compartment": "control_room"
+    },
+    {
+      "id": "gyro",
+      "name": "Gyro compass",
+      "compartment": "control_room",
+      "electric": true
+    },
+    {
+      "id": "hp_air",
+      "name": "High-pressure air",
+      "compartment": "control_room"
+    },
+    {
+      "id": "ballast_pump",
+      "name": "Ballast pump",
+      "compartment": "control_room",
+      "electric": true
+    },
+    {
+      "id": "lighting",
+      "name": "Lighting",
+      "compartment": "control_room",
+      "electric": true
+    },
+    {
+      "id": "gun",
+      "name": "Deck gun",
+      "compartment": "control_room"
+    },
+    {
+      "id": "diesels",
+      "name": "Main engines",
+      "compartment": "engine_room"
+    },
+    {
+      "id": "motors",
+      "name": "Main motors",
+      "compartment": "motor_room",
+      "electric": true
+    },
+    {
+      "id": "after_planes",
+      "name": "After planes",
+      "compartment": "after_ends"
+    },
+    {
+      "id": "steering",
+      "name": "Steering gear",
+      "compartment": "after_ends"
+    }
+  ],
+  "repair_teams": 2,
+  "sources": [
+    "https://en.wikipedia.org/wiki/British_V-class_submarine",
+    "Navypedia, checked by the reference thread"
+  ],
+  "estimated": [
+    "awash_depth_m",
+    "collapse_depth_m",
+    "turning_radius_submerged_m",
+    "turning_radius_surfaced_m",
+    "battery.charge_hours",
+    "air_endurance_h",
+    "hp_air",
+    "ballast.main_flood_s",
+    "ballast.q_t",
+    "ballast.compress_t_per_m",
+    "noise",
+    "reload_time_s",
+    "compartments.volume_t",
+    "engines",
+    "compartments.fire_risk",
+    "periscope_depth_m",
+    "gun.rounds"
+  ],
+  "doors": [
+    [
+      "tube_space",
+      "stowage"
+    ],
+    [
+      "stowage",
+      "messes"
+    ],
+    [
+      "wardroom",
+      "control_room"
+    ],
+    [
+      "control_room",
+      "conning_tower"
+    ],
+    [
+      "control_room",
+      "engine_room"
+    ],
+    [
+      "motor_room",
+      "after_ends"
+    ]
+  ],
+  "engines": {
+    "start_s": 12,
+    "drive": "electric"
+  },
+  "openings": [
+    [
+      "messes",
+      "wardroom"
+    ],
+    [
+      "engine_room",
+      "motor_room"
+    ]
+  ]
+}
