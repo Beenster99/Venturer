@@ -8,7 +8,7 @@ const TRAIN_SPEED := 0.32
 const RISE_S := 1.8
 const WALK := 1.3
 const LOAD_S := 3.4            ## from the shot until the next round is home
-const BREECH := Vector3(0.0, 1.02, 0.98)
+const BREECH := Vector3(0.0, 0.84, 1.0)      ## where a gun has no mark of its own
 
 ## who, his place beside the gun (forward is -Z), whether he goes round with the gun, and when he comes up
 const HANDS := [
@@ -23,6 +23,7 @@ const HATCH := Vector3(-0.75, 0.0, 1.75)
 
 var _gun: Node3D
 var _floor := -0.35
+var _breech := BREECH
 var _men: Array[Dictionary] = []   # {body, up (0 below, 1 on deck), at}
 var _since := 0.0                  # seconds since the gun was manned, or was left
 var _manned := false
@@ -87,7 +88,7 @@ func step(delta: float, snapshot: Dictionary) -> void:
 	_since += delta
 	_fired += delta
 	if manned and _men.is_empty():
-		_floor = FLOOR.get(str(boat.get("class_id", "")), -0.35)
+		_floor = _mark("layer", Vector3(0.0, FLOOR.get(str(boat.get("class_id", "")), -0.35), 0.0)).y
 		_call_up(gun.get("ready", false))
 	var gunner := Gunner.holder("deck")
 	if gunner != 0:
@@ -105,6 +106,7 @@ func step(delta: float, snapshot: Dictionary) -> void:
 	if gunner == 0 and _men[0].up >= 1.0 and _men[1].up >= 1.0:
 		_turn_gun(want, delta)
 	var anyone := false
+	_breech = _mark("breech", BREECH)
 	for i in _men.size():
 		_work(i, delta)
 		anyone = anyone or _men[i].up > 0.0
@@ -137,6 +139,12 @@ func _turn_gun(want: float, delta: float) -> void:
 	if _turning:
 		_train = move_toward(_train, want, delta * TRAIN_SPEED)
 		_gun.rotation.y = _train
+
+
+## A place marked on the gun as it stands level, from the gun's own foot.
+func _mark(called: String, instead: Vector3) -> Vector3:
+	var found := _gun.find_child(called, true, false) as Node3D
+	return _gun.global_transform.affine_inverse() * found.global_position if found != null else instead
 
 
 func _post(i: int) -> Vector3:
@@ -201,7 +209,7 @@ func _busy(i: int, body: CrewBody) -> void:
 			body.stoop_more = 0.16
 			body.look_pitch = -0.02
 		2:
-			body.hands = [_on_gun(BREECH + Vector3(0.12, 0.04, -0.12)), null]
+			body.hands = [_on_gun(_breech + Vector3(0.12, 0.04, -0.12)), null]
 			body.stoop_more = 0.10
 			body.look_pitch = -0.25
 		3:
@@ -222,7 +230,7 @@ func _busy(i: int, body: CrewBody) -> void:
 ## Where the next round is: in the loader's arms, then home in the breech, then handed to him by the last man.
 func _round_at() -> Vector3:
 	var held := Vector3(-0.30, 0.80, 1.24).rotated(Vector3.UP, _train)
-	var home := BREECH.rotated(Vector3.UP, _train)
+	var home := _breech.rotated(Vector3.UP, _train)
 	if _fired < 0.8:
 		return home
 	if _fired < 2.0:
