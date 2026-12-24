@@ -204,7 +204,8 @@ func service(w: SimWorld, id: int, player: int) -> Dictionary:
 		return SimCommands.no("%s's torpedo is still out." % tube_spec(in_service()).name)
 	if absf(w.boat.pitch) >= 8.0:
 		return SimCommands.no("She is not level enough to move a torpedo.")
-	fish(w, t)
+	if fish(w, t).checked and t.state == "loaded":
+		return SimCommands.no("That torpedo has been checked.")  # whoever is still holding on does not start all over again
 	if t.state == "loaded":
 		t.state = "service"
 		t.progress = 0.0

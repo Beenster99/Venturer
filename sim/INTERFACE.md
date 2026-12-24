@@ -511,5 +511,6 @@ Alone he may load for himself with `gun_load`, at a bit under half their speed; 
 - `torpedo_service` draws one back, checks it and runs it home: 75 s for one pair of hands, 47 s for two. It moves only while somebody works at it. Halfway, any fault is found and cured, and
   the torpedo runs truer than a new one from then on.
 - "draw" and "home" are as loud as loading a tube (noise cause `torpedo_service`). "check" is silent, and so is a torpedo left lying. It is allowed in silent running.
+- A torpedo that has been checked is refused another check, so a player who holds on too long does not draw it out again.
 - Until it is home the tube can't be made ready and nothing can be loaded. After 2 minutes untouched, and with nobody hunting us, sailors run it home.
 - In quiet hours the sailors look over one torpedo every 6 hours. That cures a fault and says nothing.
