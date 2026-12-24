@@ -5,6 +5,7 @@ extends SimObject
 
 const STALE_S := 120.0
 const SOON_S := 40.0
+const LATE_S := 8.0
 
 var target := ""
 var range_m := 0.0
@@ -168,8 +169,8 @@ func salvo_chance(w: SimWorld, count: int, interval: float) -> float:
 
 ## How likely she is to be still on this course when they arrive. Measured with run_shots.gd.
 ## Without eyes on her the crew has only the figures it copied, and an alarmed ship soon makes nonsense of them.
-func _holds_on(w: SimWorld, run: float, c: Dictionary) -> float:
-	var unseen: float = 999.0 if c.is_empty() else w.clock.time_s() - c.last_sight_s
+func _holds_on(w: SimWorld, run: float, c: Dictionary, wait: float) -> float:
+	var unseen: float = 999.0 if c.is_empty() else w.clock.time_s() - c.last_sight_s + (0.0 if watched(w) else wait)
 	if c.get("wary", false) or w.advice.level in ["hunted", "under_attack"]:
 		return clampf(1.25 - run / 1500.0, 0.25, 0.9) * lerpf(1.0, 0.55, smoothstep(3.0, 25.0, unseen))
 	return (1.0 - 0.1 * smoothstep(400.0, 900.0, run)) * lerpf(1.0, 0.88, smoothstep(20.0, 90.0, unseen))
@@ -201,8 +202,21 @@ func _chance(w: SimWorld, spread: float) -> float:
 	var miss := sqrt(speed_part * speed_part + course_part * course_part + aim_part * aim_part)
 	var width := size * absf(sin(track)) + 12.0
 	var works: float = 1.0 - kind.failure_chance if spread <= 0.0 else 1.0
-	var holds := _holds_on(w, run, c)
+	var holds := _holds_on(w, run, c, wait)
 	return clampf(SimUnits.erf((width + spread) * 0.5 / (1.41421 * miss)) * works * (holds if spread <= 0.0 else sqrt(holds)), 0.0, 0.95)
+
+
+## A ship that should have been on the angle by now and is not was plotted with the wrong figures. The order stands.
+func _late(w: SimWorld, wait: float) -> void:
+	var t := w.clock.time_s()
+	if order.get("plotted_s", -1.0) != input_at or absf(SimUnits.wrap180(w.boat.heading - order.get("heading", 0.0))) > 2.0:
+		order.plotted_s = input_at  # a new look or a new course of ours makes a new promise
+		order.heading = w.boat.heading
+		order.due_s = t + wait if wait >= 0.0 else INF
+		order.told = false
+	elif not order.told and t > order.due_s + LATE_S:
+		order.told = true
+		w.raise("warning", "warning", "She is late on our sights. Our figures for her are wrong.", {"code": "solution_stale"})
 
 
 func order_fire(w: SimWorld, tubes: Array, interval: float, on_angle: bool) -> void:
@@ -221,6 +235,8 @@ func step(w: SimWorld) -> void:
 		elif wait < 0.0 and w.clock.time_s() - order.armed_s > 20.0:
 			order = {}
 			w.raise("warning", "warning", "She will not cross our sights now. Hold fire.", {"code": "solution_stale"})
+		else:
+			_late(w, wait - lead)
 		return
 	if w.clock.time_s() + 0.001 >= order.next_s:
 		var id: int = order.tubes.pop_front()

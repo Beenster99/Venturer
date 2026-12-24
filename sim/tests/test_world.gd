@@ -179,3 +179,50 @@ func test_no_depth_charge_is_reported_before_one_falls() -> String:
 		if f.about == "enemy":
 			return f.text
 	return ""
+
+
+## A contact brings everybody back to real time once. What the crew does about her, and how fast, is then its own affair.
+func test_a_contact_slows_time_once_and_no_more() -> String:
+	var w := _world()
+	w.ships.clear()
+	w.traffic.clear()
+	w.air.setup(w, {})
+	w.sensors.contacts.clear()
+	var c := {"id": "Z", "ship": "x", "status": "tracked", "last_s": 0.0, "x": w.boat.x + 6000.0, "y": w.boat.y, "course": 0.0, "course_err": 10.0, "identity": 0.1, "last_sight_s": -9999.0}
+	var steps: Array = []
+	var look := func(what: String) -> void:
+		c.last_s = w.clock.time_s()
+		w.clock.vote(1, mini(5, w.clock.max_multiplier))
+		w._limit_time()
+		steps.append([what, w.clock.multiplier, w.clock.max_multiplier])
+	w.clock.max_multiplier = 60
+	var apparent: Array = w.sensors.contacts
+	apparent.append(c)
+	w._add_ship({"id": "x", "ship": "cargo_steamer", "bearing_deg": 90.0, "range_m": 6000.0})
+	look.call("new")
+	look.call("the same")
+	c.course = 270.0
+	look.call("turned to us")
+	look.call("still coming")
+	c.x = w.boat.x + 2500.0
+	look.call("close")
+	look.call("still close")
+	c.x = w.boat.x + 20000.0
+	look.call("far")
+	var got: Array = steps.map(func(one: Array) -> Array: return [one[1], one[2]])
+	if got != [[1, 5], [5, 5], [1, 5], [5, 5], [1, 5], [5, 5], [5, 15]]:
+		return str(steps)
+	w.clock.tick_count += 5 * 200
+	w._limit_time()
+	return "" if w.clock.max_multiplier == 60 else "a ship nobody hears holds time at %d" % w.clock.max_multiplier
+
+
+func test_a_warship_close_by_keeps_real_time() -> String:
+	var w := _world()
+	w.ships.clear()
+	w.sensors.contacts.clear()
+	w.air.setup(w, {})
+	w._add_ship({"id": "x", "ship": "z_1936a", "bearing_deg": 90.0, "range_m": 3500.0})
+	w.sensors.contacts.append({"id": "Z", "ship": "x", "status": "tracked", "last_s": w.clock.time_s(), "x": w.boat.x + 3500.0, "y": w.boat.y, "course": 0.0, "course_err": 10.0, "identity": 0.9, "last_sight_s": 1.0})
+	w._limit_time()
+	return "" if w.clock.max_multiplier == 1 else "x%d beside a destroyer" % w.clock.max_multiplier
