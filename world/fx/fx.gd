@@ -25,7 +25,7 @@ func _material(kind: String) -> ShaderMaterial:
 		m.set_shader_parameter("spray", load("res://world/fx/spray.png"))
 		m.set_shader_parameter("use_spray", 1.0 if kind.begins_with("water") or kind == "deep_spray" else 0.0)
 		m.set_shader_parameter("stretch", 1.8 if kind == "water_tall" else 1.0)
-		m.set_shader_parameter("fire", {"fire": 9.0, "blast": 30.0, "deep_blast": 5.0}.get(kind, 0.0))
+		m.set_shader_parameter("fire", {"fire": 9.0, "blast": 9.0, "deep_blast": 5.0}.get(kind, 0.0))
 		m.set_shader_parameter("under_water", kind.begins_with("deep"))
 		m.set_shader_parameter("soft", 6.0 if kind in ["mist", "smoke", "blast", "steam"] else 1.2)
 		_mats[kind] = m
@@ -129,16 +129,18 @@ func flash(at: Vector3, color: Color, energy: float, reach: float, seconds: floa
 
 
 ## Height in metres that the water is thrown.
-func water_column(at: Vector3, height: float, width: float, tint := Color(0.94, 0.96, 0.98)) -> void:
-	var v := sqrt(2.0 * 9.81 * height)
+func water_column(at: Vector3, height: float, width: float, tint := Color(0.94, 0.96, 0.98), punch := 0.0) -> void:
+	# Punch throws it up faster and lets the air stop it, so a great column stands before it falls.
+	var v := sqrt(2.0 * (9.81 + punch) * height)
 	var fall := Vector3(0, -9.81, 0)
-	var t := v / 9.81
+	var t := sqrt(2.0 * height / 9.81)
+	var drag := [punch * 0.8, punch * 1.1]
 	# A solid white heart, ragged jets breaking out of it, then mist that hangs and drifts.
-	burst("steam", at, {"count": 70, "life": 1.9 * t, "speed": [v * 0.25, v * 0.92], "spread": 4.0, "gravity": fall, "size": [width * 0.45, width * 1.0],
+	burst("steam", at, {"count": 110, "life": 1.9 * t, "speed": [v * lerpf(0.25, 0.5, minf(punch, 1.0)), v * 0.95], "spread": 4.0, "gravity": fall, "drag": drag, "size": [width * 0.45, width * 1.0],
 		"color": Color(tint, 0.95), "radius": width * 0.2, "hold": 0.6, "spin": 25.0, "lifetime_random": 0.1})
-	burst("water_tall", at, {"count": 110, "life": 2.1 * t, "speed": [v * 0.45, v * 1.12], "spread": 9.0, "gravity": fall, "size": [width * 0.35, width * 0.8],
+	burst("water_tall", at, {"count": 130, "life": 2.1 * t, "speed": [v * 0.55, v * 1.12], "spread": 9.0, "gravity": fall, "drag": drag, "size": [width * 0.35, width * 0.8],
 		"color": Color(tint, 0.95), "radius": width * 0.35, "burst": 0.86, "hold": 0.6, "spin": 0.0, "lifetime_random": 0.1})
-	burst("water_tall", at, {"count": 90, "life": 1.5 * t, "speed": [v * 0.25, v * 0.8], "spread": 30.0, "gravity": fall, "size": [width * 0.2, width * 0.55],
+	burst("water_tall", at, {"count": 90, "life": 1.5 * t, "speed": [v * 0.25, v * 0.8], "spread": 30.0, "gravity": fall, "drag": drag, "size": [width * 0.2, width * 0.55],
 		"color": Color(tint, 0.85), "radius": width * 0.45, "hold": 0.5, "spin": 0.0})
 	burst("steam", at + Vector3(0, height * 0.08, 0), {"count": 30, "life": 3.4 * t, "speed": [v * 0.03, v * 0.28], "spread": 55.0, "gravity": Vector3(wind.x * 0.4, -1.0, wind.z * 0.4),
 		"size": [width * 0.5, width * 1.9], "color": Color(tint, 0.22), "radius": width * 0.6, "drag": [1.0, 3.0], "burst": 0.7}, 0.3)
@@ -146,9 +148,11 @@ func water_column(at: Vector3, height: float, width: float, tint := Color(0.94, 
 
 func torpedo_hit(at: Vector3) -> void:
 	flash(at + Vector3(0, 6, 0), Color(1.0, 0.62, 0.3), 60.0, 160.0, 0.6)
-	water_column(at, 68.0, 19.0, Color(0.80, 0.80, 0.78))
-	burst("blast", at + Vector3(0, 5, 0), {"count": 36, "life": 3.2, "speed": [10.0, 34.0], "spread": 48.0, "drag": [7.0, 12.0], "gravity": wind * 0.2 + Vector3(0, 1.5, 0),
-		"size": [6.0, 26.0], "color": Color(0.10, 0.09, 0.08, 0.95), "radius": 4.0})
+	water_column(at, 78.0, 15.0, Color(0.95, 0.97, 0.98), 9.0)
+	# A broad skirt of thrown water round its foot.
+	water_column(at, 34.0, 20.0, Color(0.86, 0.88, 0.89), 2.0)
+	burst("blast", at + Vector3(0, 5, 0), {"count": 26, "life": 2.6, "speed": [8.0, 26.0], "spread": 60.0, "drag": [7.0, 12.0], "gravity": wind * 0.2 + Vector3(0, 1.5, 0),
+		"size": [4.0, 17.0], "color": Color(0.07, 0.066, 0.062, 0.95), "radius": 4.0})
 	burst("smoke", at + Vector3(0, 10, 0), {"count": 70, "life": 22.0, "speed": [5.0, 26.0], "spread": 30.0, "drag": [1.2, 2.4], "gravity": wind * 0.10 + Vector3(0, 0.6, 0),
 		"size": [10.0, 52.0], "color": Color(0.055, 0.05, 0.048, 0.9), "color_end": Color(0.2, 0.2, 0.2, 0.3), "radius": 7.0, "burst": 0.7}, 0.2)
 	# Plates and fittings thrown clear.

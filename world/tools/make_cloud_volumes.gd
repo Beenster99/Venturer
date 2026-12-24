@@ -28,5 +28,5 @@ func conv(png: String, n: int, d: int, out: String) -> void:
 	ResourceSaver.save(t, out, ResourceSaver.FLAG_COMPRESS)
 func _init() -> void:
 	conv("/tmp/shape.png", 128, 64, "res://world/sky/cloud_shape.res")
-	conv("/tmp/detail.png", 32, 32, "res://world/sky/cloud_detail.res")
+	conv("/tmp/detail.png", 64, 64, "res://world/sky/cloud_detail.res")
 	quit()

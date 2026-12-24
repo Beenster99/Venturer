@@ -25,6 +25,8 @@ var _view := &"eye"
 var _bridge := Transform3D(Basis.IDENTITY, Vector3(0, 7.45, -1.53))
 var _bridge_fov := 70.0
 var _outside := {"yaw": 140.0, "pitch": 12.0, "distance": 110.0}
+var _view_above := true     # which side of the surface the outside view is on
+var _wave_height := 0.5
 var _ships: Dictionary = {}
 var _planes: Dictionary = {}
 var _torpedoes: Dictionary = {}
@@ -275,11 +277,12 @@ func _apply_sea(e: Dictionary) -> void:
 	var to := deg_to_rad(wind_deg + 180.0)
 	var dir := Vector2(sin(to), -cos(to))
 	ocean.sim.set_sea(snappedf(h, 0.02), snappedf(dir.angle(), 0.02), 0.18 + snappedf(h, 0.02) * 0.18, snappedf(dir.angle(), 0.02) + 0.7, 7.5 + snappedf(h, 0.1) * 0.6)
+	_wave_height = h
 	var rs := RenderingServer
 	var l := ocean.sim.patch_len
 	rs.global_shader_parameter_set("sea_patch", Vector4(l.x, l.y, l.z, h))
 	rs.global_shader_parameter_set("sea_state", Vector4(smoothstep(5.0, 23.0, wind_kn) + smoothstep(26.0, 45.0, wind_kn) * 0.7, clampf(wind_kn / 45.0, 0.0, 1.0), 0.0007 + wind_kn * 0.00042, 0.0))
-	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.0175).lerp(Vector4(0.0045, 0.0175, 0.0180, 0.027), _cold))
+	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.0175).lerp(Vector4(0.0045, 0.0175, 0.0180, 0.023), _cold))
 	_wind_dir = dir
 	sky.state.wind_kn = wind_kn
 	sky.state.wind_deg = wind_deg
@@ -451,6 +454,7 @@ func _process(delta: float) -> void:
 	if _boat:
 		_boat.step(delta, _boat_to, _origin_x, _origin_z, _heading, _depth, ocean, _view == &"eye")
 		_boat.manned(_view == &"bridge")
+		_boat.seen_from(camera.position.y < -0.3)
 		_light_deck()
 		if _view == &"bridge":
 			_move_camera()
@@ -526,13 +530,23 @@ func _move_camera() -> void:
 		var d: float = _outside.distance
 		var centre := Vector3(0, 2.0 - _depth, 0)
 		var pos := centre + Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)) * d
-		# Keep clear of the ground, and never hang half in and half out of the water.
+		# Keep clear of the ground, and never hang half in and half out of the water: between wind and water
+		# the view holds to the side it was on, then slips through at once.
 		pos.y = maxf(pos.y, bed.height_at(Vector2(pos.x, pos.z)) + 3.0)
+		var wash := 0.8 + _wave_height * 0.6
+		if absf(pos.y) > wash:
+			_view_above = pos.y > 0.0
+		var top := ocean.height_at(Vector2(pos.x, pos.z))
+		pos.y = maxf(pos.y, maxf(wash, top + 0.8)) if _view_above else minf(pos.y, minf(-wash, top - 1.2))
 		camera.position = pos
 		camera.look_at(centre)
 		camera.fov = 55.0
 	else:
-		camera.position = Vector3(0, _eye.height, 0)
+		# A crest passing over a raised periscope lifts the view with it; it never opens a hole in the sea.
+		var eye_y: float = _eye.height
+		if eye_y > 0.2:
+			eye_y = maxf(eye_y, ocean.height_at(Vector2.ZERO) + 0.25)
+		camera.position = Vector3(0, eye_y, 0)
 		camera.rotation = Vector3(deg_to_rad(_eye.elevation), -deg_to_rad(_eye.bearing), 0)
 		camera.fov = _eye.fov
 
@@ -557,7 +571,7 @@ func _rainfall(delta: float) -> void:
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.mesh = QuadMesh.new()
-		mm.instance_count = 7000
+		mm.instance_count = 16000
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 8
 		for i in mm.instance_count:

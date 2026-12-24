@@ -160,7 +160,7 @@ func step(delta: float, ox: float, oz: float, ocean: Ocean, eye: Vector3) -> voi
 			var k := randf_range(-0.4, 0.4) * model.length_m
 			ocean.add_boil(x + fwd.x * k, z + fwd.y * k, model.beam_m * randf_range(0.9, 1.8), 0.4 + 0.5 * sinking, 9.0)
 			if sinking > 0.35:
-				_fx.burst("mist", Vector3(rel.x + fwd.x * k, 0.5, rel.y + fwd.y * k), {"count": 14, "life": 5.0, "speed": [2.0, 7.0], "spread": 30.0, "drag": [1.0, 2.0], "size": [3.0, 14.0], "color": Color(0.9, 0.92, 0.94, 0.4), "radius": 5.0, "burst": 0.3})
+				_fx.burst("mist", Vector3(rel.x + fwd.x * k, 0.5, rel.y + fwd.y * k), {"count": 22, "life": 7.0, "speed": [3.0, 11.0], "spread": 34.0, "drag": [1.5, 3.0], "size": [4.0, 19.0], "color": Color(0.9, 0.92, 0.94, 0.6), "radius": 5.0, "burst": 0.3})
 	_searchlight(delta)
 	_gun()
 

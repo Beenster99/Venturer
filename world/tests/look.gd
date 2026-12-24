@@ -5,9 +5,13 @@ extends Node
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var shots: Array = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
-	var w: SeaWorld = load("res://world/sea_world.tscn").instantiate()
-	add_child(w)
+	var w: SeaWorld
 	for s: Dictionary in shots:
+		# A new sea for each picture, so nothing is left over from the last one.
+		if w:
+			w.free()
+		w = load("res://world/sea_world.tscn").instantiate()
+		add_child(w)
 		w.sky.state.merge(s.get("sky", {}), true)
 		w._apply_sea(s.get("sea", {}))
 		w.sky.refresh()
@@ -24,7 +28,7 @@ func _ready() -> void:
 		if s.has("bridge"):
 			var b: Dictionary = s.bridge
 			w.set_view("bridge")
-			w.set_bridge(Transform3D(Basis.from_euler(Vector3(deg_to_rad(b.pitch), -deg_to_rad(b.yaw), 0)), BoatView.BRIDGE_DECK.t_class + Vector3(b.get("x", 0.0), 1.62, b.get("z", -0.6))), b.get("fov", 70.0))
+			w.set_bridge(Transform3D(Basis.from_euler(Vector3(deg_to_rad(b.pitch), -deg_to_rad(b.yaw), 0)), BoatView.BRIDGE_DECK.t_class + Vector3(b.get("x", 0.0), b.get("y", 1.62), b.get("z", -0.6))), b.get("fov", 70.0))
 		if s.has("outside"):
 			w.set_view("outside")
 			w.set_outside(s.outside.yaw, s.outside.pitch, s.outside.distance)

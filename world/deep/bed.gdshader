@@ -81,6 +81,8 @@ void fragment() {
 	float away = length(q - hull.xy * along);
 	float blur = 2.5 + gap * 0.30;
 	float dark = (1.0 - smoothstep(max(3.2 - gap * 0.08, 0.0), 3.2 + blur, away)) * 0.75 * exp(-gap / 26.0);
-	col *= day * soft * glint * shade * (1.0 - dark);
+	// Silt hangs over the bottom and the ground is dull with it, so the deep stays a gloomy place.
+	float gloom = mix(0.62, 0.055, smoothstep(14.0, 48.0, -w.y));
+	col *= day * soft * glint * shade * (1.0 - dark) * gloom;
 	ALBEDO = through_water(col, to, CAMERA_POSITION_WORLD.y);
 }

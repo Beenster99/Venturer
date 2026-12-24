@@ -64,6 +64,8 @@ void fragment() {
 		float sky = (au.x > 0.0 ? pa.r : pb.r) * au.x * au.x + (au.y > 0.0 ? pa.g : pb.g) * au.y * au.y + (au.z > 0.0 ? pa.b : pb.b) * au.z * au.z;
 		col = tint.rgb * (sun * lit + amb * (0.35 + 0.65 * sky));
 		float heat = fire * pow(clamp(1.0 - age * 1.7, 0.0, 1.0), 2.0) * pow(pa.b, 1.3);
+		// Eyes used to the dark are not blinded as a camera would be.
+		heat *= pow(clamp((amb.g + sun.g * 0.35) * 3.0, 0.0004, 1.0), 0.55);
 		col += vec3(1.0, 0.32, 0.07) * heat + vec3(1.0, 0.75, 0.35) * heat * heat * 0.4;
 	}
 	a *= tint.a;

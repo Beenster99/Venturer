@@ -27,6 +27,7 @@ var _turns := 0.0
 var _scopes := {"periscope_fwd": 0.0, "periscope_aft": 0.0}
 var _rest: Dictionary = {}
 var _foam_wait := 0.0
+var _fine: Node3D          # the detailed bridge
 var _sea_wait := 0.0
 
 
@@ -65,9 +66,18 @@ func setup(class_id: String, fx: SeaFx) -> bool:
 
 ## Puts a detailed bridge (ordinary Godot materials, interior coordinates) in place of the plain one seen from outside.
 func fit_bridge(fine: Node3D) -> void:
+	_fine = fine
 	inside.add_child(fine)
 	if model.parts.has("bridge"):
 		(model.parts.bridge as Node3D).visible = false
+
+
+## The fine bridge knows nothing of the light under water, so there the plain one takes its place again.
+func seen_from(under_water: bool) -> void:
+	if _fine and _fine.visible == under_water:
+		_fine.visible = not under_water
+		if model.parts.has("bridge"):
+			(model.parts.bridge as Node3D).visible = under_water
 
 
 ## A player is up here: the painted lookouts make room.

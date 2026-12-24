@@ -104,25 +104,29 @@ float cloud_density(sampler3D shape, sampler3D detail, vec3 p, float cover, floa
 	float wide = textureLod(shape, vec3(p.xz / 34000.0, 0.31), 0.0).r;
 	float middle = textureLod(shape, vec3(p.zx / 12700.0, 0.77), 0.0).r;
 	// Gatherings and gaps at two sizes, and bases that are not all at one height.
-	float base = CLOUD_BASE + (middle - 0.5) * 420.0 * kind;
+	float base = CLOUD_BASE + (middle - 0.5) * 180.0 * kind;
 	float h = clamp((p.y - base) / (top * (0.80 + 0.4 * middle) - base), 0.0, 1.0);
 	float local = clamp(cover + ((wide - 0.5) * 0.75 + (middle - 0.5) * 0.65 * kind) * (1.0 - abs(cover * 2.0 - 1.0) * 0.6) * (1.0 - 0.8 * smoothstep(0.75, 0.95, cover)), 0.0, 1.0);
-	float s = textureLod(shape, vec3(p.xz / mix(7800.0, 5200.0, kind), p.y / 2600.0) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
+	float s = textureLod(shape, vec3(p.xz / mix(7800.0, 5200.0, kind), p.y / mix(2600.0, 6500.0, kind)) + vec3(0.0, 0.0, p.x / 41000.0), lod).r;
 	// A sky that is meant to be closed has no holes in it.
 	s = max(s, 0.62 * smoothstep(0.78, 0.96, cover));
-	float profile_heap = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.25, 1.0, h));
+	float profile_heap = 1.0 - smoothstep(0.25, 1.0, h);      // its flat foot is cut at the end
 	float profile_flat = smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(0.55, 1.0, h));
 	float profile = mix(profile_flat, profile_heap, kind);
-	float d = remap01(s * (0.55 + 0.45 * profile), 1.0 - local * 0.86, 1.0) * profile;
+	float d = remap01(s * (0.55 + 0.45 * profile), min(1.0 - local * mix(0.86, 0.84, kind) + 0.24 * h * h * kind, 0.98), 1.0) * profile;
+	if (h <= 0.0) return 0.0;
 	// The rough answer only says whether there might be cloud here.
 	if (d <= 0.0 || rough) return d;
-	float e = textureLod(detail, p / vec3(1150.0, 900.0, 1150.0), lod).r;
-	if (lod < 2.5) e = e * 0.62 + textureLod(detail, p / vec3(310.0, 270.0, 310.0) + 0.37, lod).r * 0.38;
-	else e = e * 0.62 + 0.19;
-	e = mix(1.0 - e, e, clamp(h * 5.0, 0.0, 1.0));
+	// Heaps on heaps: three sizes of knuckle, the smallest only where it can be told apart.
+	float e = textureLod(detail, p / vec3(1700.0, 1450.0, 1700.0), lod).r * 0.55;
+	e += lod < 2.6 ? textureLod(detail, p / vec3(530.0, 470.0, 530.0) + 0.37, lod).r * 0.30 : 0.15;
+	e += lod < 1.0 ? textureLod(detail, p / vec3(170.0, 150.0, 170.0) + 0.71, lod).r * 0.15 : 0.075;
+	if (kind < 0.5) e = mix(1.0 - e, e, clamp(h * 5.0, 0.0, 1.0));
 	// Eat into the edges and leave the thick middle alone.
-	d = remap01(d, (1.0 - e) * 0.62 * (1.0 - local * 0.35), 1.0);
-	return clamp(d * 1.7, 0.0, 1.0) * smoothstep(0.0, 0.35, d);
+	d = remap01(d, (1.0 - e) * mix(0.62, 0.72, kind) * (1.0 - local * 0.35), 1.0);
+	// Heaped cloud is hollowed between its knuckles right through.
+	float knuckles = mix(1.0, smoothstep(0.26, 0.50, e), kind);
+	return knuckles * smoothstep(0.0, mix(0.42, 0.30, kind), d) * mix(1.0, smoothstep(0.0, 0.10, h - (1.0 - e) * 0.20), kind) * mix(0.55 + 0.45 * h, 1.0, 1.0 - kind);
 }
 
 float hg(float c, float g) { return (1.0 - g * g) / (4.0 * SKY_PI * pow(1.0 + g * g - 2.0 * g * c, 1.5)); }
@@ -179,7 +183,7 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 	vec4 high = high_cloud(shape, dir, light_dir, light_col, amb_top, drift, cover);
 	if (cover < 0.01 || dir.y < 0.012) return high;
 	float r0 = R_GROUND;
-	float t0 = ray_sphere_far(r0, dir.y, R_GROUND + CLOUD_BASE);
+	float t0 = ray_sphere_far(r0, dir.y, R_GROUND + CLOUD_BASE - 95.0);      // the lowest foot of any cloud
 	float t1 = ray_sphere_far(r0, dir.y, R_GROUND + top);
 	if (t0 > 60000.0) return high;
 	t1 = min(t1, t0 + 14000.0);
@@ -234,23 +238,23 @@ vec4 march_clouds(sampler3D shape, sampler3D detail, vec3 dir, vec3 light_dir, v
 				d = max(cloud_density(shape, detail, p, cover, kind, top, lod, false), d * 0.5);
 			}
 			clear = 0;
-			float sigma = d * 0.030;
+			float sigma = d * mix(0.030, 0.045, kind);
 			float to_sun = 0.0;
-			float ls = 55.0;
+			float ls = 30.0;
 			vec3 lp = p;
 			// Close by the fine detail counts; further into the cloud its rough shape is enough, at half the price.
-			for (int j = 0; j < 5; j++) {
+			for (int j = 0; j < 6; j++) {
 				lp += light_dir * ls;
-				float ld = cloud_density(shape, detail, lp, cover, kind, top, lod + 1.0, j > 0);
-				if (j > 0) ld = clamp(ld * 1.25, 0.0, 1.0) * smoothstep(0.08, 0.45, ld);
+				float ld = cloud_density(shape, detail, lp, cover, kind, top, lod + float(j), j > 1);
+				if (j > 1) ld = smoothstep(0.02, 0.85, ld) * (j > 3 ? 0.6 : 1.0);
 				to_sun += ld * ls * 0.030;
 				ls *= 1.9;
 			}
 			// Three softer copies of the same light stand in for light bouncing inside the cloud.
 			float powder = 1.0 - 0.75 * exp(-(d * 2.0 + to_sun * 1.6));
-			vec3 lit = light_col * (exp(-to_sun) * phase * powder + 0.42 * exp(-to_sun * 0.28) * 0.11 + 0.34 * exp(-to_sun * 0.06) * 0.08) * 4.2;
+			vec3 lit = light_col * (exp(-to_sun) * phase * powder + 0.42 * exp(-to_sun * 0.30) * 0.10 + 0.34 * exp(-to_sun * 0.07) * 0.055) * mix(4.2, 3.6, kind);
 			float h = clamp((p.y - CLOUD_BASE) / (top - CLOUD_BASE), 0.0, 1.0);
-			vec3 amb = mix(amb_low, amb_top, 0.25 + 0.75 * h) * (0.55 + 0.45 * h);
+			vec3 amb = mix(amb_low, amb_top, 0.25 + 0.75 * h) * mix(0.55 + 0.45 * h, 0.42 + 0.58 * h, kind);
 			float step_t = exp(-sigma * fine);
 			sum += trans * (1.0 - step_t) * (lit + amb);
 			trans *= step_t;

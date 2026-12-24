@@ -181,10 +181,12 @@ void fragment() {
 		vec3 h = normalize(v + light_dir);
 		float vh = max(dot(v, h), 0.0);
 		float f_h = 0.02 + 0.98 * pow(1.0 - vh, 5.0);
-		float lobe = beckmann(h, n, max(var, 0.0009));
+		// The moon is a small lamp: a slender broken path, never a white sheet.
+		float by_moon = 1.0 - smoothstep(0.004, 0.012, sea_sun_col.g);
+		float lobe = beckmann(h, n, max(var * mix(1.0, 0.45, by_moon), 0.0009)) * mix(1.0, 0.09, by_moon);
 		float shade = 1.0 / (1.0 + sig * 2.0 / max(light_dir.y, 0.05) * 0.25);
 		vec3 glitter = sea_sun_col.rgb * 3.14159 * f_h * lobe * shade / (4.0 * max(c, 0.12)) * step(0.0, light_dir.y);
-		glitter = min(glitter, vec3(60.0) * max(sea_sun_col.rgb, vec3(0.0)));
+		glitter = min(glitter, vec3(mix(60.0, 9.0, by_moon)) * max(sea_sun_col.rgb, vec3(0.0)));
 		for (int i = 0; i < lamp_count; i++) {
 			vec3 to_lamp = lamps[i].xyz - world;
 			float far = length(to_lamp);
@@ -211,7 +213,7 @@ void fragment() {
 		float thin = smoothstep(0.75 - want * 0.8, 1.15 - want * 0.6, tex) * 0.22 * smoothstep(0.05, 0.5, want);
 		// Streaks in strong winds.
 		float streak = textureLod(foam_tex, vec2(along.x / 160.0, along.y / 13.0), 1.5).b * texture(foam_tex, fuv / 22.25).r;
-		cover = max(cover, smoothstep(0.45, 0.72, streak) * smoothstep(0.55, 1.0, sea_state.y) * 0.45);
+		cover = max(cover, smoothstep(0.36, 0.66, streak) * smoothstep(0.5, 0.95, sea_state.y) * 0.8);
 		float lace = texture(foam_tex, fuv / 5.56).r;
 		cover *= mix(0.55 + 0.45 * lace, 0.8, smoothstep(40.0, 300.0, dist));
 		float bubbles = 0.72 + 0.28 * texture(foam_tex, fuv / 2.78).g;

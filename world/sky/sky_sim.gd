@@ -111,16 +111,19 @@ func _light() -> void:
 	var moon_up := smoothstep(-0.02, 0.10, moon.y) * pow(state.moon, 1.5)
 	var night := 1.0 - smoothstep(-0.20, -0.02, sun.y)
 	var sun_t: Vector3 = _cpu.sun
-	var moon_t := Vector3(0.75, 0.85, 1.0) * SUN_POWER * 0.0011 * moon_up
+	var moon_t := Vector3(0.62, 0.79, 1.0) * SUN_POWER * 0.00055 * moon_up
 	var use_moon := sun.y < -0.05
 	var light_dir := moon if use_moon else sun
 	var cloud_light := moon_t if use_moon else (_cpu.cloud_sun as Vector3)
+	# A low sun paints the clouds gold and rose, not poster red.
+	var plain := cloud_light.dot(Vector3(0.2126, 0.7152, 0.0722)) * Vector3(1.22, 0.96, 0.76)
+	cloud_light = cloud_light.lerp(plain, 0.6 * (1.0 - smoothstep(0.02, 0.22, sun.y)) * (0.0 if use_moon else 1.0))
 	# Under a full layer of cloud the light loses its colour.
 	var grey_sun := cloud_light.dot(Vector3(0.2126, 0.7152, 0.0722)) * Vector3(0.96, 1.0, 1.05)
 	cloud_light = cloud_light.lerp(grey_sun, hidden * 0.97)
 	var fog := clampf(1.0 - (state.visibility_m - 600.0) / 7000.0, 0.0, 1.0)
 	var direct := (moon_t if use_moon else sun_t) * (1.0 - hidden * 0.985) * (1.0 - fog * 0.94) / PI
-	var night_sky := Vector3(0.12, 0.17, 0.27) * 0.0015 * night * (1.0 + moon_up * 5.0) * (1.0 - hidden * 0.5)
+	var night_sky := Vector3(0.10, 0.165, 0.29) * 0.0015 * night * (1.0 + moon_up * 3.2) * (1.0 - hidden * 0.5)
 	var zenith: Vector3 = (_cpu.zenith as Vector3) + night_sky
 	var horizon: Vector3 = (_cpu.horizon as Vector3) + night_sky
 	var above := cloud_light * maxf(light_dir.y, 0.0) / PI
@@ -139,6 +142,13 @@ func _light() -> void:
 	haze_col = Color(haze_v.x, haze_v.y, haze_v.z)
 	var haze_amount := clampf(0.25 + fog * 0.75, 0.0, 1.0) if hidden < 0.5 or fog > 0.0 else 0.7
 	var haze_height := lerpf(14.0, 0.9, fog)
+	# Rain hangs in curtains below the cloud and shuts the horizon in.
+	haze_amount = lerpf(haze_amount, 0.96, smoothstep(0.1, 0.6, state.rain))
+	haze_height = lerpf(haze_height, minf(haze_height, 5.0), smoothstep(0.1, 0.6, state.rain))
+	# In thick fog there is no sky at all, only a paler place overhead.
+	var thick := 1.0 - smoothstep(900.0, 3200.0, state.visibility_m)
+	haze_amount = lerpf(haze_amount, 1.0, thick)
+	haze_height = lerpf(haze_height, 0.10, thick)
 	var amb_top := (zenith * 0.9 + horizon * 0.25).lerp(grey, hidden * 0.5) + flash
 	var amb_low := mean_sky * 0.45 + direct * maxf(light_dir.y, 0.0) * 0.06
 	if hidden > 0.0:
@@ -182,9 +192,9 @@ func _light() -> void:
 	# Below the surface the eye opens wider as the light goes, though never enough to lose the gloom.
 	exposure = _eye_adapt
 	if eye_depth > 0.0:
-		exposure *= lerpf(1.0, 4.4, smoothstep(0.0, 3.0, eye_depth)) * exp(minf(eye_depth, 90.0) * 0.022)
-		# On the blackest night the boat still shows as a shape.
-		exposure = maxf(exposure, 0.8 / (maxf(lum, 0.0002) * exp(-0.03 * minf(eye_depth, 90.0))) * smoothstep(0.0, 6.0, eye_depth))
+		exposure *= lerpf(1.0, 4.4, smoothstep(0.0, 3.0, eye_depth)) * exp(minf(eye_depth, 90.0) * 0.017) * lerpf(1.0, 0.6, smoothstep(22.0, 60.0, eye_depth))
+		# In dull light or on the blackest night the boat still shows as a shape.
+		exposure = maxf(exposure, lerpf(lerpf(1.3, 2.6, smoothstep(0.003, 0.05, lum)), 1.2, smoothstep(1.0, 1.9, lum)) / (maxf(lum, 0.0002) * exp(-0.03 * minf(eye_depth, 90.0))) * smoothstep(0.0, 6.0, eye_depth))
 	env.tonemap_exposure = exposure
 
 	var rs := RenderingServer
