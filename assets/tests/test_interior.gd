@@ -1,8 +1,10 @@
 extends RefCounted
 ## The joined boats: every door works, a person can walk the whole length, and only what can be seen is drawn.
 
-const DOORS := ["Door_tube_space_stowage", "Door_stowage_messes", "Door_wardroom_control_room", "Door_control_room_engine_room",
+const FORWARD := "Door_wardroom_control_room"
+const DOORS := ["Door_tube_space_stowage", "Door_stowage_messes", FORWARD, "Door_control_room_engine_room",
 	"Door_motor_room_after_ends", "Door_control_room_conning_tower", "Door_conning_tower_bridge"]
+## forward: the watertight door ahead of the control room, when it is not the wardroom's after door; open_to is then what lies before it.
 ## walk: the way through at deck level, from the tubes to the steering gear. low: a door one stoops through. at: a place in each compartment.
 const BOATS := {
 	"t_class": {
@@ -15,6 +17,12 @@ const BOATS := {
 			Vector2(0.4, -3.8), Vector2(0.4, -1.25), Vector2(0.72, -0.8), Vector2(0.72, -0.2), Vector2(0.88, 0.1), Vector2(0.88, 1.9), Vector2(0.05, 2.9), Vector2(0, 5), Vector2(0, 18.4), Vector2(-0.2, 19.4)],
 		"low": -18.8, "tower": Vector3(0, 3.6, 0.95),
 		"at": {"tube_space": -19.4, "messes": -9.0, "wardroom": -6.0, "control_room": 5.5, "motor_room": 15.0, "after_ends": 19.0}},
+	"s_class": {
+		"walk": [Vector2(0, -22), Vector2(0, -19.6), Vector2(0.2, -17), Vector2(0.4, -13.8), Vector2(0.4, -3),
+			Vector2(0.4, -1.7), Vector2(0.72, -0.8), Vector2(0.82, 0.2), Vector2(0.82, 1.3), Vector2(0.37, 1.75), Vector2(0.37, 2.5), Vector2(0.4, 3.7), Vector2(0, 4.7), Vector2(0, 20), Vector2(-0.2, 23)],
+		"forward": "Door_messes_wardroom", "open_to": ["wardroom"],
+		"low": -20.6, "tower": Vector3(0, 4, 0.92),
+		"at": {"tube_space": -21.5, "messes": -9.0, "wardroom": -3.5, "control_room": 4.5, "motor_room": 15.0, "after_ends": 19.0}},
 	"v_class": {
 		"walk": [Vector2(0.44, -21.0), Vector2(0.44, -19.4), Vector2(0.2, -17), Vector2(0.4, -12.8), Vector2(0.4, -7.4),
 			Vector2(0.4, -3.8), Vector2(0.4, -1.25), Vector2(0.72, -0.8), Vector2(0.72, -0.2), Vector2(0.88, 0.1), Vector2(0.88, 1.9), Vector2(0.05, 2.9), Vector2(0, 5), Vector2(0, 19.4), Vector2(-0.1, 20.6)],
@@ -42,7 +50,8 @@ func _doors_and_controls(id: String) -> String:
 			problems.append(control + " cannot be pointed at")
 		if not node.get_meta("axis") is Vector3:
 			problems.append(control + " has no axis")
-	for door: String in DOORS:
+	for listed: String in DOORS:
+		var door := _forward(id) if listed == FORWARD else listed
 		var leaves := boat.find_children(door + "*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.has_meta("control_id"))
 		if leaves.is_empty():
 			problems.append("no " + door)
@@ -107,9 +116,11 @@ func _only_what_can_be_seen_is_drawn(id: String) -> String:
 	var boat := await _aboard(id)
 	var rooms: BoatRooms = boat.get_node("Rooms")
 	var problems := PackedStringArray()
-	if rooms.rooms_seen(Vector3(0, 1.6, 1)).keys() != ["control_room", "offices"]:
-		problems.append("with the doors shut the control room shows %s" % [rooms.rooms_seen(Vector3(0, 1.6, 1)).keys()])
-	_swing(boat, "Door_wardroom_control_room", 1.0)
+	var shown := rooms.rooms_seen(Vector3(0, 1.6, 1)).keys()
+	shown.sort()
+	if shown != ["control_room", "offices"] + BOATS[id].get("open_to", []):
+		problems.append("with the doors shut the control room shows %s" % [shown])
+	_swing(boat, _forward(id), 1.0)
 	if not rooms.rooms_seen(Vector3(0.4, 1.6, -2)).has("accommodation"):
 		problems.append("the wardroom is not seen through its open door")
 	if rooms.rooms_seen(Vector3(-1.4, 1.6, -7)).has("offices"):
@@ -135,7 +146,7 @@ func _lamps_come_on_one_by_one_when_a_door_opens(id: String) -> String:
 	var rooms: BoatRooms = boat.get_node("Rooms")
 	var eye := Vector3(0.4, 1.6, -2)
 	rooms.look_from(eye)
-	_swing(boat, "Door_wardroom_control_room", 1.0)
+	_swing(boat, _forward(id), 1.0)
 	rooms.look_from(eye)
 	var waiting := rooms._waiting.size()
 	for i in waiting:
@@ -161,6 +172,10 @@ func _daylight_falls_through_the_open_hatch(id: String) -> String:
 	var lit := light.visible and light.light_energy > 1.0
 	boat.free()
 	return "" if lit and not dark else "daylight is wrong: shut %s, open %s" % [dark, lit]
+
+
+func _forward(id: String) -> String:
+	return BOATS[id].get("forward", FORWARD)
 
 
 func _each(check: Callable) -> String:
