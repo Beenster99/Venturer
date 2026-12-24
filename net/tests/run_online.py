@@ -38,7 +38,7 @@ class Mailbox:
                     self.wfile.write(b"%x\r\n%s\r\n" % (len(data), data)); self.wfile.flush()
                 messages = box.topics[topic]
                 at = len(messages)
-                if since == "12h": at = 0
+                if since[-1:] in ("h", "m") and since[:-1].isdigit(): at = 0
                 for i, m in enumerate(messages):
                     if m["id"] == since: at = i + 1
                 try:
@@ -64,7 +64,8 @@ class Stun:
         threading.Thread(target=self.run, daemon=True).start()
     def run(self):
         while True:
-            data, who = self.sock.recvfrom(2000)
+            try: data, who = self.sock.recvfrom(2000)
+            except OSError: return  # closed, to be opened elsewhere
             if len(data) < 20 or data[:2] != b"\0\1": continue
             ip = struct.unpack("!I", socket.inet_aton(who[0]))[0] ^ 0x2112A442
             attr = struct.pack("!HHBBHI", 0x20, 8, 0, 1, who[1] ^ 0x2112, ip)

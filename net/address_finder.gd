@@ -6,10 +6,13 @@ extends Node
 const STUN_SERVERS: PackedStringArray = ["stun.l.google.com:19302", "stun.cloudflare.com:3478"]
 const MAGIC := 0x2112A442
 
+const LEASE_S := 43200
+
 var stun_servers := STUN_SERVERS
 var use_upnp := true
 var strict_nat := false          ## True when the router gives each destination its own port.
 var stun_targets: Array = []     ## [ip, port] pairs, resolved.
+var answered := 0                ## How many of the address servers answered the last look-up.
 var _upnp_thread: Thread
 var _mapped_port := 0
 var _upnp: UPNP
@@ -23,14 +26,11 @@ func look_up_public(local_port: int, wait_s := 2.0) -> Dictionary:
 		return {}
 	var targets := []  # its own list: another look-up may begin while this one waits
 	var ids := {}
-	for server in stun_servers:
-		var split := server.rfind(":")
-		var ip := await _resolve(server.substr(0, split))
-		if ip.is_empty():
-			continue
+	var found_ips := await _resolve_all(stun_servers)
+	for server: String in found_ips:
 		var id := Crypto.new().generate_random_bytes(12)
 		ids[id.hex_encode()] = targets.size()
-		targets.append([ip, int(server.substr(split + 1))])
+		targets.append([found_ips[server], int(server.substr(server.rfind(":") + 1))])
 	stun_targets = targets
 	var answers := {}
 	var waited := 0.0
@@ -58,6 +58,7 @@ func look_up_public(local_port: int, wait_s := 2.0) -> Dictionary:
 		if not answers.is_empty() and waited > 1.0:
 			break  # one answer is enough; the second only checks the router type
 	socket.close()
+	answered = answers.size()
 	strict_nat = false
 	var first := {}
 	for index: int in answers:
@@ -68,19 +69,36 @@ func look_up_public(local_port: int, wait_s := 2.0) -> Dictionary:
 	return first
 
 
-func _resolve(host: String) -> String:
-	if host.is_valid_ip_address():
-		return host
-	var id := IP.resolve_hostname_queue_item(host, IP.TYPE_IPV4)
-	if id == IP.RESOLVER_INVALID_ID:
-		return ""
+## Looks up all the names at once, so that one slow answer doesn't hold up the rest. Returns server -> IPv4 address.
+func _resolve_all(servers: PackedStringArray) -> Dictionary:
+	var out := {}
+	var asking := {}
+	for server in servers:
+		var host := server.substr(0, server.rfind(":"))
+		if host.is_valid_ip_address():
+			out[server] = host
+		else:
+			var id := IP.resolve_hostname_queue_item(host, IP.TYPE_IPV4)
+			if id != IP.RESOLVER_INVALID_ID:
+				asking[server] = id
 	var waited := 0.0
-	while IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_WAITING and waited < 3.0:
-		await get_tree().process_frame
-		waited += get_process_delta_time()
-	var ip := IP.get_resolve_item_address(id) if IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_DONE else ""
-	IP.erase_resolve_item(id)
-	return ip
+	var limit := 3.0
+	while not asking.is_empty() and waited < limit:
+		for server: String in asking.keys():
+			var status := IP.get_resolve_item_status(asking[server])
+			if status == IP.RESOLVER_STATUS_WAITING:
+				continue
+			if status == IP.RESOLVER_STATUS_DONE and not IP.get_resolve_item_address(asking[server]).is_empty():
+				out[server] = IP.get_resolve_item_address(asking[server])
+				limit = minf(limit, waited + 0.7)
+			IP.erase_resolve_item(asking[server])
+			asking.erase(server)
+		if not asking.is_empty():
+			await get_tree().process_frame
+			waited += get_process_delta_time()
+	for server: String in asking:
+		IP.erase_resolve_item(asking[server])
+	return out
 
 
 static func stun_request(id := PackedByteArray()) -> PackedByteArray:
@@ -137,10 +155,19 @@ static func is_private(address: String) -> bool:
 	return parts[0] == "172" and second >= 16 and second <= 31
 
 
-## Asks the router to open the port. Runs on a thread and returns {address, port} or an empty dictionary.
+## True for the addresses a provider gives out when it shares one real address between homes (100.64.0.0/10).
+static func is_shared(address: String) -> bool:
+	var parts := address.split(".")
+	return parts.size() == 4 and parts[0] == "100" and int(parts[1]) >= 64 and int(parts[1]) <= 127
+
+
+## Asks the router to open the port, on a thread. Returns {state, address, port}, where state is
+## "open", "silent" (no router answered), "refused" (it answered and said no), "behind" (its own outside address is not
+## on the internet: a second router, or a provider that shares one address between homes) or "" (not asked).
+## address and port are how the internet sees it. The address is empty when the router did not say.
 func open_router_port(port: int) -> Dictionary:
 	if not use_upnp or _upnp_thread != null:
-		return {}
+		return {"state": ""}
 	_upnp_thread = Thread.new()
 	_upnp_thread.start(_map_port.bind(port))
 	while _upnp_thread.is_alive():
@@ -152,19 +179,38 @@ func open_router_port(port: int) -> Dictionary:
 
 func _map_port(port: int) -> Dictionary:
 	var upnp := UPNP.new()
-	if upnp.discover(2000, 2, "InternetGatewayDevice") != UPNP.UPNP_RESULT_SUCCESS:
-		return {}
+	if upnp.discover(2000, 2, "InternetGatewayDevice") != UPNP.UPNP_RESULT_SUCCESS or upnp.get_device_count() == 0:
+		return {"state": "silent"}
 	var gateway := upnp.get_gateway()
 	if gateway == null or not gateway.is_valid_gateway():
-		return {}
-	# Some routers only accept permanent openings, so try a timed one first. Closed again on leaving.
-	if upnp.add_port_mapping(port, port, "Venturer", "UDP", 43200) != UPNP.UPNP_RESULT_SUCCESS \
-			and upnp.add_port_mapping(port, port, "Venturer", "UDP", 0) != UPNP.UPNP_RESULT_SUCCESS:
-		return {}
+		# Godot calls a router "disconnected" when its own outside address is not one the internet can reach.
+		for i in upnp.get_device_count():
+			if upnp.get_device(i).igd_status == UPNPDevice.IGD_STATUS_DISCONNECTED:
+				return {"state": "behind"}
+		return {"state": "refused"}
+	var outer := 0
+	# The same number outside may belong to another computer in the house, or to this one under an old address.
+	for tried in range(port, port + 4):
+		var result := UPNP.UPNP_RESULT_UNKNOWN_ERROR
+		# Some routers only accept permanent openings, so try a timed one first. Closed again on leaving.
+		for seconds: int in [LEASE_S, 0]:
+			result = upnp.add_port_mapping(tried, port, "Venturer", "UDP", seconds) as UPNP.UPNPResult
+			if result == UPNP.UPNP_RESULT_SUCCESS:
+				break
+		if result == UPNP.UPNP_RESULT_SUCCESS:
+			outer = tried
+			break
+		if result != UPNP.UPNP_RESULT_CONFLICT_WITH_OTHER_MAPPING:
+			break
+	if outer == 0:
+		return {"state": "refused"}
 	_upnp = upnp
-	_mapped_port = port
+	_mapped_port = outer
 	var address := upnp.query_external_address()
-	return {"address": address, "port": port} if address.is_valid_ip_address() and not is_private(address) else {}
+	if is_private(address) or is_shared(address):
+		return {"state": "behind"}
+	var known := address.is_valid_ip_address() and address != "0.0.0.0"
+	return {"state": "open", "address": address if known else "", "port": outer}
 
 
 func close_router_port() -> void:
