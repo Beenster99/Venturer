@@ -433,6 +433,11 @@ func _worth_a_look(c: Dictionary, gap: float, t: float) -> String:
 	return news
 
 
+## Deep, periscope down and nothing of ours to be heard far off: waiting is all there is to do, and it may be done faster.
+func _lying_low() -> bool:
+	return boat.depth > boat.spec().periscope_depth_m + 8.0 and boat.noise_level() < 0.3
+
+
 func _limit_time() -> void:
 	var most := 60
 	var reason := ""
@@ -443,10 +448,13 @@ func _limit_time() -> void:
 	elif not air.in_sight(self).is_empty():
 		most = 1
 		reason = "Aircraft in sight"
-	elif t - last_ping_s < 60.0 or advice.level in ["hunted", "under_attack"]:
+	elif t - last_ping_s < 60.0 or t - advice.last_hunt_s < 90.0 or advice.level in ["hunted", "under_attack"] and not _lying_low():
 		most = 1
 		reason = "We are being hunted"
 	else:
+		if advice.level == "hunted":
+			most = 5
+			reason = "They were hunting for us a few minutes ago"
 		var news := ""
 		for c in sensors.contacts:
 			if not c.status in ["tracked", "fading"] or t - c.last_s > UNHEARD_S:
@@ -454,7 +462,7 @@ func _limit_time() -> void:
 			var gap := sensors.range_to(self, c)
 			var limit := 5 if gap < 9000.0 else 15
 			if gap < 4000.0 and advice.is_warship(self, c):
-				limit = 1
+				limit = 5 if _lying_low() else 1
 			if limit < most:
 				most = limit
 				reason = "Contact %s is close" % c.id if limit < 15 else "Contact %s is being tracked" % c.id
