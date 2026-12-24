@@ -81,6 +81,8 @@ func show_page(id: String, take_focus := true) -> void:
 		if _first == null:
 			_first = line
 			_explain(row)
+	if id == "multiplayer":
+		_rows.add_child(Kit.margin(ConnectionScreen.way_in(""), 18, 24, 0, 10))
 	if take_focus:
 		focus_first()
 
