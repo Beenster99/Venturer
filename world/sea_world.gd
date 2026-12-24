@@ -36,6 +36,7 @@ var _rain: MultiMeshInstance3D
 var _fallen := 0.0
 var bed := SeaBed.new()
 var deep := DeepWater.new()
+var coast := Coast.new()
 var _bed_for := ""
 
 
@@ -52,6 +53,7 @@ func _ready() -> void:
 	bed.amount = {"low": 0.35, "medium": 0.7, "high": 1.0, "ultra": 1.5}.get(_setting("graphics/detail", "high"), 1.0)
 	add_child(bed)
 	add_child(deep)
+	add_child(coast)
 	deep.setup(quality)
 	add_child(camera)
 	camera.near = 0.1
@@ -129,6 +131,8 @@ func apply_scene(scene: Dictionary) -> void:
 		if key != _bed_for:
 			_bed_for = key
 			set_terrain(SimTerrain.create(scene.scenario_id, scene.seed))
+			var land: Dictionary = SimData.scenario(scene.scenario_id).get("seabed", {}).get("coast", {})
+			set_coast(CoastShape.new(land, scene.seed) if not land.is_empty() else null)
 	_sync_boat(String(boat.get("class_id", "t_class")))
 	_sync_ships(scene.get("ships", []))
 	_sync_torpedoes(scene.get("torpedoes", []))
@@ -141,6 +145,11 @@ func apply_scene(scene: Dictionary) -> void:
 ## The sea floor comes from the sim's own terrain.
 func set_terrain(terrain: SimTerrain) -> void:
 	bed.use(terrain)
+
+
+## Land in sight, or none.
+func set_coast(shape: CoastShape) -> void:
+	coast.build(shape)
 
 
 func play_event(event: Dictionary) -> void:
@@ -229,7 +238,10 @@ func _apply_weather(scene: Dictionary) -> void:
 	s.sun_azimuth_deg = scene.get("sun_azimuth_deg", e.get("sun_azimuth_deg", 180.0))
 	s.moon = e.get("moon", 0.3)
 	# The moon trails the sun across the sky by an angle set by its phase.
-	var pole := Vector3(0, sin(deg_to_rad(36.0)), -cos(deg_to_rad(36.0)))
+	var latitude: float = e.get("latitude", 36.0)
+	_cold = smoothstep(48.0, 60.0, latitude)
+	s.aurora = smoothstep(60.0, 68.0, latitude) * float(e.get("aurora", 0.6))
+	var pole := Vector3(0, sin(deg_to_rad(latitude)), -cos(deg_to_rad(latitude)))
 	var m := SkySim.direction(s.sun_elevation_deg, s.sun_azimuth_deg).rotated(pole, acos(clampf(1.0 - 2.0 * float(s.moon), -1.0, 1.0)))
 	s.moon_elevation_deg = rad_to_deg(asin(clampf(m.y, -1.0, 1.0)))
 	s.moon_azimuth_deg = rad_to_deg(atan2(m.x, -m.z))
@@ -237,7 +249,8 @@ func _apply_weather(scene: Dictionary) -> void:
 	s.visibility_m = e.get("visibility_m", 15000.0)
 	s.haze = clampf(16000.0 / maxf(s.visibility_m, 2500.0), 0.7, 5.0)
 	var wet := 0.0
-	if weather.contains("rain") or weather.contains("squall"):
+	_snow = weather.contains("snow")
+	if weather.contains("rain") or weather.contains("squall") or _snow:
 		wet = 0.6
 	if weather.contains("storm") or weather.contains("gale"):
 		wet = maxf(wet, 0.5)
@@ -264,13 +277,16 @@ func _apply_sea(e: Dictionary) -> void:
 	var l := ocean.sim.patch_len
 	rs.global_shader_parameter_set("sea_patch", Vector4(l.x, l.y, l.z, h))
 	rs.global_shader_parameter_set("sea_state", Vector4(smoothstep(5.0, 23.0, wind_kn) + smoothstep(26.0, 45.0, wind_kn) * 0.7, clampf(wind_kn / 45.0, 0.0, 1.0), 0.0007 + wind_kn * 0.00042, 0.0))
-	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.0175))
+	rs.global_shader_parameter_set("sea_deep", Vector4(0.0035, 0.016, 0.030, 0.0175).lerp(Vector4(0.0045, 0.0175, 0.0180, 0.027), _cold))
 	_wind_dir = dir
 	sky.state.wind_kn = wind_kn
 	sky.state.wind_deg = wind_deg
 	fx.wind = Vector3(dir.x, 0, dir.y) * wind_kn * 0.5144
 
 var _wind_dir := Vector2(0, 1)
+var _cold := 0.0      # 0 = Mediterranean water, 1 = Norwegian
+var _snow := false
+var _blown := Vector2.ZERO
 
 
 func _sync_boat(class_id: String) -> void:
@@ -380,6 +396,7 @@ func _process(delta: float) -> void:
 	sky.step(delta)
 	bed.step(_origin_x, _origin_z, camera.position, _heading, _boat.model.length_m * 0.5 if _boat else 1.0, -_depth)
 	deep.step(Vector2(_origin_x, _origin_z), camera.position.y)
+	coast.step(_origin_x, _origin_z)
 	ocean.step(delta, _origin_x, _origin_z, camera)
 	var hulls: Array = []
 	if _boat:
@@ -464,7 +481,7 @@ func _move_camera() -> void:
 
 func _lightning(delta: float) -> void:
 	sky.state.lightning = move_toward(sky.state.lightning, 0.0, delta * 5.0)
-	if sky.state.rain > 0.8:
+	if sky.state.rain > 0.8 and not _snow:
 		_lightning_wait -= delta
 		if _lightning_wait < 0.0:
 			sky.state.lightning = randf_range(0.5, 1.3) * (0.15 if fx.calm else 1.0)
@@ -497,8 +514,13 @@ func _rainfall(delta: float) -> void:
 		_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_rain)
 	_rain.visible = true
-	_fallen = fposmod(_fallen + delta * 9.0, 14.0)
+	var box := Vector3(13, 10, 13) if _snow else Vector3(20, 14, 20)
+	_fallen = fposmod(_fallen + delta * (1.3 if _snow else 9.0), box.y)
 	var m := _rain.material_override as ShaderMaterial
 	m.set_shader_parameter("fall", _fallen)
+	m.set_shader_parameter("box", box)
+	m.set_shader_parameter("snow", 1.0 if _snow else 0.0)
 	m.set_shader_parameter("share", clampf(wet, 0.1, 1.0))
-	m.set_shader_parameter("drift", Vector3(fposmod(_origin_x, 20.0), 0, fposmod(_origin_z, 20.0)))
+	if _snow:
+		_blown = (_blown + Vector2(fx.wind.x, fx.wind.z) * delta * 0.7).posmod(box.x)
+	m.set_shader_parameter("drift", Vector3(fposmod(_origin_x - _blown.x, box.x), 0, fposmod(_origin_z - _blown.y, box.z)))

@@ -19,6 +19,8 @@ func _ready() -> void:
 		for ev: Dictionary in s.get("events", []):
 			w.call("play_event", ev)
 		w.set_view("eye")
+		if s.has("coast"):
+			w.set_coast(CoastShape.new(s.coast, 7))
 		if s.has("bridge"):
 			var b: Dictionary = s.bridge
 			w.set_view("bridge")

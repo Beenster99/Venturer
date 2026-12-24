@@ -153,3 +153,30 @@ func test_open_bridge_rides_the_boat() -> String:
 		problem = "the plain bridge is still there"
 	sea.queue_free()
 	return problem
+
+
+func test_coast_is_the_same_everywhere() -> String:
+	var a := CoastShape.new({"distance_m": 12000.0, "bearing_deg": 90.0}, 4)
+	var b := CoastShape.new({"distance_m": 12000.0, "bearing_deg": 90.0}, 4)
+	var top := 0.0
+	for i in 200:
+		var y := i * 150.0 - 15000.0
+		if a.height(18000.0, y) != b.height(18000.0, y):
+			return "two machines would see different land"
+		top = maxf(top, a.height(20000.0, y))
+		if a.height(0.0, y) > 0.0:
+			return "land in the middle of the patrol area"
+	return "" if top > 300.0 else "the highest mountain is only %.0f m" % top
+
+
+func test_northern_winter_is_accepted() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	sea.set_coast(CoastShape.new({"distance_m": 9000.0, "bearing_deg": 90.0}, 4))
+	sea.apply_scene({"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 4.5}, "ships": [], "sun_elevation_deg": -30.0, "environment": {"latitude": 68.0, "weather": "heavy snow", "cloud": 0.9}})
+	await tree.process_frame
+	await tree.process_frame
+	var ok: bool = sea.coast.get_child_count() == 2 and sea.sky.state.aurora > 0.3 and sea._cold == 1.0 and sea._rain != null
+	sea.queue_free()
+	return "" if ok else "coast, northern lights, cold water or snow missing"
