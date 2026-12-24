@@ -48,6 +48,7 @@ const SOUNDS := {
 	# Weapons
 	"torpedo_fire": {"files": ["torpedo_fire_1", "torpedo_fire_2"], "db": -4.0, "size": 14.0},
 	"tube_load": {"files": ["tube_load"], "db": -10.0, "size": 9.0},
+	"part_seats": {"files": ["part_seats"], "db": -17.0, "size": 2.5},
 	"tube_door": {"files": ["tube_door"], "db": -10.0, "size": 8.0},
 	"deck_gun": {"outside": true, "files": ["deck_gun_1", "deck_gun_2", "deck_gun_3"], "db": 0.0, "bus": &"Sea", "pitch": 0.03, "size": 14.0},
 	"gun_fire": {"outside": true, "files": ["gun_fire_1"], "db": -6.0, "bus": &"Sea", "pitch": 0.04, "size": 14.0},  # The roar that rolls after it.
