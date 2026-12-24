@@ -72,20 +72,22 @@ class Errand extends SimErrandCrew:
 
 	## Sent to land, fetch or find somebody, she lets passing ships go: a fight brings hunters down on the errand.
 	func _change(to: String) -> void:
-		var after_ships: bool = _s.requests.list.any(func(r: Dictionary) -> bool: return r.kind in ["ship", "uboat", "report", "line", "harbour"])
+		var after_ships: bool = _s.get("requests", {}).get("list", []).any(func(r: Dictionary) -> bool: return r.kind in ["ship", "uboat", "report", "line", "harbour"])
 		super("hide" if to == "attack" and not after_ships and stage != "done" else to)
 
 	## Looks for the men from the surface, but goes in dived while an escort is about by day.
 	func _search(r: Dictionary) -> void:
 		var escort := _live_contacts().any(func(c: Dictionary) -> bool: return _escort_odds(c) > 0.5 and c.range_m < 11000.0)
 		if not escort or _s.environment.daylight < 0.05:
+			world.command("silent_running", {"on": false}, player)
 			super(r)
 			return
 		if world.boat.surfaced():
 			world.command("dive", {}, player)
-		world.command("depth", {"depth_m": world.boat.spec().periscope_depth_m}, player)
-		world.command("telegraph", {"order": "slow"}, player)
-		_go_to(r.place.x_m, r.place.y_m, 400.0)
+		# Deep and quiet nobody finds her, and the clock may run faster. Over the place she stops and listens.
+		world.command("depth", {"depth_m": 40.0}, player)
+		world.command("silent_running", {"on": true}, player)
+		world.command("telegraph", {"order": "stop" if _go_to(r.place.x_m, r.place.y_m, 500.0) else "slow"}, player)
 
 	## Nobody lies close under an enemy shore all afternoon. She waits two miles off for the dark.
 	func _to_the_beach(r: Dictionary) -> void:
