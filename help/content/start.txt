@@ -31,6 +31,10 @@ In the lobby, the host opens the sea map and picks an area and a month. Everyone
 
 Reports are only as good as their source. Each one says who sent it, how old it is, and whether it was seen, probable or unconfirmed. Ships move, and nobody promises that they are still there.
 
+# Where the boats sailed from
+
+From 1942, submarines bound for Norway made Lerwick in Shetland their last stop, for fuel and fresh food, and came back to it at the end of the patrol. Their crews lived farther south, at Holy Loch on the Clyde or at Dundee, and were escorted north. All thirteen of HMS *Venturer*’s patrols ended at Lerwick.
+
 # Stopping partway
 
 The host’s computer saves the patrol every few minutes, and again when the host leaves. The host can also save it from the in-game menu.
