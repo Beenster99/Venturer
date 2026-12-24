@@ -109,7 +109,8 @@ func snapshot(w: SimWorld) -> Dictionary:
 	for id in SIDES:
 		var s := side(id)
 		var driven: bool = (s.diesel == "running" and s.clutch) or (s.motor == "drive" and boat.powered("motors"))
-		view[id] = {"on": s.diesel != "stopped", "diesel": s.diesel, "clutch": s.clutch, "motor": s.motor, "turning": driven and absf(boat.speed) > 0.3}
+		view[id] = {"on": s.diesel != "stopped", "diesel": s.diesel, "clutch": s.clutch, "motor": s.motor, "turning": driven and absf(boat.speed) > 0.3,
+			"rpm": absf(boat.speed) * (24.0 if boat.surfaced() else 30.0) if driven else 0.0, "engine_rpm": 0.0 if s.diesel == "stopped" else 180.0 * (s.warm if s.diesel == "starting" else 1.0) + absf(boat.speed) * 12.0 * float(s.clutch)}
 	var rate := boat.charge_now(self)
 	view.charge_per_h = rate
 	view.hours_to_full = hours_to_full(boat) if rate > 0.0 else null

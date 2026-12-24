@@ -203,7 +203,7 @@ interior's `Door_<from>_<to>`; `doors` in data/boats lists each pair, and `openi
 and clears slowly, or quickly on the surface with a diesel running. A compartment without power has no working electrical equipment.
 
 `machinery` (section): `port` and `starboard`, each {`on` (starting or running), `diesel` ("stopped","starting","running"), `clutch` (bool, engine to motor), `motor` ("drive","charge","off"),
-`turning` (bool)}, `sailors` (bool, `assist.engines`), `charge_per_h` (battery share per hour now, 0 when not charging), `hours_to_full` (null when not charging).
+`turning` (bool), `rpm` (shaft), `engine_rpm` (diesel)}, `sailors` (bool, `assist.engines`), `charge_per_h` (battery share per hour now, 0 when not charging), `hours_to_full` (null when not charging).
 `systems.charging` and `boat.propulsion` follow from what the machinery is really doing.
 
 Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","haul","shut") and `hands` (players helping now).
