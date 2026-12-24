@@ -32,10 +32,10 @@ func open(view: String) -> void:
 			settings.call("apply_viewport", sea_view)
 		sea_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if sea() != null and sea().has_method("set_view"):
-		sea().call("set_view", "outside" if view == "outside" else "eye")
+		sea().call("set_view", view if view in ["outside", "bridge"] else "eye")
 	get_tree().root.disable_3d = true  # the room can't be seen, so don't spend time on it
 	if UI.has_method("set_station_view"):
-		UI.call("set_station_view", view, {})
+		UI.call("set_station_view", "" if view == "bridge" else view, {})
 	_tell_sound(view == "outside")
 
 

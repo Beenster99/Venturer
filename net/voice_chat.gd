@@ -18,6 +18,7 @@ var _position := 0.0
 var _last := 0.0
 var _low := 0.0
 var _hang := 0.0
+var _softer := {}      # peer id -> decibels
 var _speakers := {}
 var _muted := {}
 
@@ -157,7 +158,7 @@ func _new_speaker() -> Speaker:
 func _play(id: int, speaker: Speaker) -> void:
 	if speaker.playback == null:
 		return
-	speaker.player.volume_db = linear_to_db(maxf(0.0001, float(_setting("voice_volume", 1.0)) * _own_volume(id)))
+	speaker.player.volume_db = linear_to_db(maxf(0.0001, float(_setting("voice_volume", 1.0)) * _own_volume(id))) + _softer.get(id, 0.0)
 	while speaker.playback.get_frames_available() >= VoiceCodec.FRAME:
 		var samples := next_frame(speaker)
 		if samples.is_empty():
@@ -167,6 +168,11 @@ func _play(id: int, speaker: Speaker) -> void:
 		for i in VoiceCodec.FRAME:
 			out[i] = Vector2(samples[i], samples[i])
 		speaker.playback.push_buffer(out)
+
+
+## Set by whoever knows where people are: how much quieter a friend sounds for being behind a shut door. Never by much.
+func set_softer(id: int, db: float) -> void:
+	_softer[id] = clampf(db, -6.0, 0.0)
 
 
 func _own_volume(id: int) -> float:

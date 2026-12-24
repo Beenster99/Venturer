@@ -9,6 +9,9 @@ var stations: Node
 var _friends := {}      # peer id -> CrewFigure
 var _sailors: Array = []      # [CrewFigure, station]
 var _empty_for := {}         # station -> seconds without a player
+var _softness := {}          # peer id -> decibels, for voices
+var _unwatched := 0.0        # seconds a raised periscope has had no player at it
+var _watch_wait := 0.0
 var _spawns: Array[Transform3D] = []
 
 
@@ -117,6 +120,38 @@ func _refresh() -> void:
 
 func _process(delta: float) -> void:
 	_change_places(delta, false)
+	_hear_friends(delta)
+	_watch_wait -= delta
+	if _watch_wait <= 0.0:
+		_watch_wait = 1.0
+		_keep_the_target_in_sight()
+
+
+## A friend's voice is always clear. Through shut doors it only drops a little, so that distance can be felt.
+func _hear_friends(delta: float) -> void:
+	for id: int in _friends:
+		var away: float = Audio.carry(_friends[id].position + Vector3.UP * CrewFigure.EYE_M).db
+		_softness[id] = move_toward(_softness.get(id, 0.0), clampf(away * 0.3, -6.0, 0.0), delta * 9.0)
+		Net.voice.set_softer(id, _softness[id])
+
+
+## A player who leaves a raised periscope hands it to a sailor, who follows the marked ship and calls fresh marks.
+## So one person can work the torpedo board while the periscope stays on her. Lowering it is still theirs to order.
+func _keep_the_target_in_sight() -> void:
+	var scope: Dictionary = Net.snapshot.get("periscope", {})
+	var target: Variant = Net.snapshot.get("solution", {}).get("contact")
+	var manned: bool = player.mode == LocalPlayer.Mode.PERISCOPE \
+		or _friends.values().any(func(f: CrewFigure) -> bool: return f.present().get("mode", 0) == LocalPlayer.Mode.PERISCOPE)
+	_unwatched = 0.0 if manned or not scope.get("usable", false) or target == null else _unwatched + 1.0
+	if not Net.is_host() or _unwatched < 3.0:
+		return
+	for c: Dictionary in Net.snapshot.contacts:
+		if c.id == target:
+			Net.sailor_order("periscope_train", {"bearing_deg": fposmod(c.bearing_deg, 360.0)})
+	if scope.get("on_contact") == target and fmod(_unwatched, 15.0) < 1.0:
+		Net.sailor_order("observe")
+
+
 
 
 ## Sailors make way at once for a player, and come back when nobody has worked their station for a while.
@@ -136,7 +171,14 @@ func _on_pose(peer_id: int, data: PackedByteArray) -> void:
 	var hand := Vector3.INF
 	if stations != null and pose.control >= 0 and pose.control < stations.controls.size():
 		hand = stations.controls.values()[pose.control].part.global_position
-	_friends[peer_id].follow(pose, hand)
+	var figure: CrewFigure = _friends[peer_id]
+	var home: Node = self
+	if pose.at.y + CrewFigure.EYE_M > BridgeView.HEAD_OUT_M and stations != null and stations.bridge.people() != null:
+		home = stations.bridge.people()
+		hand = Vector3.INF
+	if figure.get_parent() != home:
+		figure.reparent(home, false)
+	figure.follow(pose, hand)
 
 
 ## Loose things slide with the boat and jump with a near miss.

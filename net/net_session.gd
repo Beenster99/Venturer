@@ -79,6 +79,7 @@ var _solo := false
 var _host_link := {"status": "", "text": "", "port": 0}
 var _loaded_session := ""               # the patrol this machine already has in memory
 var _options := {}
+var _progress_sent := -1000
 var _resume := {}              ## a saved patrol about to go on, known to the host alone
 var _seats: Array[Dictionary] = []      # host only, the authority
 var _roster: Array = []                 # what everyone sees
@@ -314,13 +315,21 @@ func set_station(id: String) -> void:
 
 
 func set_load_progress(progress: float, label := "") -> void:
+	# A loading screen may call this every frame, and the host only listens to so many messages a second.
+	if Time.get_ticks_msec() - _progress_sent < 200:
+		return
+	_progress_sent = Time.get_ticks_msec()
 	_to_host(_ask_load, [clampf(progress, 0.0, 0.99), label])
 
 
 ## The boat is in memory and ready to show.
 func report_loaded() -> void:
 	_loaded_session = str(_options.get("session_id", ""))
-	_to_host(_ask_load, [1.0, "Ready"])
+	# Said again until the host lets this machine in, in case it was not heard.
+	var loading := _loaded_session
+	while _state == "loading" and _loaded_session == loading:
+		_to_host(_ask_load, [1.0, "Ready"])
+		await get_tree().create_timer(1.0).timeout
 
 
 func set_options(options: Dictionary) -> void:
@@ -680,6 +689,12 @@ func _give_to_sailor(job: String) -> void:
 	_world.call("command", "assist", {"job": job, "on": true}, 1)
 	if job == "helm" and course != null:
 		_world.call("command", "helm", {"heading_deg": course}, 1)
+
+
+## Host: something a sailor does without being asked. Unlike a player's order, a refusal is nobody's business.
+func sailor_order(command: String, args: Dictionary = {}) -> void:
+	if _hosting and _world != null and _shared("gameplay/crew_help", "balanced") != "minimal":
+		_world.call("command", command, args, 1)
 
 
 func _make_stand_in() -> void:
@@ -1343,10 +1358,11 @@ func _sender() -> Dictionary:
 	return seat
 
 
-func _spend(seat: Dictionary) -> bool:
+## Chatter leaves some of the allowance for messages the game waits for.
+func _spend(seat: Dictionary, chatter := false) -> bool:
 	if seat.peer_id == 1:
 		return true
-	if _budget.get(seat.peer_id, 0.0) < 1.0:
+	if _budget.get(seat.peer_id, 0.0) < (30.0 if chatter else 1.0):
 		return false
 	_budget[seat.peer_id] -= 1.0
 	return true
@@ -1384,9 +1400,9 @@ func _ask_station(id: String) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_load(progress: float, label: String) -> void:
 	var seat := _sender()
-	if seat.is_empty() or not _spend(seat) or not is_finite(progress):
+	if seat.is_empty() or not _spend(seat, progress < 1.0) or not is_finite(progress):
 		return
-	if seat.load_progress >= 1.0:
+	if seat.load_progress >= 1.0 and progress < 1.0:
 		return  # a late report from the loading screen must not undo "ready"
 	seat.load_progress = clampf(progress, 0.0, 1.0)
 	seat.load_label = label.left(80)
