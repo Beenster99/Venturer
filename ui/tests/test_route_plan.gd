@@ -4,7 +4,7 @@ extends RefCounted
 func test_costs_add_up() -> String:
 	var plan := RoutePlan.new("t_class")
 	var mile := RoutePlan.MILE
-	var legs := plan.legs(Vector2.ZERO, [Vector2(0, 3.2 * mile), Vector2(3.2 * mile, 3.2 * mile)], "slow", true, 0.9, 1.0)
+	var legs := plan.legs(Vector2.ZERO, [Vector2(0, 3.2 * mile), Vector2(3.2 * mile, 3.2 * mile)], "slow", "motor", 0.9, 1.0)
 	if legs.size() != 2: return "expected two legs"
 	if absf(legs[0].course_deg) > 0.01 or absf(legs[1].course_deg - 90.0) > 0.01: return "wrong courses %s" % [legs]
 	if absf(legs[1].hours - 2.0) > 0.01: return "two legs of 3.2 miles at 3.2 knots should take two hours"
@@ -14,7 +14,7 @@ func test_costs_add_up() -> String:
 
 
 func test_surfaced_leg_charges_and_burns_fuel() -> String:
-	var legs := RoutePlan.new("t_class").legs(Vector2.ZERO, [Vector2(0, 20000)], "half", false, 0.4, 0.5)
+	var legs := RoutePlan.new("t_class").legs(Vector2.ZERO, [Vector2(0, 20000)], "half", "diesel", 0.4, 0.5)
 	if legs[0].battery_left <= 0.4 or legs[0].fuel <= 0.0: return "a surfaced leg should charge the battery and burn fuel"
 	return ""
 
@@ -24,7 +24,7 @@ func test_matches_the_simulation() -> String:
 	var plan := RoutePlan.new("t_class")
 	var boat := SimBoat.new()
 	boat.setup("t_class")
-	var leg: Dictionary = plan.legs(Vector2.ZERO, [Vector2(0, 5.5 * RoutePlan.MILE)], "half", true, 1.0, 1.0)[0]
+	var leg: Dictionary = plan.legs(Vector2.ZERO, [Vector2(0, 5.5 * RoutePlan.MILE)], "half", "motor", 1.0, 1.0)[0]
 	if absf(leg.battery - boat.battery_drain(5.5)) > 0.001: return "an hour at half ahead should take an hour's drain"
 	return ""
 

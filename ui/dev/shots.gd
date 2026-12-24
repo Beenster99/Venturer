@@ -113,6 +113,10 @@ func _patrol() -> void:
 					chart._add_point(chart.centre() + step)
 				Net.send_command("route_follow", {"on": true})
 				await get_tree().create_timer(1.0).timeout
+			if id == "damage":
+				_break_things()
+				await get_tree().create_timer(0.8).timeout
+				(UI.panel as DamagePanel)._choose("engine_room")
 			await _shot("patrol-" + id)
 			UI.close_panel()
 	if _want("patrol-log"):
@@ -146,3 +150,15 @@ func _shot(id: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [_out, id], 0.9)
 	print("shot ", id)
+
+
+## A bad ten minutes, so the damage board has something to show.
+func _break_things() -> void:
+	var boat: Object = Net.get_world().boat
+	boat.compartments.engine_room.merge({"fire": 0.5, "smoke": 0.6}, true)
+	boat.compartments.stowage.merge({"leak": 0.05, "water": 60.0}, true)
+	boat.compartments.wardroom.merge({"power": false}, true)
+	boat.equipment.diesels.condition = 0.3
+	boat.equipment.hydrophone.condition = 0.7
+	Net.send_command("door", {"door": "stowage_messes", "shut": true})
+	Net.send_command("repair", {"target": "engine_room", "teams": 2})
