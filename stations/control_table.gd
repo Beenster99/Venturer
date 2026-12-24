@@ -361,12 +361,22 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 	return ""
 
 
-## The tubes the next salvo would use.
+## Which way the next salvo goes. The angle is worked out for the end the target lies off; with no target, forward if it can.
+static func firing_end(state: Dictionary) -> String:
+	var solution: Dictionary = state.get("solution", {})
+	if solution.get("contact") != null:
+		return solution.get("facing", "bow")
+	var ready: Array = state.get("weapons", {}).get("tubes", []).filter(func(t: Dictionary) -> bool: return t.state == "ready")
+	return "stern" if not ready.is_empty() and ready.all(func(t: Dictionary) -> bool: return t.get("facing", "bow") == "stern") else "bow"
+
+
+## The tubes the next salvo would use, all at one end of the boat.
 static func salvo(state: Dictionary) -> Array:
 	var out := []
 	var size: int = Net.get_desk("salvo", 4)
+	var end := firing_end(state)
 	for t: Dictionary in state.get("weapons", {}).get("tubes", []):
-		if t.state == "ready" and out.size() < size:
+		if t.state == "ready" and t.get("facing", "bow") == end and out.size() < size:
 			out.append(t.id)
 	return out
 
@@ -404,7 +414,7 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 				return
 			var tubes := salvo(state)
 			if tubes.is_empty():
-				Net.command_refused.emit(order, "No tubes are ready. Open a bow cap first.")
+				Net.command_refused.emit(order, "The target lies astern, and no stern tube is ready." if firing_end(state) == "stern" else "No bow tubes are ready. Open a bow cap first.")
 				return
 			Net.send_command(order, {"tubes": tubes, "interval_s": 5.0})
 		elif order == "observe":

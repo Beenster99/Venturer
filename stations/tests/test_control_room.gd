@@ -149,3 +149,13 @@ func test_sailors_make_way() -> String:
 			problems.append("%s sailor is not at his place" % post[1])
 	await _close()
 	return ", ".join(problems)
+
+
+## A stern tube fires when the target lies astern, and never in the same salvo as the bow tubes.
+func test_stern_tube() -> String:
+	var tubes := [{"id": 1, "state": "ready", "facing": "bow"}, {"id": 2, "state": "loaded", "facing": "bow"}, {"id": 7, "state": "ready", "facing": "stern"}]
+	for case: Array in [[{"contact": "A", "facing": "bow"}, [1]], [{"contact": "A", "facing": "stern"}, [7]], [{"contact": null}, [1]]]:
+		var got := ControlTable.salvo({"weapons": {"tubes": tubes}, "solution": case[0]})
+		if got != case[1]:
+			return "with %s the salvo is %s" % [case[0], got]
+	return "" if ControlTable.salvo({"weapons": {"tubes": tubes.slice(1)}}) == [7] else "the stern tube cannot be fired without a target"

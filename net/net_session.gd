@@ -1432,6 +1432,9 @@ func _ask_page(page_id: String) -> void:
 @rpc("any_peer", "call_remote", "reliable")
 func _ask_desk(key: String, value: Variant) -> void:
 	var seat := _sender()
+	for old: String in _desk.keys():  # what somebody pointed at goes when they do
+		if old.begins_with("point_") and _seat_of(old.trim_prefix("point_").to_int()).is_empty():
+			_desk.erase(old)
 	if seat.is_empty() or not _spend(seat) or not _is_plain({key: value}) or (_desk.size() > 16 and not _desk.has(key)):
 		return
 	_take_desk(key, value)
