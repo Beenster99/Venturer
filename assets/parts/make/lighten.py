@@ -6,7 +6,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 import meshoptimizer                     # pip install meshoptimizer
 
-CELL, ERROR, SPECK = .85, .010, .08      # size of a cell; how far a surface may move; what is too small for its shadow to be missed
+CELL, ERROR, SPECK = .85, .014, .10      # size of a cell; how far a surface may move; what is too small for its shadow to be missed
 KIND = {5120: "<i1", 5121: "<u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}; WIDE = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
 
@@ -25,7 +25,7 @@ def cells(meshes, cell=CELL):
             if np.ptp(a, axis=0).max() < SPECK: continue
             _, first, inv = np.unique(np.round(a, 4), axis=0, return_index=True, return_inverse=True); a, b = a[first], inv.reshape(-1)[b]; b = b[(b[:, 0] != b[:, 1]) & (b[:, 1] != b[:, 2]) & (b[:, 0] != b[:, 2])]
             if not len(b): continue
-            a = a.astype(np.float32).copy(order="C"); fewer = np.zeros(b.size, np.uint32); n = meshoptimizer.simplify(fewer, b.reshape(-1).astype(np.uint32), a, target_index_count=12, target_error=ERROR, options=meshoptimizer.SIMPLIFY_ERROR_ABSOLUTE); size = np.ptp(a, axis=0).max(); most = 3*int(np.clip(110*size, 24, 150))
+            a = a.astype(np.float32).copy(order="C"); fewer = np.zeros(b.size, np.uint32); n = meshoptimizer.simplify(fewer, b.reshape(-1).astype(np.uint32), a, target_index_count=12, target_error=ERROR, options=meshoptimizer.SIMPLIFY_ERROR_ABSOLUTE); size = np.ptp(a, axis=0).max(); most = 3*int(np.clip(80*size, 20, 110))
             if n > most:                      # creased or loose leaved things do not come down that way
                 rough = np.zeros(n, np.uint32); k = meshoptimizer.simplify_sloppy(rough, fewer[:n].copy(), a, target_index_count=most, target_error=min(.03/size, .12))
                 if k: fewer, n = rough, k
