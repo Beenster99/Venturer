@@ -522,6 +522,9 @@ func test_tracer_flies_and_ends() -> String:
 	var muzzle := Node3D.new()
 	world.add_child(muzzle)
 	muzzle.position = Vector3(0, 6, 0)
+	if not world._light_gun().has("rate_per_min"):
+		world.free()
+		return "the light gun has no figures"
 	world.play_event({"type": "light_gun", "firing": true})
 	for i in 60:
 		world.tracer.step(0.05, muzzle, {}, Vector2.ZERO, world.ocean, 0.22)
