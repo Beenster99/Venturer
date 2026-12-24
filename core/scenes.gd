@@ -7,6 +7,7 @@ const SEA_WORLD := "res://world/sea_world.tscn"
 const CREW := "res://player/crew.tscn"
 const STATIONS := "res://stations/stations.tscn"
 const BOAT_SOUND := "res://audio/boat_sound.tscn"
+const DAMAGE := "res://assets/damage/damage_view.tscn"
 
 
 static func instance(path: String) -> Node:

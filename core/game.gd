@@ -66,7 +66,7 @@ func load_patrol(new_session: Dictionary) -> void:
 	_drop_patrol()
 	_set_state(&"LOADING")
 	UI.begin_loading(session)
-	var paths: Array[String] = [Scenes.PATROL, interior_path(), Scenes.SEA_WORLD, Scenes.CREW, Scenes.STATIONS, Scenes.BOAT_SOUND]
+	var paths: Array[String] = [Scenes.PATROL, interior_path(), Scenes.SEA_WORLD, Scenes.CREW, Scenes.STATIONS, Scenes.BOAT_SOUND, Scenes.DAMAGE]
 	for file in DirAccess.get_files_at("res://assets/ships"):
 		file = file.trim_suffix(".remap")
 		if file.ends_with(".tscn"):

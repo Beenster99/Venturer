@@ -22,6 +22,9 @@ func _ready() -> void:
 	stations = _add(Scenes.STATIONS, "Stations")
 	crew = _add(Scenes.CREW, "Crew")
 	_add(Scenes.BOAT_SOUND, "BoatSound")
+	if ResourceLoader.exists(Scenes.DAMAGE):
+		var damage := _add(Scenes.DAMAGE, "Damage")
+		damage.call("setup", interior)
 	_spare_the_graphics_card()
 	Net.snapshot_changed.connect(_on_snapshot)
 	Net.sim_event.connect(_on_event)
