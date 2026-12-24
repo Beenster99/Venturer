@@ -4,11 +4,15 @@ extends Node
 
 var _out := "/tmp/shots"
 var _only: PackedStringArray = []
+var _check := false             ## With "check": no pictures, but every page is measured at every window size
+
+const SIZES := [Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3440, 1440), Vector2i(1024, 768)]
 
 
 func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("out="): _out = arg.substr(4)
+		if arg == "check": _check = true
 		if arg.begins_with("only="): _only = arg.substr(5).split(",")
 		if arg.begins_with("set="):
 			for pair in arg.substr(4).split(","):
@@ -19,6 +23,7 @@ func _ready() -> void:
 	UI._on_setting("graphics/brightness", null)
 	UI._on_setting("accessibility/colour_mode", null)
 	Settings._values["multiplayer/player_name"] = "Harper"
+	Settings._values["gameplay/harbour_films"] = false
 	UI.show_main_menu()
 	await _shot("main")
 	for page: Dictionary in SettingsSchema.PAGES:
@@ -220,9 +225,9 @@ func _patrol() -> void:
 			await _shot("patrol-" + id)
 			UI.close_panel()
 	if _want("patrol-log"):
-		UI.hud.contact_log.toggle()
+		UI.toggle_map()
 		await _shot("patrol-log")
-		UI.hud.contact_log.toggle()
+		UI.toggle_map()
 	if _want("patrol-pause"):
 		UI.push(PauseMenu.new())
 		await _shot("patrol-pause")
@@ -247,9 +252,58 @@ func _want(id: String) -> bool:
 func _shot(id: String) -> void:
 	if not _want(id): return
 	await get_tree().create_timer(0.5).timeout
+	if _check:
+		for window in SIZES:
+			get_window().size = window
+			for i in 4:
+				await get_tree().process_frame
+			for fault in _misfits():
+				print("MISFIT %s at %dx%d: %s" % [id, window.x, window.y, fault])
+		return
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [_out, id], 0.9)
 	print("shot ", id)
+
+
+## Words that run off the window, are cut by what holds them, or lie on top of other words.
+func _misfits() -> PackedStringArray:
+	var out := PackedStringArray()
+	var seen: Array = []
+	for node in get_tree().root.find_children("*", "Control", true, false):
+		var c := node as Control
+		if not c.is_visible_in_tree() or not (c is Label or c is Button or c is RichTextLabel or c is LineEdit) or str(c.get("text")) == "":
+			continue
+		var words := str(c.get("text")).left(50).replace("\n", " / ")
+		var here := c.get_global_rect()
+		var room := get_viewport().get_visible_rect()
+		var scrolled := false
+		var up := c.get_parent()
+		var faint := false
+		while up is Control:
+			if up is ScrollContainer:
+				scrolled = true
+			if (up as Control).clip_contents and not scrolled:
+				room = room.intersection((up as Control).get_global_rect())
+			faint = faint or (up as Control).modulate.a < 0.05
+			up = up.get_parent()
+		if faint or c is StationNames:
+			continue
+		if here.position.x < room.position.x - 2.0 or here.end.x > room.end.x + 2.0:
+			out.append("runs out sideways: %s" % words)
+		elif not scrolled and (here.position.y < room.position.y - 2.0 or here.end.y > room.end.y + 2.0):
+			out.append("runs out above or below: %s" % words)
+		if c is Label and (c as Label).autowrap_mode == TextServer.AUTOWRAP_OFF:
+			var l := c as Label
+			var wide := l.get_theme_font("font").get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			if wide > l.size.x + 2.0:
+				out.append("cut short: %s" % words)
+		if not scrolled:
+			for other: Array in seen:
+				var both := (other[0] as Rect2).intersection(here)
+				if both.size.x > 6.0 and both.size.y > 6.0 and not (other[2] as Control).is_ancestor_of(c):
+					out.append("lies over “%s”: %s" % [other[1], words])
+			seen.append([here, words, c])
+	return out
 
 
 ## A bad ten minutes, so the damage board has something to show.

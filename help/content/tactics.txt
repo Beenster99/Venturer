@@ -1,5 +1,5 @@
 @ judging | tactics | Judging a contact | decide decision evidence risk log report certain sure information
-A contact is a set of guesses that get better. The [[station-chart|chart]] and the contact log show each one with its margin of error and its age. Press {key:contact_log} for the log.
+A contact is a set of guesses that get better. The [[station-chart|chart]] and the contact log show each one with its margin of error and its age. Press {key:contact_log} for both.
 
 # What a report is worth
 

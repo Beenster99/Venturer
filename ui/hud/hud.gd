@@ -10,6 +10,8 @@ var prompt: HintPrompt
 var contact_log: ContactLog
 var subtitles: Subtitles
 var cues: SoundCues
+var names: StationNames
+var keys: ViewKeys
 var training: TrainingCard      ## Only on the training trip
 var station: StringName = &""   ## The place whose controls the player last looked at, such as "periscope" or "chart"
 var view := ""
@@ -45,10 +47,12 @@ func _make() -> void:
 	subtitles = Subtitles.new()
 	cues = SoundCues.new()
 	control_label = ControlLabel.new()
+	names = StationNames.new()
+	keys = ViewKeys.new()
 	training = TrainingCard.new() if Library.data("scenarios", Game.session.get("scenario_id", "")).get("training", false) else null
 	if training:
 		add_child(training)
-	for part: Control in [cues, control_label, prompt, subtitles, warnings, time_strip, contact_log]:
+	for part: Control in [names, keys, cues, control_label, prompt, subtitles, warnings, time_strip, contact_log]:
 		add_child(part)
 
 
@@ -84,7 +88,7 @@ func _on_snapshot() -> void:
 	if training:
 		training.update(Net.snapshot, station, view)
 	else:
-		prompt.update(Net.snapshot, &"periscope" if view == "periscope" else station)
+		prompt.update(Net.snapshot, &"eyepiece" if view == "periscope" else station)
 	contact_log.update(Net.snapshot)
 	if UI.panel:
 		UI.panel.update(Net.snapshot)
@@ -101,6 +105,8 @@ func _on_event(event: Dictionary) -> void:
 		(UI.top() as PortScreen).alarm(event)
 	if event.type == "ended":
 		UI.keeper.patrol_over()
+		if event.get("outcome", {}).get("result", "") != "lost":
+			subtitles.say("Helm", "Course set for home.")
 		await get_tree().create_timer(4.0).timeout
 		var outcome: Dictionary = event.get("outcome", {})
 		var theatre: String = Library.data("scenarios", Game.session.get("scenario_id", "")).get("area", {}).get("theatre", "")
@@ -142,14 +148,20 @@ func _process(delta: float) -> void:
 	if _active and view == "" and UI.panel == null and control_label.page() == "" and Time.get_ticks_msec() - _looked_at > 9000:
 		station = &""
 	if _active:
-		modulate.a = move_toward(modulate.a, 0.0 if UI.is_blocking() else 1.0, delta * 5.0)
+		modulate.a = move_toward(modulate.a, 0.0 if UI.is_covered() else 1.0, delta * 5.0)
 
 
 ## In a full-screen view only words and warnings stay. The clock returns when it matters.
 func set_view(kind: String) -> void:
 	view = kind
 	control_label.visible = kind == "" and UI.panel == null
-	prompt.offset_bottom = -210 if kind == "" else -260
+	names.visible = control_label.visible
+	keys.show_for(kind)
+	if kind == "periscope":
+		HintPrompt.learned("eyepiece")
+		Settings.set_profile("hints", "search", HintPrompt.times_done("search") + 1)
+	prompt.beside = kind == "periscope"
+	prompt.above = 210.0 if kind == "" else (300.0 if kind == "periscope" else 260.0)
 
 
 ## The handbook page that fits what is happening now.
@@ -169,11 +181,20 @@ func context_page() -> String:
 	return "contents"
 
 
+## Before the focus sees it, because Tab would also move the focus.
+func _input(event: InputEvent) -> void:
+	if _active and UI.in_patrol and not UI.is_covered() and not event.is_echo() and event.is_action_pressed("contact_log"):
+		UI.toggle_map()
+		get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not _active or UI.is_blocking() or event.is_echo():
+	if not _active or UI.is_covered() or event.is_echo():
 		return
 	if event.is_action_pressed("time_faster"):
 		time_strip.ask(1)
+	elif event.is_action_pressed("station_names"):
+		names.ask()
 	elif event.is_action_pressed("time_slower"):
 		time_strip.ask(-1)
 	elif event.is_action_pressed("accept") and time_strip.has_request():

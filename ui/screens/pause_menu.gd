@@ -7,6 +7,7 @@ var _list: VBoxContainer
 var _crew_box: VBoxContainer
 var _pause: Button
 var _pause_note: Label
+var _about: Label                 ## What the chosen line does
 
 
 func _init(start := "") -> void:
@@ -24,19 +25,23 @@ func build() -> void:
 	_list.add_child(Kit.margin(Kit.label(UI.campaign.her_name() if UI.campaign.running() else Library.boat(Game.session.get("boat_id", "t_class")).display_name, "Heading"), 35, 0, 0, 24))
 	_add("Back to the boat", UI.pop)
 	_add("Handbook", func() -> void: UI.open_handbook())
+	_add("Patrol orders", func() -> void: UI.push(OrdersScreen.new()), "What we were told before sailing, and a chart of the area.")
 	_add("Settings", func() -> void: UI.push(SettingsScreen.new()))
 	_pause = _add("Pause the patrol", _toggle_pause)
 	if UI.keeper.can_save():
 		_add("Save the patrol", func() -> void:
 			if UI.keeper.save(): UI.notice("Patrol saved.")
-			else: UI.notice("The patrol could not be saved. Check that the disk has room.", "caution"))
+			else: UI.notice("The patrol could not be saved. Check that the disk has room.", "caution"), "Keeps the boat as she is now. You stay aboard.")
 	var training: bool = Library.data("scenarios", Game.session.get("scenario_id", "")).get("training", false)
 	if SimCommands.CATALOGUE.has("end_patrol") and not training:
-		_add("Set course for home", _go_home)
-	_add("End the training trip" if training else "Leave the patrol", _leave)
+		_add("Set course for home", _go_home, "Ends the patrol, takes the boat back to port and writes the report.")
+	_add("End the training trip" if training else "Leave the patrol", _leave, "" if training else ("Goes to the main menu. The patrol is saved." if UI.keeper.can_save() else "Goes to the main menu."))
+	_about = Kit.label("", "Quiet", true)
+	_about.custom_minimum_size = Vector2(460, 56)
+	_list.add_child(Kit.margin(_about, 35, 18, 0, 0))
 	_pause_note = Kit.label("", "Quiet", true)
 	_pause_note.custom_minimum_size.x = 460
-	_list.add_child(Kit.margin(_pause_note, 35, 18, 0, 0))
+	_list.add_child(Kit.margin(_pause_note, 35, 4, 0, 0))
 
 	var right := PanelContainer.new()
 	right.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
@@ -61,11 +66,13 @@ func build() -> void:
 	_fill_crew()
 
 
-func _add(text: String, action: Callable) -> Button:
+func _add(text: String, action: Callable, about := "") -> Button:
 	var b := Kit.button(text, "MenuItem", action)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	b.custom_minimum_size.x = 420
+	b.focus_entered.connect(func() -> void: _about.text = about)
+	b.mouse_entered.connect(func() -> void: _about.text = about)
 	_list.add_child(b)
 	return b
 

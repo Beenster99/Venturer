@@ -185,12 +185,12 @@ static func build() -> Theme:
 
 	# Large words in the main and in-game menus: the brass bar marks the one you are on
 	t.set_type_variation("MenuItem", "Button")
-	var bar := box(colour("night", 0.55), colour("brass"), [5, 0, 0, 0], [30, 9, 40, 9])
-	var no_bar := box(Color.TRANSPARENT, Color.TRANSPARENT, [5, 0, 0, 0], [30, 9, 40, 9])
+	var bar := box(colour("night", 0.55), colour("brass"), [5, 0, 0, 0], [30, 6, 40, 6])
+	var no_bar := box(Color.TRANSPARENT, Color.TRANSPARENT, [5, 0, 0, 0], [30, 6, 40, 6])
 	_button(t, "MenuItem", no_bar, bar, bar)
 	t.set_stylebox("disabled", "MenuItem", no_bar)
 	t.set_font("font", "MenuItem", font("sans_medium"))
-	t.set_font_size("font_size", "MenuItem", size(35))
+	t.set_font_size("font_size", "MenuItem", mini(size(35), 37))   # Ten lines have to fit on the main menu
 	t.set_color("font_color", "MenuItem", colour("bone", 0.78))
 
 	# Page names down the side of settings and the handbook

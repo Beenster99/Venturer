@@ -67,6 +67,16 @@ func test_actions_used_by_the_game_exist() -> String:
 	return ""
 
 
+## The engine gives a controller no button to choose with or to go back, so the game has to.
+func test_controller_works_in_menus() -> String:
+	for wanted: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = wanted[1]
+		event.pressed = true
+		if not InputMap.event_is_action(event, wanted[0]): return "no controller button for " + wanted[0]
+	return ""
+
+
 ## Changing a picture option must change something the renderer sees.
 func test_picture_options_act() -> String:
 	var settings := _node("Settings")

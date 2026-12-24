@@ -3,7 +3,7 @@ extends BoardPanel
 ## The torpedo board: every tube, what is in it, and orders to load, make ready or shut.
 
 const STAGES := {"drain": "Draining the tube", "rig": "Rigging the gear", "haul": "Hauling in", "shut": "Shutting the door"}
-const STATES := {"empty": "Empty", "loading": "Loading", "loaded": "Loaded, cap shut", "ready": "Ready to fire", "fired": "Fired"}
+const STATES := {"empty": "Empty", "loading": "Loading", "loaded": "Loaded, cap shut", "opening": "Bow cap opening", "ready": "Ready to fire", "fired": "Fired"}
 
 var _body: VBoxContainer
 
@@ -98,7 +98,7 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 				act.disabled = t.kind != "internal" or weapons.get("reloads", 0) <= 0
 				act.pressed.connect(func() -> void: order("tube_load", {"tube": t.id}))
 			_:
-				act.text = "Loading"
+				act.text = "Opening" if t.state == "opening" else "Loading"
 				act.disabled = true
 		line.add_child(act)
 		_body.add_child(line)
@@ -111,7 +111,11 @@ func _solution_words(s: Dictionary) -> String:
 	if aids == "off" or not solution.get("solved", false):
 		return ""
 	var angle: float = solution.get("director_angle_deg", 0.0)
-	var words := "Contact %s: the firing angle is %s." % [solution.get("contact", ""), Units.relative(angle)]
+	var target := "Contact %s" % solution.get("contact", "")
+	for c: Dictionary in s.get("contacts", []):
+		if c.id == solution.get("contact") and c.get("description", "") != "":
+			target += " (%s)" % c.description
+	var words := "%s: the firing angle is %s." % [target, Units.relative(angle)]
 	if solution.get("torpedo", "mk8_2star") == "mk4":
 		words += " It is worked out for the slower Mark IV."
 	if solution.get("facing", "bow") == "stern":

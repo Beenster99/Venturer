@@ -51,8 +51,21 @@ const CONTROLS := {
 	"battery_vent": ["Battery ventilation", USE, "Clears gas from the battery while it charges", "station-engines"],
 	"lighting": ["Lighting", TURN, "White, or red so that eyes stay used to the dark", "station-periscope"],
 	"handbook": ["Handbook", USE, "", "contents"],
+	"heaving_line": ["Heaving line", USE, "Takes the men off a raft lying alongside", "rafts"],
 	"klaxon": ["Diving klaxon", USE, "Crash dive: everyone below, vents open, full ahead", "boat-depth"],
 }
+
+
+const NEXT := {"Shut": "Open", "Open": "Shut", "Stopped": "Start", "Running": "Stop", "Pumping": "Stop", "Down": "Raise", "Up": "Lower",
+	"Off": "Switch on", "On": "Switch off", "Loaded": "Open the bow cap", "Ready": "Shut the bow cap", "Dark": "Light", "Lit": "Put out"}
+const NEXT_FOR := {
+	"hydrophone_sweep": {"By hand": "Start the sweep", "Sweeping": "Stop the sweep"},
+	"blow_main": {"Shut": "Blow the tanks", "Blowing": "Stop blowing"}, "q_tank": {"Blown": "Flood", "Flooded": "Blow"},
+	"silent_running": {"Normal": "Order silent routine", "Silent": "Go back to normal"},
+	"tubes_external": {"Shut": "Open the bow caps", "Ready": "Shut the bow caps"},
+	"engine_clutch_port": {"Out": "Put in", "In": "Take out"}, "engine_clutch_starboard": {"Out": "Put in", "In": "Take out"},
+	"fire": {"Standing by. Use again to hold fire": "Hold fire"},
+	"steering_change": {"Power": "Change to hand", "By hand": "Change to power"}, "after_planes_hand": {"Power": "Change to hand", "By hand": "Change to power"}}
 
 
 ## Fittings that come in numbers, by the start of their id. The longest match has to come first.
@@ -130,6 +143,30 @@ static func info(control_id: String, title: String) -> Dictionary:
 		var c: Array = CONTROLS[control_id]
 		return {"name": c[0], "uses": c[1], "detail": c[2], "page": c[3]}
 	return {"name": title, "uses": USE, "page": ""}
+
+
+## What the label under the aiming point says. info is what the player's code knows of the control: {id, name, verb, action, detail},
+## where detail is how it stands now.
+static func label(info: Dictionary) -> Dictionary:
+	var id: String = info.get("id", "")
+	var guide := ControlGuide.info(id, info.get("name", ""))
+	var state := str(info.get("detail", ""))
+	var kind: String = ControlTable.find(id).get("kind", "")
+	var uses: Array = [[info.get("action", "interact"), info.get("verb", "Use")]]
+	if kind in ["dial", "detent"]:
+		uses = [[["control_increase", "control_decrease"], "Turn"], ["interact", "Hold, and move the mouse" if not Settings.using_pad else "Hold"]]
+	elif kind == "toggle":
+		uses = [["interact", _next_verb(id, state, info.get("verb", "Use"))]]
+	return {"name": info.get("name", ""), "state": state, "uses": uses, "detail": guide.get("detail", ""), "page": guide.page}
+
+
+## A switch says what pressing it would do from here, not only how it stands.
+static func _next_verb(id: String, state: String, fallback: String) -> String:
+	for start: String in NEXT_FOR.get(id, {}):
+		if state.begins_with(start): return NEXT_FOR[id][start]
+	for start: String in NEXT:
+		if state.begins_with(start): return NEXT[start]
+	return fallback
 
 
 static func station_page(station: String) -> String:

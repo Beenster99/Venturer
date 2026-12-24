@@ -219,6 +219,24 @@ Not being seen. A submarine’s best weapon is that nobody knows she was there.
 ~ hide navigation
 
 
+@ tarpon-trap | history | Tarpon and the trap, 1940 | tarpon schiff 40 schurbek q-ship decoy norway north sea t class loss wreck
+HMS Tarpon was a new T-class submarine, commissioned in March 1940. In the second week of April she was in the North Sea, sent there as Germany invaded Norway.
+
+She met what seemed to be a merchant ship and fired at her. The torpedoes missed. The ship was *Schiff 40*, once the steamer *Schürbek*, now fitted out by the German navy as a submarine trap. She found Tarpon with her sound gear and dropped depth charges for most of the morning, until wreckage came to the surface. She stayed over the place until the next day.
+
+Nobody survived. At home it was known only that Tarpon did not answer and did not return.
+
+# How it was learned
+
+The account comes from German records read after the war. In March 2016 the Danish diver Gert Normann Andersen and the archaeologist Innes McCartney found the wreck off Thyborøn in Denmark, in 40 metres of water, with heavy damage behind the conning tower. Two of her torpedo tubes were empty.
+
+# Accounts disagree
+
+Some sources give the date as 10 April and others as 14 April.
+
+~ others-at-sea ship-decoy_steamer depth-charges
+
+
 @ thorn-thunderbolt | history | Thorn and Thunderbolt | thorn thunderbolt thetis pegaso cicogna loss t class escort sunk
 !figure track:thorn : Repeated runs over the same spot, not to scale
 

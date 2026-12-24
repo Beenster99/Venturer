@@ -41,5 +41,8 @@ func _refresh() -> void:
 	Kit.clear(self)
 	for entry: Array in entries:
 		add_child(Kit.key_cap(menu_key(entry[0])))
-		add_child(Kit.label(entry[1], "Small"))
+		var words := Kit.label(entry[1], "Small")
+		words.add_theme_color_override("font_outline_color", VTheme.colour("night"))   # Over the lit compartment
+		words.add_theme_constant_override("outline_size", 10)
+		add_child(words)
 		add_child(Kit.spacer(false, Vector2(16, 0)))

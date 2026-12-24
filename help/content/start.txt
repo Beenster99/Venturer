@@ -5,11 +5,11 @@ The patrol lasts as long as you like. When you have done enough and nobody is hu
 
 # The first ten minutes
 
-1. **Look at the chart.** It shows where you are, how deep the water is, and everything the crew knows about other ships.
+1. **Look at the chart.** Press {key:contact_log} anywhere in the boat, or go to the table in the control room. It shows where you are, how deep the water is, and everything the crew knows about other ships.
 2. **Listen.** Someone sits at the hydrophone and turns it slowly all the way round. You will hear a ship long before you can see her.
 3. **Come to periscope depth**, {boat.periscope_depth_m|depth}, and slow down. Take a short look along the bearing of the sound.
 4. **Work out where she is going.** Two or three readings a few minutes apart give her range, course and speed.
-5. **Keep the log in view.** Press {key:contact_log} for the contact log: every report, how sure it is, and how old. See [[judging|judging a contact]].
+5. **Read the contact log.** It lies beside the chart: every report, how sure it is, and how old. See [[judging|judging a contact]].
 
 What you do next is up to you. Follow her to learn more, close in, stand off, slip away, and change your mind whenever the picture changes. The game never asks you to pick.
 

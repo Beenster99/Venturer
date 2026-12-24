@@ -4,6 +4,10 @@ extends RefCounted
 ## most urgent comes first. They say what is happening and how to work the boat, never what to do about the enemy.
 
 
+## The water our orders name lies round the middle of the chart, and the shipping lanes cross it there.
+const PATROL_AREA_M := 20000.0
+
+
 static func for_state(s: Dictionary, station: StringName) -> Array:
 	var out: Array = []
 	var boat: Dictionary = s.get("boat", {})
@@ -25,7 +29,7 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 	elif threat.get("level", "none") in ["hunted", "under_attack"]:
 		out.append(_hint("noise", "They are searching for us. The noise gauge shows how easily we can be heard."))
 	if not contacts.is_empty():
-		out.append(_hint("log", "Press {key:contact_log} for the contact log: what we know, how sure we are, and how old it is."))
+		out.append(_hint("log", "Press {key:contact_log} for the chart and the contact log, wherever you are in the boat."))
 
 	# What is wrong in the boat, and how to deal with it
 	var rooms: Array = s.get("damage", {}).get("compartments", [])
@@ -42,15 +46,24 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 	if not under and systems.get("battery", 1.0) < 0.6 and not systems.get("charging", false):
 		out.append(_hint("charge", "The battery is at %d%%. The diesels can charge it while we are on the surface." % roundi(systems.battery * 100.0)))
 
+	# A raft, and what taking men off it needs
+	for thing: Dictionary in s.get("sea", {}).get("objects", []):
+		if thing.kind == "raft" and thing.get("picking_up", 0.0) > 0.0:
+			out.append(_hint("hauling", "The casing party is getting them aboard. Moving off or diving breaks it off."))
+		elif thing.kind == "raft" and not under and thing.range_m < 1500.0:
+			out.append(_hint("raft", "To take men off a raft, stop on the surface beside it. It takes some minutes, and from the bridge the casing party does the rest."))
+	if s.get("sea", {}).get("objects", []).any(func(o: Dictionary) -> bool: return o.kind == "mine" and o.range_m < 2500.0):
+		out.append(_hint("mine", "A drifting mine floats at the surface. A boat deeper than about 25 feet passes under it."))
+
 	# Once the crew has begun to set up a shot, help with the steps
 	if station in [&"fruit_machine", &"torpedo"] or solution.get("contact") != null:
 		if solution.get("contact") == null:
 			if not contacts.is_empty():
-				out.append(_hint("pick_target", "The torpedo calculator needs a target. Set one of our contacts on it."))
+				out.append(_hint("pick_target", "The torpedo calculator needs a target. Taking a reading of a ship through the periscope puts her on it."))
 		elif not solution.get("solved", false):
-			out.append(_hint("solve", "Set the target’s range, course and speed on the calculator, then work out the angle."))
+			out.append(_hint("solve", "Contact %s is on the calculator. Copy her range, course and speed from the plot or set them yourself, then work out the angle." % solution.contact))
 		elif not tubes.any(func(t: Dictionary) -> bool: return t.state == "ready"):
-			out.append(_hint("ready_tubes", "A tube can fire only with its bow cap open."))
+			out.append(_hint("ready_tubes", "A tube has to be made ready, with its bow cap open, before it can fire."))
 		elif solution.get("fire_order") == null and not solution.get("stale", false):
 			out.append(_hint("fire", "“Fire on the angle” sends the torpedoes by themselves when she reaches the angle. “Fire now” sends them at once."))
 
@@ -58,10 +71,15 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 		&"periscope":
 			if boat.get("at_periscope_depth", false) and scope.get("raised") == null:
 				out.append(_hint("raise_scope", "Raise a periscope for a look. Slow to under 5 knots first, so it does not leave a wake."))
-			elif scope.get("raised") != null and scope.get("on_contact") != null:
-				out.append(_hint("observe", "Put the crosswire on her and take a reading for bearing, range and course."))
+			elif scope.get("raised") != null:
+				out.append(_hint("eyepiece", "The periscope is up. Look at its handles and press {key:interact} to look through it."))
 			elif under and not boat.get("at_periscope_depth", false):
 				out.append(_hint("periscope_depth", "Come up to %s to use the periscope." % Units.depth(Library.boat(boat.get("class_id", "t_class")).get("periscope_depth_m", 12.2))))
+		&"eyepiece":
+			if scope.get("on_contact") != null:
+				out.append(_hint("observe", "Put the crosswire on her and press {key:interact} to take a reading: her bearing, range and course."))
+			else:
+				out.append(_hint("search", "The ring shows the true bearing you are looking along. The contact log gives the bearing of each sound."))
 		&"hydrophone":
 			if phones.get("own_noise", 0.0) > 0.5:
 				out.append(_hint("quiet_to_listen", "Our own noise is drowning them out. Ask for a slower speed."))
@@ -78,15 +96,12 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 		&"ballast":
 			if absf(systems.get("trim_error_t", 0.0)) > 3.0:
 				out.append(_hint("trim", "The boat is %s. Pump water %s until she holds depth at slow speed." % (["heavy", "out"] if systems.trim_error_t > 0 else ["light", "in"])))
-		&"chart":
-			if s.get("route", {}).get("points", []).is_empty():
-				out.append(_hint("route", "Lay points on the chart to plan a route. It shows when we would arrive, and what each leg takes from the battery."))
-			if not contacts.is_empty():
-				out.append(_hint("chart", "The shaded areas show where each contact could be. They shrink as we learn more."))
+	if Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0)).length() > PATROL_AREA_M and contacts.is_empty():
+		out.append(_hint("area", "We have left the patrol area. The chart shows where it lies."))
 	if contacts.is_empty() and station == &"" and s.get("clock", {}).get("time_s", 0.0) > 6.0:
 		if s.get("clock", {}).get("max_multiplier", 1) > 1 and s.get("clock", {}).get("time_s", 0.0) > 120.0:
 			out.append(_hint("time", "All quiet. Press {key:time_faster} to ask the crew for faster time. It slows by itself if anything happens."))
-		out.append(_hint("find_station", "Look at a station and press {key:interact} to take it. {key:handbook} opens the handbook."))
+		out.append(_hint("find_station", "The names show what each station is. Look at one and press {key:interact} to work it. {key:station_names} shows the names again, and {key:handbook} opens the handbook."))
 	return out
 
 
@@ -96,7 +111,7 @@ static func learned_by(e: Dictionary) -> String:
 		"order_ack":
 			return {"solution_target": "pick_target",
 				"solve": "solve", "tube_ready": "ready_tubes", "fire_on_angle": "fire", "fire": "fire", "periscope": "raise_scope", "observe": "observe",
-				"periscope_depth": "periscope_depth", "hydrophone_sweep": "sweep", "hydrophone_train": "train", "helm": "steer", "depth": "depth", "route_set": "route", "breaker": "power", "hand_gear": "hand_gear", "propulsion": "charge",
+				"periscope_depth": "periscope_depth", "hydrophone_sweep": "sweep", "hydrophone_train": "train", "helm": "steer", "depth": "depth", "breaker": "power", "hand_gear": "hand_gear", "propulsion": "charge",
 				"trim_pump": "trim", "time_vote": "time"}.get(e.get("command", ""), "")
 		"contact_new":
 			return "train"

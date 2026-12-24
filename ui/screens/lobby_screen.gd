@@ -16,6 +16,7 @@ var _orders: VBoxContainer
 var _orders_for := ""
 var _code: Label
 var _go: Button
+var _help: Label                  ## What the row under the pointer sets
 var _note: Label
 var _side: VBoxContainer
 var _copy: Button
@@ -212,6 +213,7 @@ func _build_side() -> void:
 	_port.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	code_col.add_child(_port)
 	code_box.add_child(code_col)
+	code_box.visible = host         # A friend has already used it, and only the host can let people in
 	_side.add_child(code_box)
 
 	var orders := PanelContainer.new()
@@ -222,10 +224,14 @@ func _build_side() -> void:
 	for key: String in ["gameplay/difficulty", "gameplay/crew_help", "gameplay/navigation_aids", "gameplay/firing_aids", "gameplay/max_time_rate", "multiplayer/join_policy"]:
 		var row := SettingRow.new(SettingsSchema.row(key))
 		row.compact = true
+		row.focus_entered.connect(_explain.bind(key))
+		row.mouse_entered.connect(_explain.bind(key))
 		col.add_child(row)
 		if key == "gameplay/difficulty": _difficulty = row
 	if not host:
 		col.add_child(Kit.margin(Kit.label("The host sets these.", "Small"), 18, 10, 0, 0))
+	_help = Kit.label("", "Quiet", true)
+	col.add_child(Kit.margin(_help, 18, 14, 18, 0))
 	orders.add_child(Kit.scroll(col))
 	_side.add_child(orders)
 
@@ -236,6 +242,10 @@ func _build_side() -> void:
 	_go.size_flags_horizontal = SIZE_SHRINK_END
 	_go.custom_minimum_size.x = 320
 	_side.add_child(_go)
+
+
+func _explain(key: String) -> void:
+	_help.text = SettingsSchema.row(key).help
 
 
 func _refresh() -> void:
@@ -262,9 +272,11 @@ func _refresh() -> void:
 	_copy.disabled = code == ""
 	var link := UI.crew.host_link()
 	_link.text = str(link.get("text", ""))
-	_link.visible = _link.text != ""
+	# Once a friend is in, the way in works
+	var needed: bool = link.get("status", "") != "manual" or roster.size() < 2
+	_link.visible = _link.text != "" and needed
 	_link.add_theme_color_override("font_color", VTheme.colour({"open": "good", "manual": "caution", "offline": "caution"}.get(link.get("status", ""), "fog")))
-	_port.visible = link.get("status", "") == "manual"
+	_port.visible = link.get("status", "") == "manual" and needed
 	var waiting := PackedStringArray()
 	for player: Dictionary in roster:
 		if not player.get("ready", false) and not player.get("is_host", false):
@@ -306,7 +318,8 @@ func _person(player: Dictionary, index: int) -> Control:
 	if not player.get("connected", true): facts.append("Connection lost, keeping their place")
 	elif Settings.get_value("multiplayer/show_ping") and not player.get("is_local", false):
 		facts.append(Library.ping_words(player.get("ping_ms", 0)))
-	words.add_child(Kit.label(", ".join(facts), "PaperNote"))
+	if not facts.is_empty():
+		words.add_child(Kit.label(", ".join(facts), "PaperNote"))
 	body.add_child(words)
 
 	var duty: String = player.get("station", "")

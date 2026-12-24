@@ -42,8 +42,8 @@ func _plate(id: String, kind := "ships") -> void:
 	ship = scene.instantiate() as Node3D
 	var bow := await _photo(ship, Vector2i(WIDTH, BOW), func(camera: Camera3D) -> void:
 		camera.keep_aspect = Camera3D.KEEP_WIDTH
-		camera.fov = 15.5
-		camera.look_at_from_position(Vector3(length * 1.9, length * 0.30, -length * 2.7), Vector3(0, length * 0.075, 0)))
+		camera.fov = 15.5 * maxf(1.0, spec.mast_height_m / length / 0.38)      # Small craft have tall masts for their length
+		camera.look_at_from_position(Vector3(length * 1.9, length * 0.30, -length * 2.7), Vector3(0, maxf(length * 0.075, spec.mast_height_m * 0.4 if kind == "ships" and spec.mast_height_m > length * 0.38 else 0.0), 0)))
 	for y in BOW:
 		for x in WIDTH:
 			var c := bow.get_pixel(x, y)

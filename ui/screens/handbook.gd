@@ -50,7 +50,7 @@ func _build() -> void:
 	_search.clear_button_enabled = true
 	_search.text_changed.connect(func(_t: String) -> void: _fill_left())
 	_search.text_submitted.connect(func(_t: String) -> void: _focus_first_result())
-	left.add_child(Kit.label("Submarine handbook", "PaperSubheading"))
+	left.add_child(Kit.label("Submarine handbook", "PaperSubheading", true))
 	left.add_child(_search)
 	_left = Kit.column(1)
 	left.add_child(Kit.scroll(Kit.margin(_left, 0, 6, 12, 10)))
@@ -148,6 +148,8 @@ func _fill_left() -> void:
 			_focus_named("Section_" + section[0]))
 		head.name = "Section_" + section[0]
 		head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		head.size_flags_horizontal = SIZE_EXPAND_FILL
 		head.add_theme_font_override("font", VTheme.font("book_bold"))
 		_left.add_child(head)
 		if _open_section == section[0]:

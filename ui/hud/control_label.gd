@@ -4,6 +4,7 @@ extends Control
 
 var _box := PanelContainer.new()
 var _name: Label
+var _state: Label
 var _uses: HBoxContainer
 var _detail: Label
 var _page := ""
@@ -28,14 +29,16 @@ func _ready() -> void:
 	_uses.alignment = BoxContainer.ALIGNMENT_CENTER
 	_detail = Kit.label("", "Small")
 	_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for part: Control in [_name, _uses, _detail]:
+	_state = Kit.label("", "")
+	_state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for part: Control in [_name, _state, _uses, _detail]:
 		col.add_child(part)
 	_box.add_child(col)
 	add_child(_box)
 	_box.hide()
 
 
-## info: {name, uses: [[action, words], ...], detail, page}, or {name, verb, action, detail}
+## info: {name, state, uses: [[action or actions, words], ...], detail, page}
 func show_info(info: Dictionary) -> void:
 	_page = info.get("page", "")
 	_showing = true
@@ -45,17 +48,19 @@ func show_info(info: Dictionary) -> void:
 		return
 	_name.text = info.get("name", "")
 	Kit.clear(_uses)
+	_state.text = info.get("state", "")
+	_state.visible = _state.text != ""
 	var uses: Array = info.get("uses", [])
-	if uses.is_empty() and info.has("verb"):
-		uses = [[info.get("action", "interact"), info.verb]]
 	for use: Array in uses:
-		_uses.add_child(Kit.key_cap(Settings.key_name(use[0])))
+		for action: String in use[0] if use[0] is Array else [use[0]]:
+			_uses.add_child(Kit.key_cap(Settings.key_name(action)))
 		_uses.add_child(Kit.label(use[1]))
 	_uses.visible = not uses.is_empty()
 	_detail.text = info.get("detail", "")
 	_detail.visible = _detail.text != ""
 	_box.reset_size()
 	_box.show()
+	_box.position.x = roundf((size.x - _box.size.x) * 0.5)
 
 
 func clear() -> void:

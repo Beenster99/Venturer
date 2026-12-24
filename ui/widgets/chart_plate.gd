@@ -64,7 +64,7 @@ func _draw() -> void:
 		var goal: Vector2 = place.call(route[-1][0], route[-1][1])
 		draw_arc(goal, 34.0, 0, TAU, 48, brass, 2.0, true)
 		draw_string(VTheme.font("sans_medium"), goal + Vector2(44, 7), "Patrol area", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, brass)
-	_rose(size * Vector2(0.86, 0.72), 118.0, Color(ink, 0.5))
+	_rose(size * Vector2(0.86, 0.72), minf(118.0, size.x * 0.11), Color(ink, 0.5))
 
 
 func _rose(at: Vector2, radius: float, ink: Color) -> void:

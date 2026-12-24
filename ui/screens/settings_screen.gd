@@ -192,7 +192,7 @@ class SubtitleSample extends PanelContainer:
 		Kit.clear(self)
 		add_theme_stylebox_override("panel", VTheme.box(Color("3b4c52"), Color.TRANSPARENT, [0, 0, 0, 0], [10, 26, 10, 26]))
 		if Settings.get_value("accessibility/subtitles"):
-			add_child(Subtitles.make_line("Hydrophone", "Fast screws, bearing green four-oh."))
+			add_child(Subtitles.make_line("Hydrophone", "Propellers heard, bearing 040."))
 		else:
 			add_child(Kit.label("Subtitles are off.", "Quiet"))
 

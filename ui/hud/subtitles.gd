@@ -2,15 +2,8 @@ class_name Subtitles
 extends VBoxContainer
 ## What the crew say, from the simulation's finished lines.
 
-const SPEAKERS := {
-	"contact_new": "Hydrophone", "contact_lost": "Hydrophone", "contact_regained": "Hydrophone", "contact_identified": "Periscope", "contact_sunk": "Hydrophone",
-	"asdic_ping": "Hydrophone", "charge_splash": "Hydrophone", "torpedo_hit": "Hydrophone", "torpedo_missed": "Hydrophone", "torpedo_fired": "Torpedo room",
-	"tube_ready": "Torpedo room", "tube_loaded": "Torpedo room", "depth_reached": "Planes", "surfaced": "Planes", "dived": "Planes", "bottomed": "Planes",
-	"heading_reached": "Helm", "gun_fired": "Gun crew", "gun_hit": "Gun crew", "leak": "Damage party", "leak_stopped": "Damage party",
-	"equipment_damaged": "Damage party", "equipment_repaired": "Damage party", "warning": "First lieutenant", "spotted": "Periscope",
-}
-const SPOKEN_BY_COMMAND := {"helm": "Helm", "rudder": "Helm", "telegraph": "Helm", "depth": "Planes", "planes": "Planes", "fire": "Torpedo room",
-	"tube_ready": "Torpedo room", "tube_load": "Torpedo room", "propulsion": "Motor room", "compressor": "Motor room"}
+## The names of the men whose voices are heard, as CrewVoice knows them.
+const SPEAKERS := {"lieutenant": "First lieutenant", "hydrophone": "Hydrophone", "helm": "Helm", "torpedo": "Torpedo room", "engines": "Engine room", "lookout": "Lookout"}
 const NOT_SPOKEN := ["time_changed", "hull_creak", "charge_explosion", "shell_splash", "objective_done", "ended"]
 
 
@@ -52,9 +45,10 @@ func add_event(event: Dictionary) -> void:
 	var text: String = event.get("text", "")
 	if text == "" or event.type in NOT_SPOKEN:
 		return
-	var speaker: String = event.get("speaker", SPEAKERS.get(event.type, ""))
-	if event.type == "order_ack":
-		speaker = SPOKEN_BY_COMMAND.get(event.get("command", ""), "Control room")
+	var surfaced: bool = Net.snapshot.get("boat", {}).get("surfaced", false)
+	var speaker: String = SPEAKERS.get(CrewVoice.who_says(event, surfaced), "")
+	if speaker == "Lookout" and not surfaced:
+		speaker = "Periscope"
 	say(speaker, text)
 
 

@@ -40,7 +40,8 @@ const GROUPS := [
 	]},
 	{"title": "Help and menus", "actions": [
 		["handbook", "Open the handbook", ["key:H", "key:F1", "pad:4"]],
-		["contact_log", "Contact log", ["key:Tab", "", "pad:3"]],
+		["station_names", "Show the names of the stations", ["key:T", "", ""]],
+		["contact_log", "Chart and contact log", ["key:Tab", "", "pad:3"]],
 		["menu", "Menu", ["key:Escape", "", "pad:6"]],
 	]},
 ]
@@ -127,7 +128,9 @@ static func label(text: String, playstation := false) -> String:
 			# Show the letter printed on the player's own keyboard, not the US position.
 			if DisplayServer.get_name() != "headless":
 				var local := DisplayServer.keyboard_get_label_from_physical(code)
-				if local != KEY_NONE:
+				# Some systems answer the same for both of these, and one of the two must then be wrong
+				var unsure := code in [KEY_COMMA, KEY_PERIOD] and DisplayServer.keyboard_get_label_from_physical(KEY_COMMA) == DisplayServer.keyboard_get_label_from_physical(KEY_PERIOD)
+				if local != KEY_NONE and not unsure:
 					code = local
 			return {"Period": "Full stop", "Comma": "Comma", "Escape": "Esc", "Slash": "/", "Semicolon": ";"}.get(OS.get_keycode_string(code), OS.get_keycode_string(code))
 		"mouse":

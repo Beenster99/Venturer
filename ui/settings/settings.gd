@@ -46,6 +46,12 @@ func _init() -> void:
 	for id in InputCatalogue.action_ids():
 		if not InputMap.has_action(id):
 			InputMap.add_action(id, 0.2)
+	# The engine gives menus the D-pad and stick, but no button to choose or go back with
+	for button: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button[1]
+		event.device = -1
+		InputMap.action_add_event(button[0], event)
 	_load()
 	_apply_bindings()
 

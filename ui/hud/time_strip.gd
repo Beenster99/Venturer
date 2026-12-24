@@ -49,9 +49,9 @@ func update(snapshot: Dictionary) -> void:
 	_dial.wanted = _best_request()
 	_dial.queue_redraw()
 	if _state.get("paused", false):
-		_note.text = "Patrol paused"
+		_note.text = "Patrol paused. The menu has “Carry on”."
 	else:
-		_note.text = _reason() if _dial.ceiling < 60 else ""
+		_note.text = (("Up to %d×. " % _dial.ceiling if _dial.ceiling > 1 else "Real time only. ") + _reason()).strip_edges() if _dial.ceiling < 60 else ""
 	_note.visible = _note.text != ""
 	_update_request()
 
@@ -78,7 +78,24 @@ func _best_request() -> int:
 	return best
 
 
+## Who wants to pause, while the patrol still runs.
+func _wanting_a_pause() -> Array:
+	var votes: Variant = _state.get("pause_votes", [])
+	if _state.get("paused", false) or not votes is Array:
+		return []
+	return UI.crew.roster().filter(func(p: Dictionary) -> bool: return p.peer_id in votes)
+
+
+func _asked_to_pause() -> bool:
+	var wanting := _wanting_a_pause()
+	return not wanting.is_empty() and not wanting.any(func(p: Dictionary) -> bool: return p.get("is_local", false))
+
+
 func has_request() -> bool:
+	return _asked_to_pause() or _wants_speed()
+
+
+func _wants_speed() -> bool:
 	return _dial.wanted > 0 and _vote_of(UI.crew.me().get("peer_id", 1)) < _dial.wanted
 
 
@@ -89,16 +106,22 @@ func _update_request() -> void:
 		for player: Dictionary in UI.crew.roster():
 			if player.get("connected", true):
 				(asked if _vote_of(player.peer_id) >= _dial.wanted else waiting).append(player.name)
-	var signature := "%d|%s|%s|%s" % [_dial.wanted, ",".join(asked), ",".join(waiting), Settings.using_pad]
+	var pausing := ", ".join(_wanting_a_pause().map(func(p: Dictionary) -> String: return p.name))
+	var signature := "%d|%s|%s|%s|%s" % [_dial.wanted, ",".join(asked), ",".join(waiting), pausing, Settings.using_pad]
 	if signature == _signature:
 		return
 	_signature = signature
 	Kit.clear(_request)
-	_request.visible = _dial.wanted > 0 and not waiting.is_empty()
+	_request.visible = _asked_to_pause() or _dial.wanted > 0 and not waiting.is_empty()
 	reset_size.call_deferred()
 	if not _request.visible:
 		return
-	if has_request():
+	if _asked_to_pause():
+		_request.add_child(Kit.label("%s would like to pause" % pausing))
+		_request.add_child(Kit.key_cap(Settings.key_name("accept")))
+		_request.add_child(Kit.label("Agree"))
+		UI.sound("hint")
+	elif _wants_speed():
 		_request.add_child(Kit.label("%s would like %d times speed" % [" and ".join(asked), _dial.wanted]))
 		_request.add_child(Kit.key_cap(Settings.key_name("accept")))
 		_request.add_child(Kit.label("Agree"))
@@ -110,7 +133,7 @@ func _update_request() -> void:
 ## Step up asks the crew. Step down happens at once.
 func ask(direction: int) -> void:
 	var steps: Array = _dial.steps
-	var from := maxi(_dial.rate, _dial.wanted if not has_request() else 0)
+	var from := maxi(_dial.rate, _dial.wanted if not _wants_speed() else 0)
 	var at := 0
 	for i in steps.size():
 		if int(steps[i]) <= from:
@@ -126,7 +149,9 @@ func ask(direction: int) -> void:
 
 func agree() -> void:
 	UI.sound("tick")
-	if not UI.crew.vote().is_empty():
+	if _asked_to_pause():
+		UI.crew.pause_vote(true)
+	elif not UI.crew.vote().is_empty():
 		UI.crew.answer_vote(true)
 	else:
 		UI.crew.request_rate(_dial.wanted)

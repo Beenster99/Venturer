@@ -7,7 +7,7 @@ const KINDS := {
 	"asdic_ping": ["Asdic", "danger"], "charge_splash": ["Splash", "danger"], "charge_explosion": ["Explosion", "danger"],
 	"torpedo_hit": ["Explosion", "good"], "gun_fired": ["Gunfire", "caution"], "shell_splash": ["Shell splash", "caution"],
 	"contact_new": ["Propellers", "info"], "contact_regained": ["Propellers", "info"], "leak": ["Water coming in", "caution"],
-	"hull_creak": ["Hull creaking", "caution"],
+	"hull_creak": ["Hull creaking", "caution"], "wire_scrape": ["Scraping along the hull", "danger"], "propeller_change": ["Propellers", "info"],
 }
 var _marks: Array[Dictionary] = []
 

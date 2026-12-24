@@ -21,6 +21,7 @@ var crew: CrewLink
 var keeper: PatrolKeeper           ## Saves the patrol
 var campaign: CampaignKeeper
 var panel: BoardPanel
+var _map_open := false            ## The chart was opened in the hand, not at the table
 
 var _root := Control.new()        ## Screens
 var _panel_root := Control.new()  ## Chart and boards, under the patrol display
@@ -155,6 +156,11 @@ func leave_patrol() -> void:
 
 ## Players stand still and controls ignore them while this is true.
 func is_blocking() -> bool:
+	return is_covered() or _map_open
+
+
+## A menu, a question or the handbook lies over the patrol. A chart in the hand does not: the clock and the crew's words stay.
+func is_covered() -> bool:
 	return not stack.is_empty() or handbook.visible or has_dialog()
 
 
@@ -261,12 +267,7 @@ func notice(text: String, kind := "info") -> void:
 ## Name the control under the crosshair. info: {name, verb, action, detail}
 func show_control_label(info: Dictionary) -> void:
 	# The player's code knows how the control stands. The guide adds what it is for and its handbook page.
-	var guide := ControlGuide.info(info.get("id", ""), info.get("name", ""))
-	var whole := info.duplicate()
-	whole.page = guide.page
-	if str(info.get("detail", "")) == "":
-		whole.detail = guide.get("detail", "")
-	hud.control_label.show_info(whole)
+	hud.control_label.show_info(ControlGuide.label(info))
 
 
 func clear_control_label() -> void:
@@ -274,19 +275,34 @@ func clear_control_label() -> void:
 
 
 ## Lean over the chart ("chart"), the damage board ("damage") or the torpedo board ("torpedo").
-func open_panel(id: String) -> void:
+func open_panel(id: String, page := "route") -> void:
 	close_panel()
 	match id:
-		"chart": panel = ChartPanel.new()
+		"chart": panel = ChartPanel.new(page)
 		"damage": panel = DamagePanel.new()
 		"torpedo", "tubes": panel = TorpedoPanel.new()
 		_: return
 	_panel_root.add_child(panel)
 	hud.control_label.hide()
+	hud.names.hide()
+	hud.keys.hide()
+	var ways := FooterHints.new()
+	ways.entries = [["station_exit", "Step back"], ["contact_log", "Put the chart away" if id == "chart" else "Chart and contact log"], ["handbook", "Handbook"]]
+	panel.add_child(ways)
 	Kit.appear(panel, 0.15)
 	sound("page")
 	clear_control_label()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+## The shared chart and the contact log, from anywhere in the boat. The player stands still meanwhile.
+func toggle_map() -> void:
+	if panel is ChartPanel:
+		close_panel()
+		return
+	open_panel("chart", "contacts")
+	_map_open = true
+	HintPrompt.learned("log")
 
 
 func is_panel_open() -> bool:
@@ -299,7 +315,10 @@ func close_panel() -> void:
 	var id := panel.id
 	panel.queue_free()
 	panel = null
+	_map_open = false
 	hud.control_label.visible = hud.view == ""
+	hud.names.visible = hud.view == ""
+	hud.keys.show_for(hud.view)
 	sound("back")
 	panel_closed.emit(id)
 	_set_mouse_for_play()
@@ -339,7 +358,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		push(PauseMenu.new())
 	elif event.is_action_pressed("handbook"):
 		open_handbook()
-	elif event.is_action_pressed("crew_list"):
+	elif event.is_action_pressed("crew_list") and not (panel and event is InputEventJoypadButton):   # There the D-pad moves between buttons
 		push(PauseMenu.new("crew"))
 	else:
 		return
@@ -399,7 +418,9 @@ func _restyle() -> void:
 	hud.rebuild()
 	handbook.rebuild()
 	if panel:
+		var in_hand := _map_open
 		open_panel(panel.id)
+		_map_open = in_hand
 	if not stack.is_empty():
 		stack.back().focus_first()
 

@@ -3,6 +3,7 @@ extends BoardPanel
 ## The aided chart. It always knows where the boat is; everything about the enemy is drawn only as
 ## well as the crew knows it. The crew lays its own route, point by point, sees what each leg would
 ## cost, and may have the helmsman follow it. The game never suggests a route.
+## Everyone can open it from anywhere in the boat, and it shows the same as it does at the table.
 
 const MOST_POINTS := 12
 const SPEED_NAMES := {"silent": "Dead slow", "slow": "Slow", "half": "Half", "full": "Full"}
@@ -18,15 +19,19 @@ var _drag := false
 var _dragged := 0.0
 var _points: Array = []             ## The route, in metres. Shared by the whole crew through the simulation.
 var _held := -1                     ## The point being dragged
+var _held_from := Vector2.ZERO      ## Where it lay, which is how the others know it
+var _page := "contacts"             ## What the side of the sheet shows: "contacts" or "route"
+var _tabs: Dictionary = {}
 var _hold_until := 0                ## Our own change stands until the simulation has answered
 var _speed := "slow"                ## What the sums assume
 var _mode := "motor"
 var _plan: RoutePlan
 
 
-func _init() -> void:
+func _init(page := "route") -> void:
 	super()
 	id = "chart"
+	_page = page
 	_plan = RoutePlan.new(HandbookPages.boat_id())
 	_mode = "diesel" if Net.snapshot.get("boat", {}).get("surfaced", false) else "motor"
 
@@ -34,8 +39,8 @@ func _init() -> void:
 func _ready() -> void:
 	var paper := PaperPanel.new(0)
 	Kit.full_rect(paper)
-	paper.offset_left = 150
-	paper.offset_right = -150
+	paper.offset_left = 96
+	paper.offset_right = -96
 	paper.offset_top = 140
 	paper.offset_bottom = -110
 	add_child(paper)
@@ -49,15 +54,31 @@ func _ready() -> void:
 	_sheet.mouse_exited.connect(func() -> void: _cursor = null)
 	line.add_child(Kit.fill(_sheet))
 	_side = Kit.column(8)
-	var holder := Kit.margin(Kit.scroll(Kit.fill(Kit.margin(_side, 0, 0, 16, 0))), 26, 22, 10, 18)
-	holder.custom_minimum_size.x = 540
+	var heads := Kit.row(10)
+	for one: Array in [["contacts", "Contact log"], ["route", "Our boat and route"]]:
+		var tab := Kit.button(one[1], "PaperButton", _turn_to.bind(one[0]))
+		tab.name = "Page_" + one[0]
+		tab.toggle_mode = true
+		_tabs[one[0]] = tab
+		heads.add_child(tab)
+	var holder := Kit.margin(Kit.column(14, [heads, Kit.scroll(Kit.fill(Kit.margin(_side, 0, 0, 16, 0)))]), 26, 22, 10, 18)
+	holder.custom_minimum_size.x = 610
 	line.add_child(holder)
-	update(Net.snapshot)
+	_turn_to(_page)
+	home = _sheet
 	UI.quiet_focus.call_deferred(_sheet)
 
 
 func help_page() -> String:
 	return "station-chart"
+
+
+func _turn_to(page: String) -> void:
+	_page = page
+	for one: String in _tabs:
+		(_tabs[one] as Button).set_pressed_no_signal(one == page)
+	_signature = ""
+	update(Net.snapshot)
 
 
 func span() -> float:
@@ -91,11 +112,21 @@ func update(s: Dictionary) -> void:
 
 
 func _fill_side(s: Dictionary) -> void:
+	if _page == "contacts":
+		var seen := ContactLog.page(s)
+		var shown := JSON.stringify([seen, ContactLog.entries.back() if not ContactLog.entries.is_empty() else []])
+		if shown != _signature:
+			_signature = shown
+			keep_focus(func() -> void:
+				Kit.clear(_side)
+				ContactLog.write(_side, seen))
+		return
 	var boat: Dictionary = s.get("boat", {})
 	var aids: String = Settings.shared_value("gameplay/navigation_aids")
 	var facts: Array = [["Course", Units.bearing(boat.get("heading_deg", 0.0))], ["Speed", Units.speed(snappedf(boat.get("speed_kn", 0.0), 0.5))],
 		["Depth", Units.depth(boat.get("depth_m", 0.0))], ["Water under us", Units.depth(maxf(boat.get("under_keel_m", 0.0), 0.0))]]
 	var here := Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
+	facts.append(["Patrol area", "We are in it" if here.length() <= HintRules.PATROL_AREA_M else "%s, bearing %s" % [_miles(here.length() - HintRules.PATROL_AREA_M), Units.bearing(rad_to_deg(atan2(-here.x, -here.y)))]])
 	var trip: Array = []
 	if _cursor != null and _points.is_empty():
 		var away: Vector2 = _cursor - here
@@ -108,16 +139,20 @@ func _fill_side(s: Dictionary) -> void:
 			totals = _totals(s, here)
 	var following: bool = s.get("route", {}).get("following", false)
 	var contacts: Array = s.get("contacts", []).filter(func(c: Dictionary) -> bool: return c.status != "sunk")
-	var signature := JSON.stringify([facts, trip, legs, totals, following, _speed, _mode, contacts.map(func(c: Dictionary) -> Array: return [c.id, c.description, c.status, roundi(c.bearing_deg)]), Settings.using_pad])
+	var sea: Dictionary = s.get("sea", {})
+	if sea.has("barometer_hpa"):
+		facts.append(["Barometer", "%d, %s" % [roundi(sea.barometer_hpa), sea.barometer_trend]])
+	var signals: Array = sea.get("signals", []).slice(-3)
+	signals.reverse()
+	var signature := JSON.stringify([signals.map(func(m: Dictionary) -> String: return m.id), facts, trip, legs, totals, following, _speed, _mode, contacts.map(func(c: Dictionary) -> Array: return [c.id, c.description, c.status, roundi(c.bearing_deg)]), Settings.using_pad])
 	if signature == _signature:
 		return
 	_signature = signature
-	keep_focus(_write_side.bind(facts, trip, legs, totals, following, contacts, aids == "full"))
+	keep_focus(_write_side.bind(facts, trip, legs, totals, following, contacts, aids == "full", signals))
 
 
-func _write_side(facts: Array, trip: Array, legs: Array, totals: Array, following: bool, contacts: Array, sums: bool) -> void:
+func _write_side(facts: Array, trip: Array, legs: Array, totals: Array, following: bool, contacts: Array, sums: bool, signals: Array) -> void:
 	Kit.clear(_side)
-	_side.add_child(Kit.label("Chart", "PaperHeading"))
 	for fact: Array in facts:
 		_side.add_child(_fact(fact[0], fact[1]))
 	if not trip.is_empty():
@@ -126,19 +161,23 @@ func _write_side(facts: Array, trip: Array, legs: Array, totals: Array, followin
 			_side.add_child(_fact(fact[0], fact[1]))
 	if not legs.is_empty():
 		_write_route(legs, totals, following, sums)
-	_side.add_child(Kit.margin(Kit.label("Contacts", "PaperSubheading"), 0, 12, 0, 0))
 	if contacts.is_empty():
-		_side.add_child(Kit.label("None yet.", "PaperNote"))
-	for c: Dictionary in contacts:
-		var words := "%s: %s, %s" % [c.id, c.description if c.description != "" else "not identified", Units.bearing(c.bearing_deg)]
-		_side.add_child(Kit.label(words + (" (lost)" if c.status == "lost" else ""), "PaperBody", true))
+		var traffic: String = Library.scenario(Game.session.get("scenario_id", ""), Game.session.get("date", "")).get("known", {}).get("traffic", "")
+		if traffic != "" and legs.is_empty() and signals.is_empty():
+			_side.add_child(Kit.margin(Kit.label("What the staff believes", "PaperSubheading"), 0, 12, 0, 0))
+			_side.add_child(Kit.label(traffic, "PaperBody", true))
+	if not signals.is_empty():
+		_side.add_child(Kit.margin(Kit.label("Signals received", "PaperSubheading"), 0, 12, 0, 0))
+		for message: Dictionary in signals:
+			_side.add_child(Kit.label(message.text, "PaperBody", true))
 	_side.add_child(Kit.margin(Kit.label(_how_to(), "PaperNote", true), 0, 14, 0, 0))
 
 
 func _how_to() -> String:
+	var shade := " The shaded areas show where each contact could be." if not Net.snapshot.get("contacts", []).is_empty() else ""
 	if Settings.using_pad:
-		return "Move the cross with the left stick. %s adds a point and %s removes one. Up and down on the D-pad zoom." % [FooterHints.menu_key("ui_accept"), Settings.key_name("decline")]
-	return "Click to add a point, drag to move it, right-click to remove it." + (" Drag the sea to move the chart. The wheel zooms." if _points.is_empty() else "")
+		return "Lay points on the chart to plan a route. Move the cross with the left stick. %s adds a point and %s removes one. The D-pad zooms in and out." % [FooterHints.menu_key("ui_accept"), Settings.key_name("decline")] + shade
+	return "Lay points on the chart to plan a route. Click to add a point, drag to move it, right-click to remove it." + (" Drag the sea to move the chart. The wheel zooms." if _points.is_empty() else "") + shade
 
 
 func _write_route(legs: Array, totals: Array, following: bool, sums: bool) -> void:
@@ -220,7 +259,18 @@ func _stepper(title: String, id_name: String, value: String, change: Callable) -
 	return Kit.row(6, [name, ends[0], words, ends[1]])
 
 
-## Tell the simulation, which shares the route with everyone.
+## One point changed. Only that point is sent, so two people can work on the route at once.
+func _send_change(command: String, args: Dictionary) -> void:
+	if not SimCommands.CATALOGUE.has(command):
+		_send()
+		return
+	_hold_until = Time.get_ticks_msec() + 700
+	order(command, args)
+	_sheet.queue_redraw()
+	_fill_side(Net.snapshot)
+
+
+## The whole route anew.
 func _send() -> void:
 	var flat: Array = []
 	for p: Vector2 in _points:
@@ -237,16 +287,18 @@ func _add_point(at: Vector2) -> void:
 		return
 	_points = _points + [at]
 	UI.sound("tick")
-	_send()
+	if _page != "route": _turn_to("route")
+	_send_change("route_add", {"x": at.x, "y": at.y})
 
 
 func _remove_point(index: int) -> void:
 	if index < 0:
 		return
+	var gone: Vector2 = _points[index]
 	_points = _points.duplicate()
 	_points.remove_at(index)
 	UI.sound("back")
-	_send()
+	_send_change("route_remove", {"x": gone.x, "y": gone.y})
 
 
 ## The route point under this place on the chart, or -1.
@@ -292,10 +344,13 @@ func _on_chart_input(event: InputEvent) -> void:
 				if event.pressed:
 					_held = _point_at(_sheet.to_sea(event.position))
 					_drag = _held < 0
+					if _held >= 0: _held_from = _points[_held]
 					_dragged = 0.0
 				elif _held >= 0:
+					var put: Vector2 = _points[_held]
 					_held = -1
-					_send()
+					if put.distance_to(_held_from) > 1.0:
+						_send_change("route_move", {"x": _held_from.x, "y": _held_from.y, "to_x": put.x, "to_y": put.y})
 				elif _drag:
 					_drag = false
 					if _dragged <= 8.0:
@@ -467,6 +522,8 @@ class Sheet extends Control:
 		var s: Dictionary = Net.snapshot
 		var boat: Dictionary = s.get("boat", {})
 		var here := Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
+		_draw_patrol_area(soft, book, fs)
+		_draw_reports(s, here, red, ink, book, font, fs)
 		_draw_route(here, s.get("route", {}).get("following", false), red, font, fs)
 		for c: Dictionary in s.get("contacts", []):
 			_draw_contact(c, here, red if c.get("behaviour", "") == "attacking" else ink, font, fs)
@@ -487,6 +544,59 @@ class Sheet extends Control:
 			draw_line(q - Vector2(9, 0), q + Vector2(9, 0), red, 1.6)
 			draw_line(q - Vector2(0, 9), q + Vector2(0, 9), red, 1.6)
 		_draw_scale(ink, font, fs)
+
+	## The water our orders name.
+	func _draw_patrol_area(ink: Color, book: Font, fs: int) -> void:
+		var middle := to_px(Vector2.ZERO)
+		var radius := HintRules.PATROL_AREA_M * scale_px()
+		var steps := 72
+		for i in steps:
+			draw_arc(middle, radius, TAU * i / steps, TAU * (i + 0.55) / steps, 6, Color(ink, 0.6), 1.6, true)
+		draw_string(book, middle + Vector2(-60, -radius + fs * 1.5), "Patrol area", HORIZONTAL_ALIGNMENT_CENTER, 120, fs, Color(ink, 0.9))
+
+	## What others have told us, and what drifts about: pencilled in with a broken line, because any of it may be wrong or old.
+	func _draw_reports(s: Dictionary, here: Vector2, red: Color, ink: Color, book: Font, font: Font, fs: int) -> void:
+		var sea: Dictionary = s.get("sea", {})
+		var now: float = s.get("clock", {}).get("time_s", 0.0)
+		for field: Dictionary in sea.get("mines_reported", []):
+			var corners := PackedVector2Array()
+			for p: Array in field.points:
+				corners.append(to_px(Vector2(p[0], p[1])))
+			if corners.size() < 3 or not Rect2(Vector2.ZERO, size).grow(400.0).intersects(_around(corners)):
+				continue
+			draw_colored_polygon(corners, Color(red, 0.07))
+			for i in corners.size():
+				draw_dashed_line(corners[i], corners[(i + 1) % corners.size()], Color(red, 0.75), 1.8, 10.0)
+			var middle := _around(corners).get_center()
+			var wide := maxf(corners[0].distance_to(corners[1]), 210.0)
+			draw_multiline_string(book, middle - Vector2(wide * 0.5, 4), field.text, HORIZONTAL_ALIGNMENT_CENTER, wide, fs, 3, Color(red, 0.95))
+		for message: Dictionary in sea.get("signals", []):
+			var age: float = now - (message.place.seen_s if message.get("place") != null else 0.0)
+			if message.get("place") == null or age > 6.0 * 3600.0:
+				continue
+			var at := to_px(Vector2(message.place.x_m, message.place.y_m))
+			var faint := clampf(1.0 - age / (8.0 * 3600.0), 0.3, 0.85)
+			draw_arc(at, maxf(message.place.error_m * scale_px(), 9.0), 0, TAU, 40, Color(ink, faint * 0.55), 1.5, true)
+			draw_line(at - Vector2(6, 6), at + Vector2(6, 6), Color(ink, faint), 1.8, true)
+			draw_line(at - Vector2(6, -6), at + Vector2(6, -6), Color(ink, faint), 1.8, true)
+			var words_at := Vector2(12, 18)
+			if message.place.get("course_deg") != null:
+				var t := deg_to_rad(message.place.course_deg)
+				if cos(t) < 0.0: words_at.y = -10.0      # Clear of the line
+				draw_line(at, at + Vector2(sin(t), -cos(t)) * 34.0, Color(ink, faint), 1.8, true)
+			draw_string(book, at + words_at, "Reported, %s ago" % Units.duration(snappedf(age, 300.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(ink, faint))
+		for thing: Dictionary in sea.get("objects", []):
+			var bearing := deg_to_rad(thing.bearing_deg)
+			var at := to_px(here + Vector2(sin(bearing), cos(bearing)) * float(thing.range_m))
+			var tint := red if thing.kind == "mine" else ink
+			draw_circle(at, 4.0, tint, false, 1.8, true)
+			draw_string(font, at + Vector2(9, 6), str(thing.kind).capitalize(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs - 1, tint)
+
+	static func _around(points: PackedVector2Array) -> Rect2:
+		var box := Rect2(points[0], Vector2.ZERO)
+		for p in points:
+			box = box.expand(p)
+		return box
 
 	## Our own route in red pencil. The leg in hand is solid once the helmsman follows it.
 	func _draw_route(here: Vector2, following: bool, red: Color, font: Font, fs: int) -> void:

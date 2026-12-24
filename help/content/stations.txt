@@ -97,7 +97,7 @@ Lookouts spot a periscope more easily in a calm sea, in daylight, close by, and 
 @ station-calculator | stations | Torpedo calculator | fruit machine solve solution range course speed angle
 British boats carried a calculating machine that crews called the **fruit machine**. It turns what you know about the target into the angle to fire on.
 
-1. **Choose the target** from the contacts you hold.
+1. **Choose the target** by taking a reading of her through the periscope, or with the sight on the bridge. The ship you marked last is the one on the calculator.
 2. **Set from the plot** copies in the crew’s best estimate of range, course and speed.
 3. **Correct it** if you know better. Trust a fresh periscope reading over an old sound bearing.
 4. **Work out the angle.** The answer holds for this moment. It gets worse as time passes and as she turns.
@@ -108,16 +108,18 @@ The dial shows how good the figures are. When it is poor, the usual cause is spe
 
 
 @ station-chart | stations | Chart table | map navigation position plot course contacts depth soundings
-The chart always knows where you are. The navigator sees to that.
+The chart always knows where you are. The navigator sees to that. Lean over the table to read it, or press {key:contact_log} anywhere in the boat, even at the periscope. It is the same chart for everyone, with the contact log beside it.
 
 - **Tinted water is shoal.** The darkest tint is under 100 feet. Untinted water is deeper than you were tested for.
 - **A long wedge** is a sound: you know the direction and not the distance.
 - **A small patch** is a ship whose range you know. She is somewhere inside it. The better your readings, the smaller it gets.
 - **The dashed line ahead of you** is where you will be in ten minutes.
+- **A red broken outline** is where [[mines|mines]] have been reported.
+- **A cross in a ring** is a ship that somebody else reported. See [[signals|signals from base]].
 
 # Laying a route
 
-Click on the sea to lay a point, and again to add the next. Drag a point to move it, and right-click to remove it. With a controller, move the cross, add with {key:interact} and remove with {key:decline}. Everyone in the crew sees the same route and can change it at any time.
+Click on the sea to lay a point, and again to add the next. Drag a point to move it, and right-click to remove it. With a controller, move the cross, add with {key:interact} and remove with {key:decline}. Everyone in the crew sees the same route and can change it at any time, two of you at once if need be.
 
 Choose a speed, and whether you travel dived or surfaced. For each leg the chart then works out:
 
@@ -131,7 +133,7 @@ Below that is what would be left at the end, and the least water you would cross
 
 # Planning an approach
 
-Look along the line she is steering. Pick a place ahead of her, 1,000 to 2,000 yards to one side. If you cannot get there before she does, let her go, or look for a turn in her zigzag that brings her nearer.
+Look along the line she is steering. Pick a place ahead of her, 1,000 to 2,000 yards to one side. If you cannot get there before she does, only a turn on her part will bring her nearer.
 
 ~ attack shallow-water station-hydrophone
 

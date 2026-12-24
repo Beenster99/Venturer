@@ -23,7 +23,7 @@ Land is drawn on the chart. Low rocks lie off many shores, so give a coast plent
 
 The bed is not all alike. Sand and mud are kind to a boat lying on them. Rock is not, though the echoes from rocks and wrecks can hide yours.
 
-~ hide boat-depth station-chart
+~ hide boat-depth mines station-chart
 
 
 @ daylight | sea | Day, night and weather | night moon light sea state rain visibility waves cloud
@@ -36,4 +36,57 @@ The bed is not all alike. Sand and mud are kind to a boat lying on them. Rock is
 
 Dusk is the best time of day. Stay on the dark side with the target against the light, and she will be clear to you long before you are clear to her.
 
-~ station-periscope navigation run
+# Weather on its way
+
+Weather changes during a patrol. Squalls pass over, and fog can come down on a quiet sea towards dawn. The chart table shows the barometer. When it starts to fall or rise, the weather usually follows within an hour or so. Base sends forecasts too, and some of them are wrong.
+
+~ station-periscope navigation signals run
+
+
+@ mines | sea | Mines | mine minefield moored wire cable scrape drifting floating danger reported field
+Both sides laid mines in rows across the ways that ships used. Each one floats on a wire above a sinker, and all the mines of a row sit at about the same depth.
+
+# What the chart shows
+
+Red broken lines mark where mines have been **reported**. Such a report may be old, or some way out of place, and there may be nothing there at all. Some fields are on no chart.
+
+# How you notice them
+
+- **A scraping along the side** is a mine’s wire. The mine itself is above you.
+- **A mine awash** has broken loose. It drifts at the surface, and a lookout or the periscope may see it. In the dark or a rough sea nobody will.
+
+Moored mines hang anywhere from about 15 to 130 feet down. A boat deeper than the row passes among the wires. A boat above it passes over the mines. At the same depth, a touch may set one off, though some mines fail.
+
+~ shallow-water boat-damage station-chart
+
+
+@ rafts | sea | Rafts and wreckage | raft survivors airmen men rescue pick up prisoners wreckage oil lifeboat
+From the bridge or through the periscope you may see something small in the water. From far off nobody can tell what it is.
+
+- **Wreckage and oil** mean that a ship went down here, perhaps days ago.
+- **A raft** may have men on it, or nobody. They may be our airmen, or sailors from the other side.
+
+# Taking men aboard
+
+1. Surface, and bring the boat beside the raft.
+2. Stop. Above 2 knots nobody can be taken aboard.
+3. From the bridge, order the casing party out. It takes two to three minutes.
+
+Moving off or diving breaks it off. While it lasts you are stopped on the surface, and can be seen like any other ship.
+
+Prisoners sometimes talk. What they say may be true, half true or invented.
+
+~ others-at-sea signals aircraft
+
+
+@ signals | sea | Signals from base | wireless signal message report intelligence sighting forecast base aircraft submarine old wrong
+Base sends what others have seen: aircraft, other submarines, coast watchers and direction finders. Signals reach you at periscope depth or above. Go deeper and they arrive late, when you come up again.
+
+The chart shows a reported ship as a cross with a ring round it. The ring is how far wrong the place may be. The words beside it say how long ago she was seen, and the short line is the course she was said to be steering.
+
+- **It is old.** A ship at 10 knots has gone 10 miles in an hour.
+- **It may be mistaken.** Fishing boats have been reported as convoys, and a rain cloud as a battleship. Nothing in a signal tells you which kind it is.
+
+The latest signals can be read again beside the chart ({key:contact_log}).
+
+~ judging station-chart daylight

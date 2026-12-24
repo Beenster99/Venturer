@@ -34,13 +34,18 @@ func _ready() -> void:
 	add_child(_text)
 
 
+var above := 210.0        ## Its distance from the bottom
+var beside := false        ## At the left, so the glass of the periscope stays clear
+var _narrow := false
+
+
 static func times_done(id: String) -> int:
 	return Settings.get_profile("hints", id, 0)
 
 
 func update(snapshot: Dictionary, station: StringName) -> void:
 	var found := {}
-	if Settings.get_value("gameplay/hint_level") == "full":
+	if not (UI.panel is ChartPanel) and Settings.get_value("gameplay/hint_level") == "full":
 		for hint: Dictionary in HintRules.for_state(snapshot, station):
 			if times_done(hint.id) < LEARNED_AFTER:
 				found = hint
@@ -67,6 +72,9 @@ func update(snapshot: Dictionary, station: StringName) -> void:
 func _process(_delta: float) -> void:
 	if visible and size.y > get_combined_minimum_size().y + 1.0:
 		reset_size()
+	if visible:       # Its size follows the words, and the anchors alone let it creep up and to one side
+		position.y = roundf(get_parent_area_size().y - (124.0 if UI.panel else above) - size.y)
+		position.x = 40.0 if beside else roundf((get_parent_area_size().x - size.x) * 0.5)
 
 
 func _fill(text: String) -> void:
@@ -74,13 +82,20 @@ func _fill(text: String) -> void:
 	var out := text
 	for found in keyed.search_all(text):
 		out = out.replace(found.get_string(), "[b][color=#%s]%s[/color][/b]" % [VTheme.colour("brass").to_html(false), Settings.key_name(found.get_string(1))])
-	if _text.text == out:
+	if _text.text == out and _narrow == beside:
 		return
+	_narrow = beside
 	var width := VTheme.font("sans_bold").get_string_size(Library.fill_keys(text), HORIZONTAL_ALIGNMENT_LEFT, -1, VTheme.size(23)).x
-	_text.custom_minimum_size.x = minf(width + 10, 780)
+	_text.custom_minimum_size.x = minf(width + 10, 440 if beside else 780)
 	_text.size.x = _text.custom_minimum_size.x
 	_text.text = out
 	reset_size.call_deferred()
+
+
+## Some things are learned by doing them once.
+static func learned(id: String) -> void:
+	if times_done(id) < LEARNED_AFTER:
+		Settings.set_profile("hints", id, LEARNED_AFTER)
 
 
 ## The crew carried out an order: that is how a job counts as done.

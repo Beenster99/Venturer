@@ -52,6 +52,33 @@ func test_mouse_lays_moves_and_removes_points() -> String:
 	return wrong
 
 
+## Two players may change the route at the same moment, so each change names its own point and nothing else.
+func test_each_change_is_sent_alone() -> String:
+	var chart := Listening.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(chart)
+	chart._sheet.size = Vector2(800, 600)
+	_click(chart, Vector2(300, 200), MOUSE_BUTTON_LEFT)
+	_click(chart, Vector2(500, 200), MOUSE_BUTTON_LEFT)
+	_press(chart, Vector2(300, 200), MOUSE_BUTTON_LEFT, true)
+	var move := InputEventMouseMotion.new()
+	move.position = Vector2(350, 400)
+	chart._on_chart_input(move)
+	_press(chart, Vector2(350, 400), MOUSE_BUTTON_LEFT, false)
+	_click(chart, Vector2(500, 200), MOUSE_BUTTON_RIGHT)
+	var from: Vector2 = chart._sheet.to_sea(Vector2(300, 200))
+	chart.queue_free()
+	var names := chart.sent.map(func(one: Array) -> String: return one[0])
+	if names != ["route_add", "route_add", "route_move", "route_remove"]: return "sent %s" % [names]
+	if Vector2(chart.sent[2][1].x, chart.sent[2][1].y).distance_to(from) > 1.0: return "a move should say where the point lay"
+	return ""
+
+
+class Listening extends ChartPanel:
+	var sent: Array = []
+	func order(command: String, args: Dictionary) -> void:
+		sent.append([command, args])
+
+
 func _click(chart: ChartPanel, at: Vector2, button: MouseButton) -> void:
 	_press(chart, at, button, true)
 	_press(chart, at, button, false)

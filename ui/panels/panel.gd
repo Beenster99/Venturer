@@ -4,6 +4,7 @@ extends Control
 ## stays visible round the edges, and the patrol display stays on top.
 
 var id := ""
+var home: Control            ## Where a controller goes when its button has gone
 var _signature := ""
 
 
@@ -31,5 +32,7 @@ func keep_focus(refill: Callable) -> void:
 	refill.call()
 	if had != &"":
 		var again := find_child(had, true, false)
+		if again == null:     # The button did away with itself, and a controller needs somewhere to go on from
+			again = home if home else find_next_valid_focus()
 		if again:
 			UI.quiet_focus(again as Control)

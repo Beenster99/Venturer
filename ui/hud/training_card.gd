@@ -41,6 +41,7 @@ func _ready() -> void:
 	_strip.offset_top = 97
 	_strip.mouse_filter = MOUSE_FILTER_IGNORE
 	_strip_text = Kit.label("", "Small")
+	_strip_text.add_theme_font_size_override("font_size", mini(VTheme.size(19), 23))   # It has to stay clear of the sheet below it
 	_strip.add_child(_strip_text)
 	add_child(_strip)
 	Net.command_result.connect(_on_order)
@@ -70,12 +71,11 @@ func update(snapshot: Dictionary, station: StringName, view: String) -> void:
 	elif UI.panel:
 		place = {"torpedo": "torpedo", "damage": "damage", "chart": "chart"}.get(UI.panel.id, place)
 	var small: bool = view != "" or UI.panel != null
-	var reading: bool = UI.hud.contact_log.is_open()
-	var signature := "%s %s %s %s %d" % [place, small, reading, done.hash(), stations().size()]
+	var signature := "%s %s %s %d" % [place, small, done.hash(), stations().size()]
 	if signature == _shown:
 		return
 	_shown = signature
-	_sheet.visible = not small and not reading
+	_sheet.visible = not small
 	var next := _next(place)
 	_strip.visible = small and next != ""
 	_strip_text.text = next

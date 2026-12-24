@@ -34,6 +34,7 @@ func _ready() -> void:
 	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	_name.clip_text = true
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	Kit.shrink_to_fit(_name)
 	line.add_child(_name)
 	_changed_mark = Kit.label("Changed", "Small")
 	_changed_mark.add_theme_color_override("font_color", VTheme.colour("brass"))
@@ -71,6 +72,7 @@ func _make_control() -> Control:
 			_value.size_flags_vertical = SIZE_SHRINK_CENTER
 			_value.clip_text = true
 			_value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			Kit.shrink_to_fit(_value)
 			holder.add_child(left)
 			holder.add_child(_value)
 			holder.add_child(right)
@@ -147,6 +149,7 @@ func refresh() -> void:
 				(_control as LineEdit).text = str(v)
 		"toggle", "choice", "device":
 			_value.text = _label_for(v)
+			(_value.get_meta("fit") as Callable).call()
 
 
 func _label_for(v: Variant) -> String:
@@ -205,6 +208,7 @@ func _run_action() -> void:
 	match row.action as String:
 		"reset_hints":
 			Settings.clear_profile("hints")
+			Settings.clear_profile("stations")
 			UI.notice("All hints will show again.")
 		"measure_graphics":
 			Settings._values["graphics/automatic"] = false

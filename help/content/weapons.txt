@@ -46,7 +46,7 @@ Try to meet her side on, with your torpedoes crossing her track at close to a ri
 
 Fire three or four with a few seconds between them. Spread along her length, they cover a small mistake. They all share one aim, though, so if her course or speed is badly wrong, every one of them misses. The torpedo board gives the chance for one torpedo, and the chance that at least one of the salvo hits. Two hits usually sink a merchant ship.
 
-A ship whose lookouts have seen something may turn at any moment. The board says so when she has been seen to be alarmed, and the chance of a hit is lower.
+A ship whose lookouts have seen something may turn at any moment. The board says so when she has been seen to be alarmed, and the chance of a hit is lower. The figure also falls when nobody has looked at her for a while, because she may have changed course or speed since. A loud approach can alarm her before you fire, and the board cannot show that until somebody notices.
 
 > The answer goes stale. If she turns or zigzags, take a new reading and work it out again.
 

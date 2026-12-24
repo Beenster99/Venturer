@@ -96,7 +96,9 @@ func _fill(damage: Dictionary, rooms: Array) -> void:
 
 ## The compartments by name, in the order they lie from bow to stern.
 func _tabs(rooms: Array) -> Control:
-	var tabs := Kit.row(6)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", 6)
+	tabs.add_theme_constant_override("v_separation", 6)
 	for room: Dictionary in rooms:
 		var tab := Kit.button(room.name, "PaperButton", _choose.bind(room.id))
 		tab.name = "Room_" + room.id

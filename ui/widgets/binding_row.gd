@@ -10,7 +10,7 @@ var _listening := -1
 func _init(id: String, title: String) -> void:
 	action = id
 	add_theme_constant_override("separation", 10)
-	var l := Kit.label(title)
+	var l := Kit.label(title, "", true)
 	l.size_flags_horizontal = SIZE_EXPAND_FILL
 	add_child(Kit.spacer(false, Vector2(12, 0)))
 	add_child(l)

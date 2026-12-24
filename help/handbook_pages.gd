@@ -137,10 +137,10 @@ static func _ship_page(id: String) -> String:
 	var out := "!figure ship:%s : %s\n\n!facts ship:%s\n\n" % [id, ship_name(id), id]
 	out += "# How to know her\n\n%s\n\n%s\n\n" % [ship.get("looks", ""), ship.get("sounds", "")]
 	out += "# How she %s\n\n%s\n\n" % ["hunts" if ship.has("hunt") else "behaves", ship.get("tactics", "")]
-	out += "# Weak points\n\n"
+	out += "# %s\n\n" % ("Worth knowing" if ship.has("protected") else "Weak points")
 	for point: String in ship.get("weak_points", []):
 		out += "- %s\n" % point
-	return out + "\n~ %s recognition" % ("hunt" if ship.has("hunt") else "attack")
+	return out + "\n~ %s recognition" % ("others-at-sea" if ship.has("protected") else ("hunt" if ship.has("hunt") else "attack"))
 
 
 # --- Filling in ---------------------------------------------------------------------------------
@@ -213,7 +213,8 @@ static func facts(what: String) -> Array:
 		]
 	elif what.begins_with("ship:"):
 		var s := Library.data("ships", id)
-		out = [["Kind", {"escort": "Escort, hunts submarines", "merchant": "Supply ship", "warship": "Warship", "submarine": "Submarine"}.get(s.get("type", ""), str(s.get("type", "")).capitalize())], ["Nationality", s.nationality],
+		var stranger: String = {"hospital": "Hospital ship", "neutral": "Neutral, not at war with us", "fishing": "Fishing boat, not a warship"}.get(s.get("protected", ""), "")
+		out = [["Kind", stranger if stranger != "" else {"escort": "Escort, hunts submarines", "merchant": "Supply ship", "warship": "Warship", "submarine": "Submarine"}.get(s.get("type", ""), str(s.get("type", "")).capitalize())], ["Nationality", s.nationality],
 			["Length", Units.length(s.length_m)], ["Displacement", format(s.displacement_t, "tonnes")], ["Top speed", Units.speed(s.max_speed_kn)], ["Draught", Units.depth(s.draught_m)],
 			["Mast height", Units.length(s.mast_height_m)], ["Tonnage", "%s GRT" % Units.thousands(roundi(s.get("grt", 0))) if s.get("grt", 0) > 0 else ""],
 			["Main guns", _main_guns(s)], ["Lighter guns" if _main_guns(s) != "" else "Guns", _gun_words(s)], ["Torpedo tubes", _tube_words(s)], ["Depth charges", "About %d, %d at a time" % [s.weapons.charges.count, s.weapons.charges.pattern] if s.get("weapons", {}).has("charges") else ""],
