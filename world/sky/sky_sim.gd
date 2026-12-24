@@ -19,6 +19,7 @@ var state := {
 const LUT_SIZE := Vector2i(256, 128)
 const PANO_SIZE := Vector2i(1024, 512)
 const SUN_POWER := 20.0
+const CLOUD_SHARE := 0.5     # points of cloud for each point of the screen, each way
 
 var _rd: RenderingDevice
 var _res: Dictionary = {}
@@ -32,6 +33,8 @@ var _params := PackedFloat32Array()
 var _drift_x := 0.0           # how far the wind has carried the clouds, in metres
 var _drift_z := 0.0
 var _row := 0
+var _clouds: CloudView
+var _cloud_detail: Texture = load("res://world/sky/cloud_detail.res")
 var _mirror_steps := 20       # how closely the clouds that the sea mirrors are drawn
 var _bands := 64              # rows of that picture renewed each frame
 var _lut_for := Vector4(9, 9, 9, 9)
@@ -56,10 +59,8 @@ func setup(quality: String) -> void:
 	_live = ImageTexture.create_from_image(_live_img)
 	_sky_mat.shader = load("res://world/sky/sky.gdshader")
 	_sky_mat.set_shader_parameter("shape_tex", load("res://world/sky/cloud_shape.res"))
-	_sky_mat.set_shader_parameter("detail_tex", load("res://world/sky/cloud_detail.res"))
 	_sky_mat.set_shader_parameter("stars", load("res://world/sky/stars.png"))
 	_sky_mat.set_shader_parameter("live", _live)
-	_sky_mat.set_shader_parameter("cloud_steps", {"low": 10, "medium": 17, "high": 32, "ultra": 60}.get(quality, 32))
 	var sky := Sky.new()
 	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -76,6 +77,9 @@ func setup(quality: String) -> void:
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	if RenderingServer.get_rendering_device():
 		RenderingServer.call_on_render_thread(_create)
+		_clouds = CloudView.new()
+		_clouds.setup({"low": 10, "medium": 17, "high": 32, "ultra": 60}.get(quality, 32), CLOUD_SHARE, load("res://world/sky/cloud_shape.res"), _cloud_detail)
+		_clouds.fitted.connect(func(picture: Texture2D) -> void: _sky_mat.set_shader_parameter("clouds", picture))
 
 
 static func direction(elevation_deg: float, azimuth_deg: float) -> Vector3:
@@ -84,15 +88,15 @@ static func direction(elevation_deg: float, azimuth_deg: float) -> Vector3:
 	return Vector3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
 
 
-func step(delta: float) -> void:
+func step(delta: float, camera: Camera3D = null, rest := false) -> void:
 	_sky_time += delta
 	var wind_to := deg_to_rad(state.wind_deg + 180.0)
 	# Plain numbers and never folded back. A Vector2 holds millions of metres only to the half metre, so the small
 	# steps of a fast computer were lost, or threw the whole sky from one place to another and back every frame.
 	_drift_x -= sin(wind_to) * (4.0 + state.wind_kn * 0.5) * delta
 	_drift_z += cos(wind_to) * (4.0 + state.wind_kn * 0.5) * delta
-	_light()
-	if _ready_gpu:
+	_light(camera)
+	if _ready_gpu and (not rest or _row < 0):
 		var sun := direction(state.sun_elevation_deg, state.sun_azimuth_deg)
 		var key := Vector4(sun.x, sun.y, sun.z, state.haze)
 		var new_lut := not key.is_equal_approx(_lut_for)
@@ -106,9 +110,11 @@ func step(delta: float) -> void:
 func refresh() -> void:
 	_row = -1
 	_eye_adapt = -1.0
+	if _clouds:
+		_clouds.forget()
 
 
-func _light() -> void:
+func _light(camera: Camera3D) -> void:
 	var sun := direction(state.sun_elevation_deg, state.sun_azimuth_deg)
 	var moon := direction(state.moon_elevation_deg, state.moon_azimuth_deg)
 	var key := Vector4(sun.x, sun.y, sun.z, state.haze)
@@ -186,6 +192,13 @@ func _light() -> void:
 	_live_img.set_pixel(11, 0, Color(moon.x, moon.y, moon.z, 0))
 	var moon_face := Vector3(1.0, 0.95, 0.86) * (0.05 + 0.35 * (1.0 - night)) * smoothstep(-0.03, 0.12, moon.y)
 	_live_img.set_pixel(12, 0, Color(acos(clampf(state.moon * 2.0 - 1.0, -1.0, 1.0)), moon_face.x, moon_face.y, moon_face.z))
+	if _clouds and (camera == null or eye_depth > 0.0):
+		_clouds.forget()
+	elif _clouds:
+		_clouds.step(camera, Vector4(_params[4], _params[5], _params[6], 0.0), clouds, _drift_x, _drift_z)
+		for i in 3:
+			var a := _clouds.axes[i]
+			_live_img.set_pixel(13 + i, 0, Color(a.x, a.y, a.z, a.w))
 	_live.update(_live_img)
 
 	sun_light.basis = Basis.looking_at(-light_dir, Vector3.UP if absf(light_dir.y) < 0.99 else Vector3.RIGHT)
@@ -321,7 +334,7 @@ func _create() -> void:
 	_res.mips = mips
 	_res.lut_set = _rd.uniform_set_create([_image(0, _res.lut)], _res.sky_lut, 0)
 	var shape := RenderingServer.texture_get_rd_texture((_sky_mat.get_shader_parameter("shape_tex") as Texture).get_rid())
-	var detail := RenderingServer.texture_get_rd_texture((_sky_mat.get_shader_parameter("detail_tex") as Texture).get_rid())
+	var detail := RenderingServer.texture_get_rd_texture(_cloud_detail.get_rid())
 	var buf := RDUniform.new()
 	buf.uniform_type = RenderingDevice.UNIFORM_TYPE_STORAGE_BUFFER
 	buf.binding = 4
@@ -404,6 +417,9 @@ func _destroy() -> void:
 
 
 func _exit_tree() -> void:
+	if _clouds:
+		_clouds.free_all()
+		_clouds = null
 	if _ready_gpu:
 		_ready_gpu = false
 		_lut_tex.texture_rd_rid = RID()

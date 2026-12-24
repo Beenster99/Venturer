@@ -11,6 +11,9 @@ var environment := WorldEnvironment.new()
 var camera := Camera3D.new()
 var fx := SeaFx.new()
 
+const IDLE_EVERY := 10          # frames, while the sea is out of sight
+
+var _idle_frames := 0
 var _origin_x := 0.0   # the boat's true place: x east, z south
 var _origin_z := 0.0
 var _heading := 0.0
@@ -613,11 +616,16 @@ func _process(delta: float) -> void:
 	RenderingServer.global_shader_parameter_set("sea_origin_b", Vector4(fposmod(_origin_x, l.z * 34.0), fposmod(_origin_z, l.z * 34.0), _wind_dir.x, _wind_dir.y))
 	_lightning(delta)
 	sky.eye_depth = maxf(-camera.position.y, 0.0)
-	sky.step(delta)
+	# With nobody looking, the waves and the mirrored sky only need to tick over, so the card is left to the rooms.
+	var view := get_viewport() as SubViewport
+	var idle := view != null and view.render_target_update_mode == SubViewport.UPDATE_DISABLED
+	_idle_frames = _idle_frames + 1 if idle else 0
+	var rest := idle and _idle_frames % IDLE_EVERY != 0
+	sky.step(delta, null if idle else camera, rest)
 	bed.step(_origin_x, _origin_z, camera.position, _heading, _boat.model.length_m * 0.5 if _boat else 1.0, -_depth)
 	deep.step(Vector2(_origin_x, _origin_z), camera.position.y)
 	coast.step(_origin_x, _origin_z)
-	ocean.step(delta, _origin_x, _origin_z, camera)
+	ocean.step(delta, _origin_x, _origin_z, camera, rest)
 	var hulls: Array = []
 	if _boat:
 		_boat.step(delta, _boat_to, _origin_x, _origin_z, _heading, _depth, ocean, _view == &"eye")

@@ -431,6 +431,23 @@ func render_scale() -> float:
 
 func _apply_scale() -> void:
 	apply_viewport(get_tree().root)
+	_apply_soft_light()
+
+
+## How many times finer than 1080 lines the picture is drawn, from 1 to 2.
+func _fineness() -> float:
+	return clampf(get_tree().root.size.y * render_scale() / 1080.0, 1.0, 2.0) if is_inside_tree() else 1.0
+
+
+## Light thrown from one surface to another is soft. Near 4K, half size is still as fine as a whole 1080-line picture,
+## and it saves a fifth of a room's drawing time. Smaller pictures keep it whole on High and Ultra.
+## The soft edges of lamp shadows go the same way: four small pixels share the work that one large one did alone.
+func _apply_soft_light() -> void:
+	var light := maxi(_level("graphics/lighting"), 1)
+	var fine := _fineness() > 1.6
+	RenderingServer.environment_set_ssil_quality(light as RenderingServer.EnvironmentSSILQuality, light < 3 or fine, 0.5, 4, 50, 300)
+	RenderingServer.gi_set_use_half_resolution(light < 2 or fine)
+	RenderingServer.positional_soft_shadow_filter_set_quality(mini(_level("graphics/shadows"), 3 if fine else 4) as RenderingServer.ShadowQuality)
 
 
 func _level(key: String) -> int:
@@ -440,16 +457,13 @@ func _level(key: String) -> int:
 func _apply_quality() -> void:
 	if not is_inside_tree():
 		return
-	apply_viewport(get_tree().root)
+	_apply_scale()
 	var shadows := _level("graphics/shadows")
 	RenderingServer.directional_shadow_atlas_set_size([0, 1024, 2048, 4096, 8192][shadows], shadows < 4)
-	RenderingServer.positional_soft_shadow_filter_set_quality(shadows as RenderingServer.ShadowQuality)
 	RenderingServer.directional_soft_shadow_filter_set_quality(shadows as RenderingServer.ShadowQuality)
 	var light := maxi(_level("graphics/lighting"), 1)
 	RenderingServer.environment_set_ssao_quality(light as RenderingServer.EnvironmentSSAOQuality, light < 3, 0.5, 2, 50, 300)
-	RenderingServer.environment_set_ssil_quality(light as RenderingServer.EnvironmentSSILQuality, light < 3, 0.5, 4, 50, 300)
 	RenderingServer.voxel_gi_set_quality(RenderingServer.VOXEL_GI_QUALITY_HIGH if light >= 3 else RenderingServer.VOXEL_GI_QUALITY_LOW)
-	RenderingServer.gi_set_use_half_resolution(light < 2)
 	RenderingServer.environment_set_ssr_half_size(_level("graphics/reflections") < 3)
 	var fog := _level("graphics/fog")
 	RenderingServer.environment_set_volumetric_fog_volume_size([0, 48, 64, 96, 128][fog], [0, 48, 64, 64, 128][fog])
@@ -482,7 +496,8 @@ func apply_viewport(viewport: Viewport) -> void:
 	var textures := _level("graphics/textures")
 	viewport.anisotropic_filtering_level = [0, Viewport.ANISOTROPY_2X, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X, Viewport.ANISOTROPY_16X][textures]
 	viewport.texture_mipmap_bias = [0.0, 1.0, 0.4, 0.0, 0.0][textures]
-	viewport.mesh_lod_threshold = [0.0, 4.0, 2.0, 1.0, 0.5][_level("graphics/detail")]
+	# In pixels, so a finer picture would draw far more triangles for corners nobody can see.
+	viewport.mesh_lod_threshold = [0.0, 4.0, 2.0, 1.0, 0.5][_level("graphics/detail")] * _fineness()
 
 
 ## Apply the player's choices to an Environment. An effect the artist left off stays off.
