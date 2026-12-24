@@ -53,7 +53,8 @@ func load_patrol(new_session: Dictionary) -> void:
 			paths.append("res://assets/ships/" + file)
 	paths = paths.filter(func(p: String) -> bool: return ResourceLoader.exists(p))
 	for i in paths.size():
-		ResourceLoader.load_threaded_request(paths[i], "", true)
+		# One thread only: with sub-threads, parts of the interior can wait for each other for ever.
+		ResourceLoader.load_threaded_request(paths[i], "", false)
 		var progress := []
 		while ResourceLoader.load_threaded_get_status(paths[i], progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			UI.set_loading((i + float(progress[0])) / paths.size() * 0.9, _label(paths[i]))
