@@ -386,6 +386,11 @@ static func _gun_words(v: int, state: Dictionary, metric: bool) -> String:
 		"%.0f m" % mark.range_m if metric else "%.0f yards" % SimUnits.yards(mark.range_m), left]
 
 
+## A beach that has only been photographed still wants its soundings, by night.
+static func _wants_canoe(r: Dictionary) -> bool:
+	return r.kind in BY_CANOE and (r.get("result") == null or r.kind == "survey" and not "sounded" in str(r.result))
+
+
 ## The errand the canoe would go on: the one whose people are aboard, otherwise the nearest that is not yet done.
 static func errand(state: Dictionary) -> Dictionary:
 	var asked: Dictionary = state.get("requests", {})
@@ -394,7 +399,7 @@ static func errand(state: Dictionary) -> Dictionary:
 	var best := {}
 	var least := INF
 	for r: Dictionary in asked.get("list", []):
-		if r.kind not in BY_CANOE or r.get("result") != null:
+		if not _wants_canoe(r):
 			continue
 		if party != null and party.request == r.id and r.kind == "landing":
 			return r

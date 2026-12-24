@@ -172,3 +172,13 @@ func test_periscope() -> String:
 
 func test_poses() -> String:
 	return ""
+
+
+func test_what_the_canoe_is_for() -> String:
+	var beach := {"id": "a", "kind": "survey", "result": null}
+	for case: Array in [[null, "For a look at the beach"], ["The beach was photographed.", "For a look at the beach"], ["The beach was photographed and sounded.", "No errand ashore"]]:
+		beach.result = case[0]
+		var said := ControlTable._canoe_words({"requests": {"folboat": "aboard", "list": [beach]}})
+		if not said.contains(case[1]):
+			return "%s: %s" % [case[0], said]
+	return ""
