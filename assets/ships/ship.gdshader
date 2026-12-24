@@ -156,14 +156,17 @@ void fragment() {
 		col *= 0.5;
 		r = mix(r, 0.97, g);
 	}
+	// How far above the water this is, here and now: a trough bares what lies below the mean level.
+	float above = wp.y;
+	if (dist < 500.0 && CAMERA_POSITION_WORLD.y > -0.15 && abs(wp.y) < sea_patch.w * 1.5) above -= min(sea_displace(wp.xz, 0.5).y, 0.0);
 	// Daylight fades with depth, and the waves above focus what is left.
-	vec3 sunk = exp(min(wp.y, 0.0) * WATER_K);
-	vec3 sunk_direct = sunk * (wp.y < -0.2 ? 0.55 + caustics(wp) : 1.0);
+	vec3 sunk = exp(min(above, 0.0) * WATER_K);
+	vec3 sunk_direct = sunk * (above < -0.2 ? 0.55 + caustics(wp) : 1.0);
 	vec3 dry = col * mix(1.0, ao, 0.35);
 	ALBEDO = dry * sunk_direct;
 	ROUGHNESS = clamp(r + (small - 0.5) * 0.12, 0.05, 1.0);
-	METALLIC = metal * smoothstep(-0.6, 0.0, wp.y);
-	SPECULAR = 0.45 * smoothstep(-0.6, 0.0, wp.y);
+	METALLIC = metal * smoothstep(-0.6, 0.0, above);
+	SPECULAR = 0.45 * smoothstep(-0.6, 0.0, above);
 	if (masonry > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
 	if (plates > 0.0) NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(0.0, 0.0, bump.z, 0.0)).xyz);
 
@@ -178,7 +181,7 @@ void fragment() {
 	vec3 sea_seen = sea_deep.rgb * sea_amb.rgb * 3.0 + sky_light(vec3(rr.x, 0.15, rr.z), 5.0) * 0.12;
 	vec3 mirror = mix(sea_seen, sky_light(vec3(rr.x, max(rr.y, 0.0), rr.z), 1.0 + ROUGHNESS * 5.0), smoothstep(-soft, soft, rr.y));
 	if (masonry > 0.0) mirror *= 0.2; // stone hardly shines, even at a glance along it
-	mirror *= smoothstep(-0.25, 0.05, wp.y); // no shine under water
+	mirror *= smoothstep(-0.25, 0.05, above); // no shine under water
 	vec3 f0 = mix(vec3(fr), ALBEDO, metal);
 	EMISSION = paint * glow + (dry * (1.0 - metal * 0.7) * amb * sunk + mirror * f0) * ao;
 	if (lit > 0.0) {

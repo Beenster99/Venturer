@@ -138,12 +138,14 @@ func _light(camera: Camera3D) -> void:
 	cloud_light = cloud_light.lerp(grey_sun, hidden * 0.97)
 	var fog := clampf(1.0 - (state.visibility_m - 600.0) / 7000.0, 0.0, 1.0)
 	var direct := (moon_t if use_moon else sun_t) * (1.0 - hidden * 0.985) * (1.0 - fog * 0.94) / PI
-	var night_sky := Vector3(0.10, 0.165, 0.29) * 0.0015 * night * (1.0 + moon_up * 3.2) * (1.0 - hidden * 0.5)
+	var night_sky := Vector3(0.10, 0.165, 0.29) * 0.0015 * night * (1.0 + moon_up * 3.2) * (1.0 + hidden * (0.5 - moon_up))
 	var zenith: Vector3 = (_cpu.zenith as Vector3) + night_sky
 	var horizon: Vector3 = (_cpu.horizon as Vector3) + night_sky
 	var above := cloud_light * maxf(light_dir.y, 0.0) / PI
 	# A grey sky is lit from the light that soaks down through the cloud.
 	var dark := lerpf(1.0, 0.5, smoothstep(0.75, 1.0, cover)) * (1.0 - 0.45 * float(state.rain))
+	# At night there is so little to take away that sky and sea would run together into one black.
+	dark = lerpf(dark, 1.0, night * 0.85)
 	var grey_v := (above * 0.52 + zenith * 0.8 + horizon * 0.15) * dark
 	var grey_l := grey_v.dot(Vector3(0.2126, 0.7152, 0.0722))
 	var grey := grey_v.lerp(Vector3(0.95, 1.0, 1.06) * grey_l, 0.85)
