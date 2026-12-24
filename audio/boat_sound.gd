@@ -426,9 +426,13 @@ func _station(id: String, otherwise: Vector3) -> Vector3:
 
 # --- Events -----------------------------------------------------------------
 
-func _on_event(e: Dictionary) -> void:
-	# A miss has no bearing: the sim sends null, not nothing.
-	var bearing: float = e.bearing_deg if e.get("bearing_deg") != null else 0.0
+func _on_event(event: Dictionary) -> void:
+	# The sim sends null for what nobody can know, such as where a missed torpedo went. Treat it as not said.
+	var e := {}
+	for key: String in event:
+		if event[key] != null:
+			e[key] = event[key]
+	var bearing: float = e.get("bearing_deg", 0.0)
 	var strength: float = clampf(e.get("strength", 0.6), 0.0, 1.0)
 	match e.type:
 		"asdic_ping":
