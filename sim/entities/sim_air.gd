@@ -116,6 +116,8 @@ func _be_seen(w: SimWorld, p: Dictionary) -> void:
 	var chance := 0.0
 	if w.boat.surfaced():
 		chance = 0.09 * clampf(1.3 - distance / minf(12000.0, w.environment.visibility_m), 0.0, 1.0)
+		if w.sensors.watched_way(w, w.bearing_to_point(p.x, p.y)):
+			chance *= 3.0
 	elif w.sensors.scope == "search" and w.sensors.eye_height > 0.4:
 		chance = 0.03 * clampf(1.2 - distance / 6000.0, 0.0, 1.0)
 	chance *= w.environment.daylight

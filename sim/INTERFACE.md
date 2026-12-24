@@ -233,7 +233,11 @@ New events: `waypoint_reached` {`last`}, `fire_started`, `fire_out`, `power_lost
 `surface` now drives her up on the planes, blows with stored air only near the top, and leaves the rest to the low-pressure blower (`systems.blower`, noise cause "blower"),
 so it costs a tenth of the air or less and still works with none. A boat that is badly heavy blows at once, and `blow_main` still blows at any depth.
 
-The hatch to the bridge is the door `conning_tower_bridge`. It opens only on the surface with the main vents shut, and shuts by itself when she dives.
+The hatch to the bridge is the door `conning_tower_bridge`. It opens only on the surface with the main vents shut. When she dives a sailor pulls it shut
+if `assist.repair` is on; otherwise somebody must, or the tower floods (event `hatch_flooding`), and the control room after it unless `control_room_conning_tower` is shut.
+
+On the bridge: `bridge_sight` {`bearing_deg`} then `observe` marks the ship nearest the sight; `look_out` {`bearing_deg`}, resent each second, searches 20 degrees either side with binoculars (ships and aircraft are seen
+sooner and further); `klaxon` sounds the alarm (event `klaxon`) and crash-dives; `signal_lamp` {`on`} can be seen a long way off by anybody (`periscope.lamp`).
 
 `hit_chance` is for one torpedo and `solution.salvo_chance` that at least one of a salvo hits (the tubes on order, or all that are ready, 5 s apart). They share one aim, so they mostly hit or miss
 together. Both fall when she is seen to be alarmed (`contacts[].wary`, `solution.wary`). `sim/crew/run_shots.gd` compares them with what the torpedoes do.

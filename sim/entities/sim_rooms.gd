@@ -25,8 +25,11 @@ func step_second(w: SimWorld) -> void:
 	for id in rooms:
 		_burn(w, id, rooms[id])
 		_wiring(w, id, rooms[id])
-	if hatch_open and (w.boat.main_vents_open or not w.boat.surfaced()):
-		move_hatch(w, true)  # the last man down pulls it shut behind him
+	if hatch_open and w.boat.depth > w.boat.spec().draught_m + 1.5:
+		if w.assist.repair:
+			move_hatch(w, true)  # the last man down pulls it shut behind him
+		elif not w.boat.surfaced():
+			_sea_down_the_hatch(w)
 	for id in doors:
 		if not doors[id].shut:
 			_through(w.boat, doors[id].from, doors[id].to)
@@ -146,6 +149,14 @@ func move_door(w: SimWorld, id: String, shut: bool) -> void:
 	if doors[id].shut != shut:
 		doors[id].shut = shut
 		w.raise("door_moved", "info", "", {"door": id, "shut": shut})
+
+
+## Forgotten in a dive. The tower fills, and the control room after it unless the lower hatch is shut.
+func _sea_down_the_hatch(w: SimWorld) -> void:
+	var c: Dictionary = w.boat.compartments.conning_tower
+	if c.water <= 0.0:
+		w.raise("hatch_flooding", "alarm", "The bridge hatch is open! Water is pouring down the tower.", {"compartment": "conning_tower"})
+	c.water = minf(w.boat.room("conning_tower").volume_t, c.water + 1.5)
 
 
 func move_hatch(w: SimWorld, shut: bool) -> void:

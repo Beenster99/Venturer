@@ -30,6 +30,10 @@ const CATALOGUE := {
 	"hydrophone_sweep": {"station": "hydrophone", "help": "Let the operator sweep all round.", "args": {"on": {"kind": "bool"}}},
 	"periscope": {"station": "periscope", "help": "Raise or lower a periscope.", "args": {"raise": {"kind": "choice", "options": ["search", "attack", "none"]}}},
 	"periscope_train": {"station": "periscope", "help": "Turn the periscope.", "args": {"bearing_deg": {"kind": "number", "min": 0.0, "max": 360.0}}},
+	"bridge_sight": {"station": "bridge", "help": "Point the bridge sight. Take a bearing with it by the same order as at the periscope.", "args": {"bearing_deg": {"kind": "number", "min": 0.0, "max": 360.0}}},
+	"look_out": {"station": "bridge", "help": "Search one way through binoculars. You see further there.", "args": {"bearing_deg": {"kind": "number", "min": 0.0, "max": 360.0}}},
+	"klaxon": {"station": "bridge", "help": "Sound the diving alarm. Everyone goes below and she dives fast.", "args": {}},
+	"signal_lamp": {"station": "bridge", "help": "Show the signal lamp. Anyone may see it.", "args": {"on": {"kind": "bool"}}},
 	"periscope_zoom": {"station": "periscope", "help": "Switch between low and high power.", "args": {"high": {"kind": "bool"}}},
 	"observe": {"station": "periscope", "help": "Take the bearing, range and angle of the ship on the crosswire.", "args": {}},
 	"solution_target": {"station": "fruit_machine", "help": "Choose the contact to aim at.", "args": {"contact": {"kind": "text"}}},
@@ -233,6 +237,20 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"periscope_train":
 			w.assist.periscope = false
 			s.scope_wanted_bearing = SimUnits.wrap360(args.bearing_deg)
+		"bridge_sight", "look_out", "klaxon", "signal_lamp":
+			if not b.surfaced():
+				return no("We are under water.")
+			match name:
+				"bridge_sight":
+					s.scope_bearing = SimUnits.wrap360(args.bearing_deg)
+					s.scope_wanted_bearing = s.scope_bearing
+				"look_out":
+					s.watchers[str(player)] = {"bearing": SimUnits.wrap360(args.bearing_deg), "until_s": w.clock.time_s() + 2.5}
+				"klaxon":
+					w.raise("klaxon", "alarm", "", {})
+					_go_under(w, true)
+				"signal_lamp":
+					s.lamp = args.on
 		"periscope_zoom":
 			s.high_power = args.high
 		"observe":

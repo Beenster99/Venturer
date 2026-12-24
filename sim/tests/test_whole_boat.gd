@@ -185,5 +185,39 @@ func test_the_bridge_hatch_opens_only_on_top() -> String:
 	if not w.command("door", order).ok or w.snapshot().damage.doors.conning_tower_bridge:
 		return "the hatch stayed shut on the surface"
 	w.command("dive")
-	_run(w, 3.0)
+	_run(w, 60.0)
 	return "" if w.snapshot().damage.doors.conning_tower_bridge else "she dived with the hatch open"
+
+
+func test_a_forgotten_hatch_floods_the_tower() -> String:
+	var w := _world()
+	_surface(w)
+	w.command("door", {"door": "conning_tower_bridge", "shut": false})
+	w.command("door", {"door": "control_room_conning_tower", "shut": true})
+	w.command("assist", {"job": "repair", "on": false})
+	w.command("klaxon")
+	_run(w, 120.0)
+	var tower: float = w.boat.compartments.conning_tower.water
+	if tower < 8.0:
+		return "only %.1f t came down an open hatch" % tower
+	if w.boat.compartments.control_room.water > 0.1:
+		return "the lower hatch did not hold"
+	return "" if w.command("klaxon").ok == false else "the klaxon answered under water"
+
+
+func test_binoculars_find_a_ship_sooner() -> String:
+	var waited := {true: 0, false: 0}
+	for helped: bool in waited:
+		for seed_value in range(1, 9):
+			var w := SimWorld.create("training", {"seed": seed_value})
+			_surface(w)
+			w.sensors.contacts.clear()
+			var ship: SimShip = w.ships[0]
+			ship.x = w.boat.x
+			ship.y = w.boat.y + 5000.0
+			while w.sensors.contact_for(ship.id).get("last_sight_s", -1.0) < 0.0 and waited[helped] < 2000:
+				if helped:
+					w.command("look_out", {"bearing_deg": w.bearing_to(ship)})
+				_run(w, 1.0)
+				waited[helped] += 1
+	return "" if waited[true] < waited[false] * 0.7 else "it took %d s with binoculars and %d s without" % [waited[true], waited[false]]
