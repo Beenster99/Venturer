@@ -94,13 +94,18 @@ func _fill_orders() -> void:
 	if resuming != "":
 		_orders.add_child(Kit.label("Carrying on a saved patrol: %s" % resuming, "PaperBody", true))
 	else:
-		_orders.add_child(Kit.label("Orders for " + boat.display_name, "TypedStrong", true))
+		_orders.add_child(Kit.label("Orders for %s, %s" % [boat.display_name, boat.get("class_name", "")], "TypedStrong", true))
 	_orders.add_child(Kit.label(scenario.orders.replace("\n\n", "\n"), "Typed", true))
 	if resuming == "" and Library.areas().size() > 0:
 		var map := Kit.button("Choose where to patrol" if UI.crew.is_host() else "Look at the sea map", "PaperButton", func() -> void: UI.push(AreaScreen.new()))
 		map.name = "SeaMap"
 		map.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		_orders.add_child(map)
+		var ways := Kit.row(10, [map])
+		if UI.crew.is_host() and boats_for(scenario.date).size() > 1:
+			var other := _door("Take another boat", _next_boat.bind(scenario.date))
+			other.tooltip_text = boat.get("summary", "")
+			ways.add_child(other)
+		_orders.add_child(ways)
 
 
 ## Between the patrols of a campaign: where she lies, what the last days brought, and the ways to look further.
@@ -159,6 +164,20 @@ func _door(text: String, action: Callable) -> Button:
 
 static func _days_between(from: String, to: String) -> int:
 	return ceili((Time.get_unix_time_from_datetime_string(to) - Time.get_unix_time_from_datetime_string(from)) / 86400.0)
+
+
+## The boats that are ready to play and were in service on that date.
+static func boats_for(date: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	for boat: Array in SubmarinesScreen.CLASSES:
+		if ResourceLoader.exists("res://assets/boats/%s/interior.tscn" % boat[0]) and str(Library.data("boats", boat[0]).get("in_service_from", "")).left(4) <= date.left(4):
+			out.append(boat[0])
+	return out
+
+
+func _next_boat(date: String) -> void:
+	var boats := boats_for(date)
+	UI.crew.set_options({"boat_id": boats[(boats.find(UI.crew.options().get("boat_id", "t_class")) + 1) % boats.size()]})
 
 
 func _build_side() -> void:

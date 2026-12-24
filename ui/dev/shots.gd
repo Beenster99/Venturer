@@ -38,6 +38,8 @@ func _ready() -> void:
 	if _want("submarines"):
 		UI.push(SubmarinesScreen.new())
 		await _shot("submarines")
+		(UI.top() as SubmarinesScreen)._show("u_class")
+		await _shot("submarines")
 		UI.pop()
 	if _want("credits"):
 		UI.push(CreditsScreen.new())

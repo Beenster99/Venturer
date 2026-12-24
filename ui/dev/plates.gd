@@ -1,6 +1,6 @@
 extends Node
 ## Developer tool: photographs each ship model for the handbook's recognition pages.
-##   godot --path . --resolution 640x360 res://ui/dev/plates.tscn        (needs a display; writes help/plates/)
+##   godot --path . --resolution 640x360 res://ui/dev/plates.tscn        (needs a display; writes help/plates/; add -- and names for only those)
 ## A plate holds ink in its alpha: a black side view on top, and the ship from the bow below it.
 
 const WIDTH := 1600
@@ -10,28 +10,35 @@ const SEA := Color(1, 0, 1)      ## Painted on the water, then cut out, so hulls
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("res://help/plates")
+	var only := OS.get_cmdline_user_args()      # Name some to photograph just those
 	for file in DirAccess.get_files_at("res://assets/ships"):
-		if file.ends_with(".tscn"):
+		if file.ends_with(".tscn") and (only.is_empty() or file.get_basename() in only):
 			await _plate(file.get_basename())
+	for id in Library.data_ids("boats"):
+		if ResourceLoader.exists("res://assets/boats/%s/exterior.tscn" % id) and (only.is_empty() or id in only):
+			await _plate(id, "boats")
 	get_tree().quit()
 
 
-func _plate(id: String) -> void:
-	var spec := Library.data("ships", id)
+func _plate(id: String, kind := "ships") -> void:
+	var spec := Library.data(kind, id)
 	if spec.is_empty():
 		return
 	var length: float = spec.length_m
-	var ship := (load("res://assets/ships/%s.tscn" % id) as PackedScene).instantiate() as Node3D
+	var scene: PackedScene = load("res://assets/ships/%s.tscn" % id if kind == "ships" else "res://assets/boats/%s/exterior.tscn" % id)
+	var ship := scene.instantiate() as Node3D
 	# Metres across the picture, and from the water to a little above the masts
-	var across := length * 1.06
-	var up: float = spec.mast_height_m * 1.32
-	var tall := int(WIDTH * up / across)
+	var across := length * HandbookFigure.PLATE_MARGIN
+	var up: float = spec.mast_height_m * 1.32 if kind == "ships" else HandbookFigure.PLATE_TOP_M
+	# Our own boats are shown whole, down to the keel
+	var down: float = HandbookFigure.PLATE_KEEL_M if kind == "boats" else 0.0
+	var tall := int(WIDTH * (up + down) / across)
 	var side := await _photo(ship, Vector2i(WIDTH, tall), func(camera: Camera3D) -> void:
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 		camera.keep_aspect = Camera3D.KEEP_WIDTH
 		camera.size = across
-		camera.look_at_from_position(Vector3(length, up * 0.5, 0), Vector3(0, up * 0.5, 0)))
-	ship = (load("res://assets/ships/%s.tscn" % id) as PackedScene).instantiate() as Node3D
+		camera.look_at_from_position(Vector3(length, (up - down) * 0.5, 0), Vector3(0, (up - down) * 0.5, 0)))
+	ship = scene.instantiate() as Node3D
 	var bow := await _photo(ship, Vector2i(WIDTH, BOW), func(camera: Camera3D) -> void:
 		camera.keep_aspect = Camera3D.KEEP_WIDTH
 		camera.fov = 15.5

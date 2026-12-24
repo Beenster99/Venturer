@@ -135,7 +135,11 @@ func _fill() -> void:
 
 
 func _take() -> void:
-	UI.crew.set_options({"scenario_id": _id, "date": _date()})
+	var choice := {"scenario_id": _id, "date": _date()}
+	var boats := LobbyScreen.boats_for(_date())
+	if not UI.crew.options().get("boat_id", "t_class") in boats:
+		choice.boat_id = boats[0]
+	UI.crew.set_options(choice)
 	UI.sound("stamp")
 	UI.pop()
 

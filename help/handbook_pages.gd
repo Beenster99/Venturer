@@ -14,6 +14,7 @@ const SECTIONS := [
 	["start", "First watch"], ["boat", "Your boat"], ["enemy", "Ships you will meet"], ["tactics", "Tactics"],
 	["weapons", "Weapons"], ["stations", "Stations"], ["sea", "Navigation and dangers"], ["history", "True accounts"], ["words", "Words used aboard"],
 ]
+static var about_boat := ""          ## Set while a page is about some other boat than the one we are in
 static var _pages: Dictionary = {}   ## id -> {id, section, title, words, blocks, plain}
 static var _order: PackedStringArray = []
 
@@ -47,6 +48,7 @@ static func ship_name(id: String) -> String:
 
 
 static func boat_id() -> String:
+	if about_boat != "": return about_boat
 	return Game.session.get("boat_id", UI.crew.options().get("boat_id", "t_class")) if UI.crew else "t_class"
 
 
@@ -202,12 +204,11 @@ static func facts(what: String) -> Array:
 	if what == "boat":
 		var b := Library.boat(boat_id())
 		var tubes: Array = b.get("tubes", [])
-		var inside := tubes.filter(func(t: Dictionary) -> bool: return t.kind == "internal").size()
 		out = [
 			["Length", Units.length(b.length_m)], ["Displacement", "%s tons surfaced, %s dived" % [Units.thousands(roundi(b.displacement_surfaced_t)), Units.thousands(roundi(b.displacement_submerged_t))]],
 			["Speed", "%s surfaced, %s dived" % [Units.speed(b.speeds.surfaced.full), Units.speed(b.speeds.submerged.full)]],
-			["Tested depth", Units.depth(b.test_depth_m)], ["Time to dive", "About %s" % Units.duration(b.dive_time_s)],
-			["Torpedo tubes", "%d inside, %d outside" % [inside, tubes.size() - inside]], ["Spare torpedoes", str(roundi(b.reloads))],
+			["Tested depth", Units.depth(b.test_depth_m)], ["Range", "%s miles at %s" % [Units.thousands(roundi(b.fuel_range_nm)), Units.speed(b.fuel_range_at_kn)]], ["Time to dive", "About %s" % Units.duration(b.dive_time_s)],
+			["Torpedo tubes", _our_tubes(tubes)], ["Spare torpedoes", str(roundi(b.reloads))],
 			["Deck gun", b.get("gun", {}).get("name", "None")], ["Crew", str(roundi(b.crew))],
 		]
 	elif what.begins_with("ship:"):
@@ -231,6 +232,16 @@ static func facts(what: String) -> Array:
 static func _main_guns(ship: Dictionary) -> String:
 	var guns: Dictionary = ship.get("weapons", {}).get("main_battery", {})
 	return "%d × %s" % [guns.count, guns.name] if not guns.is_empty() else ""
+
+
+static func _our_tubes(tubes: Array) -> String:
+	var count := func(kind: String, facing: String) -> int:
+		return tubes.filter(func(t: Dictionary) -> bool: return t.kind == kind and t.get("facing", "bow") == facing).size()
+	var parts := PackedStringArray()
+	for sort: Array in [["internal", "bow", "%d in the bow"], ["external", "bow", "%d outside, firing ahead"], ["internal", "stern", "%d in the stern"], ["external", "stern", "%d outside, firing astern"]]:
+		var n: int = count.call(sort[0], sort[1])
+		if n > 0: parts.append(sort[2] % n)
+	return ", ".join(parts)
 
 
 static func _tube_words(ship: Dictionary) -> String:

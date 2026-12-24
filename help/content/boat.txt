@@ -1,5 +1,5 @@
 @ boat | boat | Your boat | t class submarine figures size about specification
-!figure profile : Your boat from the port side
+!figure profile : Your boat from the starboard side
 
 !facts boat
 

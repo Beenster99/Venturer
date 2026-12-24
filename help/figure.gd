@@ -3,6 +3,10 @@ extends Control
 ## Line drawings for the handbook, in the manner of an engraved wartime manual. Curves are plotted
 ## from the simulation's data for the boat you are in.
 
+const PLATE_KEEL_M := 6.0        ## Our boats' plates reach this far below the waterline
+const PLATE_TOP_M := 11.5
+const PLATE_MARGIN := 1.06       ## The picture is this much wider than the ship
+
 var what := ""
 var _ink: Color
 var _soft: Color
@@ -10,13 +14,14 @@ var _red: Color
 var _font: Font
 var _italic: Font
 var _fs: int
+var _plate: Texture2D       ## Kept here, because drawing alone does not keep a picture loaded
 
 
 func _init(id: String) -> void:
 	what = id
 	mouse_filter = MOUSE_FILTER_IGNORE
 	size_flags_horizontal = SIZE_EXPAND_FILL
-	custom_minimum_size.y = {"profile": 230, "endurance": 300, "noise": 300, "depth": 330, "firing": 380, "layer": 280, "hunt": 380, "relative": 320, "angle": 260, "track": 340, "watch": 0}.get(id.get_slice(":", 0), 250)
+	custom_minimum_size.y = {"profile": 290, "endurance": 300, "noise": 300, "depth": 330, "firing": 380, "layer": 280, "hunt": 380, "relative": 320, "angle": 260, "track": 340, "watch": 0}.get(id.get_slice(":", 0), 250)
 
 
 ## Figures keep their shape on very wide screens.
@@ -102,61 +107,40 @@ func _boat() -> Dictionary:
 
 # --- Drawings -----------------------------------------------------------------------------------
 
-## Side view of the boat with her main spaces, to the proportions in the data.
+## Side view of the boat, from her own model, with her main spaces named.
 func _profile() -> void:
 	var b := _boat()
-	var length := minf(_width() - 40.0, 980.0)
-	var left := (_width() - length) * 0.5
-	var scale := length / float(b.get("length_m", 84.0))
-	var water := size.y * 0.47
-	var at := func(x: float, y: float) -> Vector2: return Vector2(left + x * length, water - y * scale)
-	# x runs bow (0) to stern (1); y is metres above the surfaced waterline
-	var hull := PackedVector2Array()
-	for p: Array in [[0.0, 3.4], [0.02, 3.9], [0.10, 3.5], [0.30, 2.4], [0.60, 2.1], [0.82, 1.6], [0.95, 0.7], [1.0, 0.0], [0.985, -1.0], [0.93, -2.2], [0.84, -3.8], [0.70, -4.4], [0.25, -4.5], [0.10, -3.9], [0.035, -1.8], [0.0, 1.8]]:
-		hull.append(at.call(p[0], p[1]))
-	draw_colored_polygon(hull, Color(_ink, 0.10))
-	# Pressure hull: the space people live in
-	var inner := PackedVector2Array()
-	for p: Array in [[0.10, 0.8], [0.18, 1.3], [0.62, 1.3], [0.86, 0.5], [0.92, -0.9], [0.86, -2.0], [0.66, -3.4], [0.20, -3.4], [0.10, -2.2]]:
-		inner.append(at.call(p[0], p[1]))
-	draw_colored_polygon(inner, Color(_ink, 0.10))
-	inner.append(inner[0])
-	draw_polyline(inner, _soft, 1.2, true)
-	# Bridge, periscope standards, gun
-	var tower := PackedVector2Array()
-	for p: Array in [[0.355, 2.3], [0.365, 5.0], [0.395, 6.6], [0.455, 6.6], [0.462, 4.6], [0.505, 4.3], [0.512, 2.2]]:
-		tower.append(at.call(p[0], p[1]))
-	draw_colored_polygon(tower, Color(_ink, 0.22))
-	draw_polyline(tower, _ink, 1.6, true)
-	for x: float in [0.425, 0.442]:
-		_line(at.call(x, 6.6), at.call(x, 10.4), _ink, 2.6)
-	_line(at.call(0.315, 2.4), at.call(0.315, 4.0), _ink, 4.0)
-	_line(at.call(0.325, 4.2), at.call(0.262, 4.7), _ink, 2.6)
-	_line(at.call(0.02, 3.9), at.call(0.40, 6.6), Color(_soft, 0.6), 1.0)
-	# Tubes, planes, rudder, screw
-	for y: float in [-0.2, -1.2, -2.2]:
-		_line(at.call(0.035, y), at.call(0.135, y), _ink, 2.2)
-	draw_colored_polygon([at.call(0.075, 2.6), at.call(0.125, 2.6), at.call(0.12, 2.2), at.call(0.08, 2.2)], _ink)
-	draw_colored_polygon([at.call(0.915, -1.8), at.call(0.965, -1.9), at.call(0.96, -2.3), at.call(0.92, -2.3)], _ink)
-	draw_colored_polygon([at.call(0.955, -0.2), at.call(0.995, -0.2), at.call(0.99, -3.4), at.call(0.96, -3.4)], Color(_ink, 0.75))
-	_line(at.call(0.945, -1.0), at.call(0.945, -4.2), _ink, 3.0)
-	hull.append(hull[0])
-	draw_polyline(hull, _ink, 2.0, true)
-	for x: float in [0.145, 0.25, 0.375, 0.495, 0.635, 0.76]:
-		_line(at.call(x, 1.0), at.call(x, -3.2), _soft, 1.3)
+	var path := RecognitionPlate.plate_path(b.get("id", "t_class"))
+	if not ResourceLoader.exists(path):
+		return
+	_plate = load(path)
+	var length: float = b.length_m
+	var strip := Vector2(_plate.get_width(), _plate.get_width() * (PLATE_TOP_M + PLATE_KEEL_M) / (length * PLATE_MARGIN))
+	var wide := minf(_width(), 980.0)
+	var scale := wide / (length * PLATE_MARGIN)       # Pixels to a metre
+	var left := (_width() - wide) * 0.5
+	var water := PLATE_TOP_M * scale
+	draw_texture_rect_region(_plate, Rect2(left, 0, wide, strip.y * wide / strip.x), Rect2(Vector2.ZERO, strip), Color(_ink, 0.42))
 	var wave := PackedVector2Array()
 	for i in 121:
-		wave.append(Vector2(left - 18 + (length + 36) * i / 120.0, water + sin(i * 0.9) * 1.6))
+		wave.append(Vector2(left + wide * i / 120.0, water + sin(i * 0.9) * 1.6))
 	draw_polyline(wave, Color(VTheme.colour("info").darkened(0.35), 0.9), 1.6, true)
 	var i := 0
-	for part: Array in [[0.09, "Tubes"], [0.197, "Torpedo stowage"], [0.312, "Crew spaces"], [0.435, "Control room"], [0.565, "Engine room"], [0.70, "Motor room"], [0.85, "After ends"]]:
-		var from: Vector2 = at.call(part[0], -3.0)
-		var drop := 30.0 if i % 2 == 0 else 58.0
-		var to := Vector2(from.x, at.call(0.0, -4.5).y + drop)
+	for room: Dictionary in b.compartments:
+		if room.id == "conning_tower":
+			continue
+		# `arm` runs from 1 at the bow to -1 at the stern, and the bow is on the right
+		var from := Vector2(left + wide * 0.5 + (_along(room.arm) - 0.5) * length * scale, water + 1.2 * scale)
+		var to := Vector2(from.x, water + PLATE_KEEL_M * scale + (20.0 if i % 2 == 0 else 46.0))
 		_line(from, to - Vector2(0, 12), _soft, 1.0)
-		draw_circle(from, 2.5, _soft, true, -1, true)
-		_write(to, part[1], _ink, 1)
+		draw_circle(from, 3.0, VTheme.colour("paper"), true, -1, true)
+		_write(to, room.name, _ink, 1)
 		i += 1
+
+
+## Where a space lies along the hull, from 0 at the stern to 1 at the bow.
+static func _along(arm: float) -> float:
+	return remap(arm, 0.0, 1.0, 0.535, 0.91) if arm > 0.0 else remap(arm, -1.0, 0.0, 0.15, 0.535)
 
 
 func _endurance_points() -> PackedVector2Array:
