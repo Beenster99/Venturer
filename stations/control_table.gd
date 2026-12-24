@@ -450,7 +450,7 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 		"glass":
 			return "Bearing and a closer look"
 		"detent":
-			if entry.order[0] == "gun":
+			if entry.get("order", [""])[0] == "gun":
 				return _gun_words(v, state, metric)
 			var option: Variant = entry.options[clampi(v, 0, entry.options.size() - 1)]
 			return entry.names[option] if entry.has("names") else str(option)
