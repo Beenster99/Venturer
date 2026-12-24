@@ -66,7 +66,7 @@ func show_report(report: Dictionary) -> void:
 	var was_running: bool = _report.get("running", false)
 	_report = report
 	var running: bool = report.get("running", false)
-	_doing.text = "%s This takes about ten seconds." % _stopped(str(report.get("doing", ""))) if running else "Nothing here changes a setting. The result can differ from day to day."
+	_doing.text = "%s This usually takes ten seconds, and up to a minute if something does not answer." % _stopped(str(report.get("doing", ""))) if running else "Nothing here changes a setting. The result can differ from day to day."
 	_again.disabled = running
 	_copy.disabled = running or str(report.get("copy", "")) == ""
 	Kit.clear(_results)
