@@ -22,6 +22,7 @@ var _side: VBoxContainer
 var _copy: Button
 var _link: Label
 var _port: Button
+var _long: Button
 var _difficulty: Control
 var _map: SeaMap
 
@@ -230,6 +231,11 @@ func _build_side() -> void:
 	_port = Kit.button("Copy the port number", "Slot", func() -> void: DisplayServer.clipboard_set(str(UI.crew.host_link().get("port", ""))))
 	_port.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	code_col.add_child(_port)
+	_long = Kit.button("Copy the long code", "Slot", func() -> void:
+		DisplayServer.clipboard_set(str(UI.crew.host_link().get("long_code", "")))
+		UI.notice("Long code copied. It holds your internet address, so send it only to your crew."))
+	_long.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	code_col.add_child(_long)
 	code_box.add_child(code_col)
 	code_box.visible = host         # A friend has already used it, and only the host can let people in
 	_side.add_child(code_box)
@@ -316,6 +322,7 @@ func _refresh() -> void:
 	_link.visible = _link.text != "" and needed
 	_link.add_theme_color_override("font_color", VTheme.colour({"open": "good", "manual": "caution", "offline": "caution"}.get(link.get("status", ""), "fog")))
 	_port.visible = link.get("status", "") == "manual" and needed
+	_long.visible = str(link.get("long_code", "")) != ""
 	var waiting := PackedStringArray()
 	for player: Dictionary in roster:
 		if not player.get("ready", false) and not player.get("is_host", false):
