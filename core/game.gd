@@ -77,7 +77,7 @@ func load_patrol(new_session: Dictionary) -> void:
 
 
 func interior_path() -> String:
-	return "res://assets/boats/%s/control_room.tscn" % session.boat_id
+	return "res://assets/boats/%s/interior.tscn" % session.boat_id
 
 
 func quit() -> void:
