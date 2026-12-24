@@ -116,7 +116,8 @@ class Player:
         self.log = open(self.dir / f"{name}.log", "w")
         self.proc = subprocess.Popen(["godot", "--headless", "--path", str(ROOT), "--max-fps", "60", "--script",
             "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={name}", f"--player-name={name}",
-            f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + ["--tiny-world"] * tiny + list(extra), stdout=self.log, stderr=self.log)
+            f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + ["--tiny-world"] * tiny + list(extra), stdout=self.log, stderr=self.log,
+            env={**os.environ, "XDG_DATA_HOME": str(self.dir / ("home_" + name))})  # saves and settings of their own
         self.wait(lambda m: m.get("up"))
     def said(self):
         path = self.dir / f"{self.name}.out"
@@ -133,6 +134,9 @@ class Player:
     def order(self, **what):
         with open(self.dir / f"{self.name}.in", "a") as f: f.write(json.dumps(what) + "\n")
     def call(self, method, *args): self.order(do="call", method=method, args=list(args))
+    def ui(self, what, *args):
+        m = self.mark(); self.order(do="ui", call=what, args=list(args))
+        return self.wait(lambda x: x.get("ui") == what, 40, m)["answer"]
     def report(self):
         self.n += 1
         self.order(do="report", id=self.n)
@@ -370,6 +374,94 @@ def test_attack(s):
         assert done["problem"] == "", [m["step"] for q in s.players for m in q.said() if "step" in m][-30:] + [done]
     boat = h.report()["snapshot"]["boat"]
     assert boat["alive"]
+
+
+def whole_game(s, *names):
+    """Complete copies of the game, with their menus and the boat."""
+    s.players += [Player(s, n, extra=["--whole-game"]) for n in names]
+    return s.players[-len(names):]
+
+
+def go_home(h, crew):
+    """The crew sets course for home, and the patrol ends for everybody."""
+    marks = [p.mark() for p in crew]
+    h.call("send_command", "end_patrol", {})
+    h.until(lambda r: r["options"].get("campaign_debrief") and r["options"]["campaign"]["state"] == "in_port", 90)
+    h.call("return_to_lobby")
+    for p, m in zip(crew, marks): p.state("lobby", 30, m)
+    for p in crew: p.until(lambda r: r["screen"] == "DebriefScreen")
+
+
+def test_whole_campaign(s):
+    """The real campaign with real menus: a friend for one patrol, the next alone, and a patrol gone on with from its save."""
+    h, b = whole_game(s, "Ann", "Bob")
+    h.ui("campaign.begin", {"seed": 3, "difficulty": "normal"})
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1); b.call("join_session", s.code); b.state("lobby")
+    seen = h.report()["options"]["campaign"]
+    b.until(lambda r: r["options"].get("campaign") == seen)
+    assert h.ui("campaign.order", "wait", {"days": 3})
+    b.until(lambda r: r["options"]["campaign"]["day"] == seen["day"] + 3)
+    assert not b.ui("campaign.order", "wait", {"days": 3}), "a friend gave the campaign an order"
+    me = b.report()["id"]
+    b.call("set_desk", f"point_{me}", {"area": "first_contact"})  # a friend points at the chart
+    h.until(lambda r: r["desk"].get(f"point_{me}") == {"area": "first_contact"})
+    b.call("set_ready", True); h.until(lambda r: seat(r, "Bob")["ready"])
+    h.ui("top._press_go")
+    for p in (h, b): p.state("in_patrol", 60)
+    there = b.until(lambda r: r["snapshot"].get("clock"))
+    assert there["options"]["campaign"]["state"] == "at_sea" and "campaign_options" not in there["options"]
+    go_home(h, (h, b))
+    for p in (h, b):
+        r = p.report()
+        assert len(r["options"]["campaign"]["log"]) == 1 and len(r["roster"]) == 2, r["options"]["campaign"]["log"]
+    b.call("leave_session"); h.until(lambda r: len(r["roster"]) == 1)
+    # Alone now. The game is closed at sea, and the patrol and its campaign go on together.
+    m = h.mark(); h.ui("ui.pop"); h.ui("top._press_go"); h.state("in_patrol", 60, m)
+    h.until(lambda r: r["snapshot"].get("clock", {}).get("time_s", 0) > 3)
+    was = h.report()["snapshot"]["clock"]["time_s"]
+    assert h.ui("keeper.save")
+    h.proc.kill(); h.proc.wait(); (s.dir / "Ann.out").unlink(); (s.dir / "Ann.in").unlink()
+    h, = whole_game(s, "Ann")
+    h.order(do="saves"); about = h.wait(lambda m: "saves" in m)["saves"][0]
+    assert about["campaign"] and about["at_sea"], about
+    assert h.ui("campaign.open", about)
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    h.ui("top._press_go"); h.state("in_patrol", 60)
+    assert h.until(lambda r: r["snapshot"].get("clock"))["snapshot"]["clock"]["time_s"] >= was - 1
+    # Someone new comes aboard at sea for the rest of this patrol, and reads the debrief with the host.
+    c, = whole_game(s, "Cat")
+    c.call("join_session", s.code); c.state("in_patrol", 60)
+    c.until(lambda r: r["snapshot"].get("clock"))
+    go_home(h, (h, c))
+    assert len(c.report()["options"]["campaign"]["log"]) == 2
+
+
+def test_lost_boat(s):
+    """The boat is lost with two aboard. The crew is picked up, takes another boat and sails again."""
+    h, b = whole_game(s, "Ann", "Bob")
+    h.ui("campaign.begin", {"seed": 5, "difficulty": "normal"})
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1); b.call("join_session", s.code); b.state("lobby")
+    b.call("set_ready", True); h.until(lambda r: seat(r, "Bob")["ready"])
+    h.ui("top._press_go")
+    for p in (h, b): p.state("in_patrol", 60)
+    marks = [p.mark() for p in (h, b)]
+    h.order(do="sink")
+    for p in (h, b): p.until(lambda r: r["options"].get("campaign_debrief", {}).get("lost"))
+    h.call("return_to_lobby")
+    for p, m in zip((h, b), marks): p.state("lobby", 30, m)
+    for p in (h, b): p.until(lambda r: r["screen"] == "DebriefScreen"); p.ui("ui.pop")
+    seen = b.report()["options"]["campaign"]
+    ready = [x for x in seen["boats"] if x["state"] == "ready"]
+    assert ready, seen["boats"]
+    assert h.ui("campaign.order", "take_boat", {"boat": ready[0]["id"]})
+    b.until(lambda r: (r["options"]["campaign"]["boat"] or {}).get("id") == ready[0]["id"])
+    b.call("set_ready", True); h.until(lambda r: seat(r, "Bob")["ready"])
+    marks = [p.mark() for p in (h, b)]
+    h.ui("top._press_go")
+    for p, m in zip((h, b), marks): p.state("in_patrol", 60, m)
+    assert b.report()["options"]["boat_id"] == ready[0]["class_id"]
 
 
 def run(name, test):

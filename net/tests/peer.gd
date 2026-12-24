@@ -114,6 +114,15 @@ func obey(order: Dictionary) -> void:
 			root.add_child(hands)
 			hands.step.connect(func(text: String) -> void: say({"step": text}))
 			say({"finished": order.job, "problem": await hands.play()})
+		"ui":  # what a press in the menus does: "campaign.order", "top._press_go"
+			var ui := root.get_node("UI")
+			var part: String = order.call.get_slice(".", 0)
+			var on: Object = ui if part == "ui" else ui.call("top") if part == "top" else ui.get(part)
+			say({"ui": order.call, "answer": on.callv(order.call.get_slice(".", 1), order.get("args", []))})
+		"sink":
+			net.get_world().call("_finish", "lost", "The boat was lost", ["The hull gave way."])
+		"saves":
+			say({"saves": load("res://ui/saves/patrol_store.gd").list()})
 		"setting":
 			root.get_node("Settings")._values[order.key] = order.value  # for this run only, not saved
 		"answers":
@@ -131,7 +140,8 @@ func obey(order: Dictionary) -> void:
 		"quit":
 			quit()
 		"report":
-				say({"report": order.id, "state": net.get_state(), "roster": net.get_roster(), "snapshot": net.snapshot,
+			var top: Object = root.get_node("UI").call("top")
+			say({"report": order.id, "screen": top.get_script().get_global_name() if top != null else "", "state": net.get_state(), "roster": net.get_roster(), "snapshot": net.snapshot,
 				"scene": net.scene_state, "starts": starts, "ticks": ticks, "states": states, "voices": voices,
 				"poses": poses, "pages": pages, "vote": net.get_speed_vote(), "options": net.get_options(),
-				"port": net._port, "id": net.local_peer_id(), "stand_in": net._stand_in_stations})
+				"desk": net._desk, "port": net._port, "id": net.local_peer_id(), "stand_in": net._stand_in_stations})
