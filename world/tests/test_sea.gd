@@ -209,3 +209,39 @@ func test_aircraft_flies_leans_and_leaves() -> String:
 		wrong = "the aircraft stayed after it had gone"
 	sea.queue_free()
 	return wrong
+
+
+func test_every_submarine_has_her_working_parts() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	for boat: String in ["t_class", "u_class", "v_class", "s_class"]:
+		var m: ShipModel = (load("res://assets/boats/%s/exterior.tscn" % boat) as PackedScene).instantiate()
+		tree.root.add_child(m)
+		var missing: Array = ["screw_p", "screw_s", "rudder", "after_planes", "fore_plane_p", "fore_plane_s", "periscope_fwd", "periscope_aft", "bridge", "watch", "ensign", "gun"].filter(func(n: String) -> bool: return not m.parts.has(n))
+		m.queue_free()
+		if not missing.is_empty():
+			return "%s lacks %s" % [boat, missing]
+		if not (BoatView.INSIDE.has(boat) and BoatView.BRIDGE_DECK.has(boat)):
+			return "nobody could stand on the bridge of the " + boat
+	return ""
+
+
+func test_a_bomb_falls_from_the_aircraft_to_its_mark() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sea: SeaWorld = (load("res://world/sea_world.tscn") as PackedScene).instantiate()
+	tree.root.add_child(sea)
+	var scene := {"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 4.5}, "ships": [], "environment": {},
+		"aircraft": [{"id": "a", "type": "he115", "x_m": 60.0, "y_m": 0.0, "height_m": 45.0, "heading_deg": 0.0, "speed_kn": 130.0, "seen": true}],
+		"charges": [{"id": "b", "x_m": 60.0, "y_m": 0.0, "depth_m": -12.0}]}
+	sea.apply_scene(scene)
+	await tree.process_frame
+	var c: Dictionary = sea._charges.b
+	var wrong := ""
+	if c.body.position.y < 25.0:
+		wrong = "the bomb starts only %.0f m up" % c.body.position.y
+	c.d = 0.0
+	c.body.position = Vector3(60, 0, 0)
+	sea._fly_bomb(c.body, c)
+	if c.body.position.distance_to(Vector3(60, 0, 0)) > 0.1:
+		wrong = "the bomb misses its own splash"
+	sea.queue_free()
+	return wrong

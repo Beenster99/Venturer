@@ -1,9 +1,10 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled, shadows_disabled, ambient_light_disabled;
 #include "res://world/ocean/sea.gdshaderinc"
-// Norwegian shore: wet dark rock at the tide line, thin birch and heather, bare grey rock, then snow wherever it can lie.
+// In Norway: wet dark rock at the tide line, thin birch and heather, bare grey rock, then snow wherever it can lie.
 uniform sampler3D noise_tex : filter_linear_mipmap, repeat_enable;
 uniform float snow_line = 420.0;
+uniform float dry = 0.0;      // 1 = Mediterranean: pale limestone, dust and thorn scrub
 varying vec3 w;
 varying vec3 place;
 varying vec3 n;
@@ -25,7 +26,11 @@ void fragment() {
 	float rough = a.r * 0.5 + b.r * 0.5;
 	vec3 rock = mix(vec3(0.075, 0.078, 0.085), vec3(0.19, 0.185, 0.18), smoothstep(0.3, 0.7, rough));
 	vec3 scrub = mix(vec3(0.035, 0.040, 0.022), vec3(0.085, 0.070, 0.035), smoothstep(0.3, 0.7, c.r));
-	float grows = smoothstep(0.62, 0.86, nn.y + (rough - 0.5) * 0.5) * smoothstep(4.0, 16.0, place.y) * (1.0 - smoothstep(snow_line * 0.5, snow_line * 0.9, place.y + (rough - 0.5) * 220.0));
+	vec3 stone = mix(vec3(0.20, 0.155, 0.11), vec3(0.42, 0.36, 0.28), smoothstep(0.3, 0.7, rough));
+	vec3 thorn = mix(vec3(0.060, 0.062, 0.030), vec3(0.24, 0.18, 0.10), smoothstep(0.38, 0.62, c.r * 0.6 + b.r * 0.4));
+	rock = mix(rock, stone, dry);
+	scrub = mix(scrub, thorn, dry);
+	float grows = smoothstep(0.62, 0.86, nn.y + (rough - 0.5) * 0.5) * smoothstep(4.0, 16.0, place.y) * (1.0 - smoothstep(min(snow_line, 1400.0) * 0.5, min(snow_line, 1400.0) * 0.9, place.y + (rough - 0.5) * 220.0));
 	vec3 col = mix(rock, scrub, grows);
 	col *= mix(0.45, 1.0, smoothstep(0.5, 5.0, place.y));
 	float white = smoothstep(-90.0, 120.0, place.y - snow_line + (rough - 0.5) * 520.0) * smoothstep(0.42, 0.72, nn.y + (b.r - 0.5) * 0.35);

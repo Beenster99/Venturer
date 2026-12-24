@@ -151,7 +151,7 @@ func set_terrain(terrain: SimTerrain) -> void:
 
 ## Land in sight, or none.
 func set_coast(shape: CoastShape) -> void:
-	coast.build(shape)
+	coast.build(shape, 1.0 - _cold)
 
 
 func play_event(event: Dictionary) -> void:
@@ -383,14 +383,20 @@ func _sync_charges(list: Array) -> void:
 		here[c.id] = true
 		if not _charges.has(c.id):
 			var n := MeshInstance3D.new()
-			var drum := CylinderMesh.new()
-			drum.top_radius = 0.24
-			drum.bottom_radius = 0.24
-			drum.height = 0.75
-			n.mesh = drum
+			var bomb := float(c.depth_m) < -5.0          # first seen high up: from an aircraft, not off a ship's stern
+			var way := Vector3.ZERO
+			if bomb:
+				n.mesh = TorpedoMesh.shape()
+				way = _dropped_by(Vector2(c.x_m, -float(c.y_m)))
+			else:
+				var drum := CylinderMesh.new()
+				drum.top_radius = 0.24
+				drum.bottom_radius = 0.24
+				drum.height = 0.75
+				n.mesh = drum
 			n.material_override = TorpedoMesh.paint()
 			add_child(n)
-			_charges[c.id] = {"body": n, "x": float(c.x_m), "z": -float(c.y_m), "d": float(c.depth_m), "vd": 0.0, "wet": float(c.depth_m) > 0.0}
+			_charges[c.id] = {"body": n, "x": float(c.x_m), "z": -float(c.y_m), "d": float(c.depth_m), "vd": 0.0, "wet": float(c.depth_m) > 0.0, "bomb": bomb, "way": way}
 		var o: Dictionary = _charges[c.id]
 		var span := maxf(_span, 0.05)
 		o.vd = (float(c.depth_m) - o.d) / span
@@ -400,6 +406,28 @@ func _sync_charges(list: Array) -> void:
 		if not here.has(id):
 			_charges[id].body.queue_free()
 			_charges.erase(id)
+
+
+## The way the nearest aircraft is going: a bomb keeps its forward speed as it falls.
+func _dropped_by(at: Vector2) -> Vector3:
+	var best := 2000.0
+	var way := Vector3(0, 0, -1)
+	for p: PlaneView in _planes.values():
+		var d := Vector2(p.x, p.z).distance_to(at)
+		if d < best:
+			best = d
+			way = Vector3(sin(p.heading), 0, -cos(p.heading))
+	return way
+
+
+## The rules only time the last moments of a bomb's fall. Here it comes down from the height the aircraft attacks at, on a slant, nose first.
+func _fly_bomb(body: Node3D, c: Dictionary) -> void:
+	var up := maxf(-c.d, 0.0)
+	body.position -= c.way * up * 5.0
+	body.position.y += up * 2.75
+	var nose: Vector3 = (c.way * (1.1 if up > 0.0 else 0.4) + Vector3.DOWN).normalized()
+	body.look_at_from_position(body.position, body.position + nose, c.way.cross(nose).normalized())
+	body.scale = Vector3(0.7, 0.7, 0.25)
 
 
 # --- Every frame --------------------------------------------------------------
@@ -455,10 +483,16 @@ func _process(delta: float) -> void:
 		c.z += c.get("vz", 0.0) * delta
 		var n: Node3D = c.body
 		n.position = Vector3(c.x - _origin_x, -c.d, c.z - _origin_z)
-		n.rotate_x(delta * 3.0)
+		if c.bomb:
+			_fly_bomb(n, c)
+		else:
+			n.rotate_x(delta * 3.0)
 		if c.d > 0.0 and not c.wet:
 			c.wet = true
-			fx.small_splash(Vector3(n.position.x, 0, n.position.z))
+			if c.bomb:
+				fx.shell_splash(Vector3(n.position.x, 0, n.position.z), 200.0)
+			else:
+				fx.small_splash(Vector3(n.position.x, 0, n.position.z))
 			ocean.add_boil(c.x, c.z, 3.5, 0.8, 6.0)
 	for id: Variant in get_children():
 		if id is FoamTrail and (id as FoamTrail).dead:
