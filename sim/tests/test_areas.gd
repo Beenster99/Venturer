@@ -210,3 +210,45 @@ func test_a_close_charge_opens_the_nearest_rooms() -> String:
 		near += int(w.boat.compartments.tube_space.leak > 0.0)
 		far += int(w.boat.compartments.after_ends.leak > 0.0)
 	return "" if near > 30 and far < 10 else "bow %d, stern %d of 40" % [near, far]
+
+
+## Sliding on too slowly to feel it must not leave the crew wondering why she does not move.
+func test_a_boat_that_slides_on_gently_is_told_so() -> String:
+	for order: String in ["half", "slow"]:
+		var w := _norway()
+		w.ships.clear()
+		w.traffic.clear()
+		var inward := w.terrain._coast.place(0.0, 0.0).normalized()
+		var at := 0.0
+		while w.terrain.depth_m(inward.x * at, inward.y * at) > w.boat.spec().draught_m + 0.3:
+			at += 1.0
+		w.boat.x = inward.x * at
+		w.boat.y = inward.y * at
+		w.boat.heading = rad_to_deg(atan2(inward.x, inward.y))
+		w.boat.heading_order = w.boat.heading
+		w.boat.depth = w.boat.spec().draught_m
+		w.boat.depth_order = w.boat.depth
+		w.boat.main_ballast = 0.0
+		w.boat.main_vents_open = false
+		w.boat.speed = 0.0
+		w.boat.telegraph = order
+		var told := []
+		w.event_raised.connect(func(e: Dictionary) -> void:
+			if e.type == "aground":
+				told.append(w.clock.time_s()))
+		for i in 5 * 240:
+			w.tick()
+		if told.size() < 3 or told.size() > 5 or not w.snapshot().boat.aground:
+			return "%s: told %s, %.1f kn, %s" % [order, told, w.boat.speed, w.boat.aground]
+		w.boat.telegraph = "stop"
+		var before := told.size()
+		for i in 5 * 120:
+			w.tick()
+		if told.size() != before or not w.boat.aground:
+			return "stopped, and still told, or no longer aground"
+		w.boat.telegraph = "slow_astern"
+		for i in 5 * 200:
+			w.tick()
+		if w.boat.aground or told.size() != before:
+			return "%s: off again and still aground (%.1f kn)" % [order, w.boat.speed]
+	return ""

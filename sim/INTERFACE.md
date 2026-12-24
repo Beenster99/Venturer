@@ -43,7 +43,7 @@ The clock drops to 1 once when a contact is new or back after 15 minutes, comes 
 4 km, weapons in the water, aircraft in sight, or while we are hunted. A boat lying low (well below periscope depth and quiet) may go to 5 in spite of a warship near by or a recent hunt, once 90 seconds have passed with no ping, charge or attack; the next one brings back real time. A contact nobody has heard or seen for 3 minutes does not count.
 
 `boat`: `class_id`, `name`, `x_m`, `y_m`, `heading_deg`, `turn_rate_dps`, `speed_kn`, `depth_m`, `depth_rate_mps`, `pitch_deg`,
-`roll_deg`, `surfaced`, `bottomed`, `at_periscope_depth`, `periscope_depth_m`, `under_keel_m`, `test_depth_m`, `rudder_deg`, `ordered_heading_deg` (null when
+`roll_deg`, `surfaced`, `bottomed`, `aground` (held by a shoal, until she moves again), `at_periscope_depth`, `periscope_depth_m`, `under_keel_m`, `test_depth_m`, `rudder_deg`, `ordered_heading_deg` (null when
 steering by rudder), `ordered_depth_m` (null when planes are manual), `fore_planes_deg`, `after_planes_deg`, `telegraph`,
 `propulsion` ("motor", "diesel", "diesel_charge"), `rpm`, `alive`, `lost_reason`.
 
@@ -431,7 +431,7 @@ The moon follows the real calendar.
 `training: true` marks the exercise area: keep it off the map. Its ship has `practice`: she sees nothing, minds nothing and cannot be harmed. `torpedo_hit` still reports hits.
 
 A seabed may have a `coast` {`distance_m`,`bearing_deg`,`snow_line_m`,`skerries`,`fjords`}; the last two run from 0 (a clean shore) to 1 (Norway). `SimTerrain.depth_m` is 0 on land, `land_m(x, y)` is the height above the sea, `has_coast()` says whether there is any,
-and `CoastShape` (`sim/core/coast_shape.gd`) is the shape itself. Ships steer clear of it. The boat runs aground on it: event `aground`, and an astern order gets her off.
+and `CoastShape` (`sim/core/coast_shape.gd`) is the shape itself. Ships steer clear of it. The boat runs aground on it: event `aground`, repeated each minute while she is held with a speed ahead ordered, and an astern order gets her off.
 New warning `shoal_ahead`: the chart shows water too shallow for our depth within about 1,700 m on this course.
 
 ## Patrol aircraft
