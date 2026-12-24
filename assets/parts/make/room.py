@@ -252,3 +252,4 @@ class Room:
         print(self.name, "triangles", sum(tris.values()), dict(sorted(tris.items(), key=lambda q: -q[1])[:6]), "nodes", len(self.nodes))
         ao = bake_ao(self.nodes, 20 if self.fast else rays); write_glb(path, self.nodes+shadow_nodes(self.nodes), ao); print("written", os.path.getsize(path)//1048576, "MB")
         if not self.fast and self.name not in ("bridge", "conning_tower"): import trim; trim.trim(path)
+        import needles; needles.match(path)

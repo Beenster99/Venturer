@@ -604,6 +604,8 @@ def save(path):
         for m, g in n.part.items: tris[m] = tris.get(m, 0)+len(g.f)
     print("triangles", sum(tris.values()), dict(sorted(tris.items(), key=lambda q: -q[1])[:8]), "nodes", len(nodes))
     ao = bake_ao(nodes, 24 if FAST else 64); write_glb(path, nodes+shadow_nodes(nodes), ao); print("written", os.path.getsize(path)//1048576, "MB")
+    if not FAST: import trim; trim.trim(path)
+    import needles; needles.match(path)
 
 
 if __name__ == "__main__":
