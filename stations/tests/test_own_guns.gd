@@ -95,6 +95,34 @@ func test_a_player_works_the_deck_gun() -> String:
 	return "; ".join(problems + refusals.map(func(r: Array) -> String: return "refused: %s" % [r]))
 
 
+## With somebody at it a gun stays on its aim while the boat rolls; left alone it goes with her.
+func test_a_held_gun_keeps_its_aim_on_a_rolling_boat() -> String:
+	var hull := Node3D.new()
+	var gun := Node3D.new()
+	var elevate := Node3D.new()
+	elevate.name = "elevate"
+	(Engine.get_main_loop() as SceneTree).root.add_child(hull)
+	hull.add_child(gun)
+	gun.add_child(elevate)
+	hull.rotation = Vector3(deg_to_rad(4.0), deg_to_rad(-30.0), deg_to_rad(12.0))
+	var mount := GunMount.new()
+	mount.id = "light"
+	mount.node = gun
+	mount._elevate = elevate
+	var problem := ""
+	for aim: Vector2 in [Vector2(90, 0), Vector2(-120, 20), Vector2(0, 5)]:
+		mount.lay(aim.x, aim.y, true)
+		var points := -elevate.global_basis.z
+		var want := Basis(Vector3.UP, deg_to_rad(-30.0 - aim.x)) * Basis(Vector3.RIGHT, deg_to_rad(aim.y)) * Vector3.FORWARD
+		if rad_to_deg(points.angle_to(want)) > 0.2:
+			problem = "held on %s it points %.1f degrees off while she rolls" % [aim, rad_to_deg(points.angle_to(want))]
+		mount.lay(aim.x, aim.y)
+		if absf(gun.rotation.y + deg_to_rad(aim.x)) > 0.001 and absf(absf(gun.rotation.y + deg_to_rad(aim.x)) - TAU) > 0.001:
+			problem = "left alone it does not go with the boat"
+	hull.free()
+	return problem
+
+
 func test_a_player_works_the_light_gun() -> String:
 	await _open()
 	var world: SimWorld = Net._world

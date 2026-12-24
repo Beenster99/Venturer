@@ -194,7 +194,7 @@ func eye(inside: Node3D, mount: GunMount) -> Transform3D:
 	var boat := inside.global_transform.basis.orthonormalized()
 	var bow := -boat.z
 	var level := Basis(Vector3.UP, atan2(-bow.x, -bow.z) - deg_to_rad(train)) * Basis(Vector3.RIGHT, deg_to_rad(elevation))
-	return Transform3D(boat.inverse() * level, mount.eye(inside))
+	return Transform3D(boat.inverse() * level, mount.eye(inside, zoomed))
 
 
 func is_loading() -> bool:

@@ -168,10 +168,10 @@ func _turn_the_guns(delta: float) -> void:
 			continue
 		var now := Gunner.state(id)
 		if player.gunner.gun == id:
-			mount.lay(player.gunner.train, player.gunner.barrel())
+			mount.lay(player.gunner.train, player.gunner.barrel(), true)
 		elif Gunner.holder(id) != 0:
 			var ease := 1.0 - exp(-delta * 9.0)
-			mount.lay(mount.train + SimUnits.wrap180(now.train_deg - mount.train) * ease, lerpf(mount.elevation, now.elevation_deg, ease))
+			mount.lay(mount.train + SimUnits.wrap180(now.train_deg - mount.train) * ease, lerpf(mount.elevation, now.elevation_deg, ease), true)
 		elif id == "light":
 			mount.lay(mount.train + clampf(SimUnits.wrap180(mount.rest_deg - mount.train), -40.0 * delta, 40.0 * delta), move_toward(mount.elevation, 0.0, 25.0 * delta))
 		else:

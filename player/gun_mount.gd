@@ -9,6 +9,9 @@ const EYE := {"deck": Vector3(-0.38, 1.32, 0.42), "light": Vector3(0.0, 1.45, 0.
 const GRIPS := {"deck": [Vector3(-0.50, 0.66, -0.06), Vector3(-0.30, 0.66, -0.06)], "light": [Vector3(-0.16, 1.18, 0.30), Vector3(0.16, 1.18, 0.30)]}
 const GUNNER := {"deck": Vector3(-0.60, 0.0, 0.30), "light": Vector3(0.0, 0.0, 0.70)}
 const LOADER := {"deck": Vector3(-0.66, 0.0, 1.42), "light": Vector3(0.75, 0.0, 0.35)}
+## From the deck gun's "eye": just before the telescope's front glass, and the top of the ring sight.
+const FRONT_GLASS := Vector3(0.0, -0.097, -0.64)
+const RING_TOP := Vector3(0.0, 0.04, -0.52)
 const RECOIL_M := {"deck": 0.34, "light": 0.05}
 
 var id := ""
@@ -56,12 +59,22 @@ func _child(called: String) -> Node3D:
 	return node.find_child(called, true, false) as Node3D
 
 
-func lay(train_deg: float, elevation_deg: float) -> void:
+## `held` is a gun with somebody at it: he keeps it on its aim against the horizon while the boat rolls and pitches
+## under him. A gun left alone moves with the boat.
+func lay(train_deg: float, elevation_deg: float, held := false) -> void:
 	train = train_deg
 	elevation = elevation_deg
-	node.rotation.y = -deg_to_rad(train)
+	var turn := -deg_to_rad(train)
+	var up := deg_to_rad(elevation)
+	if held:
+		var deck := (node.get_parent() as Node3D).global_basis.orthonormalized()
+		var ahead := Basis(Vector3.UP, atan2(deck.z.x, deck.z.z) + turn) * Basis(Vector3.RIGHT, up) * Vector3.FORWARD
+		var on_deck := deck.inverse() * ahead
+		turn = atan2(-on_deck.x, -on_deck.z)
+		up = asin(clampf(on_deck.y, -1.0, 1.0))
+	node.rotation.y = turn
 	if _elevate != null:
-		_elevate.rotation.x = deg_to_rad(elevation)
+		_elevate.rotation.x = up
 
 
 func fired() -> void:
@@ -85,8 +98,18 @@ func place(inside: Node3D, mark: String, instead: Vector3) -> Vector3:
 	return inside.to_local(found.global_position) if found != null else inside.to_local(node.global_transform * instead)
 
 
-func eye(inside: Node3D) -> Vector3:
-	return place(inside, "eye", EYE[id])
+## The deck gun's sight stays on the horizon while the barrel goes up for range, so the gunner looks over the sight as
+## it tips, or through the telescope from its front glass: nothing of his own gun may stand in the way.
+func eye(inside: Node3D, through_telescope := false) -> Vector3:
+	var mark := _child("eye")
+	if mark == null or _elevate == null or id != "deck":
+		return place(inside, "eye", EYE[id])
+	if through_telescope:
+		return inside.to_local(mark.global_transform * FRONT_GLASS)
+	var tips := deg_to_rad(maxf(elevation, 0.0))
+	var at_rest := node.global_transform * (_elevate.position + mark.position)
+	var ring := (node.global_transform.basis * (_elevate.basis * (mark.position + RING_TOP) - mark.position)).y
+	return inside.to_local(at_rest + Vector3.UP * maxf(0.0, ring + 0.02) * smoothstep(0.0, deg_to_rad(3.0), tips))
 
 
 func gunner(inside: Node3D) -> Vector3:
