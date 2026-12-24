@@ -16,6 +16,7 @@ var handbook: Handbook
 var in_patrol := false
 var crew: CrewLink
 var keeper: PatrolKeeper           ## Saves the patrol
+var campaign: CampaignKeeper
 var panel: BoardPanel
 
 var _root := Control.new()        ## Screens
@@ -44,6 +45,8 @@ func _ready() -> void:
 	add_child(crew)
 	keeper = PatrolKeeper.new()
 	add_child(keeper)
+	campaign = CampaignKeeper.new()
+	add_child(campaign)
 	for part: Control in [_panel_root, _hud_root, _root, _over_root]:
 		Kit.full_rect(part)
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,6 +84,21 @@ func show_main_menu() -> void:
 	_loading = null
 	_show_backdrop()
 	push(MainMenu.new())
+	campaign.let_go()
+
+
+## After a campaign patrol the crew comes back to port together.
+func show_lobby() -> void:
+	in_patrol = false
+	hud.leave()
+	_close_all()
+	_loading = null
+	_show_backdrop()
+	push(MainMenu.new())
+	push(LobbyScreen.new())
+	if campaign.debrief_waiting and not campaign.debrief().is_empty():
+		push(DebriefScreen.new(campaign.debrief()))
+	campaign.debrief_waiting = false
 
 
 func begin_loading(info: Dictionary) -> void:

@@ -83,7 +83,7 @@ static func tips() -> Array:
 
 
 static func station_name(id: String) -> String:
-	return {"": "Anywhere", "helm": "Helm", "planes": "Diving planes", "ballast": "Ballast and trim", "hydrophone": "Hydrophone",
+	return {"": "Anywhere", "sensors": "Hydrophone and chart", "attack": "Periscope and torpedoes", "engineering": "Engineering", "helm": "Helm", "planes": "Diving planes", "ballast": "Ballast and trim", "hydrophone": "Hydrophone",
 		"periscope": "Periscope", "fruit_machine": "Torpedo calculator", "chart": "Chart table", "torpedo": "Torpedo control",
 		"motor_room": "Motor room", "engine_room": "Engine room", "tube_space": "Tube space", "stowage": "Torpedo stowage", "after_ends": "After ends", "gun": "Deck gun", "damage": "Damage control", "command": "Command"}.get(id, id.capitalize())
 

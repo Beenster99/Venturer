@@ -11,6 +11,7 @@ const LAND := Color("26302c")
 
 var areas: Array = []            ## [{id, title, lon, lat}]
 var picked := ""
+var port: Dictionary = {}        ## {name, lon, lat} where the boat lies, if that is to be shown
 var covered := 0.0               ## Width at the right that something else lies over
 
 static var _land: ArrayMesh
@@ -181,9 +182,16 @@ func _draw() -> void:
 	for sea: Array in _chart.get("seas", []):
 		draw_string(italic, to_px(place(sea[0], sea[1])), sea[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.6))
 	for town: Array in _chart.get("places", []):
+		if town[2] == port.get("name", ""):
+			continue
 		var at := to_px(place(town[0], town[1]))
 		draw_circle(at, 2.5, ink)
 		draw_string(italic, at + Vector2(8, 5), town[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, VTheme.colour("bone", 0.6))
+	if not port.is_empty():
+		var at := to_px(place(port.lon, port.lat))
+		draw_rect(Rect2(at - Vector2(7, 7), Vector2(14, 14)), VTheme.colour("bone"))
+		var wide := italic.get_string_size(port.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		draw_string(italic, at + Vector2(-16 - wide, 8), port.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, VTheme.colour("bone"))
 	for area: Dictionary in areas:
 		var at := to_px(place(area.lon, area.lat))
 		var here: bool = area.id == picked

@@ -4,9 +4,10 @@ extends Screen
 ## and who is ready. The host sets the patrol on the right.
 
 const DUTIES := [
-	["periscope", "Periscope", "Look, judge the target, give the order to fire"],
-	["helm", "Helm and planes", "Steer, change speed, hold the depth"],
-	["hydrophone", "Hydrophone", "Listen, find ships, keep the plot"],
+	["attack", "Periscope and torpedoes", "Look, judge the target, fire"],
+	["helm", "Helm and depth", "Steer, change speed, hold the depth"],
+	["sensors", "Hydrophone and chart", "Listen, find ships, keep the plot"],
+	["engineering", "Engineering", "Look after the engines, the batteries and repairs"],
 	["", "Anywhere", "Move about and help where needed"],
 ]
 
@@ -20,6 +21,7 @@ var _side: VBoxContainer
 var _copy: Button
 var _link: Label
 var _port: Button
+var _difficulty: Control
 
 
 func _init() -> void:
@@ -77,11 +79,14 @@ func first_focus() -> Control:
 ## Where the crew is bound. The host can change it on the sea map, and everyone can look at it.
 func _fill_orders() -> void:
 	var options := UI.crew.options()
-	var signature := JSON.stringify([options.get("scenario_id"), options.get("date"), options.get("boat_id"), options.get("resume_title"), UI.crew.is_host()])
+	var signature := JSON.stringify([options.get("scenario_id"), options.get("date"), options.get("boat_id"), options.get("resume_title"), UI.crew.is_host(), options.get("campaign"), options.get("campaign_news")])
 	if signature == _orders_for:
 		return
 	_orders_for = signature
 	Kit.clear(_orders)
+	if UI.campaign.running():
+		_fill_port(options)
+		return
 	var scenario := Library.scenario(options.get("scenario_id", "first_contact"), options.get("date", ""))
 	var boat := Library.boat(options.get("boat_id", "t_class"))
 	var resuming: String = options.get("resume_title", "")
@@ -96,6 +101,64 @@ func _fill_orders() -> void:
 		map.name = "SeaMap"
 		map.size_flags_horizontal = SIZE_SHRINK_BEGIN
 		_orders.add_child(map)
+
+
+## Between the patrols of a campaign: where she lies, what the last days brought, and the ways to look further.
+func _fill_port(options: Dictionary) -> void:
+	var seen := UI.campaign.view()
+	var boat: Dictionary = seen.boat
+	var name := CampaignKeeper.boat_name(boat.name)
+	var resuming: String = options.get("resume_title", "")
+	if resuming != "":
+		_orders.add_child(Kit.label("At sea, %s" % Units.date(seen.date), "PaperSubheading", true))
+		_orders.add_child(Kit.label("Carrying on a saved patrol: %s, %s." % [CampaignKeeper.area_name(seen, options.scenario_id), resuming], "PaperBody", true))
+		return
+	if seen.state == "over":
+		_orders.add_child(Kit.label("%s, %s" % [seen.port.name, Units.date(seen.date)], "PaperSubheading", true))
+		_orders.add_child(Kit.label("The war in Europe is over. %s lies in port, and her log is complete." % name, "Typed", true))
+		_orders.add_child(_door("Her log", func() -> void: UI.push(PortOfficeScreen.new("log"))))
+		return
+	_orders.add_child(Kit.label("%s, %s" % [seen.port.name, Units.date(seen.date)], "PaperSubheading", true))
+	var state := "%s is ready for sea." % name
+	if boat.ready_on != null:
+		state = "%s is in dock until %s." % [name, Units.date(boat.ready_on)]
+	elif int(boat.repair_days) > 0:
+		state = "%s can sail as she is. Putting everything right would take %s." % [name, CampaignKeeper.days(int(boat.repair_days))]
+	_orders.add_child(Kit.label(state, "Typed", true))
+	_orders.add_child(Kit.label("The chart is open at %s." % CampaignKeeper.area_name(seen, options.get("scenario_id", "")), "Typed", true))
+	for item: Dictionary in UI.campaign.news():
+		_orders.add_child(Kit.label("%s. %s" % [Units.date(item.date), item.text], "PaperNote", true))
+	var doors := HFlowContainer.new()
+	doors.add_theme_constant_override("h_separation", 10)
+	doors.add_theme_constant_override("v_separation", 10)
+	doors.add_child(_door("Chart and reports", func() -> void: UI.push(ChartRoomScreen.new())))
+	for page: Array in PortOfficeScreen.PAGES:
+		doors.add_child(_door(page[1], func() -> void: UI.push(PortOfficeScreen.new(page[0]))))
+	_orders.add_child(doors)
+	if not UI.crew.is_host():
+		return
+	var stay := Kit.row(10, [Kit.label("Stay in port", "PaperBody")])
+	var spans: Array = [[1, "1 day"], [7, "1 week"]]
+	if boat.ready_on != null:
+		spans.append([clampi(_days_between(seen.date, boat.ready_on), 1, 60), "Until she is out of dock"])
+	elif int(boat.repair_days) > 0:
+		spans.append([clampi(int(boat.repair_days), 1, 60), "Until she is mended"])
+	for span: Array in spans:
+		var wait := _door(span[1], func() -> void: UI.campaign.order("wait", {"days": span[0]}))
+		wait.name = "Wait%d" % spans.find(span)
+		stay.add_child(wait)
+	_orders.add_child(stay)
+
+
+func _door(text: String, action: Callable) -> Button:
+	var b := Kit.button(text, "PaperButton", action)
+	b.name = text.validate_node_name().replace(" ", "")
+	b.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	return b
+
+
+static func _days_between(from: String, to: String) -> int:
+	return ceili((Time.get_unix_time_from_datetime_string(to) - Time.get_unix_time_from_datetime_string(from)) / 86400.0)
 
 
 func _build_side() -> void:
@@ -128,12 +191,10 @@ func _build_side() -> void:
 	col.add_child(Kit.label("How this patrol is set", "Subheading"))
 	col.add_child(Kit.spacer(false, Vector2(0, 10)))
 	for key: String in ["gameplay/difficulty", "gameplay/crew_help", "gameplay/navigation_aids", "gameplay/firing_aids", "gameplay/max_time_rate", "multiplayer/join_policy"]:
-		# A saved patrol keeps the difficulty it began with
-		if key == "gameplay/difficulty" and UI.crew.options().get("resume_title", "") != "":
-			continue
 		var row := SettingRow.new(SettingsSchema.row(key))
 		row.compact = true
 		col.add_child(row)
+		if key == "gameplay/difficulty": _difficulty = row
 	if not host:
 		col.add_child(Kit.margin(Kit.label("The host sets these.", "Small"), 18, 10, 0, 0))
 	orders.add_child(Kit.scroll(col))
@@ -152,16 +213,19 @@ func _refresh() -> void:
 	if not is_inside_tree():
 		return
 	var focused := get_viewport().gui_get_focus_owner()
-	var focus_name := focused.name if focused and _bill.is_ancestor_of(focused) else &""
+	var focus_name := focused.name if focused and (_bill.is_ancestor_of(focused) or _orders.is_ancestor_of(focused)) else &""
 	Kit.clear(_bill)
 	var roster := UI.crew.roster()
 	for i in 3:
 		_bill.add_child(_person(roster[i] if i < roster.size() else {}, i))
+	_fill_orders()
+	# A saved patrol and a campaign keep the difficulty they began with
+	_difficulty.visible = UI.crew.options().get("resume_title", "") == "" and not UI.campaign.running()
 	if focus_name != &"":
 		var again := _bill.find_child(focus_name, true, false)
+		if again == null: again = _orders.find_child(focus_name, true, false)
 		if again:
 			UI.quiet_focus(again)
-	_fill_orders()
 	var code := UI.crew.code()
 	_code.text = code if code != "" else "Getting a code"
 	_code.theme_type_variation = "Display" if code != "" else "Subheading"
@@ -178,7 +242,7 @@ func _refresh() -> void:
 			waiting.append(player.name)
 	if UI.crew.is_host():
 		_go.text = "Put to sea"
-		_go.disabled = not waiting.is_empty()
+		_go.disabled = not waiting.is_empty() or UI.campaign.view().get("state", "") == "over"
 		if not waiting.is_empty():
 			_note.text = "Waiting for %s to be ready." % " and ".join(waiting)
 		elif roster.size() == 1:
@@ -287,6 +351,13 @@ func _press_go() -> void:
 				if options.has(key): resume[key] = options[key]
 			UI.start_requested.emit(resume)
 			return
+		if UI.campaign.running():
+			var set_out := UI.campaign.sail()
+			if set_out.is_empty():
+				_go.disabled = false
+			else:
+				UI.start_requested.emit(set_out)
+			return
 		UI.start_requested.emit({"scenario_id": options.get("scenario_id", "first_contact"), "boat_id": options.get("boat_id", "t_class"), "date": options.get("date", ""),
 			"difficulty": Settings.get_value("gameplay/difficulty")})
 	else:
@@ -297,6 +368,7 @@ func _press_go() -> void:
 func on_back() -> bool:
 	var leave := func() -> void:
 		UI.keeper.resuming = ""
+		UI.campaign.let_go()
 		UI.crew.leave()
 		UI.pop()
 	if UI.crew.roster().size() > 1:

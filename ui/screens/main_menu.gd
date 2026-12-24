@@ -17,7 +17,7 @@ func build() -> void:
 	tally.position = Vector2(0, 112)
 	tally.size = Vector2(1080, 132)
 	add_child(tally)
-	var line := Kit.label("A British submarine at war, 1942", "Subheading")
+	var line := Kit.label("A British submarine at war, 1940 to 1945", "Subheading")
 	line.position = Vector2(134, 262)
 	add_child(line)
 
@@ -31,7 +31,9 @@ func build() -> void:
 	add_child(_items)
 	if PatrolStore.has_any() and Net.has_method("save_patrol"):
 		_add("Continue", func() -> void: UI.push(SavesScreen.new()))
-	_add("Start a patrol", _host)
+	if CampaignKeeper.available():
+		_add("Start a campaign", func() -> void: UI.push(NewCampaignScreen.new()))
+	_add("Single patrol" if CampaignKeeper.available() else "Start a patrol", _host)
 	if Library.data_ids("scenarios").has("training"):
 		_add("Training trip", _train)
 	_add("Join a crew", func() -> void: UI.push(JoinScreen.new()))

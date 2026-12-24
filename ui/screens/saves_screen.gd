@@ -25,7 +25,7 @@ func build() -> void:
 	add_child(sheet)
 	var page := Kit.column(6)
 	sheet.add_child(page)
-	page.add_child(Kit.label("Patrols at sea", "PaperHeading"))
+	page.add_child(Kit.label("Saved campaigns and patrols" if CampaignKeeper.available() else "Patrols at sea", "PaperHeading"))
 	page.add_child(Kit.label("The host's computer keeps the patrol. Friends join with the crew code and get their old places back.", "PaperNote", true))
 	page.add_child(Kit.spacer(false, Vector2(0, 8)))
 	_list = Kit.column(0)
@@ -54,12 +54,15 @@ func _slip(about: Dictionary, index: int) -> Control:
 	var words := Kit.column(2)
 	words.size_flags_horizontal = SIZE_EXPAND_FILL
 	words.add_child(Kit.label(about.title, "PaperSubheading", true))
-	words.add_child(Kit.label("%s, %s. %s at sea." % [about.date_text, Units.clock(about.hour), Units.duration(about.elapsed_s)], "Typed", true))
+	var where := "%s, %s. %s at sea." % [about.date_text, Units.clock(about.hour), Units.duration(about.elapsed_s)]
+	if about.get("campaign", false):
+		where = "%s, %s" % [about.date_text, "on patrol from %s." % about.port if about.at_sea else "in port at %s." % about.port]
+	words.add_child(Kit.label(where, "Typed", true))
 	words.add_child(Kit.label("%s, with %s. Saved %s." % [about.boat, _names(about.crew), _when(about.saved_at)], "PaperNote", true))
 	var go := Kit.button("Carry on", "PaperButton", _carry_on.bind(about))
 	go.name = "CarryOn%d" % index
 	var drop := Kit.button("Delete", "PaperButton", func() -> void:
-		UI.confirm("Delete this patrol?", "%s, %s. It cannot be brought back." % [about.title, about.date_text], "Delete", "Keep", func() -> void:
+		UI.confirm("Delete this campaign?" if about.get("campaign", false) else "Delete this patrol?", "%s, %s. It cannot be brought back." % [about.title, about.date_text], "Delete", "Keep", func() -> void:
 			PatrolStore.remove(about.id)
 			_fill()))
 	for button: Button in [go, drop]:
@@ -72,7 +75,10 @@ func _carry_on(about: Dictionary) -> void:
 	if not PatrolStore.readable(about.id):
 		UI.notice("This patrol was saved by a different version of the game, or its file is damaged, so it cannot be opened.", "caution")
 		return
-	UI.keeper.open_lobby(about)
+	if about.get("campaign", false):
+		UI.campaign.open(about)
+	else:
+		UI.keeper.open_lobby(about)
 
 
 static func _names(crew: PackedStringArray) -> String:

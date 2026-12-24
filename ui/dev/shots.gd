@@ -90,6 +90,8 @@ func _ready() -> void:
 		await _shot("saves")
 		for id in ["shot4000", "shot200000"]:
 			PatrolStore.remove(id)
+	if Array(_only).any(func(id: String) -> bool: return id.begins_with("campaign")):
+		await _campaign()
 	for film: Array in [["film-malta-out", "mediterranean", false], ["film-lerwick-home", "norway", true]]:
 		if film[0] in _only:
 			UI._close_all()
@@ -108,6 +110,36 @@ func _ready() -> void:
 	if _want("patrol-hud"):
 		await _patrol()
 	get_tree().quit()
+
+
+## The campaign's pages, filled from a stand-in with fixed facts.
+func _campaign() -> void:
+	CampaignKeeper.engine_script = preload("res://ui/dev/campaign_stand_in.gd")
+	UI.show_main_menu()
+	await _shot("campaign-menu")
+	UI.push(NewCampaignScreen.new())
+	await _shot("campaign-new")
+	(UI.top() as NewCampaignScreen)._begin()
+	UI.campaign.order("wait", {"days": 7})
+	await _shot("campaign-port")
+	UI.push(ChartRoomScreen.new())
+	(UI.top() as ChartRoomScreen)._choose("off_norway")
+	await get_tree().create_timer(2.0).timeout
+	await _shot("campaign-chart")
+	(UI.top() as ChartRoomScreen)._choose("first_contact")
+	await get_tree().create_timer(2.0).timeout
+	await _shot("campaign-far")
+	UI.pop()
+	for page: Array in PortOfficeScreen.PAGES:
+		UI.push(PortOfficeScreen.new(page[0]))
+		await _shot("campaign-" + page[0])
+		UI.pop()
+	UI.campaign.sail()
+	UI.campaign.come_home()
+	UI.push(DebriefScreen.new(UI.campaign.debrief()))
+	await _shot("campaign-debrief")
+	PatrolStore.remove(UI.campaign.id)
+	UI.crew.leave()
 
 
 func _training() -> void:

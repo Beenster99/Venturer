@@ -61,7 +61,13 @@ func build() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_END
 	if o.get("result", "") == "lost":
 		buttons.add_child(Kit.button("Read how escorts hunt", "PaperButton", func() -> void: UI.open_handbook("hunt")))
-	_go = Kit.button("Back to harbour", "PaperButton", func() -> void: UI.leave_requested.emit())
+	if UI.campaign.running() and not UI.crew.is_host():
+		buttons.add_child(Kit.label("The host takes the crew back to port.", "PaperNote"))
+		_go = Kit.button("Leave the crew", "PaperButton", func() -> void: UI.leave_requested.emit())
+	elif UI.campaign.running():
+		_go = Kit.button("Back to port", "PaperButton", func() -> void: Net.call("return_to_lobby"))
+	else:
+		_go = Kit.button("Back to harbour", "PaperButton", func() -> void: UI.leave_requested.emit())
 	buttons.add_child(_go)
 	col.add_child(buttons)
 

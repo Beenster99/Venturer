@@ -29,7 +29,7 @@ func _notification(what: int) -> void:
 
 
 func patrol_begun() -> void:
-	patrol_id = resuming if resuming != "" else Crypto.new().generate_random_bytes(6).hex_encode()
+	patrol_id = UI.campaign.id if UI.campaign.id != "" else resuming if resuming != "" else Crypto.new().generate_random_bytes(6).hex_encode()
 	resuming = ""
 	_since = 0.0
 	_over = false
@@ -39,7 +39,9 @@ func patrol_begun() -> void:
 ## The patrol has ended by itself, so there is nothing to go back to.
 func patrol_over() -> void:
 	_over = true
-	if UI.crew.is_host() and patrol_id != "":
+	if UI.campaign.running():
+		UI.campaign.come_home()
+	elif UI.crew.is_host() and patrol_id != "":
 		PatrolStore.remove(patrol_id)
 
 
@@ -57,6 +59,8 @@ func save() -> bool:
 	if not can_save():
 		return false
 	var patrol: Dictionary = Net.call("save_patrol")
+	if UI.campaign.id != "":
+		return not patrol.is_empty() and UI.campaign.save(patrol, _about())
 	return PatrolStore.write(patrol, _about()) != ""
 
 

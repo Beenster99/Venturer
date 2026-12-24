@@ -29,7 +29,7 @@ static func write(patrol: Dictionary, about: Dictionary) -> String:
 	if not well or DirAccess.rename_absolute(path + ".new", path) != OK:
 		DirAccess.remove_absolute(path + ".new")
 		return ""
-	var all := list()
+	var all := list().filter(func(a: Dictionary) -> bool: return not a.get("campaign", false))   # A campaign is never cleared away
 	for old: Dictionary in all.slice(KEEP):
 		remove(old.id)
 	return id
@@ -67,7 +67,13 @@ static func read(id: String) -> Dictionary:
 
 ## Whether this version of the game can open it.
 static func readable(id: String) -> bool:
-	var state: Variant = read(id).get("state")
+	var kept := read(id)
+	if kept.has("campaign"):
+		if not CampaignKeeper.available() or CampaignKeeper.script_of_engine().call("from_save", kept.campaign) == null:
+			return false
+		if not kept.has("state"):
+			return true
+	var state: Variant = kept.get("state")
 	return state is Dictionary and SimWorld.from_save(state) != null
 
 
