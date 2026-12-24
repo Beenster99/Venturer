@@ -93,6 +93,8 @@ func play() -> String:
 	_say("aboard, with %.1f square metres of deck to walk on" % (_cells.size() * CELL * CELL))
 	if job != "helm" and _failed == "":
 		await _prepare()
+	if job == "helm" and _failed == "" and Net.snapshot.boat.depth_m > 9.0:
+		await _work_the_planes(Net.snapshot.boat.depth_m + 9.0)
 	while _failed == "":
 		_captain.look(Net.snapshot)
 		if _now() - maxf(_met_at, 0.0) > GIVE_UP_S:
@@ -474,6 +476,35 @@ func _steer_for(target: Dictionary) -> void:
 				_say("steering %03d for contact %s, bearing %03d, about %d m" % [roundi(course) % 360, target.id, roundi(target.bearing_deg) % 360, roundi(target.range_m)])
 	if _captain.orders.has("telegraph") and _captain.orders.telegraph.order != state.boat.telegraph:
 		await _set_to("telegraph_port", SimCommands.TELEGRAPH.find(_captain.orders.telegraph.order))
+
+
+## Takes the boat to another depth by hand on the fore planes, holds her there, and gives the planes back to the sailors.
+func _work_the_planes(wanted: float) -> void:
+	var from: float = Net.snapshot.boat.depth_m
+	var until := _now() + 420.0
+	var held := 0.0
+	await _set_to("after_planes", 0.0)
+	var start := _now()
+	var last := start
+	var before := from
+	var worst := 0.0
+	while _failed == "" and _now() < until and held < 60.0:
+		var boat: Dictionary = Net.snapshot.boat
+		var off: float = wanted - boat.depth_m
+		# Ease the planes before she gets there: she keeps going for a while.
+		var rate := (float(boat.depth_m) - before) / maxf(_now() - last, 0.5) if last > start else 0.0
+		before = boat.depth_m
+		await _set_to("fore_planes", roundf(clampf(-off * 2.0 + rate * 45.0, -20.0, 20.0)))
+		held = held + _now() - last if absf(off) < 2.5 else 0.0
+		worst = maxf(worst, absf(off)) if held > 0.0 else 0.0
+		last = _now()
+		await _wait(0.5)
+	if held < 60.0:
+		_trouble_with("she would not settle at %.0f m by hand; she is at %.0f m" % [wanted, Net.snapshot.boat.depth_m])
+		_say("could not settle at %.0f m by hand" % wanted)
+	else:
+		_say("by hand from %.0f to %.0f m, and held within %.1f m for a minute" % [from, wanted, worst])
+	await _set_to("depth_order", Net.snapshot.boat.periscope_depth_m)
 
 
 func _attack(target: Dictionary) -> void:
