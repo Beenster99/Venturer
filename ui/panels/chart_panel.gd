@@ -638,7 +638,7 @@ class Sheet extends Control:
 			if request.get("place") == null:
 				continue
 			var at := to_px(Vector2(request.place.x_m, request.place.y_m))
-			var done: bool = request.get("result") != null and str(request.result) != ""
+			var done := Requests.is_over(request)
 			var tint := Color(ink, 0.45 if done else 0.95)
 			var ring: float = request.place.get("error_m", 0.0) * scale_px()
 			if ring > 14.0:

@@ -73,3 +73,13 @@ func test_what_hangs_together() -> String:
 	if Requests.follows_words({}).contains("null"): return "an earlier request may have gone from the list"
 	var at_sea := {"requests": {"list": [{"kind": "look"}, {"kind": "line", "friends": [{"name": "Umber", "x_m": 1.0, "y_m": 2.0}]}]}}
 	return "" if Requests.friends(at_sea).size() == 1 and Requests.friends({}).is_empty() else "one other boat should be marked"
+
+
+## A beach that has only been photographed still needs the canoe that night.
+func test_a_survey_ends_with_the_soundings() -> String:
+	var asked := {"kind": "survey", "result": "The beach was photographed."}
+	var sea := {"requests": {"folboat": "aboard", "list": [asked]}}
+	if Requests.is_over(asked) or Requests.folboat(sea) == "": return "the soundings are still to be taken"
+	if Requests.is_over({"kind": "survey", "result": "The beach was sounded."}): return "the photographs are still to be taken"
+	asked.result = "The beach was photographed and sounded."
+	return "" if Requests.is_over(asked) and Requests.folboat(sea) == "" else "now it is finished"

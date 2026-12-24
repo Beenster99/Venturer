@@ -23,12 +23,18 @@ static func at_sea(s: Dictionary) -> Array:
 	return s.get("requests", {}).get("list", [])
 
 
+## Nothing is left to do about it. A beach is both photographed and sounded, and the first of these leaves the other to do.
+static func is_over(request: Dictionary) -> bool:
+	var result: String = str(request.result) if request.get("result") != null else ""
+	return result != "" and not (request.kind == "survey" and result.contains("photographed") != result.contains("sounded"))
+
+
 const FOLBOAT := {"aboard": "The folboat is stowed below.", "getting ready": "The folboat is being put together on the casing.", "away": "The folboat is away."}
 
 
 ## Where the canoe is, when there is anything on hand that needs one.
 static func folboat(s: Dictionary) -> String:
-	if not at_sea(s).any(func(r: Dictionary) -> bool: return r.kind in BY_CANOE and r.get("result") == null):
+	if not at_sea(s).any(func(r: Dictionary) -> bool: return r.kind in BY_CANOE and not is_over(r)):
 		return ""
 	return FOLBOAT.get(s.requests.get("folboat", ""), "")
 
