@@ -4,6 +4,7 @@ extends MeshInstance3D
 
 var sim := WaveSim.new()
 var time := 0.0
+var _waited := 0.0       # since the waves were last worked out
 var _mat := ShaderMaterial.new()
 var _origin := Vector2.ZERO
 var _boils: Array[Dictionary] = []
@@ -31,10 +32,13 @@ func setup(quality: String, sea_seed: int) -> void:
 
 
 ## origin = the boat's true place (x east, z south) in metres, so the waves stay put while the boat moves.
-func step(delta: float, origin_x: float, origin_z: float, cam: Camera3D) -> void:
+func step(delta: float, origin_x: float, origin_z: float, cam: Camera3D, rest := false) -> void:
 	time += delta
+	_waited += delta
 	_origin = Vector2(fposmod(origin_x, 521.0 * 89.0), fposmod(origin_z, 521.0 * 89.0))
-	sim.step(time, delta)
+	if not rest:
+		sim.step(time, _waited)
+		_waited = 0.0
 	if sim.ready:
 		RenderingServer.global_shader_parameter_set("sea_disp", sim.displacement)
 		RenderingServer.global_shader_parameter_set("sea_slope", sim.slopes)

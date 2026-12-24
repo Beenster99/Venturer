@@ -88,7 +88,7 @@ static func direction(elevation_deg: float, azimuth_deg: float) -> Vector3:
 	return Vector3(sin(a) * cos(e), sin(e), -cos(a) * cos(e))
 
 
-func step(delta: float, camera: Camera3D = null) -> void:
+func step(delta: float, camera: Camera3D = null, rest := false) -> void:
 	_sky_time += delta
 	var wind_to := deg_to_rad(state.wind_deg + 180.0)
 	# Plain numbers and never folded back. A Vector2 holds millions of metres only to the half metre, so the small
@@ -96,7 +96,7 @@ func step(delta: float, camera: Camera3D = null) -> void:
 	_drift_x -= sin(wind_to) * (4.0 + state.wind_kn * 0.5) * delta
 	_drift_z += cos(wind_to) * (4.0 + state.wind_kn * 0.5) * delta
 	_light(camera)
-	if _ready_gpu:
+	if _ready_gpu and (not rest or _row < 0):
 		var sun := direction(state.sun_elevation_deg, state.sun_azimuth_deg)
 		var key := Vector4(sun.x, sun.y, sun.z, state.haze)
 		var new_lut := not key.is_equal_approx(_lut_for)
@@ -192,7 +192,9 @@ func _light(camera: Camera3D) -> void:
 	_live_img.set_pixel(11, 0, Color(moon.x, moon.y, moon.z, 0))
 	var moon_face := Vector3(1.0, 0.95, 0.86) * (0.05 + 0.35 * (1.0 - night)) * smoothstep(-0.03, 0.12, moon.y)
 	_live_img.set_pixel(12, 0, Color(acos(clampf(state.moon * 2.0 - 1.0, -1.0, 1.0)), moon_face.x, moon_face.y, moon_face.z))
-	if _clouds and camera and eye_depth <= 0.0:
+	if _clouds and (camera == null or eye_depth > 0.0):
+		_clouds.forget()
+	elif _clouds:
 		_clouds.step(camera, Vector4(_params[4], _params[5], _params[6], 0.0), clouds, _drift_x, _drift_z)
 		for i in 3:
 			var a := _clouds.axes[i]
