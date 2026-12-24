@@ -44,6 +44,9 @@ const CONTROLS := {
 	"damage_board": ["Damage board", USE, "Send repair parties and start pumps", "boat-damage"],
 	"chart_table": ["Chart table", USE, "Your position, contacts and the sea bed", "station-chart"],
 	"battery_group": ["Battery grouper", USE, "Joins the two batteries for speed, or splits them to last longer", "station-engines"],
+	"hand_steering": ["Hand steering wheel", TURN, "Turns the rudder without power. Slow and heavy", "station-engines"],
+	"steering_change": ["Steering change lever", USE, "Power steering from the control room, or by hand from here", "station-engines"],
+	"after_planes_hand": ["After planes by hand", TURN, "Works the after planes without power", "station-engines"],
 	"battery_vent": ["Battery ventilation", USE, "Clears gas from the battery while it charges", "station-engines"],
 	"lighting": ["Lighting", TURN, "White, or red so that eyes stay used to the dark", "station-periscope"],
 	"handbook": ["Handbook", USE, "", "contents"],
@@ -63,6 +66,7 @@ const FITTINGS := {
 	"exhaust_": ["Exhaust valve", USE, "Lets the engine’s smoke out. Shut under water", "station-engines"],
 	"motor_": ["Main motor", TURN, "Drives the shaft, or charges the battery", "station-engines"],
 	"main_breaker": ["Main breaker", USE, "Puts the electric power on or off", "station-engines"],
+	"pump_": ["Bilge pump", USE, "Pumps water out of this compartment. It can be heard", "boat-damage"],
 	"door_": ["Watertight door", USE, "Shut, it holds back water, smoke and fire", "boat-damage"],
 	"leak_": ["Leak", USE, "Plug it with wedges and timber", "boat-damage"],
 	"extinguisher_": ["Fire extinguisher", USE, "Puts out a fire while it is still small", "boat-fire"],
@@ -84,7 +88,7 @@ const PLACES := {
 	"stowage": ["reload_tackle"],
 	"engine_room": ["diesel_", "engine_clutch", "induction", "exhaust_"],
 	"motor_room": ["motor_", "main_breaker", "battery_group"],
-	"after_ends": ["hand_steering", "hand_planes"],
+	"after_ends": ["hand_steering", "steering_change", "after_planes_hand"],
 }
 
 
@@ -119,6 +123,8 @@ static func info(control_id: String, title: String) -> Dictionary:
 			return {"name": title if title != "" else f[0] + side, "uses": f[1], "detail": f[2], "page": f[3]}
 	if control_id.begins_with("tube_"):
 		return {"name": title if title != "" else "Tube " + control_id.trim_prefix("tube_"), "uses": USE, "detail": "Opens the bow cap, ready to fire", "page": "torpedoes"}
+	if not CONTROLS.has(control_id):
+		control_id = control_id.trim_suffix("_attack")
 	if CONTROLS.has(control_id):
 		var c: Array = CONTROLS[control_id]
 		return {"name": c[0], "uses": c[1], "detail": c[2], "page": c[3]}
