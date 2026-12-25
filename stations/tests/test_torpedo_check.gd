@@ -49,3 +49,27 @@ func test_the_tail_slides_out_and_home() -> String:
 	tail.free()
 	door.free()
 	return "; ".join(problems)
+
+
+## With the real rules: a hand kept on it draws it out, finds the trouble and brings it home, and it stops when he lets go.
+func test_one_man_checks_a_torpedo() -> String:
+	var world := SimWorld.create("first_contact", {"seed": 5, "strays": false, "requests": []})
+	var problems := []
+	var entry: Dictionary = ControlTable.find("tube_door_2")
+	var at := func() -> Dictionary: return ControlTable.tube(world.snapshot(), 2)
+	var hold := func(seconds: int) -> void:
+		for s in seconds:
+			if ControlTable.can_check(entry, at.call()):
+				world.command("torpedo_service", {"tube": 2})
+			for i in int(1.0 / SimClock.TICK):
+				world.tick()
+	hold.call(12)
+	var drawn: float = at.call().progress
+	for i in int(20.0 / SimClock.TICK):
+		world.tick()
+	if at.call().state != "service" or absf(at.call().progress - drawn) > 0.04:
+		problems.append("left alone it goes on from %.2f to %.2f" % [drawn, at.call().progress])
+	hold.call(90)
+	if at.call().state != "loaded" or not at.call().checked:
+		problems.append("after 100 seconds of work: %s" % [at.call()])
+	return "; ".join(problems)
