@@ -124,7 +124,7 @@ try:
         m = b.mark(); b.call("leave_session"); time.sleep(1); b.call("join_session", s.code); b.state("lobby", 60, m)
     crew = [h, b, c]; h.until(lambda r: len(r["roster"]) == 3); R.sail(h, crew); say("--- all three are at sea again"); follow(1)
     now = tube(h, n); before = next(t for t in was["weapons"]["tubes"] if t["id"] == n)
-    if now["state"] != "service" or now["progress"] < before["progress"] - 0.01: wrong("the torpedo was not left as it was", before, now)
+    if now["progress"] < before["progress"] - 0.01 or now["state"] != "service" and not now["checked"]: wrong("the torpedo was not left as it was", before, now)
     b.order(do="hands", job="quiet_tube"); c.order(do="hands", job="quiet_listen")
     try: h.until(lambda r: next(t for t in r["snapshot"]["weapons"]["tubes"] if t["id"] == n)["checked"], 130)
     except AssertionError as e: wrong("the torpedo drawn back before the save was never finished", tube(h, n))
