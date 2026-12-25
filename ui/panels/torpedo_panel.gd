@@ -46,7 +46,7 @@ func update(s: Dictionary) -> void:
 func _fill(weapons: Dictionary, tubes: Array) -> void:
 	Kit.clear(_body)
 	_body.add_child(Kit.label("Torpedo board", "PaperHeading"))
-	_body.add_child(Kit.label("%d spare torpedoes. Loading can be heard, and stops under silent routine." % weapons.get("reloads", 0), "PaperBody", true))
+	_body.add_child(Kit.label("%d spare torpedoes. Loading can be heard. The sailors stop it under silent routine." % weapons.get("reloads", 0), "PaperBody", true))
 	var solution := _solution_words(Net.snapshot)
 	if solution != "":
 		_body.add_child(Kit.label(solution, "PaperBody", true))

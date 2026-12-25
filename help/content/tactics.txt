@@ -115,7 +115,7 @@ Some German escorts and warships carry radar too, more of them each year. It fin
 @ hide | tactics | Staying unheard | evade silent deep quiet layer bottom creep shallow escape
 An escort can only attack what it can find. This is how to give it nothing.
 
-1. **Silent routine.** Slowest speed, no pumps, no compressor, no loading.
+1. **Silent routine.** Slowest speed, no pumps, no compressor. The sailors stop loading.
 2. **Go below the cold layer** if you have found one.
 3. **Turn your bow or stern towards them.** It makes the echo small.
 4. **Move a little.** Creep away from the last place they were sure of. After each attack, change depth as well as course.
