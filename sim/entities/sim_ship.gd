@@ -335,6 +335,7 @@ func _give_up(w: SimWorld) -> void:
 
 ## A sound bearing or echo, folded into what they already believe.
 func _fix(w: SimWorld, error_m: float, course_sense: float) -> void:
+	error_m *= w.enemy_error()
 	heard_now = true
 	heard_us = true
 	_touch(w)
@@ -606,7 +607,7 @@ func _command_escort(w: SimWorld) -> void:
 	var guarding := charge_of != null and not charge_of.sunk
 	# Whoever is left behind by a great ship to keep a submarine down takes their time over it.
 	var hurried: bool = guarding and charge_of.spec().type != "warship"
-	var patience: float = hunt.patience_s * 0.6 * _zeal() * patience_factor * (0.55 if hurried else 1.0) * (1.0 if charges > 0 else 0.4) * temper.patience
+	var patience: float = hunt.patience_s * 0.6 * _zeal() * patience_factor / w.enemy_error() * (0.55 if hurried else 1.0) * (1.0 if charges > 0 else 0.4) * temper.patience
 	if state == "wait":
 		speed_order = 0.0
 		if _elapsed(w) > state_for:
@@ -617,7 +618,7 @@ func _command_escort(w: SimWorld) -> void:
 	elif hunt_since < 0.0:
 		hunt_since = t
 		hunt_zeal = _zeal()
-	var longest: float = hunt.patience_s * hunt_zeal * patience_factor * (1.1 if hurried else 2.3) * temper.patience
+	var longest: float = hunt.patience_s * hunt_zeal * patience_factor / w.enemy_error() * (1.1 if hurried else 2.3) * temper.patience
 	if charges <= 0:
 		longest = minf(longest, 420.0 if hurried else 1500.0)
 	if hunting() and not state in ["attack", "wait"] and ((t - last_contact > patience and state != "investigate") or t - hunt_since > longest):

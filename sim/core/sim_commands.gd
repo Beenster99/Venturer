@@ -157,6 +157,7 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			b.after_order = args.get("after_deg", b.after_order)
 		"main_vents":
 			b.main_vents_open = args.open
+			b.saving_s = 0.0
 			if args.open:
 				b.rising = false
 				b.blowing = false
@@ -168,6 +169,7 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				if b.hp_air < 0.02 or not b.works("hp_air"):
 					return no("There is no high-pressure air to blow with.")
 			b.blowing = args.on
+			b.saving_s = 0.0
 		"q_tank":
 			if args.flood:
 				b.q_flood = true
@@ -219,6 +221,8 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			if not b.compartments.has(args.compartment):
 				return no("There is no such compartment.")
 			b.compartments[args.compartment].pump = args.on
+			if not args.on:
+				w.rooms.called_off(args.compartment + " pump")
 		"repair":
 			return _repair(w, args.target, int(args.teams))
 		"lend_hand":
@@ -516,6 +520,8 @@ static func _repair(w: SimWorld, target: String, teams: int) -> Dictionary:
 	if w.boat.teams_busy() - thing.teams + teams > int(w.boat.spec().repair_teams):
 		return no("Every repair party is busy.")
 	thing.teams = teams
+	if teams == 0:
+		w.rooms.called_off(target)
 	return OK
 
 

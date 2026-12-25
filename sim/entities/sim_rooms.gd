@@ -8,6 +8,10 @@ const RESET_S := 45.0        ## how long sailors take to find and reset a trippe
 
 const HATCH := "conning_tower_bridge"
 
+const UNTENDED_S := 40.0     ## how long the sailors wait for somebody to give the order
+const QUIET_WATER_T := 5.0
+const NEEDED := ["motors", "after_planes", "fore_planes", "steering", "ballast_pump", "hp_air"]
+var untended := {}           ## seconds that something has waited for hands; below nothing, a player has called them off
 var hatch_open := false       ## the way up to the bridge
 var doors := {}              ## "<from>_<to>" -> {from, to, shut, by_sailors}
 var clear_s := {}            ## compartment id -> seconds since it was last in trouble
@@ -37,6 +41,7 @@ func step_second(w: SimWorld) -> void:
 		_through(w.boat, pair[0], pair[1])
 	if w.assist.repair:
 		_sailors_at_doors(w)
+		_sailors_mend(w)
 
 
 ## Starved of air: every door shut, and no open archway to the next compartment.
@@ -143,6 +148,41 @@ func _sailors_at_doors(w: SimWorld) -> void:
 		elif d.shut and d.by_sailors and quiet > 60.0:
 			move_door(w, id, false)
 			d.by_sailors = false
+
+
+## What nobody has seen to for a while, the nearest sailors see to by themselves: first water and fire, then gear the boat
+## can't do without. A player who has called them off is left alone for some minutes.
+func _sailors_mend(w: SimWorld) -> void:
+	var b := w.boat
+	var worst := ""
+	var most := 0.0
+	for id: String in b.compartments:
+		var c: Dictionary = b.compartments[id]
+		var trouble: float = c.fire * 2.0 + c.leak * 20.0
+		var waited: float = untended.get(id, 0.0) + 1.0 if trouble > 0.0 and c.teams == 0 and c.hand <= 0.0 else minf(untended.get(id, 0.0) + 1.0, 0.0)
+		untended[id] = waited
+		if waited > UNTENDED_S and 1.0 + trouble > most:
+			most = 1.0 + trouble
+			worst = id
+		var pump := id + " pump"
+		# While she is being quiet the pumps wait until the water begins to weigh on her.
+		var wet: bool = c.water > (0.5 if not b.silent or b.water_t() > QUIET_WATER_T else INF)
+		untended[pump] = untended.get(pump, 0.0) + 1.0 if wet and not c.pump else minf(untended.get(pump, 0.0) + 1.0, 0.0)
+		if untended[pump] > UNTENDED_S:
+			c.pump = true
+	for id: String in NEEDED:
+		if b.equipment.has(id):
+			var idle: bool = not b.works(id) and b.equipment[id].teams == 0 and b.equipment[id].hand <= 0.0
+			untended[id] = untended.get(id, 0.0) + 1.0 if idle else minf(untended.get(id, 0.0) + 1.0, 0.0)
+			if untended[id] > UNTENDED_S * 2.0 and most < 1.0:
+				most = 0.5
+				worst = id
+	if worst != "" and b.teams_busy() < int(b.spec().repair_teams):
+		(b.compartments[worst] if b.compartments.has(worst) else b.equipment[worst]).teams = 1
+
+
+func called_off(id: String) -> void:
+	untended[id] = -300.0
 
 
 func move_door(w: SimWorld, id: String, shut: bool) -> void:

@@ -328,3 +328,38 @@ func test_touching_the_bottom_does_not_break_her_up() -> String:
 		if not w.boat.alive or w.boat.hull < hull - 0.4:
 			return "%s: hull %.2f from %.2f" % [order, w.boat.hull, hull]
 	return ""
+
+
+## A crew that only sits there is not left to drown by its own sailors.
+func test_sailors_see_to_what_nobody_has_ordered() -> String:
+	var w := _world()
+	w.command("silent_running", {"on": true})
+	w.command("depth", {"depth_m": 60.0})
+	_run(w, 200.0)
+	w.boat.compartments.engine_room.leak = 0.05
+	w.boat.compartments.engine_room.water = 8.0
+	_run(w, 30.0)
+	if w.boat.compartments.engine_room.teams > 0 or w.boat.compartments.engine_room.pump:
+		return "they did not wait for an order"
+	_run(w, 30.0)
+	if w.boat.compartments.engine_room.teams == 0 or not w.boat.compartments.engine_room.pump:
+		return "nobody went to the leak"
+	w.command("bilge_pump", {"compartment": "engine_room", "on": false})
+	w.command("repair", {"target": "engine_room", "teams": 0})
+	_run(w, 120.0)
+	return "" if w.boat.compartments.engine_room.teams == 0 and not w.boat.compartments.engine_room.pump else "they went back though called off"
+
+
+func test_a_falling_boat_is_caught() -> String:
+	var w := _world()
+	w.terrain = SimTerrain.new({"depth_m": 600.0, "relief_m": 0.0}, 1)
+	w.command("silent_running", {"on": true})
+	w.command("telegraph", {"order": "stop"})
+	w.command("depth", {"depth_m": 70.0})
+	_run(w, 240.0)
+	w.boat.compartments.engine_room.water = 22.0
+	var deepest := 0.0
+	for i in 60:
+		_run(w, 10.0)
+		deepest = maxf(deepest, w.boat.depth)
+	return "" if w.boat.alive and deepest > w.boat.spec().test_depth_m else "alive %s, went to %.0f m" % [w.boat.alive, deepest]

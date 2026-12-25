@@ -60,6 +60,7 @@ var air := 1.0
 var hull := 1.0
 var stress := 0.0
 var creak_t := 0.0
+var saving_s := 0.0          ## how long she has been falling with nobody doing anything; below nothing, the sailors are blowing
 var flood_t := 0.0           ## tonnes of water inside, weighed once a second
 var flood_moment := 0.0
 var hand_steering := false
@@ -233,6 +234,7 @@ func step_second(w: SimWorld) -> void:
 	_stores(w)
 	_flooding(w)
 	_pressure(w)
+	_save_her(w)
 	_repairs(w)
 	_noise(w)
 	_report(w)
@@ -471,6 +473,30 @@ func _pressure(w: SimWorld) -> void:
 			_lose(w, "She went too deep and the hull gave way.")
 
 
+## She is falling past the depth she was built for, and nobody has given an order. The sailors at the panel put air in the
+## tanks rather than go with her, and flood them again when she is back where she was told to be.
+func _save_her(w: SimWorld) -> void:
+	if not w.assist.depth or not auto_depth or surfaced() or rising:
+		saving_s = 0.0
+		return
+	if saving_s < 0.0:
+		if depth_rate < -0.3 and blowing:
+			blowing = false
+		if depth < depth_order + 3.0:
+			main_vents_open = true
+			blowing = false
+			saving_s = 0.0
+		elif not blowing and depth_rate > 0.1 and hp_air > 0.02 and works("hp_air"):
+			blowing = true
+		return
+	var falling: bool = depth > _spec.test_depth_m * (0.83 + 0.17 * hull) and depth > depth_order + 6.0 and depth_rate > 0.02 and not blowing
+	saving_s = saving_s + 1.0 if falling else 0.0
+	if saving_s > 15.0 and hp_air > 0.02 and works("hp_air"):
+		main_vents_open = false
+		blowing = true
+		saving_s = -1.0
+
+
 func _repairs(w: SimWorld) -> void:
 	for id in equipment:
 		var e: Dictionary = equipment[id]
@@ -586,7 +612,7 @@ func blast(w: SimWorld, distance: float, lethal: float, where: float) -> float:
 	var shock := clampf(pow(lethal * 2.2 / maxf(distance, 1.0), 1.25), 0.0, 1.0)
 	if force > 0.015:
 		# Even the closest charge leaves a sound boat a chance, though never two.
-		_strike(w, minf(force, 0.95) * w.rng.randf_range(0.4, 0.8), where, shock)
+		_strike(w, minf(force, 0.95) * w.rng.randf_range(0.4, 0.8) * (0.65 if w.difficulty == "calm" else 1.0), where, shock)
 	return shock
 
 

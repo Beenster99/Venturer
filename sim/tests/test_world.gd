@@ -386,3 +386,10 @@ func test_an_escort_in_a_hurry_does_not_hear_us() -> String:
 			count += int(s.heard_now)
 		heard.append(count)
 	return "" if heard[0] > 30 and heard[1] * 10 < heard[0] and heard[2] * 10 < heard[0] else "heard in 1000 s: %s" % str(heard)
+
+
+func test_difficulty_changes_how_well_the_enemy_finds_us() -> String:
+	var errors := []
+	for difficulty: String in ["calm", "normal", "hard"]:
+		errors.append(SimWorld.create("first_contact", {"seed": 1, "difficulty": difficulty}).enemy_error())
+	return "" if errors[0] > 1.2 and errors[1] == 1.0 and errors[2] < 0.85 else str(errors)

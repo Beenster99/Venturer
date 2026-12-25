@@ -275,6 +275,11 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
   In silent running the sailors leave the loading gear alone, but `tube_load` and `lend_hand` still work: a player alone loads a tube in about 11 minutes, two in about 6 and a half, and it moves and sounds only while they are at it.
   With `assist.tubes` off a tube loads only while a player lends a hand; with it on, a helping player makes it faster.
 - Sailors with `assist.repair` on also reset breakers and shut the doors round a fire or a flood.
+  What nobody has seen to for 40 seconds they see to themselves: a repair party to the worst leak or fire, the bilge pump where water stands (in silent running only once there are 5 t aboard), and after 80 seconds
+  motors, planes, steering, ballast pump or air bottles that are out of action. `repair` with 0 teams, or `bilge_pump` off, calls them off that job for five minutes. With `assist.repair` off they do none of it.
+- With `assist.depth` on and nobody acting, sailors blow the main tanks when she has been falling past her test depth for 15 seconds, and flood them again once she is back at the depth ordered. Any order to the main vents or the main blow takes it out of their hands.
+
+**Difficulty.** On "calm" escorts judge our place about a third worse, give up sooner, and charges do two thirds of the harm; on "hard" they judge it about a quarter better and stay longer. `sim/crew/run_hunts.gd` measures how often a boat is lost in one hunt.
 
 | `engine_valve` | `valve`: "induction","exhaust_port","exhaust_starboard", `open` | engine_room |
 | `battery_group` | `to`: "up","down" | motor_room |

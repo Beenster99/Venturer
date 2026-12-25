@@ -624,6 +624,11 @@ func sight_range(day_m: float, night_m: float) -> float:
 	return minf(lerpf(night_m * (0.7 + 1.1 * moonlight), day_m, environment.daylight), environment.visibility_m)
 
 
+## How much worse than usual the enemy judges where we are: more on Calm, less on Demanding.
+func enemy_error() -> float:
+	return SKILL.normal / SKILL.get(difficulty, SKILL.normal)
+
+
 func month() -> String:
 	return Time.get_date_string_from_unix_time(clock.start_unix).left(7)
 
