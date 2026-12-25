@@ -564,5 +564,12 @@ func test_landmarks_stand_on_the_shore() -> String:
 				why = "%s does not face the sea" % t.kind
 			if y == 0.0 and not is_equal_approx(t.position.y, w.coast.ground(t.x, -t.z)):
 				why = "%s is off the ground close to" % t.kind
+	# The battery's shots show, and only those fired since we came.
+	w.apply_scene({"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 5.0, "speed_kn": 0.0}, "environment": {"weather": "fair"}, "landmarks": marks})
+	w._process(0.02)
+	var before := w.fx.get_child_count()
+	w.apply_scene({"boat": {"x_m": 0.0, "y_m": 0.0, "heading_deg": 0.0, "depth_m": 5.0, "speed_kn": 0.0}, "environment": {"weather": "fair"}, "landmarks": marks.map(func(m: Dictionary) -> Dictionary: return m.merged({"gun_flash_s": 12.0 if m.kind == "battery" else -99.0}))})
+	if w.fx.get_child_count() <= before:
+		why = "the battery fires without a flash"
 	w.free()
 	return why
