@@ -125,6 +125,8 @@ Water is the worst of it. A leak makes her heavy, a heavy boat sinks, and the de
 
 More than one party on a job finishes it sooner. You can also go and lend a hand yourself.
 
+If nobody gives an order for the better part of a minute, the sailors mend, pump and catch a sinking boat by themselves. They are slower than a crew with its eye on the board, and they don't do it when *Help from the crew* is set to *Only on orders*.
+
 # Holding her up
 
 A flooded boat needs speed to keep her depth. If she still sinks, pump trim water out. If that fails, a short puff into the main tanks will stop her. Come up only if you must.

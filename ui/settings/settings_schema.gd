@@ -148,7 +148,7 @@ const ROWS := [
 		"help": "The torpedo board can show the firing angle, how good the figures are and the chance of a hit. Reduced shows only the angle. Off leaves you the dials on the calculator."},
 	{"key": "gameplay/crew_help", "type": "choice", "label": "Help from the crew", "default": "balanced", "shared": true,
 		"options": [["full", "Do most jobs"], ["balanced", "Cover empty stations"], ["minimal", "Only on orders"]],
-		"help": "How much the sailors do without being asked. They always stand in for a player who drops out."},
+		"help": "How much the sailors do without being asked. On Only on orders they leave leaks and pumps to you, and a long hunt is much more dangerous. They always stand in for a player who drops out."},
 	{"key": "gameplay/max_time_rate", "type": "choice", "label": "Fastest time multiplier", "default": 60, "shared": true,
 		"options": [[5, "5 times"], [15, "15 times"], [30, "30 times"], [60, "60 times"]],
 		"help": "The highest speed the crew can agree to on passage. Time always runs normally during an engagement."},
