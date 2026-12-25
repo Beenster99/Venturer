@@ -173,6 +173,7 @@ func show_voyage(road: SeaRoad) -> void:
 		films.push_back(func() -> FilmScreen: return PortScreen.new(road.to.name, true, road.arrives()))
 	for make in films:
 		var film: FilmScreen = make.call()
+		film.last = make == films.back() and road.kind == "out"
 		push(film)
 		await film.over
 		if film.called_away:

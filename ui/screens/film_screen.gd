@@ -6,8 +6,11 @@ extends Screen
 signal over
 
 const FADE := 0.9
+## The first frames of the boat after a film are slow, while every lamp in the room draws its shadows. They pass in the dark.
+const WARM_FRAMES := 12
 
 var called_away := false      ## Something happened to the boat, so whatever would follow is not shown either
+var last := false             ## No other film follows, so the boat is what comes next
 var _dark: ColorRect
 var _ending := false
 
@@ -74,10 +77,24 @@ func _end() -> void:
 	_ending = true
 	var close := create_tween()
 	close.tween_property(_dark, "modulate:a", 1.0, FADE * 0.6)
-	close.tween_callback(func() -> void:
-		if UI.top() == self:
-			UI.pop()
-		over.emit())
+	close.tween_callback(_leave)
+
+
+func _leave() -> void:
+	if (last or called_away) and UI.top() == self:
+		var black := ColorRect.new()      # the dark itself may still be lifting, if the film was skipped as it began
+		black.color = Color.BLACK
+		add_child(Kit.full_rect(black))
+		get_tree().root.disable_3d = false
+		for i in WARM_FRAMES:
+			await get_tree().process_frame
+		if not called_away and UI.top() == self:
+			var open_up := create_tween()
+			open_up.tween_property(self, "modulate:a", 0.0, FADE * 0.6)
+			await open_up.finished
+	if UI.top() == self:
+		UI.pop()
+	over.emit()
 
 
 func _exit_tree() -> void:
