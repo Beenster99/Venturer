@@ -117,6 +117,8 @@ func _ready() -> void:
 		await _connection()
 	if "sections" in _only:
 		await _sections()
+	if "tab-words" in _only:
+		await _tab_words()
 	if "tab" in _only:
 		await _tab()
 	if "asked-line" in _only:
@@ -340,6 +342,52 @@ func _asked_line() -> void:
 	await _shot("asked-line-far")
 	UI.close_panel()
 	get_tree().root.disable_3d = false
+
+
+## Long and short speech under the open chart and boards. Prints what lies over what, at every shape of screen.
+func _tab_words() -> void:
+	UI._close_all()
+	Net.leave()
+	Net.host_game(true)
+	Game.start_patrol({"seed": 3})
+	while Game.state != &"PATROL":
+		await get_tree().process_frame
+	get_tree().root.disable_3d = true
+	await get_tree().create_timer(1.0).timeout
+	for board: String in ["chart", "damage", "torpedo"]:
+		UI.open_panel(board, "situation")
+		for said: String in ["She is heavy.", "Now I see her. Contact B: Orsa-class torpedo boat, by the look of her, and she is turning towards us.",
+				"Signal from base: a supply ship and two escorts were seen at noon off the headland, steering south at nine knots. Weather there was poor, and the report is not confirmed."]:
+			await get_tree().process_frame
+			hud_say(said)
+			if _check:
+				for window: Vector2i in SIZES + [Vector2i(3840, 2160)]:
+					get_window().size = window
+					for i in 6: await get_tree().process_frame
+					_words_clear(board, window)
+			else:
+				await _shot("tab-words")
+				if said.length() > 60 and said.length() < 130: DirAccess.copy_absolute("%s/tab-words.jpg" % _out, "%s/tab-words-%s.jpg" % [_out, board])
+		UI.close_panel()
+	get_tree().root.disable_3d = false
+
+
+func hud_say(words: String) -> void:
+	for old: Node in UI.hud.subtitles.get_children(): old.free()
+	UI.hud.subtitles.say("First lieutenant", words)
+
+
+func _words_clear(board: String, window: Vector2i) -> void:
+	var line := UI.hud.subtitles.get_child(-1) as Control
+	var at := line.get_global_rect()
+	var letters := (line.get_child(0) as Control).get_theme_font_size("normal_font_size")
+	var sheet := (UI.panel.get_children().filter(func(c: Node) -> bool: return c is PaperPanel)[0] as Control).get_global_rect()
+	var fault := ""
+	if at.intersects(sheet): fault += " over the sheet by %.0f" % (sheet.end.y - at.position.y)
+	if not Rect2(Vector2.ZERO, UI.hud.get_viewport_rect().size).encloses(at): fault += " off the screen"
+	for part: Node in UI.panel.get_children():
+		if part is FooterHints and at.position.x < (part as Control).global_position.x + (part as Control).get_combined_minimum_size().x: fault += " over the keys"
+	print("WORDS %s %dx%d letters %d of %d%s" % [board, window.x, window.y, letters, Subtitles.font_size(), " MISFIT" + fault if fault != "" else " clear"])
 
 
 ## The sheet on Tab: a quiet boat, the same with faults, and the pictures of the boat and of the listening.

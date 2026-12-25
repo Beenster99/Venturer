@@ -70,3 +70,32 @@ func test_bearings_ashore_are_drawn_from_where_they_were_taken() -> String:
 		var past: float = line[0].distance_to(line[1]) - line[0].distance_to(Vector2(3100, 200))
 		if past < 150.0 or past > 600.0: return "a little past the place: %.0f m" % past
 	return "" if ChartPanel.Sheet.mark_lines({"kind": "lighthouse", "lines": []}).is_empty() else "nothing to draw"
+
+
+## Speech under an open sheet has to fit between it and the edge of the screen, in every size the settings allow.
+func test_speech_fits_under_a_sheet() -> String:
+	var before := {}
+	for key: String in ["accessibility/text_size", "accessibility/subtitle_size"]: before[key] = Settings._values.get(key)
+	var words := Subtitles.new()
+	var wrong := ""
+	for sizes: Array in [[0.85, 0.8], [1.0, 1.0], [1.5, 1.0], [1.0, 2.0], [1.5, 2.0]]:
+		Settings._values["accessibility/text_size"] = sizes[0]
+		Settings._values["accessibility/subtitle_size"] = sizes[1]
+		for said: String in ["She is heavy.", "Now I see her. Contact B: Orsa-class torpedo boat, by the look of her, and she is turning towards us."]:
+			var line := Subtitles.make_line("First lieutenant", said)
+			var room := Vector2(930.0, Subtitles.strip() - Subtitles.CLEAR * 2.0)
+			words._fit(line, room)
+			var text := line.get_child(0) as RichTextLabel
+			var letters := text.get_theme_font_size("normal_font_size")
+			var font := VTheme.font("sans_bold")
+			var tall := font.get_multiline_string_size("First lieutenant: " + said, HORIZONTAL_ALIGNMENT_LEFT, text.custom_minimum_size.x, letters).y + 12.0
+			if tall > room.y: wrong = "%.0f high in %.0f, at %s" % [tall, room.y, sizes]
+			if text.custom_minimum_size.x + 32.0 > room.x: wrong = "too wide at %s" % [sizes]
+			if letters < mini(Subtitles.font_size(), 24): wrong = "too small to read at %s: %d" % [sizes, letters]
+			line.free()
+		if Subtitles.strip() > 300.0: wrong = "the sheet keeps most of the screen"
+	words.free()
+	for key: String in before:
+		if before[key] == null: Settings._values.erase(key)
+		else: Settings._values[key] = before[key]
+	return wrong

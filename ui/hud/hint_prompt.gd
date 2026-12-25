@@ -75,7 +75,7 @@ func _process(_delta: float) -> void:
 	if visible and size.y > get_combined_minimum_size().y + 1.0:
 		reset_size()
 	if visible:       # Its size follows the words, and the anchors alone let it creep up and to one side
-		position.y = roundf(get_parent_area_size().y - maxf(124.0 if UI.panel else above, _over_words()) - size.y)
+		position.y = roundf(get_parent_area_size().y - maxf(Subtitles.strip() + 14.0 if UI.panel else above, _over_words()) - size.y)
 		position.x = 40.0 if beside else roundf((get_parent_area_size().x - size.x) * 0.5)
 
 

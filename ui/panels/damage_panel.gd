@@ -24,7 +24,7 @@ func _ready() -> void:
 	paper.offset_left = 220
 	paper.offset_right = -220
 	paper.offset_top = 140
-	paper.offset_bottom = -110
+	paper.offset_bottom = -Subtitles.strip()
 	add_child(paper)
 	_body = Kit.column(10)
 	paper.add_child(Kit.scroll(_body))
