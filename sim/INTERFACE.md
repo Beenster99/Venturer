@@ -109,7 +109,7 @@ and damaged, contacts identified, contacts followed closely enough to report, an
 `target` null or {`kind`,`name`,`seen`,`state` null until seen, then "whole","hit","on fire","destroyed"}}],
 `party` null or {`request`,`people`} aboard and waiting to be landed, `folboat` ("aboard","getting ready","away"), `ready` 0..1. See "Requests".
 
-`crew`: `assist` {`helm`,`depth`,`trim`,`hydrophone`,`periscope`,`plot`,`tubes`,`repair`: bool}. True means sailors do that job.
+`crew`: `assist` {`helm`,`depth`,`trim`,`hydrophone`,`periscope`,`plot`,`tubes`,`repair`,`engines`,`initiative`: bool}. True means sailors do that job.
 
 ## Scene state (true, for drawing and spatial sound)
 
@@ -219,7 +219,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `time_vote` | `multiplier` | any |
 | `pause_vote` | `on` | any |
 
-`assist` jobs: `helm`, `depth`, `trim`, `hydrophone`, `periscope`, `plot`, `tubes`, `repair`. Turning a control by hand takes that job from the
+`assist` jobs: `helm`, `depth`, `trim`, `hydrophone`, `periscope`, `plot`, `tubes`, `repair`, `engines`, `initiative`. Turning a control by hand takes that job from the
 sailors; `assist` with `on` true gives it back.
 
 Compartment ids (T-class, bow to stern): `tube_space`, `stowage`, `messes`, `wardroom`, `control_room`, `conning_tower`, `engine_room`,
@@ -276,8 +276,8 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
   With `assist.tubes` off a tube loads only while a player lends a hand; with it on, a helping player makes it faster.
 - Sailors with `assist.repair` on also reset breakers and shut the doors round a fire or a flood.
   What nobody has seen to for 40 seconds they see to themselves: a repair party to the worst leak or fire, the bilge pump where water stands (in silent running only once there are 5 t aboard), and after 80 seconds
-  motors, planes, steering, ballast pump or air bottles that are out of action. `repair` with 0 teams, or `bilge_pump` off, calls them off that job for five minutes. With `assist.repair` off they do none of it.
-- With `assist.depth` on and nobody acting, sailors blow the main tanks when she has been falling past her test depth for 15 seconds, and flood them again once she is back at the depth ordered. Any order to the main vents or the main blow takes it out of their hands.
+  motors, planes, steering, ballast pump or air bottles that are out of action. `repair` with 0 teams, or `bilge_pump` off, calls them off that job for five minutes. With `assist.repair` or `assist.initiative` off they do none of it.
+- With `assist.depth` and `assist.initiative` on and nobody acting, sailors blow the main tanks when she has been falling past her test depth for 15 seconds, and flood them again once she is back at the depth ordered. Any order to the main vents or the main blow takes it out of their hands.
 
 **Difficulty.** On "calm" escorts judge our place about a third worse, give up sooner, and charges do two thirds of the harm; on "hard" they judge it about a quarter better and stay longer. `sim/crew/run_hunts.gd` measures how often a boat is lost in one hunt.
 

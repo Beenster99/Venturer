@@ -71,7 +71,7 @@ jobs:
         run: |
           code=0; timeout 900 build/Venturer.exe --headless -- --rehearse --near --seed=${{ matrix.seed }} > attack.log 2>&1 || code=$?
           grep -E 'rehearsal|REHEARSAL|SCRIPT ERROR' attack.log | tail -40 || true
-          echo "::notice title=Attack ${{ matrix.name }}::exit $code, $(grep -a 'REHEARSAL' attack.log || echo unfinished), script errors $(grep -c 'SCRIPT ERROR' attack.log)"
+          echo "::notice title=Attack ${{ matrix.name }}::exit $code, $(grep -a 'REHEARSAL' attack.log || echo "unfinished, last: $(grep -a '^rehearsal' attack.log | tail -1), all missed $(grep -ac 'every torpedo missed' attack.log) times"), script errors $(grep -c 'SCRIPT ERROR' attack.log)"
       - name: Start the exe in a window on the software renderer
         continue-on-error: true
         run: |

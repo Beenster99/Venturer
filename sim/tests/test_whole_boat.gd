@@ -363,3 +363,49 @@ func test_a_falling_boat_is_caught() -> String:
 		_run(w, 10.0)
 		deepest = maxf(deepest, w.boat.depth)
 	return "" if w.boat.alive and deepest > w.boat.spec().test_depth_m else "alive %s, went to %.0f m" % [w.boat.alive, deepest]
+
+
+func test_sailors_without_initiative_wait_for_orders() -> String:
+	var w := _world()
+	w.command("assist", {"job": "initiative", "on": false})
+	w.boat.compartments.engine_room.leak = 0.03
+	w.boat.compartments.engine_room.water = 8.0
+	w.boat.equipment.steering.condition = 0.0
+	_run(w, 150.0)
+	var room: Dictionary = w.boat.compartments.engine_room
+	if room.teams > 0 or room.pump or w.boat.equipment.steering.teams > 0:
+		return "they went without an order"
+	w.command("assist", {"job": "initiative", "on": true})
+	_run(w, 20.0)
+	if room.teams > 0:
+		return "the time before counted"
+	_run(w, 40.0)
+	return "" if room.teams > 0 and room.pump else "they still wait"
+
+
+func test_sailors_without_initiative_let_her_fall_but_finish_catching_her() -> String:
+	for off_from: String in ["start", "blowing"]:
+		var w := _world()
+		w.terrain = SimTerrain.new({"depth_m": 600.0, "relief_m": 0.0}, 1)
+		w.assist.repair = false
+		if off_from == "start":
+			w.command("assist", {"job": "initiative", "on": false})
+		w.command("telegraph", {"order": "stop"})
+		w.command("depth", {"depth_m": 70.0})
+		_run(w, 240.0)
+		w.boat.compartments.engine_room.water = 40.0
+		var blew := false
+		for i in 600:
+			_run(w, 1.0)
+			if w.boat.saving_s < 0.0 and not blew:
+				blew = true
+				w.command("assist", {"job": "initiative", "on": false})
+				if w.boat.saving_s >= 0.0:
+					return "they let go of the valves"
+			if blew and w.boat.saving_s == 0.0:
+				break
+		if off_from == "start" and (blew or w.boat.alive):
+			return "they blew without an order"
+		if off_from == "blowing" and not (blew and w.boat.alive and w.boat.depth < 80.0):
+			return "she was not caught: %.0f m, alive %s" % [w.boat.depth, w.boat.alive]
+	return ""
