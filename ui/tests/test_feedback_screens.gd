@@ -127,6 +127,7 @@ func test_an_empty_tube_says_why() -> String:
 	if job.call().is_empty() or job.call().order == null or job.call().text.contains("sailors"): return "in ordinary routine: %s" % [job.call()]
 	s.boat.pitch_deg = -9.0
 	if not job.call().text.contains("level"): return "tilted: " + job.call().text
+	s.boat.pitch_deg = 0.0
 	s.systems.silent_running = true
 	if not job.call().text.contains("rear door") or job.call().order != null: return "silent: %s" % [job.call()]
 	return ""

@@ -133,12 +133,12 @@ static func _loading(s: Dictionary, out: Array) -> void:
 ## Why the sailors would not load an empty tube now, and how a player can. "" if they would.
 static func why_not_loading(s: Dictionary) -> String:
 	var by_hand := Library.fill_keys("One of you can: hold {key:interact} at the tube’s rear door, right forward.")
+	if absf(s.get("boat", {}).get("pitch_deg", 0.0)) >= TOO_STEEP:
+		return "Nothing can be loaded until the boat is nearly level."
 	if s.get("systems", {}).get("silent_running", false):
 		return "The sailors do not load in silent routine. %s It is loud." % by_hand
 	if not s.get("crew", {}).get("assist", {}).get("tubes", true):
 		return "The sailors’ help with the tubes is switched off. " + by_hand
-	if absf(s.get("boat", {}).get("pitch_deg", 0.0)) >= TOO_STEEP:
-		return "Nothing can be loaded until the boat is nearly level."
 	return ""
 
 
