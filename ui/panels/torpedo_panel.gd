@@ -37,7 +37,7 @@ func help_page() -> String:
 func update(s: Dictionary) -> void:
 	var weapons: Dictionary = s.get("weapons", {})
 	var tubes: Array = weapons.get("tubes", [])
-	var signature := JSON.stringify([_solution_words(s), weapons.get("reloads"), tubes.map(func(t: Dictionary) -> Array: return [t.id, t.state, roundi(t.progress * 40.0), snappedf(t.run_depth_m, 0.1)])])
+	var signature := JSON.stringify([_solution_words(s), Sitrep.why_not_loading(s), tubes.map(func(t: Dictionary) -> String: return _held_up(t, s)), weapons.get("reloads"), tubes.map(func(t: Dictionary) -> Array: return [t.id, t.state, roundi(t.progress * 40.0), snappedf(t.run_depth_m, 0.1)])])
 	if signature != _signature:
 		_signature = signature
 		keep_focus(_fill.bind(weapons, tubes))
@@ -69,6 +69,11 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 		_body.add_child(set_row)
 		_body.add_child(HSeparator.new())
 		(_body.get_child(-1) as Control).theme_type_variation = "PaperLine"
+	var spares: int = weapons.get("reloads", 0)
+	if tubes.any(func(t: Dictionary) -> bool: return t.kind == "internal" and t.state in ["empty", "fired"]):
+		var why := "There are no spare torpedoes left to load." if spares < 1 else Sitrep.why_not_loading(Net.snapshot)
+		if why != "":
+			_body.add_child(Kit.label(why, "TypedStrong", true))
 	for t: Dictionary in tubes:
 		var line := Kit.row(16)
 		var name := Kit.label(t.name, "PaperSubheading")
@@ -103,6 +108,14 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 				act.disabled = true
 		line.add_child(act)
 		_body.add_child(line)
+		var why := _held_up(t, Net.snapshot)
+		if why != "":
+			_body.add_child(Kit.label(why, "PaperNote", true))
+
+
+## Why a tube that is being loaded has stopped, or "".
+static func _held_up(t: Dictionary, s: Dictionary) -> String:
+	return ControlTable.why_stopped(t, s) if t.state == "loading" else ""
 
 
 ## The calculator's answer in words, as far as the host's firing aids allow.

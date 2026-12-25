@@ -405,6 +405,8 @@ Spares go into the inside tubes only. Each takes about {boat.reload_time_s|time}
 
 If you switch off the sailors’ help with the tubes, a tube loads only while a player works at it.
 
+If a tube stays empty, the board and the *Situation* page of the sheet on {key:contact_log} say why. The sailors leave the tubes alone under silent routine, and nobody can load while the boat is tilted 8 degrees or more.
+
 # Load under silent routine
 
 The sailors stop loading under silent routine. A player may go on with it.

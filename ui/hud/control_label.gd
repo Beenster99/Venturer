@@ -13,6 +13,7 @@ var _detail: Label
 var _page := ""
 var _showing := false
 var _since := 0.0
+var _at_once := false
 
 
 func _init() -> void:
@@ -45,7 +46,7 @@ func _words(style: String, points: int) -> Label:
 
 
 ## Beside the aiming point, small, and first only the name and the key. What the thing is for follows if the eye stays on it.
-## info: {name, state, uses: [[action or actions, words], ...], detail, page}
+## info: {name, state, uses: [[action or actions, words], ...], detail, at_once, page}. at_once shows the longer line without waiting.
 func show_info(info: Dictionary) -> void:
 	_page = info.get("page", "")
 	var new_one: bool = not _showing or _name.text != info.get("name", "")
@@ -71,10 +72,11 @@ func show_info(info: Dictionary) -> void:
 	_detail.text = info.get("detail", "")
 	var wide := _detail.get_theme_font("font").get_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, VTheme.size(16)).x
 	_detail.custom_minimum_size.x = minf(wide + 4.0, 340.0)
+	_at_once = info.get("at_once", false)
 	if new_one:
 		_since = 0.0
 		_box.modulate.a = 0.0
-	_detail.visible = _detail.text != "" and _since >= DWELL
+	_detail.visible = _detail.text != "" and (_at_once or _since >= DWELL)
 	_box.show()
 	_place()
 

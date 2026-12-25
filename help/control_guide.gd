@@ -150,15 +150,17 @@ static func info(control_id: String, title: String) -> Dictionary:
 	return {"name": title, "uses": USE, "page": ""}
 
 
-## What the label under the aiming point says. info is what the player's code knows of the control: {id, name, verb, action, detail},
-## where detail is how it stands now.
+## What the label under the aiming point says. info is what the player's code knows of the control: {id, name, verb, action, detail, next},
+## where detail is how it stands now, and next is what holds it up or comes next. No verb means that nothing can be done here now.
 static func label(info: Dictionary) -> Dictionary:
 	var id: String = info.get("id", "")
 	var guide := ControlGuide.info(id, info.get("name", ""))
 	var state := str(info.get("detail", ""))
 	var kind: String = ControlTable.find(id).get("kind", "")
 	var uses: Array = [[info.get("action", "interact"), info.get("verb", "Use")]]
-	if kind == "detent" or ControlTable.find(id).has("gear"):      # One press moves it on a step, or changes who works it
+	if info.get("verb", "Use") == "":
+		uses = []
+	elif kind == "detent" or ControlTable.find(id).has("gear"):      # One press moves it on a step, or changes who works it
 		uses = [["interact", _next_verb(id, state, "Next setting")], [["control_increase", "control_decrease"], "Turn"]]
 	elif kind == "dial":
 		uses = [[["control_increase", "control_decrease"], "Turn"], ["interact", "Hold, and move the mouse" if not Settings.using_pad else "Hold"]]
@@ -166,7 +168,8 @@ static func label(info: Dictionary) -> Dictionary:
 		uses = []
 	elif kind == "toggle":
 		uses = [["interact", _next_verb(id, state, info.get("verb", "Use"))]]
-	return {"name": info.get("name", ""), "state": state, "uses": uses, "detail": guide.get("detail", ""), "page": guide.page}
+	var next := str(info.get("next", ""))
+	return {"name": info.get("name", ""), "state": state, "uses": uses, "detail": next if next != "" else guide.get("detail", ""), "at_once": next != "", "page": guide.page}
 
 
 ## A switch says what pressing it would do from here, not only how it stands.

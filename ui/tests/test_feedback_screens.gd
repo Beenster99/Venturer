@@ -99,3 +99,34 @@ func test_speech_fits_under_a_sheet() -> String:
 		if before[key] == null: Settings._values.erase(key)
 		else: Settings._values[key] = before[key]
 	return wrong
+
+
+## What holds a control up takes the place of what it is for, and no key is offered where nothing can be done.
+func test_a_control_says_what_holds_it_up() -> String:
+	var held := ControlGuide.label({"id": "tube_door_1", "name": "No. 1 tube rear door", "verb": "", "detail": "Empty", "next": "No spares are left."})
+	if held.detail != "No spares are left." or not held.uses.is_empty() or not held.at_once: return str(held)
+	if not ControlGuide.label({"id": "tube_1", "name": "Tube 1", "verb": "", "detail": "Loaded"}).uses.is_empty(): return "a switch that cannot be used offers a key"
+	var free := ControlGuide.label({"id": "tube_door_1", "name": "No. 1 tube rear door", "verb": "Hold to load", "detail": "Empty"})
+	return "" if free.detail != "" and not free.at_once and free.uses[0][1] == "Hold to load" else str(free)
+
+
+## The Tab screen says why an empty tube stays empty, and how a player can load it.
+func test_an_empty_tube_says_why() -> String:
+	var world := SimWorld.create("first_contact", {"seed": 3, "strays": false})
+	world.command("tube_ready", {"tube": 1, "ready": true})
+	for i in 2000: world.tick()
+	world.command("fire", {"tubes": [1]})
+	for i in 200: world.tick()
+	var s := world.snapshot()
+	var job := func() -> Dictionary:
+		var found := Sitrep.jobs(s).filter(func(j: Dictionary) -> bool: return j.text.contains("spare torpedoes"))
+		return {} if found.is_empty() else found[0]
+	s.weapons.tubes[0].state = "empty"
+	s.systems.silent_running = false
+	s.boat.pitch_deg = 0.0
+	if job.call().is_empty() or job.call().order == null or job.call().text.contains("sailors"): return "in ordinary routine: %s" % [job.call()]
+	s.boat.pitch_deg = -9.0
+	if not job.call().text.contains("level"): return "tilted: " + job.call().text
+	s.systems.silent_running = true
+	if not job.call().text.contains("rear door") or job.call().order != null: return "silent: %s" % [job.call()]
+	return ""

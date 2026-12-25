@@ -110,6 +110,9 @@ static func jobs(s: Dictionary) -> Array:
 	return out
 
 
+const TOO_STEEP := 8.0      ## Degrees of tilt at which loading waits
+
+
 ## Empty tubes with torpedoes to put in them, as one job.
 static func _loading(s: Dictionary, out: Array) -> void:
 	var weapons: Dictionary = s.get("weapons", {})
@@ -119,9 +122,24 @@ static func _loading(s: Dictionary, out: Array) -> void:
 		return
 	var busy: Array = inside.filter(func(t: Dictionary) -> bool: return t.state == "loading")
 	var text := "%s empty, with %d spare torpedoes." % ["One tube is" if empty.size() == 1 else "%d tubes are" % empty.size(), int(weapons.reloads)]
-	if not busy.is_empty():
-		text += " %s is being loaded." % busy[0].name
+	if busy.is_empty():
+		text = (text + " " + why_not_loading(s)).strip_edges()
+	else:
+		var stopped := ControlTable.why_stopped(busy[0], s)
+		text += " %s is being loaded." % busy[0].name if stopped == "" else " %s is half loaded. %s" % [busy[0].name, stopped]
 	_job(out, 5, text, ["Load %s" % str(empty[0].name).to_lower(), "tube_load", {"tube": empty[0].id}] if busy.is_empty() and not s.get("systems", {}).get("silent_running", false) else null)
+
+
+## Why the sailors would not load an empty tube now, and how a player can. "" if they would.
+static func why_not_loading(s: Dictionary) -> String:
+	var by_hand := Library.fill_keys("One of you can: hold {key:interact} at the tube’s rear door, right forward.")
+	if s.get("systems", {}).get("silent_running", false):
+		return "The sailors do not load in silent routine. %s It is loud." % by_hand
+	if not s.get("crew", {}).get("assist", {}).get("tubes", true):
+		return "The sailors’ help with the tubes is switched off. " + by_hand
+	if absf(s.get("boat", {}).get("pitch_deg", 0.0)) >= TOO_STEEP:
+		return "Nothing can be loaded until the boat is nearly level."
+	return ""
 
 
 static func _job(out: Array, grave: int, text: String, order: Variant) -> void:
