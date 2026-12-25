@@ -297,6 +297,13 @@ def test_dropout(s):
     a2 = s.player("Bob"); a2.call("join_session", s.code); a2.state("in_patrol")
     r = h.until(lambda r: seat(r, "Bob")["connected"])
     assert seat(r, "Bob")["station"] == was and len(r["roster"]) == 3
+    # A quick restart: back before the host has missed the old link. Nothing may be sent to that one afterwards.
+    a2.proc.kill(); a2.proc.wait(); (s.dir / "Bob.out").unlink(); (s.dir / "Bob.in").unlink(); old = seat(r, "Bob")["peer_id"]
+    a2 = s.player("Bob"); assert seat(h.report(), "Bob")["connected"], "too slow to test this"
+    a2.call("join_session", f"{s.code}@127.0.0.1:{s.port}"); a2.state("in_patrol")
+    h.until(lambda r: seat(r, "Bob")["peer_id"] != old)
+    h.call("set_options", {"note": 1}); a2.until(lambda r: r["options"].get("note") == 1); b.until(lambda r: r["options"].get("note") == 1)
+    h.until(lambda r: seat(r, "Bob")["connected"] and len(r["roster"]) == 3)
     # Someone new replaces a player who went for good.
     b.order(do="quit"); h.until(lambda r: not seat(r, "Cat")["connected"])
     d = s.player("Dan"); d.call("join_session", s.code); d.state("in_patrol")

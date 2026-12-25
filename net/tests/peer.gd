@@ -115,6 +115,7 @@ func obey(order: Dictionary) -> void:
 			var plays: String = order.job
 			hands = load("res://net/tests/errand.gd" if plays.begins_with("errand") else "res://net/tests/mender.gd" if plays in ["repair", "home"]
 				else "res://net/tests/gun_hands.gd" if plays.begins_with("gun")
+				else "res://net/tests/quiet_hands.gd" if plays.begins_with("quiet")
 				else "res://player/rehearsal.gd").new()
 			hands.job = order.job
 			hands.haste = plays == "errand"
@@ -127,6 +128,11 @@ func obey(order: Dictionary) -> void:
 			var mine := hands
 			say({"finished": order.job, "problem": await mine.play()})
 			mine.queue_free()
+		"hands_off":
+			if is_instance_valid(hands):
+				hands.free()
+				for action: StringName in InputMap.get_actions():
+					Input.action_release(action)
 		"ui":  # what a press in the menus does: "campaign.order", "top._press_go"
 			var ui := root.get_node("UI")
 			var way: PackedStringArray = order.call.split(".")

@@ -1546,6 +1546,7 @@ func _on_peer_connected(id: int) -> void:
 		if seat.connected and old != id and old in multiplayer.get_peers():
 			seat.peer_id = id  # first, so the old link's farewell isn't taken for this player leaving
 			_peer.disconnect_peer(old, true)
+			_peer.peer_disconnected.emit(old)  # nobody else says so after a forced end, and we would go on sending to a dead link
 		seat.peer_id = id
 		seat.connected = true
 		seat.name = who.name if who.name == seat.name else seat.name
