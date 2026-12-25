@@ -263,8 +263,10 @@ static func area_name(seen: Dictionary, area_id: String) -> String:
 	return Library.scenario(area_id).title
 
 
-## A name in the middle of a sentence: "the Bay of Naples".
+## A name in the middle of a sentence: "the Bay of Naples", "the waters off Trondheim".
 static func in_words(name: String) -> String:
+	if name.begins_with("Off ") or name.begins_with("North of "):
+		return "the waters " + name[0].to_lower() + name.substr(1)
 	return "the " + name.trim_prefix("The ") if name.begins_with("The ") else name
 
 

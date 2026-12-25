@@ -60,7 +60,8 @@ func build() -> void:
 	_map.add_child(Kit.full_rect(_track))
 
 	_date = Kit.label(Units.date(road.leaves), "Heading")
-	var words := Kit.column(0, [_date, Kit.label("%s to %s" % [road.from.name, CampaignKeeper.in_words(road.to.name)], "Quiet")])
+	var from := CampaignKeeper.in_words(road.from.name)
+	var words := Kit.column(0, [_date, Kit.label("%s to %s" % [from[0].to_upper() + from.substr(1), CampaignKeeper.in_words(road.to.name)], "Quiet")])
 	words.position = Vector2(96, 64)
 	add_child(words)
 

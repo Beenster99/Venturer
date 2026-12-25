@@ -86,3 +86,9 @@ func test_log_is_short_and_in_order() -> String:
 
 func test_no_voyage_for_the_training_trip() -> String:
 	return "" if SeaRoad.of_patrol("training") == null else "the training trip has no voyage"
+
+
+func test_names_read_well_in_a_sentence() -> String:
+	for pair: Array in [["Off Trondheim", "the waters off Trondheim"], ["North of Crete", "the waters north of Crete"], ["The Vestfjord", "the Vestfjord"], ["Lerwick", "Lerwick"]]:
+		if CampaignKeeper.in_words(pair[0]) != pair[1]: return "%s reads as %s" % [pair[0], CampaignKeeper.in_words(pair[0])]
+	return ""
