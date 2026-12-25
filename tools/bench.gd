@@ -4,8 +4,8 @@ extends "res://world/tests/cost_worst.gd"
 ## Start it with --gpu-profile as well to have the drawing of each place divided into its steps.
 ## It changes settings, so it runs only when its user folder is not the player's own: set APPDATA (XDG_DATA_HOME on Linux) to a folder with "bench" in its name.
 
-const WORST := ["menu", "convoy", "shore", "night", "room"]
-const BOAT := ["port", "control_room", "engine_room", "stowage", "red", "bridge", "outside", "under", "periscope", "each", "each_red"]
+const WORST := ["menu", "convoy", "shore", "night", "landmarks", "room"]
+const BOAT := ["port", "control_room", "engine_room", "stowage", "tab", "red", "bridge", "gun", "outside", "under", "periscope", "each", "each_red"]
 
 var _seconds := 4.0
 var _out := ""
@@ -13,6 +13,8 @@ var _preset := "ultra"
 var _views: Array[RID] = []
 var _picture := false
 var _boat := "t_class"
+var _gunner: Gunner = null
+var _press_in := 0.0
 var _boat_depth := -1.0        # held here while a view of her from outside is timed
 
 
@@ -95,20 +97,28 @@ func _aboard(places: Array, parts: bool) -> void:
 		await _each_room(player, s)
 		places.erase(s)
 	for s: String in places:
-		_boat_depth = {"bridge": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0}.get(s, -1.0)
-		if s == "bridge":
+		_boat_depth = {"bridge": 0.0, "gun": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0}.get(s, -1.0)
+		if s in ["bridge", "gun"]:
 			await _run_for(3.0)      # the sea has to run off the bridge first
 		match s:
-			"control_room", "red":
+			"control_room", "red", "tab":
 				player.place(Transform3D(Basis.IDENTITY, Vector3(0.35, 0, 3.2)))
 			"engine_room":
 				player.place(Transform3D(Basis.IDENTITY, Vector3(0, 0, 17.5)))
 			"stowage":
 				player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -22.0)))
-			"bridge":
+			"bridge", "gun":
 				player.place(Transform3D(Basis.IDENTITY, (stations._interior.find_child("Climb_bridge", true, false) as Node3D).global_position + Vector3.UP * 0.05))
 		if s == "red":
 			Game.patrol.interior.set_lighting("red", true)
+		if s == "tab":
+			UI.toggle_map()
+		if s == "gun":
+			await _run_for(3.0)      # the bridge and its guns are fitted once he is out there
+			Net.send_command("gun", {"man": true})
+			player.gunner.take("deck")
+			player._go(LocalPlayer.Mode.GUN)
+			_gunner = player.gunner
 		if s in ["outside", "under"]:
 			stations.outside.look()
 			for part: Array in [["_yaw", 140.0], ["_pitch", 9.0 if s == "outside" else -4.0], ["_distance", 90.0], ["_distance_now", 90.0]]:
@@ -120,6 +130,12 @@ func _aboard(places: Array, parts: bool) -> void:
 			stations.periscope.look()
 		await _run_for(8.0 if s in ["under", "periscope"] else 3.0)
 		await _measure(s, "")
+		if s == "tab":
+			UI.toggle_map()
+		if s == "gun":
+			print("GUN at it: %s, rounds left %s" % [player.mode == LocalPlayer.Mode.GUN, Gunner.state("deck")])
+			_gunner = null
+			player.leave_station()
 		if s == "outside" or s == "under":
 			stations.outside.close()
 		elif parts and s in ["control_room", "engine_room", "stowage", "red"]:
@@ -136,9 +152,14 @@ func _each_room(player: LocalPlayer, s: String) -> void:
 		await _measure("%s-%s-%s" % [_boat, c.name, s], "")
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _boat_depth >= 0.0 and Net._world:
 		Net._world.boat.depth = _boat_depth
+	_press_in -= delta
+	if _gunner and _press_in <= 0.0:   # he fires whenever she is loaded
+		_press_in = 0.5
+		_gunner.release()
+		_gunner.press()
 
 
 ## Tries each part of a room's picture another way, one at a time, and puts it back.

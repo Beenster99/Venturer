@@ -49,16 +49,19 @@ func _open(s: String) -> Node:
 			for i in 18:
 				var at := Vector2(2000.0, 0).rotated(deg_to_rad(30.0)) + Vector2(-(i / 6) * 330.0, (i % 6 - 2.5) * 420.0).rotated(deg_to_rad(-20.0))
 				scene.ships.append(ship.merged({"id": "s%d" % i, "ship_id": SHIPS[i], "x_m": at.x, "y_m": at.y}, true))
-		"shore":
+		"shore", "landmarks":
 			bearing = 95.0
 			scene.boat.x_m = 2700.0
+			if s == "landmarks":
+				scene.landmarks = [{"key": "a", "kind": "lighthouse", "x": 3375.0, "y": -250.0}, {"key": "b", "kind": "signal_station", "x": 3780.0, "y": -400.0},
+					{"key": "c", "kind": "battery", "x": 3920.0, "y": -150.0}, {"key": "d", "kind": "watch_tower", "x": 4370.0, "y": 400.0}]
 		"night":
 			scene.environment.merge({"sea_state": 4.0, "wind_kn": 24.0, "cloud": 0.95, "weather": "rain", "visibility_m": 7000.0}, true)
 			scene.sun_elevation_deg = -25.0
 			scene.ships.append(ship.merged({"id": "a", "ship_id": "ankara", "x_m": 520.0, "y_m": 300.0, "burning": true, "sinking": 0.3, "list_deg": 9.0}, true))
 			scene.ships.append(ship.merged({"id": "b", "ship_id": "orsa", "x_m": 700.0, "y_m": -100.0, "searchlight_deg": 250.0, "speed_kn": 20.0}, true))
 	w.apply_scene(scene)
-	if s == "shore" and w.has_method("set_coast"):
+	if s in ["shore", "landmarks"] and w.has_method("set_coast"):
 		w.set_coast(CoastShape.new({"distance_m": 4000.0, "bearing_deg": 90.0, "skerries": 0.15, "fjords": 0.35, "snow_line_m": 250.0}, 7))
 	w.set_view("eye")
 	w.set_eye(bearing, 0.0, 9.0, fov)      # clear of the bridge plating
