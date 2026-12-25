@@ -8,4 +8,4 @@ if __name__ == "__main__":
     borrow(B, RM, y=U.DROP, ZF=ZF, ZA=ZA, HALF=1.18, NOSE=1.2, TAIL=1.6, HATCH=.95, SCOPE=1.80, LADDER=2.42, RIM=([-1.85, -.45, .75, 2.35, 3.65], [h-U.DROP for h in (6.76, 6.68, 6.55, 6.40, 6.10)]))
     B.walls(); B.floor(); B.hatch(); B.standards(); g = U.Gathered(RM)
     for k in ("put", "solid", "add", "node", "control"): setattr(B, k, getattr(g, k))
-    B.RM = g; B.fittings(); save(RM)
+    B.RM = g; B.REACH = .14; B.fittings(); save(RM)

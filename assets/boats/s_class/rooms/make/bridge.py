@@ -24,4 +24,4 @@ if __name__ == "__main__":
     borrow(B, RM, -HATCH, DROP, HATCH, 90); B.hatch()                  # the lid is hinged aft, over the tower's ladder
     g = Gathered(RM)
     for k in ("put", "solid", "add", "node", "control"): setattr(B, k, getattr(g, k))
-    B.RM = g; B.fittings(); save(RM)
+    B.RM = g; B.REACH = .16; B.fittings(); save(RM)

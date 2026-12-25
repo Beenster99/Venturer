@@ -24,4 +24,4 @@ if __name__ == "__main__":
     B.walls(); B.floor(); B.hatch(); B.standards()
     g = Gathered(RM)
     for k in ("put", "solid", "add", "node", "control"): setattr(B, k, getattr(g, k))
-    B.RM = g; B.fittings(); save(RM)
+    B.RM = g; B.REACH = .14; B.fittings(); save(RM)

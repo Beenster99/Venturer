@@ -3,8 +3,7 @@ extends RefCounted
 
 ## The deck's height in each class, and how far along it a person walks on either side.
 const BRIDGES := {"t_class": [5.85, -1.3, 1.9], "u_class": [4.95, -0.5, 2.1], "v_class": [5.5, -0.5, 1.8], "s_class": [5.93, -0.5, 1.9]}
-const CONTROLS := ["door_conning_tower_bridge", "bridge_bearing", "bridge_sight", "lookout_port", "lookout_starboard", "klaxon_bridge",
-	"signal_lamp", "telephone_bridge"]
+const CONTROLS := ["door_conning_tower_bridge", "bridge_bearing", "bridge_sight", "klaxon_bridge", "signal_lamp", "telephone_bridge"]
 
 
 func test_everything_is_there() -> String:
@@ -23,6 +22,9 @@ func _everything_is_there(id: String) -> String:
 	for node: Node3D in bridge.find_children("*", "Node3D", true, false):
 		if node.has_meta("control_id") and node.has_node("Point"):
 			found[node.get_meta("control_id")] = true
+	for id_found: String in found:
+		if id_found.begins_with("lookout_"):
+			problems.append("mounted binoculars, but the watch carries its own")
 	for control: String in CONTROLS:
 		if not found.has(control):
 			problems.append("no control " + control)
