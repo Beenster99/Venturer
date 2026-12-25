@@ -278,6 +278,8 @@ static func _work_words(entry: Dictionary, state: Dictionary) -> String:
 			"loading":
 				var doing: String = {"drain": "draining", "rig": "rigging the tackle", "haul": "hauling the torpedo in",
 					"shut": "shutting the rear door"}.get(t.get("stage"), "loading")
+				if reading(state, "systems.silent_running") == true:
+					doing = "loading. Loud" if t.get("hands", 0) > 0 else "half loaded. The sailors keep still. Hold to go on, loud"
 				return "No. %d: %s, %d%%" % [t.id, doing, roundi(t.progress * 100.0)]
 			"service":
 				return _service_words(t)
