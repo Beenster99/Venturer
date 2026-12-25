@@ -52,7 +52,8 @@ var _zoomed := false          # by one press, in the setting that keeps it so un
 var _fov := 75.0
 var _hold_time := 0.0
 var _hold_moved := false
-var _work_wait := 0.0
+var _stroke_due := 0.0           # no stroke before this time, in seconds
+var _stroke_stage := ""         # the step the key was pressed for
 var _hold_tap_only := false
 var _pose_wait := 0.0
 var _step_wait := 0.0
@@ -218,10 +219,10 @@ func _use() -> void:
 					if focused.entry.has("panel"):
 						_open_surface(focused)
 				"dial", "detent", "work":
+					if focused.entry.kind == "work":
+						if not _begin_strokes():
+							return
 					held = focused
-					_work_wait = 1.0
-					if held.entry.kind == "work":
-						held.work(true)
 					_hold_time = 0.0
 					_hold_moved = false
 					_go(Mode.HOLD)
@@ -236,6 +237,36 @@ func _use() -> void:
 					_glass = focused
 					_glass_wait = 0.0
 					_go(Mode.GLASS)
+
+
+## The first stroke of a job done by hand. False if there is nothing to do here now.
+func _begin_strokes() -> bool:
+	var job := HandWork.now(focused.entry, Net.snapshot)
+	_stroke_stage = job.get("stage", "")
+	if not job.has("order"):
+		return false
+	_stroke(focused)
+	return true
+
+
+## A key that is held keeps the strokes coming, but only to the end of this step. The next one is begun with a press of its own.
+func _keep_stroking() -> void:
+	var job := HandWork.now(held.entry, Net.snapshot)
+	if job.get("stage", "") != _stroke_stage or not job.has("order"):
+		_release()
+	elif Time.get_ticks_msec() * 0.001 >= _stroke_due:
+		_stroke(held)
+
+
+func _stroke(control: BoatControl) -> void:
+	var clock := Time.get_ticks_msec() * 0.001
+	if clock < _stroke_due - 0.1:
+		return      # quicker than hands can go
+	_stroke_due = clock + HandWork.STROKE_S
+	control.work()
+	stations.stroke(control)
+	if not HandWork.now(control.entry, Net.snapshot).get("held", false):
+		_shock_speed += Vector3(randf_range(-0.15, 0.15), -0.45, 0.0)      # his weight goes into it
 
 
 ## The pair round his neck: up to the eyes, or down again.
@@ -570,10 +601,7 @@ func _process(delta: float) -> void:
 	if mode == Mode.GUN and not gunner.step(delta):
 		_go(Mode.WALK)
 	if mode == Mode.HOLD and held.entry.kind == "work":
-		_work_wait -= delta
-		if _work_wait <= 0.0:
-			_work_wait = 1.0
-			held.work(false)
+		_keep_stroking()
 	_move_camera(delta)
 	_hold_lamp()
 	_breathe(delta)
@@ -662,7 +690,7 @@ func _move_camera(delta: float) -> void:
 	var fov: float = _setting("graphics/fov", 75.0)
 	if mode == Mode.HOLD:
 		fov -= 10.0
-		var to := camera.global_transform.basis.inverse() * (held.part.global_position - camera.global_position).normalized()
+		var to := camera.global_transform.basis.inverse() * (held.eye_point() - camera.global_position).normalized()
 		var ease := minf(1.0, delta * 2.5)
 		yaw += -to.x * ease * float(to.z < 0.0)
 		pitch = clampf(pitch + to.y * ease * float(to.z < 0.0), -1.45, 1.45)
@@ -873,6 +901,9 @@ func _show_label() -> void:
 	if focused != null:
 		next = {"id": focused.id, "name": focused.title, "verb": ControlTable.verb(focused.entry, Net.snapshot), "action": "interact",
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric"), "next": ControlTable.next_step(focused.entry, Net.snapshot)}
+		var steps: Dictionary = HandWork.now(focused.entry, Net.snapshot).get("steps", {})
+		if not steps.is_empty():
+			next.steps = steps
 		if mode == Mode.GLASS:
 			next.verb = "Mark target"
 			next.detail = "Bearing %03d°. %s to step back" % [roundi(_glass_bearing()) % 360, Settings.key_name("station_exit")]

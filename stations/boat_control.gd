@@ -12,6 +12,7 @@ var part: Node3D               ## the first of its moving parts, the one a hand 
 var title := ""
 var target_size := 0.0       ## how much room it takes up, to choose between two that overlap
 var _middle: Node3D          ## what a player looks at to mean this one
+var look_at_point := Vector3.INF     ## the work itself, where that is not the moving part: the tube behind an open door
 var also_lit: Array = []     ## what else belongs to it and is outlined with it
 var _parts: Array[Dictionary] = []      # {node, rest, axis, min, max, slide}; a pair of doors has two
 var _solid: Array[StaticBody3D] = []    # what a door blocks the way with
@@ -122,12 +123,15 @@ func is_open_enough() -> bool:
 	return _shown > 0.75
 
 
-## Keeps at a job that takes as long as it is held.
-func work(begun: bool) -> void:
+## One stroke at a job done by hand.
+func work() -> void:
 	_working = 1.0
-	if begun:
-		_sound()
-	ControlTable.work(entry, Net.snapshot, begun)
+	ControlTable.work(entry, Net.snapshot)
+
+
+## Where the eye rests while a hand is at it.
+func eye_point() -> Vector3:
+	return look_at_point if look_at_point != Vector3.INF else part.global_position
 
 
 ## Moves by a number of steps. Part steps add up.

@@ -43,8 +43,8 @@ const ALL := {
 		"order": ["gun", "man"]},
 	"deck_gun": {"station": "", "name": "Deck gun", "verb": "Work it yourself", "kind": "gun", "gun": "deck"},
 	"light_gun": {"station": "", "name": "Light gun", "verb": "Work it yourself", "kind": "gun", "gun": "light"},
-	"deck_gun_load": {"station": "", "name": "Deck gun", "verb": "Hold to load", "kind": "work", "gun": "deck"},
-	"light_gun_load": {"station": "", "name": "Light gun", "verb": "Hold to change the drum", "kind": "work", "gun": "light"},
+	"deck_gun_load": {"station": "", "name": "Deck gun", "verb": "Load", "kind": "work", "gun": "deck"},
+	"light_gun_load": {"station": "", "name": "Light gun", "verb": "Change the drum", "kind": "work", "gun": "light"},
 	"klaxon": {"station": "helm", "name": "Klaxon", "verb": "Crash dive", "kind": "press", "order": ["crash_dive"]},
 
 	# Ballast and engineering
@@ -121,7 +121,7 @@ const ALL := {
 		"step": 1.0, "read": "boat.after_planes_deg", "live": true, "order": ["planes", "after_deg"], "unit": "planes",
 		"gear": "after_planes", "by_hand": "systems.hand_planes"},
 
-	"reload_tackle": {"station": "attack", "name": "Loading tackle", "verb": "Hold to haul", "kind": "work", "load": 0},
+	"reload_tackle": {"station": "attack", "name": "Loading tackle", "verb": "Heave", "kind": "work", "load": 0},
 	"handbook": {"station": "", "name": "Handbook", "verb": "Open", "kind": "surface", "handbook": true},
 }
 
@@ -180,8 +180,8 @@ static func _fitting(id: String) -> Dictionary:
 	if id.begins_with("tube_door_") or id.begins_with("tube_drain_"):
 		var n := int(id.get_slice("_", 2))
 		var door := id.begins_with("tube_door_")
-		return {"station": "attack", "name": "No. %d tube %s" % [n, "rear door" if door else "drain"], "verb": "Hold to load",
-			"kind": "work", "load": n, "stages": ["rig", "haul"] if door else ["drain"], "ease": 3.0}
+		return {"station": "attack", "name": "No. %d tube %s" % [n, "rear door" if door else "drain"], "verb": "Load",
+			"kind": "work", "load": n, "part": "door" if door else "drain", "ease": 2.4 if door else 3.0}
 	if id == "ladder_bridge":
 		return {"station": "", "name": "Ladder below", "verb": "Climb down", "kind": "ladder"}
 	if id.begins_with("ladder_"):
@@ -190,7 +190,7 @@ static func _fitting(id: String) -> Dictionary:
 		return {"station": "", "name": "Bearing sight" if id == "bridge_bearing" else "Torpedo night sight",
 			"verb": "Look through", "kind": "glass", "fov": 14.0, "order": ["bridge_sight", "bearing_deg"]}
 	if id.begins_with("leak_"):
-		return {"station": "", "name": "Flange", "verb": "Hold to tighten", "kind": "work", "leak": id.trim_prefix("leak_").rstrip("0123456789").trim_suffix("_")}
+		return {"station": "", "name": "Flange", "verb": "Heave on the spanner", "kind": "work", "leak": id.trim_prefix("leak_").rstrip("0123456789").trim_suffix("_")}
 	if id.begins_with("extinguisher_"):
 		return {"station": "", "name": "Fire extinguisher", "verb": "Hold to use", "kind": "work", "fire": id.trim_prefix("extinguisher_")}
 	if id.begins_with("telephone_"):
@@ -220,122 +220,25 @@ static func tube_to_load(entry: Dictionary, state: Dictionary) -> Dictionary:
 	return empty
 
 
-## Called when a job is taken in hand and once a second while it is held.
-static func work(entry: Dictionary, state: Dictionary, begun: bool) -> void:
-	var target := ""
-	if entry.has("gun"):
-		if state.get("weapons", {}).get("guns", {}).get(entry.gun, {}).get("load", 0.0) < 1.0:
-			Net.send_command("gun_load", {"gun": entry.gun})
-		return
-	if entry.has("load"):
-		var t := tube_to_load(entry, state)
-		if t.get("state", "") in ["empty", "fired"] and begun:
-			Net.send_command("tube_load", {"tube": t.id})
-		elif t.get("state", "") == "loading":
-			target = "tube_%d" % t.id
-		elif can_check(entry, t) and not begun:      # a touch does nothing: he has to mean it
-			Net.send_command("torpedo_service", {"tube": t.id})
-	elif entry.has("leak") and room(state, entry.leak).get("leak_tps", 0.0) > 0.0:
-		target = entry.leak
-	elif entry.has("fire") and room(state, entry.fire).get("fire", 0.0) > 0.0:
-		target = entry.fire
-	if target != "":
-		Net.send_command("lend_hand", {"target": target})
-
-
-## Whether a man at this rear door can draw the torpedo back to look it over, or is at it.
-static func can_check(entry: Dictionary, t: Dictionary) -> bool:
-	return entry.load > 0 and "haul" in entry.get("stages", []) and t.get("kind") == "internal" and t.has("checked") \
-		and (t.state == "service" or t.state == "loaded" and not t.checked)
+## One stroke at a job done by hand, or a second more of one that is held. See HandWork.
+static func work(entry: Dictionary, state: Dictionary) -> void:
+	var order: Array = HandWork.now(entry, state).get("order", [])
+	if not order.is_empty():
+		Net.send_command(order[0], order[1])
 
 
 static func verb(entry: Dictionary, state: Dictionary) -> String:
-	if entry.has("tube") or entry.has("load"):
-		return loading_help(entry, state).get("verb", entry.verb)
-	return entry.verb
+	return HandWork.now(entry, state).get("verb", entry.verb)
 
 
 ## The longer line under a control's name where its state decides what helps: the next step, or what is in the way. Often empty.
 static func next_step(entry: Dictionary, state: Dictionary) -> String:
-	return loading_help(entry, state).get("next", "") if entry.has("tube") or entry.has("load") else ""
+	return HandWork.now(entry, state).get("next", "")
 
 
-## What to do at a tube, its lever or the tackle: {verb, next}. An empty verb means that nothing can be done here now.
-static func loading_help(entry: Dictionary, state: Dictionary) -> Dictionary:
-	var lever := entry.has("tube")
-	var t := tube(state, entry.tube) if lever else tube_to_load(entry, state)
-	match t.get("state", ""):
-		"empty", "fired":
-			var stop := _why_empty(t, state)
-			if stop != "":
-				return {"verb": "", "next": stop}
-			var minutes := _loading_minutes(state)
-			if reading(state, "systems.silent_running") == true:
-				if lever:
-					return {"verb": "Get it ready to load", "next": "The sailors do not load in silent routine. End it, or go forward and work at the tube’s rear door."}
-				return {"verb": "Hold to load", "next": "The sailors do not load in silent routine. By hand it takes about %d minutes, and it is loud." % minutes.alone}
-			if lever:
-				return {"verb": "Load it", "next": "The sailors take about %d minutes. Help at its rear door makes it faster." % minutes.sailors}
-			return {"verb": "Hold to load", "next": "The sailors take about %d minutes, or %d if you keep holding. It can be heard." % [minutes.sailors, minutes.helped]}
-		"loading":
-			var stop := why_stopped(t, state)
-			if lever:
-				return {"verb": "", "next": stop if stop != "" else "About %s left. Help at its rear door makes it faster." % _minutes_left(t)}
-			if stop != "":
-				return {"verb": "Hold to load" if reading(state, "systems.silent_running") == true and not _tilted(state) else "", "next": stop}
-			return {"verb": "Hold to load", "next": "About %s left%s." % [_minutes_left(t), "" if t.get("hands", 0) > 0 else ". It goes faster if you keep holding"]}
-		"service":
-			if lever:
-				return {"verb": "", "next": "Its torpedo is drawn back for a check. Run it home at the rear door."}
-			return {"verb": "Hold to work on it" if can_check(entry, t) else "", "next": "She is not level enough to move a torpedo." if _tilted(state) else ""}
-		"ready", "opening":
-			return {} if lever else {"verb": ""}
-		"loaded":
-			if lever:
-				return {}
-			return {"verb": "Hold to draw it back and check it" if can_check(entry, t) else ""}
-	return {} if lever else {"verb": ""}
-
-
-## Why no torpedo can go into this empty tube now, or "".
-static func _why_empty(t: Dictionary, state: Dictionary) -> String:
-	if t.kind != "internal":
-		return "It lies outside the hull, and cannot be loaded at sea."
-	if state.get("weapons", {}).get("reloads", 0) < 1:
-		return "There are no spare torpedoes left."
-	for other: Dictionary in state.weapons.tubes:
-		if other.state == "loading":
-			var held := why_stopped(other, state)
-			return "One tube is loaded at a time, and No. %d comes first. %s" % [other.id, held if held != "" else "It needs about %s more." % _minutes_left(other)]
-		if other.state == "service":
-			return "The gear is in use. Run No. %d’s torpedo home first, at its rear door." % other.id
-	return "She is tilted too far. Bring her within 8 degrees of level to load." if _tilted(state) else ""
-
-
-## Why a tube that is half loaded gets no further, or "".
+## Why a tube that is half loaded gets no further by itself, or "".
 static func why_stopped(t: Dictionary, state: Dictionary) -> String:
-	if _tilted(state):
-		return "She is tilted too far. Loading goes on once she is within 8 degrees of level."
-	for gear: Dictionary in state.get("damage", {}).get("equipment", []):
-		if gear.id == "tubes" and gear.get("condition", 1.0) < 0.05:
-			return "The tubes are damaged. Loading goes on once they are mended."
-	if reading(state, "systems.silent_running") == true and t.get("hands", 0) == 0:
-		return "The sailors stopped for silent routine. End it, or load by hand at the rear door. That is loud."
-	return ""
-
-
-static func _tilted(state: Dictionary) -> bool:
-	return absf(state.get("boat", {}).get("pitch_deg", 0.0)) >= 8.0
-
-
-static func _minutes_left(t: Dictionary) -> String:
-	var minutes := maxi(1, roundi(t.get("seconds_left", 0.0) / 60.0))
-	return "1 minute" if minutes == 1 else "%d minutes" % minutes
-
-
-static func _loading_minutes(state: Dictionary) -> Dictionary:
-	var whole: float = SimData.boat(state.get("boat", {}).get("class_id", "t_class")).reload_time_s / 60.0
-	return {"sailors": roundi(whole), "helped": roundi(whole / 1.6), "alone": roundi(whole / SimWeapons.ALONE)}
+	return HandWork.why_stopped(t, state)
 
 
 static func _checked_words(t: Dictionary) -> String:
@@ -344,10 +247,8 @@ static func _checked_words(t: Dictionary) -> String:
 
 
 static func _service_words(t: Dictionary) -> String:
-	var doing: String = {"draw": "drawing back. Loud", "check": "checking. Quiet", "home": "running home. Loud"}.get(t.get("stage"), "drawn back")
-	if t.get("hands", 0) == 0:
-		doing = "drawn back, and nobody at it"
-	return "No. %d: %s, %d%%%s" % [t.id, doing, roundi(t.progress * 100.0), ". " + _checked_words(t).trim_prefix("Checked. ") if t.checked else ""]
+	var doing: String = {"draw": "coming back", "check": "drawn back", "home": "checked, and still drawn back"}.get(t.get("stage"), "drawn back")
+	return "No. %d: %s%s" % [t.id, doing, ". " + _checked_words(t).trim_prefix("Checked. ") if t.checked else ""]
 
 
 static func _spares(left: int) -> String:
@@ -362,11 +263,9 @@ static func _work_words(entry: Dictionary, state: Dictionary) -> String:
 				var left: int = state.get("weapons", {}).get("reloads", 0)
 				return "No. %d is empty. %s" % [t.id, _spares(left)]
 			"loading":
-				var doing: String = {"drain": "draining", "rig": "rigging the tackle", "haul": "hauling the torpedo in",
-					"shut": "shutting the rear door"}.get(t.get("stage"), "loading")
-				if reading(state, "systems.silent_running") == true:
-					doing = "loading. Loud" if t.get("hands", 0) > 0 else "half loaded, and nobody at it"
-				return "No. %d: %s, %d%%" % [t.id, doing, roundi(t.progress * 100.0)]
+				var doing: String = {"drain": "draining", "open": "drained", "rig": "hoisting a spare", "haul": "torpedo going in",
+					"shut": "torpedo in"}.get(t.get("stage"), "loading")
+				return "No. %d: %s" % [t.id, doing]
 			"service":
 				return _service_words(t)
 			"":
@@ -374,8 +273,8 @@ static func _work_words(entry: Dictionary, state: Dictionary) -> String:
 		return _checked_words(t) if t.get("checked", false) else "Loaded"
 	var c := room(state, entry.get("leak", entry.get("fire", "")))
 	if entry.has("leak"):
-		return "Leaking" if c.get("leak_tps", 0.0) > 0.0 else "Tight"
-	return "Fire here" if c.get("fire", 0.0) > 0.0 else "Full"
+		return "Leaking, %.1f tons a minute" % maxf(0.1, c.leak_tps * 60.0) if c.get("leak_tps", 0.0) > 0.0 else "Tight"
+	return "Fire here, %d%%" % maxi(1, roundi(c.fire * 100.0)) if c.get("fire", 0.0) > 0.0 else "Full"
 
 
 ## Follows a dotted path such as "weapons.tubes.0.run_depth_m". Null when any part is missing.
@@ -414,9 +313,11 @@ static func value(entry: Dictionary, state: Dictionary) -> Variant:
 		return false
 	if entry.has("power"):
 		return room(state, entry.power).get("power", true)
-	if entry.has("stages"):
+	if entry.has("part"):
 		var t := tube(state, entry.load)
-		return 1.0 if t.get("stage") in entry.stages or t.get("state") == "service" and "haul" in entry.stages else 0.0
+		if entry.part == "drain":
+			return 1.0 if t.get("draining", false) or t.get("stage") == "drain" and t.progress > 0.002 else 0.0
+		return 1.0 if t.get("stage") in ["rig", "haul", "shut"] or t.get("state") == "service" else 0.0
 	if entry.has("leak"):
 		return 0.0 if room(state, entry.leak).get("leak_tps", 0.0) > 0.0 else 1.0
 	if entry.get("order", [""])[0] == "gun":

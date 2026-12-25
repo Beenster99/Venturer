@@ -13,6 +13,7 @@ var upper_hatch := 5.75
 var bridge_deck := 5.85
 var _interior: Node3D
 var _tails: Array[TorpedoTail] = []
+var _effects := WorkEffects.new()
 
 
 func _ready() -> void:
@@ -35,11 +36,16 @@ func _ready() -> void:
 			var tail := TorpedoTail.behind(controls[id].part, int(id.get_slice("_", 2)))
 			add_child(tail)
 			_tails.append(tail)
+	_effects.setup(self)
+	add_child(_effects)
 
 
 func _process(delta: float) -> void:
 	for tail in _tails:
-		tail.step(delta, ControlTable.tube(Net.snapshot, tail.tube))
+		var t := ControlTable.tube(Net.snapshot, tail.tube)
+		tail.step(delta, t)
+		var door: BoatControl = controls["tube_door_%d" % tail.tube]
+		door.look_at_point = tail.mouth() if tail.visible else Vector3.INF
 
 
 ## The ladder through the conning tower. Its head on the bridge is HatchMouth's. boat-art marks where a climber stands at each level; the rungs are just aft.
@@ -96,6 +102,16 @@ func _adopt(node: Node) -> void:
 		gauges.append(gauge)
 	for child in node.get_children():
 		_adopt(child)
+
+
+## A friend's figure is at this control, or at none.
+func friend_at(peer_id: int, control: BoatControl) -> void:
+	_effects.at_work[peer_id] = control
+
+
+## The player here gives one stroke.
+func stroke(control: BoatControl) -> void:
+	_effects.stroke(control)
 
 
 ## The control a click area belongs to, or null.
