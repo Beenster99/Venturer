@@ -149,6 +149,7 @@ func _spray_from(control: BoatControl, eye: Vector3) -> void:
 	var fire := RoomState.fire_at(control.entry.fire)
 	var from := eye + Vector3(0.0, -0.35, 0.0) if eye != Vector3.INF else control.middle() + Vector3.UP * 0.3
 	jet.global_position = from
+	control.look_at_point = fire + Vector3.UP * 0.3 if fire != Vector3.INF else Vector3.INF      # his eye is on the fire
 	if fire != Vector3.INF and from.distance_to(fire + Vector3.UP * 0.3) > 0.05:
 		jet.look_at(fire + Vector3.UP * 0.3 + Vector3(0.001, 0.0, 0.0))
 	if Audio.has_method("hold"):

@@ -15,6 +15,7 @@ var _interior: Node3D
 var _tails: Array[TorpedoTail] = []
 var _effects := WorkEffects.new()
 var _spares: Array[Node3D] = []      # on the rack, the first to be taken first
+var _hook: Node3D                    # the chain and hook of the loading tackle
 var _table: Node3D                   # the mess table that hangs where a torpedo has to pass, in some boats
 
 
@@ -40,6 +41,7 @@ func _ready() -> void:
 			_tails.append(tail)
 	_effects.setup(self)
 	_table = _interior.find_child("Mess_table", true, false) as Node3D if _interior != null else null
+	_hook = _interior.find_child("Tackle_hook", true, false) as Node3D if _interior != null else null
 	for i in 12:
 		var spare := _interior.find_child("Spare_%d" % (i + 1), true, false) as Node3D if _interior != null else null
 		if spare != null:
@@ -49,11 +51,31 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_lay_out_spares()
+	var slung: TorpedoTail = null
 	for tail in _tails:
 		var t := ControlTable.tube(Net.snapshot, tail.tube)
 		tail.step(delta, t)
 		var door: BoatControl = controls["tube_door_%d" % tail.tube]
 		door.look_at_point = tail.mouth() if tail.visible else Vector3.INF
+		if tail.visible and t.get("stage") == "rig":
+			slung = tail
+	if controls.has("reload_tackle"):      # he watches what he hoists, not the block above him
+		controls.reload_tackle.look_at_point = slung.global_position - slung.basis.z * 0.6 if slung != null else Vector3.INF
+
+
+## Whether a sailor standing here is in the way of a player at the tubes: the next step of a loading is done close by.
+func is_wanted_by_a_player(at: Vector3, players: Array[Vector3]) -> bool:
+	for t: Dictionary in Net.snapshot.get("weapons", {}).get("tubes", []):
+		if t.kind != "internal" or t.state not in ["loading", "empty", "service"]:
+			continue
+		var place: String = HandWork.PLACE.get(t.get("stage"), "door" if t.state == "service" else "drain")
+		var control: BoatControl = controls.get("reload_tackle" if place == "tackle" else "tube_%s_%d" % [place, t.id])
+		if control == null:
+			continue
+		var there := Vector3(control.middle().x, at.y, control.middle().z)
+		if there.distance_to(at) < 1.3 and players.any(func(p: Vector3) -> bool: return Vector3(p.x, at.y, p.z).distance_to(there) < 2.4):
+			return true
+	return false
 
 
 ## Whether a man standing here is in the way of a torpedo that hangs in the slings or stands out of its tube.
@@ -80,6 +102,8 @@ func _lay_out_spares() -> void:
 			tail.rack = _spares[gone - 1].global_position
 	if _table != null:
 		_table.visible = not slung
+	if _hook != null:
+		_hook.visible = not slung      # the slings take its place
 
 
 ## The ladder through the conning tower. Its head on the bridge is HatchMouth's. boat-art marks where a climber stands at each level; the rungs are just aft.

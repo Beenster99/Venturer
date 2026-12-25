@@ -101,6 +101,10 @@ func _process(delta: float) -> void:
 		return
 	_wait = LOOK_AGAIN_S
 	var jobs := work_to_do(Net.snapshot)
+	var players := _players()
+	for id: String in jobs.keys():      # he leaves the tubes to a player who comes to load
+		if jobs[id] == "load" and _stations.is_wanted_by_a_player(_stations.controls[id].middle(), players):
+			jobs.erase(id)
 	for i in hands.size():
 		if _doing[i] != "" and (not jobs.has(_doing[i]) or RoomState.depth_at(hands[i].position) > RoomState.CHEST_M):
 			_doing[i] = ""
@@ -163,7 +167,17 @@ func _dry_place(from: Vector3) -> Vector3:
 
 
 func _is_unfit(at: Vector3) -> bool:
-	return RoomState.is_bad(at) or _stations.torpedo_passes(at)
+	return RoomState.is_bad(at) or _stations.torpedo_passes(at) or _stations.is_wanted_by_a_player(at, _players())
+
+
+func _players() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var me := get_tree().get_first_node_in_group("local_player") as Node3D
+	if me != null:
+		out.append(me.global_position)
+	for figure: CrewFigure in get_parent()._friends.values():
+		out.append(figure.global_position)
+	return out
 
 
 static func _across_the_boat(at: Vector3) -> Transform3D:
@@ -184,7 +198,8 @@ static func work_to_do(state: Dictionary) -> Dictionary:
 			if c.teams > 1:
 				out["leak_%s_2" % c.id] = "leak"
 	for t: Dictionary in state.get("weapons", {}).get("tubes", []):
-		if t.state == "loading" and t.kind == "internal" and state.get("crew", {}).get("assist", {}).get("tubes", true):
+		if t.state == "loading" and t.kind == "internal" and state.get("crew", {}).get("assist", {}).get("tubes", true) \
+				and not state.get("systems", {}).get("silent_running", false):
 			if t.get("stage") in ["drain", "open"] and t.get("hands", 0) == 0:      # later the torpedo itself fills that place
 				out["tube_door_%d" % t.id] = "load"
 			out["reload_tackle"] = "load"
