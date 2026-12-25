@@ -20,7 +20,7 @@ In a campaign the depot may run short of the Mark VIII, and the older Mark IV fi
 - **Set the depth to suit the target.** They should strike below the waterline and not run underneath. For an escort, set less than its draught.
 - **Not too close.** A torpedo must run {weapon:mk8_2star.arming_run_m|distance} before it is live.
 - **Not too far.** At 2,000 yards she has over a minute to see the wakes and turn.
-- **Loading** takes about {boat.reload_time_s|time} a tube. It can be heard, and stops under silent routine.
+- **Loading** takes about {boat.reload_time_s|time} a tube. It can be heard, and the sailors stop it under silent routine.
 - **Check them** if there is time. A few hide a fault that a check would cure. See [[station-torpedo|torpedo tubes and firing]].
 
 ~ firing station-torpedo station-calculator

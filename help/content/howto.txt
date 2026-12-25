@@ -179,7 +179,7 @@ Three things have to come together: tubes that are ready, a fresh angle, and a b
 
 1. Turn off the track and change your depth. The wakes lead back to where you fired from.
 2. Slow down when you are clear, and listen.
-3. Reload when it is quiet enough. It can be heard, and it stops under silent routine.
+3. Reload when it is quiet enough. It can be heard, and the sailors stop it under silent routine. [[station-torpedo|You may go on by hand]].
 
 ~ station-calculator station-torpedo firing howto-evade
 
