@@ -36,7 +36,7 @@ const CATALOGUE := {
 	"klaxon": {"station": "bridge", "help": "Sound the diving alarm. Everyone goes below and she dives fast.", "args": {}},
 	"signal_lamp": {"station": "bridge", "help": "Show the signal lamp. Anyone may see it.", "args": {"on": {"kind": "bool"}}},
 	"periscope_zoom": {"station": "periscope", "help": "Switch between low and high power.", "args": {"high": {"kind": "bool"}}},
-	"observe": {"station": "periscope", "help": "Take the bearing, range and angle of the ship on the crosswire.", "args": {}},
+	"observe": {"station": "periscope", "help": "Take the bearing, range and angle of the ship on the crosswire, or the bearing of something ashore.", "args": {}},
 	"solution_target": {"station": "fruit_machine", "help": "Choose the contact to aim at.", "args": {"contact": {"kind": "text"}}},
 	"solution_set": {"station": "fruit_machine", "help": "Set the target's range, course or speed.", "args": {"range_m": {"kind": "number", "min": 100.0, "max": 20000.0, "optional": true}, "course_deg": {"kind": "number", "min": 0.0, "max": 360.0, "optional": true}, "speed_kn": {"kind": "number", "min": 0.0, "max": 40.0, "optional": true}}},
 	"solution_from_plot": {"station": "fruit_machine", "help": "Copy the plot's best estimate.", "args": {}},
@@ -273,6 +273,10 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"periscope_zoom":
 			s.high_power = args.high
 		"observe":
+			var on_wire := s.on_crosswire(w) if b.surfaced() or s.scope != "" else null
+			if on_wire == null or absf(SimUnits.wrap180(w.bearing_to(on_wire) - s.scope_bearing)) > 4.0:
+				if not w.shore.take_bearing(w).is_empty():
+					return OK
 			var c := s.observe(w)
 			if c.is_empty():
 				return no("There is no ship on the crosswire.")

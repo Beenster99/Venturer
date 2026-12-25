@@ -41,6 +41,11 @@ func place(along: float, inland: float) -> Vector2:
 	return _in * (distance + inland) + _along * along
 
 
+## How far along the coast a point lies, as place() counts it.
+func along(x_m: float, y_m: float) -> float:
+	return Vector2(x_m, y_m).dot(_along)
+
+
 ## Metres above the sea; negative under it.
 func height(x_m: float, y_m: float) -> float:
 	var p := Vector2(x_m, y_m)

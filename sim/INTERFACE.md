@@ -101,7 +101,8 @@ and damaged, contacts identified, contacts followed closely enough to report, an
 `stats` has `fired`, `hits`, `sunk_names`, `detected`, `charges` (depth charges dropped).
 
 `sea`: `objects` [{`id`,`kind` ("raft","mine","wreckage"),`bearing_deg`,`range_m`,`text`,`alongside`,`picking_up` 0..1}] that the crew has seen in the last half hour, `mines_reported` [{`points` [[x_m, y_m]],`text`}],
-`signals` [{`id`,`t`,`text`,`place` null or {`x_m`,`y_m`,`error_m`,`seen_s`,`course_deg`,`speed_kn`}}], `barometer_hpa`, `barometer_trend` ("falling","steady","rising").
+`signals` [{`id`,`t`,`text`,`place` null or {`x_m`,`y_m`,`error_m`,`seen_s`,`course_deg`,`speed_kn`}}], `barometer_hpa`, `barometer_trend` ("falling","steady","rising"),
+`marks` [{`id`,`kind`,`lines` [{`x_m`,`y_m`,`bearing_deg`}],`place` null or {`x_m`,`y_m`},`error_m` null or metres}]: things ashore that somebody has taken a bearing on. See "On the coast".
 
 `requests`: `list` [{`id`,`kind` (thirteen, see "Requests"),`text`,`received_s`,`place` null or {`x_m`,`y_m`,`error_m`},`letter` null or "R",`facts` [sentences],`result` null or a sentence,`level` 1..5,`window` null or {`from_s`,`to_s`} patrol time,
 `friends` [{`name`,`x_m`,`y_m`}] where our other boats lie (only for "line"),
@@ -147,10 +148,11 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `hull_creak` | `strength` |
 | `leak`, `equipment_damaged`, `equipment_repaired`, `leak_stopped` | `compartment`, `equipment` |
 | `warning` | `code`: `battery_low`,`air_foul`,`too_deep`,`shallow`,`noisy`,`trim_heavy`,`trim_light`,`hp_air_low`,`periscope_exposed`,`solution_stale` |
-| `sighting` | `kind` "raft","wreckage","mine" (with `object`), "folboat" (ours, coming back), "flare" (somebody ashore has seen us; no object), "fishing" (a fishing boat has seen us) or "trap" (with `contact`); `bearing_deg`, `range_m` |
+| `sighting` | `kind` "raft","wreckage","mine" (with `object`), "folboat" (ours, coming back), "flare" (somebody ashore has seen us; no object), "fishing" (a fishing boat has seen us) "trap" (with `contact`) or "landmark" (sailors on the bridge by day, once for each; `landmark` is its kind); `bearing_deg`, `range_m` |
 | `wireless` | `signal` (id in `sea.signals`) |
 | `weather` | `weather` (only when somebody can see it) |
 | `request_received`, `request_news` | `request`: a signal that asks for something; something established or finished about one |
+| `shore_bearing` | `mark` (id in `sea.marks`), `kind`, `bearing_deg`, `lines`; no text, whoever took it has to say it |
 | `shore_light` | `request`, `bearing_deg`, `letter`: what the light on the beach is flashing, which may not be the letter agreed |
 | `folboat` | `request`, `state` "away","lost","aboard" |
 | `bottomed` | `depth_m`: she struck the bottom with way on her, which hurts but does not break her |
@@ -514,3 +516,14 @@ Alone he may load for himself with `gun_load`, at a bit under half their speed; 
 - A torpedo that has been checked is refused another check, so a player who holds on too long does not draw it out again.
 - Until it is home the tube can't be made ready and nothing can be loaded. After 2 minutes untouched, and with nobody hunting us, sailors run it home.
 - In quiet hours the sailors look over one torpedo every 6 hours. That cures a fault and says nothing.
+
+## On the coast
+
+- Two to four things stand on a coast and are on no chart: `kind` "battery", "signal_station", "lighthouse" or "watch_tower". They depend on the land alone, so in a campaign they are found where they were last time. About two coasts in three have a battery.
+  The battery that a **shell** request may meet is there as well. `strays: false` leaves out all but that one.
+- `scene_state().landmarks` [{`key`,`kind`,`x`,`y` (metres, as `x_m` and `y_m`),`heading_deg` towards the sea,`gun_flash_s` patrol time of a battery's last shot, as for ships, -99 before the first}], for drawing only. Nothing in the snapshot gives a landmark away before a bearing is taken.
+- `observe` with no ship within 4 degrees of the crosswire and a landmark within 1.5 takes a bearing instead, 0.7 degrees out as a rule (1.1 in low power), and raises `shore_bearing`. It must be in sight: near enough for the light, above the horizon, and with no island in the way.
+  A bearing from within 300 m of an earlier one replaces that one. At most 12 are kept.
+- Two lines that cross give `place`. `error_m` is one standard deviation of the whole distance, so a thin angle gives a large one, and the place can still be further out than that. It is null while the lines do not cross.
+- A battery that sees us on the surface sends up a flare (`sighting`, kind "flare") and opens fire two and a half minutes later: 7,000 m by day and about 3,100 m by night. It gives over when we dive or draw off. Its flash can be seen, and a bearing taken on it, for 20 seconds.
+- Nobody is sent to a beach within 5,000 m of a battery, unless the request itself speaks of guns. A battery fixed to within 300 m is worth one point at the debrief, and no request ever needs it.
