@@ -74,18 +74,23 @@ func _check_one() -> void:
 	if not await _open_the_way(_stations.controls[door].part.global_position.z) or not await _go_to(door):
 		return
 	_once("begins on No. %d, %s %.2f" % [at.id, at.state, at.progress])
-	_key("interact", 1.0)
-	for i in 400:
-		await _wait(0.5)
-		if Net.snapshot.is_empty():      # the patrol is over
+	# A held key goes on to the end of a step. Each step is begun with a press of its own.
+	for step in 12:
+		_key("interact", 1.0)
+		for i in 40:
+			await _wait(0.25)
+			if Net.snapshot.is_empty() or _player.mode != LocalPlayer.Mode.HOLD:
+				break
+		_key("interact", 0.0)
+		await _wait(0.4)
+		if Net.snapshot.is_empty() or Net.get_state() != "in_patrol":      # the patrol is over
 			break
 		var now := ControlTable.tube(Net.snapshot, at.id)
-		if Net.get_state() != "in_patrol" or now.get("checked", false) and now.state == "loaded":
+		if now.get("checked", false) and now.state == "loaded":
 			break
-		if _player.mode != LocalPlayer.Mode.HOLD:
-			_once("lost hold of No. %d at %.2f, looking at %s" % [at.id, now.progress, _player.focused.id if _player.focused != null else "nothing"])
+		if _player.focused == null or _player.focused.id != door:
+			_once("lost sight of No. %d at %.2f, looking at %s" % [at.id, now.progress, _player.focused.id if _player.focused != null else "nothing"])
 			break
-	_key("interact", 0.0)
 	if Net.snapshot.is_empty():
 		return
 	var after := ControlTable.tube(Net.snapshot, at.id)

@@ -110,7 +110,7 @@ func step(delta: float, state: Dictionary) -> int:
 	elif id == "light" and _elevate != null:
 		_elevate.position = _elevate_rest + _elevate.basis.z * SHAKE_M * _kick
 	if _drum != null:
-		_drum.visible = state.get("in_drum", 1) > 0
+		_drum.visible = state.get("in_drum", 1) > 0 and state.get("strokes", 0) == 0
 	return rounds
 
 

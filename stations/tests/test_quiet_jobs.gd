@@ -26,37 +26,34 @@ func test_he_listens_and_he_checks_a_torpedo() -> String:
 	if player._slate.lines(world.clock.time_s()).is_empty():
 		problems.append("the slate is empty")
 	player._take_off_phones()
-	# To the tubes. A touch does nothing; a hand kept on it draws the torpedo out; letting go stops it.
+	# To the tubes. One press is one heave; a key that is held goes on to the end of the step, and then waits for a new press.
+	Engine.time_scale = 1.0
 	var door: BoatControl = stations.controls.tube_door_2
 	world.boat.pitch = 0.0
+	var at := func() -> Dictionary: return ControlTable.tube(Net.snapshot, 2)
+	var tail: TorpedoTail = stations._tails.filter(func(t: TorpedoTail) -> bool: return t.tube == 2)[0]
 	player.focused = door
 	player._use()
 	player._unuse()
-	await _wait(0.5)
-	var at := func() -> Dictionary: return ControlTable.tube(Net.snapshot, 2)
-	if at.call().state != "loaded":
-		problems.append("a touch began it: %s" % at.call().state)
-	player.held = door
-	player._work_wait = 1.0
-	player._go(LocalPlayer.Mode.HOLD)
-	await _wait(16.0)
-	var tail: TorpedoTail = stations._tails.filter(func(t: TorpedoTail) -> bool: return t.tube == 2)[0]
-	if at.call().state != "service" or at.call().hands != 1 or not tail.visible:
-		problems.append("sixteen seconds of work: %s, tail shown %s" % [at.call(), tail.visible])
-	player._release()
-	await _wait(3.0)
+	await _wait(1.0)
 	var there: float = at.call().progress
-	await _wait(6.0)
-	if at.call().hands != 0 or absf(at.call().progress - there) > 0.001:
+	if at.call().state != "service" or there < 0.05 or there > 0.2 or not tail.visible:
+		problems.append("one press: %s, torpedo shown %s" % [at.call(), tail.visible])
+	await _wait(3.0)
+	if absf(at.call().progress - there) > 0.001:
 		problems.append("it goes on without him, from %.3f to %.3f" % [there, at.call().progress])
 	if player.stations.control_at(tail._reach) != door:
 		problems.append("the torpedo that is out cannot be taken hold of")
-	player.held = door
-	player._go(LocalPlayer.Mode.HOLD)
-	await _wait(75.0)
+	for step: Array in [["check", 4.0], ["home", 4.5], ["", 4.5]]:
+		player.focused = door
+		player._use()
+		await _wait(step[1])
+		if player.mode != LocalPlayer.Mode.WALK or step[0] != "" and at.call().stage != step[0]:
+			problems.append("a held key does not stop at '%s': %s" % [step[0], at.call()])
+			player._release()
+		await _wait(0.5)
 	if at.call().state != "loaded" or not at.call().checked or not tail._chalk.visible:
 		problems.append("done, it says %s" % [at.call()])
-	player._release()
 	Engine.time_scale = 1.0
 	await _close()
 	return "; ".join(problems)

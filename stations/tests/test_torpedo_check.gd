@@ -14,11 +14,11 @@ func test_the_words_at_the_door() -> String:
 	var problems := []
 	var entry: Dictionary = ControlTable.find("tube_door_2")
 	for want: Array in [
-			[_tube("loaded"), "Loaded", "Hold to draw it back and check it"],
-			[_tube("service", 0.15, "draw"), "No. 2: drawing back. Loud, 15%", "Hold to work on it"],
-			[_tube("service", 0.5, "check"), "No. 2: checking. Quiet, 50%", "Hold to work on it"],
-			[_tube("service", 0.5, "check", false, "", 0), "No. 2: drawn back, and nobody at it, 50%", "Hold to work on it"],
-			[_tube("service", 0.8, "home", true, "gyro"), "No. 2: running home. Loud, 80%. The gyro was sticking: cured", "Hold to work on it"],
+			[_tube("loaded"), "Loaded", "Draw it back and check it"],
+			[_tube("service", 0.11, "draw"), "No. 2: coming back", "Heave it back"],
+			[_tube("service", 0.31, "check"), "No. 2: drawn back", "Look over the gyro"],
+			[_tube("service", 0.57, "check"), "No. 2: drawn back", "Look over the pistol"],
+			[_tube("service", 0.8, "home", true, "gyro"), "No. 2: checked, and still drawn back. The gyro was sticking: cured", "Heave it home"],
 			[_tube("loaded", 1.0, null, true), "Checked. Runs true", ""],
 			[_tube("loaded", 1.0, null, true, "pistol"), "Checked. The pistol was bad: cured", ""]]:
 		if _says(want[0]) != want[1]:
@@ -51,25 +51,26 @@ func test_the_tail_slides_out_and_home() -> String:
 	return "; ".join(problems)
 
 
-## With the real rules: a hand kept on it draws it out, finds the trouble and brings it home, and it stops when he lets go.
+## With the real rules: nine strokes draw it out, look it over and bring it home, and it stays put when he lets go.
 func test_one_man_checks_a_torpedo() -> String:
 	var world := SimWorld.create("first_contact", {"seed": 5, "strays": false, "requests": []})
 	var problems := []
 	var entry: Dictionary = ControlTable.find("tube_door_2")
 	var at := func() -> Dictionary: return ControlTable.tube(world.snapshot(), 2)
-	var hold := func(seconds: int) -> void:
-		for s in seconds:
-			if ControlTable.can_check(entry, at.call()):
-				world.command("torpedo_service", {"tube": 2})
-			for i in int(1.0 / SimClock.TICK):
+	var work := func(strokes: int) -> void:
+		for n in strokes:
+			var job := HandWork.now(entry, world.snapshot())
+			if job.has("order"):
+				world.command(job.order[0], job.order[1])
+			for i in roundi(HandWork.STROKE_S / SimClock.TICK):
 				world.tick()
-	hold.call(12)
+	work.call(2)
 	var drawn: float = at.call().progress
 	for i in int(20.0 / SimClock.TICK):
 		world.tick()
-	if at.call().state != "service" or absf(at.call().progress - drawn) > 0.04:
+	if at.call().state != "service" or absf(at.call().progress - drawn) > 0.001:
 		problems.append("left alone it goes on from %.2f to %.2f" % [drawn, at.call().progress])
-	hold.call(90)
+	work.call(7)
 	if at.call().state != "loaded" or not at.call().checked:
-		problems.append("after 100 seconds of work: %s" % [at.call()])
+		problems.append("after nine strokes: %s" % [at.call()])
 	return "; ".join(problems)

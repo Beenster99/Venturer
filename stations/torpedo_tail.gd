@@ -131,6 +131,12 @@ func step(delta: float, t: Dictionary) -> void:
 			shaft.rotation.z += delta * 1.4 * float(shaft.get_meta("turns", 1.0))
 
 
+## A man within half a metre of its path stands in its way.
+func is_in_the_way(at: Vector3) -> bool:
+	var along := (at.z - _seat.z) * basis.z.z
+	return visible and absf(at.x - _seat.x) < 0.55 and along > -0.5 and along < IN_LINE_M + 0.5
+
+
 ## The middle of the tube, where whoever works at it looks.
 func mouth() -> Vector3:
 	return _seat

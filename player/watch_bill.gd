@@ -122,25 +122,26 @@ func _process(delta: float) -> void:
 	_get_out_of_it()
 
 
-## Nobody without work there stays in a flooded, burning or smoke-filled room. They come back when it is fit again.
+## Nobody without work there stays in a flooded, burning or smoke-filled room. They come back when it is fit again,
+## and make room for a torpedo on its way to a tube.
 func _get_out_of_it() -> void:
 	for i in hands.size():
 		if _doing[i] != "":
 			continue
-		if not _sheltering[i] and RoomState.is_bad(_home[i].at):
+		if not _sheltering[i] and _is_unfit(_home[i].at):
 			var refuge := _dry_place(hands[i].position)
 			if refuge != Vector3.INF:
 				_sheltering[i] = true
 				hands[i].hurrying = true
 				hands[i].opens_doors = true
 				hands[i].go_to(_across_the_boat(refuge), [] as Array[BoatControl])
-		elif _sheltering[i] and (not RoomState.is_bad(_home[i].at)):
+		elif _sheltering[i] and (not _is_unfit(_home[i].at)):
 			_sheltering[i] = false
 			hands[i].hurrying = false
 			hands[i].opens_doors = true
 			hands[i].go_to(_facing(_home[i].at, _home[i].id), [] as Array[BoatControl])
 	for man in _off_duty:
-		if man.is_off_watch() and RoomState.is_bad(man.berth()):
+		if man.is_off_watch() and _is_unfit(man.berth()):
 			var refuge := _dry_place(man.position)
 			if refuge != Vector3.INF:
 				man.hurrying = true
@@ -155,10 +156,14 @@ func _dry_place(from: Vector3) -> Vector3:
 		taken.append(one.bound_for())
 	var best := Vector3.INF
 	for spot in _refuges:
-		if not RoomState.is_bad(spot) and not taken.any(func(t: Vector3) -> bool: return t.distance_to(spot) < 0.5) \
+		if not _is_unfit(spot) and not taken.any(func(t: Vector3) -> bool: return t.distance_to(spot) < 0.5) \
 				and (best == Vector3.INF or absf(spot.z - from.z) < absf(best.z - from.z)):
 			best = spot
 	return best
+
+
+func _is_unfit(at: Vector3) -> bool:
+	return RoomState.is_bad(at) or _stations.torpedo_passes(at)
 
 
 static func _across_the_boat(at: Vector3) -> Transform3D:
@@ -180,7 +185,8 @@ static func work_to_do(state: Dictionary) -> Dictionary:
 				out["leak_%s_2" % c.id] = "leak"
 	for t: Dictionary in state.get("weapons", {}).get("tubes", []):
 		if t.state == "loading" and t.kind == "internal" and state.get("crew", {}).get("assist", {}).get("tubes", true):
-			out["tube_door_%d" % t.id] = "load"
+			if t.get("stage") in ["drain", "open"] and t.get("hands", 0) == 0:      # later the torpedo itself fills that place
+				out["tube_door_%d" % t.id] = "load"
 			out["reload_tackle"] = "load"
 			break
 	for e: Dictionary in damage.get("equipment", []):

@@ -4,6 +4,7 @@ extends Node3D
 ## the jet of an extinguisher. Sounds of the tubes follow the boat's own state, so one stroke is heard once by all.
 
 const JUMP := 0.03             ## progress in one snapshot that only a stroke can make; the sailors creep
+const GUN_SOUNDS := {"deck": ["breech_open", "shell_ram", "breech_shut"], "light": ["drum_off", "drum_on"]}
 const TUBE_SOUNDS := {"rig": "tackle_heave", "haul": "torpedo_slide", "draw": "torpedo_slide", "check": "small_tool", "home": "torpedo_slide"}
 
 var at_work := {}              ## peer id -> the BoatControl a friend has hold of, or null
@@ -13,6 +14,9 @@ var _leaks := {}               # compartment -> tons a second
 var _spanners := {}            # BoatControl -> {node, swing}
 var _jets := {}                # BoatControl -> GPUParticles3D
 var _drain: GPUParticles3D
+var _shell: MeshInstance3D
+var _gun_strokes := {"deck": 0, "light": 0}
+var _shell_in := 0.0           # 0 held behind the breech, 1 home
 
 static var _drop: StandardMaterial3D
 static var _powder: StandardMaterial3D
@@ -30,6 +34,13 @@ func _on_snapshot() -> void:
 		if _was.has(t.id):
 			_hear_tube(t.id, _was[t.id], now)
 		_was[t.id] = now
+	for gun: String in _gun_strokes:
+		var now: int = Net.snapshot.get("weapons", {}).get("guns", {}).get(gun, {}).get("strokes", 0)
+		if now != _gun_strokes[gun]:
+			var mount := GunMount.of(_people(), gun) if _people() != null else null
+			if mount != null:
+				RoomState.sound(GUN_SOUNDS[gun][_gun_strokes[gun]], _people().to_local(mount.node.global_position + Vector3.UP * 0.9))
+			_gun_strokes[gun] = now
 	for c: Dictionary in Net.snapshot.get("damage", {}).get("compartments", []):
 		_leaks[c.id] = c.get("leak_tps", 0.0)
 
@@ -63,6 +74,7 @@ func stroke(control: BoatControl) -> void:
 
 func _process(delta: float) -> void:
 	_run_out(_draining())
+	_show_shell(delta)
 	var player := get_tree().get_first_node_in_group("local_player") as LocalPlayer
 	var busy: Array = at_work.values().filter(func(c: Variant) -> bool: return c != null and is_instance_valid(c))
 	var mine: BoatControl = player.held if player != null else null
@@ -84,6 +96,29 @@ func _process(delta: float) -> void:
 		# A quick heave down, and slowly back for the next.
 		(s.node as Node3D).rotation.z = s.rest - 0.9 * smoothstep(0.0, 0.35, 1.0 - s.swing) * smoothstep(0.0, 0.5, s.swing)
 		(s.node as Node3D).visible = s.idle < 1.2
+
+
+func _people() -> Node3D:
+	return _stations.bridge.people() if _stations.bridge != null else null
+
+
+## A shell held behind the open breech, and pushed home by the next stroke.
+func _show_shell(delta: float) -> void:
+	var strokes: int = _gun_strokes.deck
+	_shell_in = move_toward(_shell_in, 1.0 if strokes == 2 else 0.0, delta / 0.35) if strokes > 0 else 0.0
+	var mount := GunMount.of(_people(), "deck") if strokes > 0 and _people() != null else null
+	if mount == null:
+		if is_instance_valid(_shell):
+			_shell.hide()
+		return
+	if not is_instance_valid(_shell):
+		_shell = GunCrew._make_round()
+		mount.node.add_child(_shell)
+	var mark := mount._child("breech")
+	var home := mount.node.to_local(mark.global_position) if mark != null else GunCrew.BREECH
+	_shell.position = home + Vector3(0.0, 0.0, 0.55 - 0.75 * smoothstep(0.0, 1.0, _shell_in))
+	_shell.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
+	_shell.visible = _shell_in < 1.0
 
 
 func _draining() -> BoatControl:

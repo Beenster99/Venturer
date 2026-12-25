@@ -56,6 +56,11 @@ func _process(delta: float) -> void:
 		door.look_at_point = tail.mouth() if tail.visible else Vector3.INF
 
 
+## Whether a man standing here is in the way of a torpedo that hangs in the slings or stands out of its tube.
+func torpedo_passes(at: Vector3) -> bool:
+	return _tails.any(func(tail: TorpedoTail) -> bool: return tail.is_in_the_way(at))
+
+
 ## The rack shows what is left on it. The one that is being hoisted has left it, and the slung torpedo starts from its place.
 func _lay_out_spares() -> void:
 	if _spares.is_empty() or not Net.snapshot.has("weapons"):

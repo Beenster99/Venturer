@@ -13,11 +13,15 @@ func _world(boat: String) -> SimWorld:
 
 
 func _door(state: Dictionary) -> Dictionary:
-	return ControlTable.loading_help(ControlTable.find("tube_door_2"), state)
+	return HandWork.now(ControlTable.find("tube_door_2"), state)
+
+
+func _drain(state: Dictionary) -> Dictionary:
+	return HandWork.now(ControlTable.find("tube_drain_2"), state)
 
 
 func _lever(state: Dictionary) -> Dictionary:
-	return ControlTable.loading_help(ControlTable.find("tube_2"), state)
+	return HandWork.now(ControlTable.find("tube_2"), state)
 
 
 func _run(world: SimWorld, seconds: int) -> void:
@@ -35,12 +39,13 @@ func test_every_boat_says_how_and_why_not() -> String:
 		var s := world.snapshot()
 		if s.boat.class_id != boat:
 			return "this is %s, not %s" % [s.boat.class_id, boat]
-		want.call("empty, door", _door(s), "Hold to load", "The sailors take about")
-		want.call("empty, lever", _lever(s), "Load it", "rear door")
+		want.call("empty, drain", _drain(s), "Open the drain", "Step 1 of 5")
+		want.call("empty, door", _door(s), "", "open its drain")
+		want.call("empty, lever", _lever(s), "Load it", "The sailors take about")
 		var quiet := s.duplicate(true)
 		quiet.systems.silent_running = true
-		want.call("silent, door", _door(quiet), "Hold to load", "it is loud")
-		want.call("silent, lever", _lever(quiet), "Get it ready to load", "do not load in silent routine")
+		want.call("silent, drain", _drain(quiet), "Open the drain", "Step 1 of 5")
+		want.call("silent, lever", _lever(quiet), "", "do not load in silent routine")
 		var tilted := s.duplicate(true)
 		tilted.boat.pitch_deg = -9.0
 		want.call("tilted", _door(tilted), "", "within 8 degrees")
@@ -61,7 +66,7 @@ func test_every_boat_says_how_and_why_not() -> String:
 				ControlTable.tube(after, t.id).state = "empty"
 				if ControlTable.find("tube_%d" % t.id).is_empty():
 					continue
-				want.call("outside", ControlTable.loading_help(ControlTable.find("tube_%d" % t.id), after), "", "cannot be loaded at sea")
+				want.call("outside", HandWork.now(ControlTable.find("tube_%d" % t.id), after), "", "cannot be loaded at sea")
 	return "; ".join(problems)
 
 
@@ -75,14 +80,14 @@ func test_the_words_agree_with_the_rules() -> String:
 			continue
 		_run(world, 5)
 		var s := world.snapshot()
-		if _door(s).verb != "Hold to load" or "left" not in _door(s).next or "left" not in _lever(s).next:
+		if _drain(s).verb != "Open the drain" or "Step 1" not in _door(s).next or "minutes more" not in _lever(s).next:
 			problems.append("%s, loading: %s, %s" % [boat, _door(s), _lever(s)])
 		world.command("silent_running", {"on": true})
 		var before: float = ControlTable.tube(world.snapshot(), 2).progress
 		_run(world, 10)
 		s = world.snapshot()
-		if ControlTable.tube(s, 2).progress > before or "stopped for silent routine" not in _door(s).next:
-			problems.append("%s, silent half way: %s" % [boat, _door(s)])
+		if ControlTable.tube(s, 2).progress > before or "stopped for silent routine" not in _lever(s).next:
+			problems.append("%s, silent half way: %s" % [boat, _lever(s)])
 	return "; ".join(problems)
 
 
