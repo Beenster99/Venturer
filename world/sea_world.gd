@@ -79,11 +79,16 @@ func _ready() -> void:
 	_apply_sea({})
 	var settings := get_node_or_null("/root/Settings")
 	if settings:
-		_on_setting("accessibility/reduce_flashes", settings.call("get_value", "accessibility/reduce_flashes"))
+		for key: String in ["accessibility/reduce_flashes", "graphics/shadows"]:
+			_on_setting(key, settings.call("get_value", key))
 		settings.connect("changed", _on_setting)
 
 
 func _on_setting(key: String, value: Variant) -> void:
+	if key == "graphics/shadows":
+		# A round thing is made of flats, and where the sun grazes it they shade each other in saw teeth unless
+		# the shadow starts a little way off. This is counted in the shadow map's pixels, and Ultra's are half the size.
+		sky.sun_light.shadow_normal_bias = {"high": 3.0, "ultra": 6.0}.get(value, 2.0)
 	if key == "accessibility/reduce_flashes":
 		fx.calm = value == true
 
