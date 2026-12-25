@@ -5,7 +5,7 @@ extends "res://world/tests/cost_worst.gd"
 ## It changes settings, so it runs only when its user folder is not the player's own: set APPDATA (XDG_DATA_HOME on Linux) to a folder with "bench" in its name.
 
 const WORST := ["menu", "convoy", "shore", "night", "landmarks", "room"]
-const BOAT := ["port", "control_room", "engine_room", "stowage", "tab", "red", "bridge", "gun", "outside", "under", "periscope", "each", "each_red"]
+const BOAT := ["port", "control_room", "engine_room", "stowage", "tab", "red", "bridge", "gun", "outside", "under", "periscope", "zoom", "each", "each_red"]
 
 var _seconds := 4.0
 var _out := ""
@@ -14,6 +14,7 @@ var _views: Array[RID] = []
 var _picture := false
 var _boat := "t_class"
 var _gunner: Gunner = null
+var _zooming: Node = null
 var _press_in := 0.0
 var _boat_depth := -1.0        # held here while a view of her from outside is timed
 
@@ -98,7 +99,7 @@ func _aboard(places: Array, parts: bool) -> void:
 		await _each_room(player, s)
 		places.erase(s)
 	for s: String in places:
-		_boat_depth = {"bridge": 0.0, "gun": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0}.get(s, -1.0)
+		_boat_depth = {"bridge": 0.0, "gun": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0, "zoom": 9.0}.get(s, -1.0)
 		if s in ["bridge", "gun"]:
 			await _run_for(3.0)      # the sea has to run off the bridge first
 		match s:
@@ -124,13 +125,17 @@ func _aboard(places: Array, parts: bool) -> void:
 			stations.outside.look()
 			for part: Array in [["_yaw", 140.0], ["_pitch", 9.0 if s == "outside" else -4.0], ["_distance", 90.0], ["_distance_now", 90.0]]:
 				stations.outside.set(part[0], part[1])
-		if s == "periscope":
+		if s in ["periscope", "zoom"]:
+			if s == "zoom":
+				Net._world.environment.cloud = 0.8
 			await _run_for(1.0)      # she must be up at periscope depth before it can be raised
 			Net.send_command("periscope", {"raise": "search"})
 			stations.outside.close()
 			stations.periscope.look()
-		await _run_for(8.0 if s in ["under", "periscope"] else 3.0)
+		await _run_for(8.0 if s in ["under", "periscope", "zoom"] else 3.0)
+		_zooming = stations.periscope if s == "zoom" else null      # its worst frame is what matters
 		await _measure(s, "")
+		_zooming = null
 		if s == "tab":
 			UI.toggle_map()
 		if s == "gun":
@@ -157,6 +162,9 @@ func _process(delta: float) -> void:
 	if _boat_depth >= 0.0 and Net._world:
 		Net._world.boat.depth = _boat_depth
 	_press_in -= delta
+	if _zooming and _press_in <= 0.0:
+		_press_in = 1.0
+		_zooming.swap_power()
 	if _gunner and _press_in <= 0.0:   # a round every two seconds, faster than any crew
 		_press_in = 2.0
 		Net._world.gunnery.guns.deck.load = 1.0
