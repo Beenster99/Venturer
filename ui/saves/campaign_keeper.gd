@@ -234,7 +234,7 @@ func _on_options() -> void:
 
 ## The boat has gone to the other theatre: the whole crew sees the voyage, each on their own screen.
 func _show_a_move(before: Dictionary) -> void:
-	if before.is_empty() or _seen.is_empty() or before.theatre == _seen.theatre or UI.in_patrol:
+	if before.is_empty() or _seen.is_empty() or before.get("theatre") == _seen.get("theatre") or UI.in_patrol:
 		return
 	UI.show_voyage(SeaRoad.between(before.port, _seen.port, "move", before.date, SeaRoad.days_between(before.date, _seen.date)))
 

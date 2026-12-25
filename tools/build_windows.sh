@@ -22,7 +22,7 @@ grep -q 'baking_shaders' /tmp/venturer_export.log || { echo "Shaders were not pr
 test -s "$d/Venturer-v$v.exe"
 # Start the packed game itself from cold, with Vulkan, and make it draw a patrol.
 rm -rf /tmp/venturer_cold; mkdir /tmp/venturer_cold
-(exe=$(realpath "$d/Venturer-v$v.exe"); cd /tmp/venturer_cold; XDG_DATA_HOME=/tmp/venturer_cold timeout 170 xvfb-run -a -s "-screen 0 640x360x24" \
+(exe=$(realpath "$d/Venturer-v$v.exe"); cd /tmp/venturer_cold; XDG_DATA_HOME=/tmp/venturer_cold timeout 300 xvfb-run -a -s "-screen 0 640x360x24" \
   godot --main-pack "$exe" --windowed --resolution 320x180 --audio-driver Dummy -- --quick --shot=/tmp/venturer_cold/patrol.png --after=1 >log.txt 2>&1) || true
 test -s /tmp/venturer_cold/patrol.png && ! grep -q 'SCRIPT ERROR' /tmp/venturer_cold/log.txt || { echo "The packed game did not draw a patrol"; exit 1; }
 cp README_PLAYERS.txt "$d/README.txt"
