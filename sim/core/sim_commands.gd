@@ -42,6 +42,7 @@ const CATALOGUE := {
 	"solution_from_plot": {"station": "fruit_machine", "help": "Copy the plot's best estimate.", "args": {}},
 	"solve": {"station": "fruit_machine", "help": "Work out the angle to fire at.", "args": {}},
 	"tube_ready": {"station": "torpedo", "help": "Make a tube ready and open its bow cap.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}, "ready": {"kind": "bool"}}},
+	"torpedo_service": {"station": "torpedo", "help": "Draw a torpedo back, check it and run it home. It moves only while you work at it, and moving it is loud.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}}},
 	"torpedo_depth": {"station": "torpedo", "help": "Set how deep the torpedoes run.", "args": {"depth_m": {"kind": "number", "min": 1.0, "max": 13.0}}},
 	"tube_load": {"station": "torpedo", "help": "Load a spare torpedo.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}}},
 	"fire": {"station": "command", "help": "Fire now.", "args": {"tubes": {"kind": "list"}, "interval_s": {"kind": "number", "min": 1.0, "max": 30.0, "optional": true}}},
@@ -233,6 +234,7 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			thing.hand = 1.0
 		"hydrophone_train":
 			s.sweep = false
+			s.trained_s = w.clock.time_s()
 			w.assist.hydrophone = false
 			s.hydrophone_wanted = SimUnits.wrap360(args.bearing_deg)
 		"hydrophone_sweep":
@@ -301,12 +303,14 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				if t.state == "ready" or t.state == "opening":
 					return OK
 				if t.state != "loaded":
-					return no("That tube is empty.")
+					return no("Its torpedo is out for a check. Run it home first." if t.state == "service" else "That tube is empty.")
 				t.state = "opening"
 				t.progress = 0.0
 			elif t.state in ["ready", "opening"]:
 				t.state = "loaded"
 				t.progress = 1.0
+		"torpedo_service":
+			return w.tubes.service(w, int(args.tube), player)
 		"torpedo_depth":
 			w.tubes.run_depth = args.depth_m
 		"tube_load":
@@ -523,9 +527,11 @@ static func load_tube(w: SimWorld, id: int) -> Dictionary:
 		return no("There are no spare torpedoes left.")
 	if w.tubes.loading != 0:
 		return no("The hands are already loading a tube.")
+	if w.tubes.in_service() != 0:
+		return no("The gear is in use. A torpedo is out for a check.")
 	if w.boat.silent:
 		return no("Loading is too noisy while running silent.")
-	t.weapon = w.tubes.stock.pop_front()
+	w.tubes.put_in(t, w.tubes.stock.pop_front())
 	w.tubes.reloads = w.tubes.stock.size()
 	w.tubes.loading = id
 	t.state = "loading"

@@ -2,7 +2,22 @@ class_name SimWeapons
 extends SimObject
 ## Torpedo tubes, reloads and the deck gun.
 
-var tubes: Array = []       ## {id, state, progress, depth}
+const SERVICE_S := 75.0      ## to draw a torpedo back, check it and run it home, for one pair of hands
+const DRAWN := 0.3
+const CHECKED := 0.7
+const LEFT_LYING_S := 120.0
+const UPKEEP_S := 21600.0
+## Hidden faults: how many torpedoes in a hundred have each. The others are a little better than the books say, so that all
+## together they run and fail as the books say.
+const WEAK_PERCENT := {"gyro": 8, "depth": 6, "pistol": 4}
+const WEAK_GYRO := 2.5
+const WEAK_DEPTH := 3.0
+const WEAK_PISTOL := 0.6
+const SOUND_GYRO := 0.839
+const SOUND_DEPTH := 0.822
+const TUNED_GYRO := 0.7
+
+var tubes: Array = []       ## {id, state, progress, helpers, weapon, weak, checked, found}
 var reloads := 0
 var stock: Array = []        ## what the spare torpedoes are, next to be loaded first
 var loading := 0            ## tube id being loaded, 0 for none
@@ -14,6 +29,8 @@ var gun_target := ""
 var gun_firing := false
 var gun_wait := 0.0
 var fired_total := 0
+var fish_no := 0             ## counts the torpedoes that have been in a tube
+var upkeep_s := 0.0          ## quiet time since the sailors last looked a torpedo over
 
 var _boat := {}
 var spec_id := "t_class"
@@ -127,8 +144,124 @@ func step_second(w: SimWorld) -> void:
 				t.progress = 1.0
 				loading = 0
 				w.raise("tube_loaded", "notice", "%s tube loaded." % tube_spec(t.id).name, {"tube": t.id})
+	_look_after_torpedoes(w)
 	_work_gun(w)
 
+
+# --- upkeep -----------------------------------------------------------------
+
+## The torpedo in a tube, with whatever is wrong with it. Nobody aboard knows of a fault until it has been checked.
+func fish(w: SimWorld, t: Dictionary) -> Dictionary:
+	if not t.has("weak"):
+		fish_no += 1
+		var draw := RandomNumberGenerator.new()
+		draw.seed = hash([w.seed_value, "torpedo", fish_no])
+		var luck := draw.randi_range(0, 99)
+		t.merge({"weak": "", "checked": false, "found": "", "seen_to": false}, true)
+		for fault: String in WEAK_PERCENT:
+			if luck >= 0 and luck < WEAK_PERCENT[fault]:
+				t.weak = fault
+			luck -= WEAK_PERCENT[fault]
+	return t
+
+
+## A fresh torpedo goes in.
+func put_in(t: Dictionary, weapon: String) -> void:
+	t.weapon = weapon
+	for key: String in ["weak", "checked", "found", "seen_to", "touched_s", "going_home"]:
+		t.erase(key)
+
+
+## How this one runs: {gyro, depth: times the usual error, fails: chance}
+func running_of(w: SimWorld, t: Dictionary) -> Dictionary:
+	fish(w, t)
+	var fails: float = torpedo_for(t.id).failure_chance - WEAK_PERCENT.pistol * 0.01 * WEAK_PISTOL
+	return {"gyro": WEAK_GYRO * SOUND_GYRO if t.weak == "gyro" else (TUNED_GYRO if t.checked else SOUND_GYRO),
+		"depth": WEAK_DEPTH * SOUND_DEPTH if t.weak == "depth" else SOUND_DEPTH, "fails": fails + (WEAK_PISTOL if t.weak == "pistol" else 0.0)}
+
+
+func in_service() -> int:
+	for t in tubes:
+		if t.state == "service":
+			return t.id
+	return 0
+
+
+## Sent once a second by a player at the tube.
+func service(w: SimWorld, id: int, player: int) -> Dictionary:
+	var t := tube(id)
+	if t.is_empty():
+		return SimCommands.no("There is no such tube.")
+	if tube_spec(id).kind == "external":
+		return SimCommands.no("Nobody can get at an external tube.")
+	if t.state in ["ready", "opening"]:
+		return SimCommands.no("Shut the bow cap first." if tube_spec(id).facing == "bow" else "Shut the cap first.")
+	if not t.state in ["loaded", "service"]:
+		return SimCommands.no("There is no torpedo in it.")
+	if loading != 0:
+		return SimCommands.no("The gear is in use. They are loading a tube.")
+	if in_service() != 0 and in_service() != id:
+		return SimCommands.no("%s's torpedo is still out." % tube_spec(in_service()).name)
+	if absf(w.boat.pitch) >= 8.0:
+		return SimCommands.no("She is not level enough to move a torpedo.")
+	if fish(w, t).checked and t.state == "loaded":
+		return SimCommands.no("That torpedo has been checked.")  # whoever is still holding on does not start all over again
+	if t.state == "loaded":
+		t.state = "service"
+		t.progress = 0.0
+		t.going_home = false
+	t.helpers[player] = w.clock.time_s() + 1.6
+	t.touched_s = w.clock.time_s()
+	return SimCommands.OK
+
+
+func _look_after_torpedoes(w: SimWorld) -> void:
+	var hunted: bool = w.advice.level in ["hunted", "under_attack"]
+	var out := in_service()
+	if out != 0:
+		var t := tube(out)
+		var hands := helping(w, t)
+		if hands == 0 and not hunted and w.clock.time_s() - t.touched_s > LEFT_LYING_S:
+			if not t.going_home:
+				# As far as it was drawn out, it has to go back. What was not checked stays unchecked.
+				t.going_home = true
+				t.progress = maxf(CHECKED, 1.0 - t.progress)
+			hands = 1
+		if hands > 0 and absf(w.boat.pitch) < 8.0:
+			var before: float = t.progress
+			t.progress += (1.0 + 0.6 * (mini(hands, 2) - 1)) * w.boat.crew_factor() * (1.0 - w.boat.compartments.tube_space.smoke * 0.6) / SERVICE_S
+			if before < 0.5 and t.progress >= 0.5:
+				t.found = t.weak
+				t.weak = ""
+				t.checked = true
+				w.raise("torpedo_checked", "info", "", {"tube": t.id, "found": t.found})
+			if t.progress >= 1.0:
+				t.state = "loaded"
+				t.progress = 1.0
+		return
+	if w.advice.level != "none" or w.boat.silent or loading != 0:
+		return
+	upkeep_s += 1.0
+	if upkeep_s >= UPKEEP_S:
+		upkeep_s = 0.0
+		for t in tubes:
+			if t.state == "loaded" and tube_spec(t.id).kind == "internal" and not fish(w, t).checked and not t.seen_to:
+				t.weak = ""
+				t.seen_to = true
+				return
+
+
+static func service_stage(t: Dictionary) -> String:
+	return "draw" if t.progress < DRAWN else ("check" if t.progress < CHECKED else "home")
+
+
+## A torpedo of a ton and a half is on the move. Checking it makes no noise, and nor does letting it lie.
+func moving_a_torpedo(w: SimWorld) -> bool:
+	var t := tube(in_service())
+	return not t.is_empty() and service_stage(t) != "check" and (helping(w, t) > 0 or t.going_home and not w.advice.level in ["hunted", "under_attack"])
+
+
+# --- loading ----------------------------------------------------------------
 
 ## Loading by hand: drain the tube, rig the gear, haul the torpedo in, shut the door behind it.
 func stage_of(t: Dictionary) -> String:
@@ -204,7 +337,10 @@ func snapshot(w: SimWorld) -> Dictionary:
 			seconds = (1.0 - t.progress) * _boat.tube_ready_s
 		elif t.state == "loading":
 			seconds = (1.0 - t.progress) * _boat.reload_time_s / maxf(0.6, (1.0 if w.assist.tubes else 0.0) + 0.6 * mini(helping(w, t), 2))
-		list.append({"id": t.id, "name": s.name, "kind": s.kind, "facing": s.facing, "state": t.state, "progress": t.progress,
-			"seconds_left": seconds, "stage": stage_of(t) if t.state == "loading" else null, "hands": helping(w, t), "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
+		elif t.state == "service":
+			seconds = (1.0 - t.progress) * SERVICE_S
+		var checked: bool = t.get("checked", false) and t.state != "empty"
+		list.append({"id": t.id, "checked": checked, "found": t.get("found", "") if checked else "", "name": s.name, "kind": s.kind, "facing": s.facing, "state": t.state, "progress": t.progress,
+			"seconds_left": seconds, "stage": stage_of(t) if t.state == "loading" else (service_stage(t) if t.state == "service" else null), "hands": helping(w, t), "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
 	return {"tubes": list, "reloads": reloads, "reload_types": stock.duplicate(), "running": w.ordnance.crew_view(w),
 		"gun": {"manned": gun_manned, "ready": gun_progress >= 1.0, "rounds": gun_rounds, "target": gun_target, "firing": gun_firing}, "guns": w.gunnery.snapshot(w)}

@@ -15,6 +15,7 @@ const CROUCH_HEIGHT := 1.18
 const REACH := 1.9
 const CLIMB_SPEED := 0.85
 const STEP_UP := 0.28
+const LISTEN_AGAIN_S := 20.0
 const HEAD_BELOW := 1.0         ## how far the first steps take him down from the bridge by themselves
 const LEAN_REACH := 0.32
 const RAIL_REACH := Vector3(0.0, 0.16, -0.80)
@@ -71,6 +72,8 @@ var _was_dark := false
 var _water := 0.0                  # how deep he stands in it
 var _under_s := 0.0                # how long his eyes have been under water
 var _next_cough := 5.0
+var _listen_wait := 0.0
+var _slate := ListenerSlate.new()
 var _phones: BoatControl = null    # the hydrophone, while its headphones are on
 @onready var camera: Camera3D = $Camera
 @onready var _shape: CollisionShape3D = $Shape
@@ -91,6 +94,7 @@ func _ready() -> void:
 	add_child(_lamp)
 	add_child(gunner)
 	add_child(GunSight.new(gunner))
+	add_child(_slate)
 	Net.sim_event.connect(_on_event)
 
 
@@ -321,9 +325,21 @@ func _go(next: Mode) -> void:
 	mode_changed.emit(mode)
 
 
+## Holding the set still is work too: the boat is told now and then that he is still at it, so no sailor speaks for him.
+func _keep_listening(delta: float) -> void:
+	_listen_wait -= delta
+	var sound: Dictionary = Net.snapshot.get("hydrophone", {})
+	if _phones == null or sound.get("auto_sweep", true) or _listen_wait > 0.0:
+		return
+	_listen_wait = LISTEN_AGAIN_S
+	if mode != Mode.HOLD:
+		Net.send_command("hydrophone_train", {"bearing_deg": sound.bearing_deg})
+
+
 func _take_off_phones() -> void:
 	if _phones != null:
 		_phones = null
+		_slate.on = false
 		Events.station_left.emit(&"hydrophone")
 
 
@@ -331,6 +347,7 @@ func _take_off_phones() -> void:
 func _claim(control: BoatControl) -> void:
 	if control.id.begins_with("hydrophone") and _phones == null:
 		_phones = control
+		_slate.on = true
 		Events.station_entered.emit(&"hydrophone")
 	var station: String = control.entry.station
 	if station.is_empty() or Net.local_station() == station or not Net.station_holder(station).is_empty():
@@ -510,6 +527,7 @@ func _process(delta: float) -> void:
 		_go(Mode.WALK)  # closed from the panel itself
 	if _phones != null and _phones.part.global_position.distance_to(camera.global_position) > 2.2:
 		_take_off_phones()
+	_keep_listening(delta)
 	_hold_time += delta
 	if mode in [Mode.GLASS, Mode.GUN] and not _busy() and Input.get_vector("move_left", "move_right", "move_forward", "move_back").length() > 0.5:
 		_walked_off_s += delta
@@ -799,7 +817,7 @@ func _look_for_controls() -> void:
 func _show_label() -> void:
 	var next := {}
 	if focused != null:
-		next = {"id": focused.id, "name": focused.title, "verb": focused.entry.verb, "action": "interact",
+		next = {"id": focused.id, "name": focused.title, "verb": ControlTable.verb(focused.entry, Net.snapshot), "action": "interact",
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
 		if mode == Mode.GLASS:
 			next.verb = "Mark target" if _glass.entry.order[0] == "bridge_sight" else "Lower"

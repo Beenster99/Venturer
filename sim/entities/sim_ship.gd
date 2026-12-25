@@ -3,6 +3,7 @@ extends SimObject
 ## A surface ship and the officers aboard it. They act only on what they have seen or heard:
 ## `datum` is where they believe the submarine is, and `sigma` how unsure they are.
 
+const ODDITIES := ["tick", "flutter", "whine", "even"]
 const LOST_AFTER_S := 300.0   ## without a sign of us for this long, she has lost us
 
 var id := ""
@@ -68,6 +69,7 @@ var anchored := false       ## lying in an anchorage with her fires low
 var unmasked := false       ## a trap that has dropped her screens
 var tells := false          ## a fisherman who will report what he saw
 var saw_us_s := -1.0
+var oddity := ""            ## what is wrong with her screws, for a good ear: one of ODDITIES
 var heard_us := false       ## has had her for certain in this hunt
 ## The officer in command. No two are alike, and nothing tells the crew which one it has met.
 var temper := {"patience": 1.0, "guile": 0.0, "dash": 1.0, "nerve": 1.0, "eyes": 1.0, "alarm": "away"}
@@ -94,6 +96,11 @@ func setup(new_id: String, kind: String) -> void:
 
 func _restored() -> void:
 	_spec = SimData.ship(spec_id)
+
+
+## Names the sound of her, and nothing else about her.
+func sound_key(w: SimWorld) -> String:
+	return "s%d" % (hash([w.seed_value, id]) % 1000000)
 
 
 func spec() -> Dictionary:

@@ -26,6 +26,7 @@ var last_ping_s := -INF
 var last_blast_s := -INF
 var spotted_told := false
 var next_event := 1
+var oddities := 0            ## how many hunters have been given a sound of their own
 var lighting := "white"
 
 var clock := SimClock.new()
@@ -285,6 +286,7 @@ func _add_ship(s: Dictionary) -> void:
 	var people := RandomNumberGenerator.new()
 	people.seed = hash([seed_value, ship_object.id])
 	ship_object.man(people, theatre)
+	_give_oddity(ship_object)
 	if s.get("homeward", false) and ship_object is SimUboat:
 		(ship_object as SimUboat).going_home(people)
 	ships.append(ship_object)
@@ -293,6 +295,16 @@ func _add_ship(s: Dictionary) -> void:
 
 
 ## Ships sail to their own timetable, whatever the submarine does.
+## Escorts take turns, so that those who hunt together never sound alike. Of the others, most run true.
+func _give_oddity(s: SimShip) -> void:
+	var kinds := SimShip.ODDITIES
+	if s.is_hunter():
+		oddities += 1
+		s.oddity = kinds[(oddities + absi(seed_value)) % kinds.size()]
+	else:
+		s.oddity = kinds[mini(hash([seed_value, s.id, "screws"]) % 8, 3)]
+
+
 func _sail_on_time() -> void:
 	for sailing in traffic:
 		if clock.time_s() < sailing.next_s:
@@ -383,7 +395,7 @@ func _second() -> void:
 
 
 func _sailors_load() -> void:
-	if tubes.loading == 0 and tubes.reloads > 0 and not boat.silent:
+	if tubes.loading == 0 and tubes.in_service() == 0 and tubes.reloads > 0 and not boat.silent:
 		for t in tubes.tubes:
 			if t.state == "empty" and tubes.tube_spec(t.id).kind == "internal":
 				SimCommands.load_tube(self, t.id)
@@ -791,7 +803,7 @@ func scene_state() -> Dictionary:
 func save_state() -> Dictionary:
 	var own := {}
 	for key in ["scenario_id", "seed_value", "difficulty", "enemy_skill", "environment", "assist", "stats", "outcome", "signals", "stakes", "seabed", "traffic",
-			"training", "theatre", "skills", "tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting"]:
+			"training", "theatre", "skills", "tick_second", "last_ping_s", "last_blast_s", "spotted_told", "next_event", "lighting", "oddities"]:
 		var value: Variant = get(key)
 		own[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	var parts := {}
@@ -814,6 +826,8 @@ static func from_save(save: Dictionary) -> SimWorld:
 	for state in save.ships:
 		var s := _new_ship(state.spec_id)
 		s.from_state(state)
+		if s.oddity == "":
+			world._give_oddity(s)
 		world.ships.append(s)
 	world.rng.seed = save.rng_seed
 	world.rng.state = save.rng

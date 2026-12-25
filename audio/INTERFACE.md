@@ -21,6 +21,8 @@ Autoload `Audio` (`audio/audio.gd`), after `Net` and before `UI`. `audio/boat_so
 
 **coop**
 - Emit `Events.station_entered(&"hydrophone")` and `station_left`: that puts the headphones on and takes them off.
+- A tube in state `service` sounds from its own door while `hands` is above nought: `stage` `draw` and `home` are loud, `check` is quiet. Event `torpedo_checked {tube, found}` clicks when something was found.
+- Each entry of `hydrophone.sounds` may carry `key`, the same for a ship as long as she lives, and `trait`: `even`, `tick`, `whine` or `flutter`. Without a key a ship is followed by her bearing; without a trait she is even.
 - For the outside view, call `set_outside(on, under_water)` on `Patrol/BoatSound`.
 
 **Builds**

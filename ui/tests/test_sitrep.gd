@@ -116,3 +116,21 @@ func test_nothing_unheard_is_drawn() -> String:
 	if HydrophoneLog.bins[HydrophoneLog.bin_of(200.0)].v < 0.6: return "200 was heard"
 	HydrophoneLog.follow(_heard(0.0, 5.0, 0.0))         # Another patrol
 	return "" if HydrophoneLog.rows.size() == 1 else "a new patrol starts a new sheet"
+
+
+## A torpedo drawn back for a check can't be fired, so no board may call its tube loaded, nor tell what the check found.
+func test_a_tube_drawn_back_is_told() -> String:
+	var board := TorpedoPanel.new()
+	board._body = VBoxContainer.new()
+	board.add_child(board._body)
+	board._fill({"reloads": 2}, [{"id": 3, "name": "No. 3 tube", "kind": "internal", "state": "service", "run_depth_m": 3.0, "progress": 0.4, "checked": true, "found": "gyro"}])
+	var words := PackedStringArray()
+	for l: Node in board.find_children("*", "Label", true, false): words.append((l as Label).text)
+	var act := board.find_child("Order_3", true, false) as Button
+	var wrong := ""
+	if not "Drawn back" in words: wrong = "it should say so: %s" % ", ".join(words)
+	elif not act.disabled: wrong = "nothing can be ordered for it"
+	elif "gyro" in " ".join(words).to_lower(): wrong = "what was found is for the player at the door to tell"
+	elif BoatPicture.TUBE_WORDS.service != "drawn back": wrong = "the picture of the boat says the same"
+	board.free()
+	return wrong

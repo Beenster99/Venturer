@@ -9,3 +9,5 @@
 | `step_water_*`, `paddle_*`, `extinguisher`, `cough_*`, in `licensed/` | Shaped in `source/damage.py` from the effects and voices above | As above | As above |
 | `rifle_far_*`, `shell_ashore_*`, `explosion_ashore`, `morse_key` | Synthesised for Venturer in `source/damage.py` | Original | Part of this project |
 | `deck_gun*`, `oerlikon_*`, `vickers_*`, `breech` | Synthesised for Venturer in `source/guns.py` | Original | Part of this project |
+| `hydro_chipped_*`, `hydro_singing_*` | Synthesised for Venturer in `source/traits.py` | Original | Part of this project |
+| `torpedo_haul`, `torpedo_check`, `part_seats` | Synthesised for Venturer in `source/torpedo_work.py` | Original | Part of this project |

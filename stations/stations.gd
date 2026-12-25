@@ -12,6 +12,7 @@ var lower_hatch := 2.47         ## heights of the two hatches, and of the bridge
 var upper_hatch := 5.75
 var bridge_deck := 5.85
 var _interior: Node3D
+var _tails: Array[TorpedoTail] = []
 
 
 func _ready() -> void:
@@ -29,6 +30,16 @@ func _ready() -> void:
 			_adopt(deck)
 	Net.sim_event.connect(_on_event)
 	Net.snapshot_changed.connect(_on_snapshot)
+	for id: String in controls.keys():
+		if id.begins_with("tube_door_"):
+			var tail := TorpedoTail.behind(controls[id].part, int(id.get_slice("_", 2)))
+			add_child(tail)
+			_tails.append(tail)
+
+
+func _process(delta: float) -> void:
+	for tail in _tails:
+		tail.step(delta, ControlTable.tube(Net.snapshot, tail.tube))
 
 
 ## The ladder through the conning tower. Its head on the bridge is HatchMouth's. boat-art marks where a climber stands at each level; the rungs are just aft.
