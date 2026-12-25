@@ -399,7 +399,7 @@ She loses weight at the bow as each torpedo leaves. The sailors flood tanks to m
 Spares go into the inside tubes only. Each takes about {boat.reload_time_s|time}, with the boat nearly level.
 
 1. Press **Load** beside an empty tube on the board. The sailors do the rest.
-2. To go faster, go forward and hold {key:interact} on the **Tube drain**, then the **Loading tackle**, then the **Tube door**, in the order the work goes: drain, rig, haul, shut.
+2. To go faster, go forward and hold {key:interact} at the tube’s **rear door** until it is loaded. Its drain or the loading tackle will do as well. A second pair of hands makes it faster still, but a third makes no difference.
 
 If you switch off the sailors’ help with the tubes, a tube loads only while a player works at it.
 
