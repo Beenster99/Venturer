@@ -278,6 +278,8 @@ static func _work_words(entry: Dictionary, state: Dictionary) -> String:
 			"loading":
 				var doing: String = {"drain": "draining", "rig": "rigging the tackle", "haul": "hauling the torpedo in",
 					"shut": "shutting the rear door"}.get(t.get("stage"), "loading")
+				if reading(state, "systems.silent_running") == true:
+					doing = "loading. Loud" if t.get("hands", 0) > 0 else "half loaded. The sailors keep still. Hold to go on, loud"
 				return "No. %d: %s, %d%%" % [t.id, doing, roundi(t.progress * 100.0)]
 			"service":
 				return _service_words(t)
@@ -613,6 +615,13 @@ static func mark(state: Dictionary) -> void:
 	var solution: Dictionary = state.get("solution", {})
 	if ship != null and ship != solution.get("contact") and solution.get("fire_order") == null:
 		Net.send_command("solution_target", {"contact": ship})
+
+
+## What he who takes a bearing on something ashore is told.
+static func shore_bearing_words(event: Dictionary) -> String:
+	var what: String = {"battery": "gun battery", "signal_station": "signal station", "lighthouse": "lighthouse", "watch_tower": "watch tower"}.get(event.get("kind", ""), "mark ashore")
+	return "Bearing %03d on the %s. %s" % [roundi(event.get("bearing_deg", 0.0)) % 360, what,
+		"Take another from well along the coast, and they cross where it stands" if event.get("lines", 1) < 2 else "The chart shows where your lines cross, and how surely"]
 
 
 ## Carries out a control's new value. v is ignored for a press.

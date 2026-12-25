@@ -21,7 +21,7 @@ const CATALOGUE := {
 	"crash_dive": {"station": "command", "help": "Get under as fast as possible.", "args": {}},
 	"surface": {"station": "command", "help": "Bring her up.", "args": {}},
 	"periscope_depth": {"station": "command", "help": "Come to periscope depth.", "args": {}},
-	"silent_running": {"station": "command", "help": "Quiet the boat. Loading stops and repairs slow down.", "args": {"on": {"kind": "bool"}}},
+	"silent_running": {"station": "command", "help": "Quiet the boat. The sailors stop loading, and repairs slow down.", "args": {"on": {"kind": "bool"}}},
 	"lighting": {"station": "command", "help": "White light, or red to keep night vision.", "args": {"mode": {"kind": "choice", "options": ["white", "red"]}}},
 	"compressor": {"station": "motor_room", "help": "Refill the high-pressure air. It is loud.", "args": {"on": {"kind": "bool"}}},
 	"bilge_pump": {"station": "damage", "help": "Pump out a compartment. It can be heard.", "args": {"compartment": {"kind": "text"}, "on": {"kind": "bool"}}},
@@ -36,7 +36,7 @@ const CATALOGUE := {
 	"klaxon": {"station": "bridge", "help": "Sound the diving alarm. Everyone goes below and she dives fast.", "args": {}},
 	"signal_lamp": {"station": "bridge", "help": "Show the signal lamp. Anyone may see it.", "args": {"on": {"kind": "bool"}}},
 	"periscope_zoom": {"station": "periscope", "help": "Switch between low and high power.", "args": {"high": {"kind": "bool"}}},
-	"observe": {"station": "periscope", "help": "Take the bearing, range and angle of the ship on the crosswire.", "args": {}},
+	"observe": {"station": "periscope", "help": "Take the bearing, range and angle of the ship on the crosswire, or the bearing of something ashore.", "args": {}},
 	"solution_target": {"station": "fruit_machine", "help": "Choose the contact to aim at.", "args": {"contact": {"kind": "text"}}},
 	"solution_set": {"station": "fruit_machine", "help": "Set the target's range, course or speed.", "args": {"range_m": {"kind": "number", "min": 100.0, "max": 20000.0, "optional": true}, "course_deg": {"kind": "number", "min": 0.0, "max": 360.0, "optional": true}, "speed_kn": {"kind": "number", "min": 0.0, "max": 40.0, "optional": true}}},
 	"solution_from_plot": {"station": "fruit_machine", "help": "Copy the plot's best estimate.", "args": {}},
@@ -273,6 +273,10 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 		"periscope_zoom":
 			s.high_power = args.high
 		"observe":
+			var on_wire := s.on_crosswire(w) if b.surfaced() or s.scope != "" else null
+			if on_wire == null or absf(SimUnits.wrap180(w.bearing_to(on_wire) - s.scope_bearing)) > 4.0:
+				if not w.shore.take_bearing(w).is_empty():
+					return OK
 			var c := s.observe(w)
 			if c.is_empty():
 				return no("There is no ship on the crosswire.")
@@ -529,8 +533,6 @@ static func load_tube(w: SimWorld, id: int) -> Dictionary:
 		return no("The hands are already loading a tube.")
 	if w.tubes.in_service() != 0:
 		return no("The gear is in use. A torpedo is out for a check.")
-	if w.boat.silent:
-		return no("Loading is too noisy while running silent.")
 	w.tubes.put_in(t, w.tubes.stock.pop_front())
 	w.tubes.reloads = w.tubes.stock.size()
 	w.tubes.loading = id

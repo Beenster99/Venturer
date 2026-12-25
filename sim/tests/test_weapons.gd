@@ -240,3 +240,26 @@ func test_sailors_look_a_torpedo_over_now_and_then() -> String:
 		w.tick()
 	var t := w.tubes.tube(1)
 	return "" if t.weak == "" and not t.checked and w.snapshot().weapons.tubes[0].found == "" else str(t)
+
+
+func test_a_player_loads_in_silent_running() -> String:
+	var w := _quiet()
+	var t := w.tubes.tube(1)
+	t.state = "empty"
+	w.command("silent_running", {"on": true})
+	if not w.command("tube_load", {"tube": 1}).ok:
+		return "refused"
+	var sounds := func() -> bool: return w.boat.noise_causes.any(func(c: Dictionary) -> bool: return c.id == "loading")
+	for i in 5 * 30:
+		w.tick()
+	if t.progress > 0.0 or sounds.call():
+		return "the sailors load in silent running"
+	var seconds := 0
+	while t.state == "loading" and seconds < 1500:
+		w.command("lend_hand", {"target": "tube_1"})
+		for i in 5:
+			w.tick()
+		if seconds == 60 and not sounds.call():
+			return "it makes no noise"
+		seconds += 1
+	return "" if seconds > 540 and seconds < 720 else "it took %d s" % seconds

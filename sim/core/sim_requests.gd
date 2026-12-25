@@ -179,7 +179,7 @@ func _beach(w: SimWorld, rng: RandomNumberGenerator) -> Dictionary:
 			var inland := at - out * 200.0
 			if w.terrain.land_m(inland.x, inland.y) <= 0.0:
 				break  # a skerry, not the shore
-			if _water_enough(w, at, out):
+			if _water_enough(w, at, out) and (attempt > 45 or not w.shore.near_guns(at)):
 				return {"x": at.x + out.x * 20.0, "y": at.y + out.y * 20.0, "out": out}
 			break
 	return {}

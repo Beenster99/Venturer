@@ -46,6 +46,7 @@ var weather := SimWeather.new()
 var flotsam := SimFlotsam.new()
 var wireless := SimWireless.new()
 var requests := SimRequests.new()
+var shore := SimShore.new()
 var ships: Array = []
 var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
@@ -59,7 +60,7 @@ const UNHEARD_S := 180.0      ## a contact not heard or seen for so long holds n
 const MINDED_S := 900.0       ## and after so long away she is news again
 
 const SAVE_FORMAT := 3        ## raise it whenever an older save would no longer make sense
-const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "gunnery", "ordnance", "air", "sensors", "fire_control", "advice", "weather", "flotsam", "wireless", "requests"]
+const _PARTS := ["clock", "boat", "machinery", "battery", "rooms", "route", "tubes", "gunnery", "ordnance", "air", "sensors", "fire_control", "advice", "weather", "flotsam", "wireless", "requests", "shore"]
 
 
 static func scenario_ids() -> PackedStringArray:
@@ -163,7 +164,9 @@ func _build(scenario: String, data: Dictionary, options: Dictionary) -> void:
 	weather.setup(self, month_climate if lively else {})
 	flotsam.setup(self, data, SimData.record("sea", "encounters").sea if lively else {})
 	wireless.setup(self, lively)
+	shore.setup(self, lively)
 	requests.setup(self, data, asked)
+	shore.clear_of(requests.list)
 
 
 ## The state she sailed in, from the campaign.
@@ -387,6 +390,7 @@ func _second() -> void:
 	flotsam.step_second(self)
 	wireless.step_second(self)
 	requests.step_second(self)
+	shore.step_second(self)
 	_deliver_signals()
 	_sail_on_time()
 	advice.step_second(self)
@@ -460,6 +464,9 @@ func _limit_time() -> void:
 	if not ordnance.charges.is_empty() or t - last_blast_s < 60.0 or not ordnance.known_torpedoes().is_empty():
 		most = 1
 		reason = "Weapons are in the water"
+	elif t - shore.shelled_s < 60.0:
+		most = 1
+		reason = "We are being shelled"
 	elif gunnery.firing_lately(self):
 		most = 1
 		reason = "The gun is firing"
@@ -545,6 +552,7 @@ func _achievements() -> Array:
 	for r: Dictionary in flotsam.rescued:
 		list.append({"text": "Picked up %d %s" % [r.people, r.who if r.who == "airmen" else "enemy sailors"], "points": 10.0 if r.who == "airmen" else 4.0})
 	list.append_array(requests.achievements(self))
+	list.append_array(shore.achievements())
 	var known := 0
 	var followed := 0
 	for c in sensors.contacts:
@@ -706,7 +714,7 @@ func snapshot(sections: Array = SECTIONS) -> Dictionary:
 			"evidence": view.evidence = advice.evidence_view(self)
 			"warnings": view.warnings = advice.warnings.values()
 			"objective": view.objective = _objective_view()
-			"sea": view.sea = {"objects": flotsam.seen_view(self), "mines_reported": flotsam.reported.duplicate(true), "signals": wireless.snapshot(),
+			"sea": view.sea = {"objects": flotsam.seen_view(self), "mines_reported": flotsam.reported.duplicate(true), "signals": wireless.snapshot(), "marks": shore.snapshot(),
 				"barometer_hpa": snappedf(weather.glass, 0.1), "barometer_trend": weather.tendency()}
 			"requests": view.requests = requests.snapshot()
 			"crew": view.crew = {"assist": assist.duplicate()}
@@ -793,7 +801,7 @@ func scene_state() -> Dictionary:
 	return {"t": t, "scenario_id": scenario_id, "seed": seed_value, "boat": {"class_id": boat.spec_id, "refits": boat.fit.get("refits", []).duplicate(), "x_m": boat.x, "y_m": boat.y, "depth_m": boat.depth, "heading_deg": boat.heading, "pitch_deg": boat.pitch, "roll_deg": boat.roll,
 			"speed_kn": boat.speed, "telegraph": boat.telegraph, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes, "rudder_deg": boat.rudder,
 			"periscope": sensors.scope, "periscope_height": sensors.scope_height, "periscope_bearing_deg": sensors.scope_bearing, "blowing": boat.blowing, "main_vents_open": boat.main_vents_open},
-		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "objects": flotsam.scene(self), "mines": flotsam.scene_mines(self), "shore_lights": requests.lights(self), "anchorage": requests.anchorage, "shore_targets": SimErrands.scene_targets(requests), "environment": env,
+		"ships": ship_list, "torpedoes": runs, "charges": falling, "aircraft": air.scene(self), "objects": flotsam.scene(self), "mines": flotsam.scene_mines(self), "shore_lights": requests.lights(self), "anchorage": requests.anchorage, "shore_targets": SimErrands.scene_targets(requests), "landmarks": shore.scene(), "environment": env,
 		"sun_elevation_deg": environment.sun_elevation_deg, "sun_azimuth_deg": environment.sun_azimuth_deg}
 
 
@@ -832,4 +840,10 @@ static func from_save(save: Dictionary) -> SimWorld:
 	world.rng.seed = save.rng_seed
 	world.rng.state = save.rng
 	world.terrain = SimTerrain.new(world.seabed, world.seed_value)
+	if not world.shore.laid:  # from before anything stood on the coast. Guns are not to appear beside a boat already at sea
+		world.shore.setup(world, world.theatre != "" and not world.training)
+		world.shore.landmarks = world.shore.landmarks.filter(func(m: Dictionary) -> bool: return m.kind != "battery")
+		for r: Dictionary in world.requests.list:
+			if r.get("battery", false):
+				world.shore.guard(world, r)
 	return world

@@ -6,7 +6,6 @@ extends RefCounted
 
 const RAFT_FLARE_M := 5000.0
 const TOUGHNESS := 0.3            ## what a building stands, in the units of a shell's `damage`
-const BATTERY_M := 7000.0
 const BEACON_M := 600.0
 const BEACON_S := 3600.0
 const PHOTOGRAPH_S := 120.0
@@ -126,6 +125,8 @@ static func begin(w: SimWorld, r: Dictionary, asked: Dictionary, data: Dictionar
 					what = one
 			_build(r, what, beach, 60.0)
 			r.battery = rng.randf() < 0.2 * (r.level - 1)
+			if r.battery:
+				w.shore.guard(w, r)
 			r.text = "There is a %s on the shore where your chart is marked. The gun could put it out of use.%s" % [what[1], " A coastal battery has been reported near it." if r.battery and rng.randf() < 0.7 else ""]
 		"beacon":
 			var spot: Vector2 = Vector2(beach.x, beach.y) + beach.out * rng.randf_range(3200.0, 5200.0)
@@ -331,7 +332,6 @@ static func step_second(w: SimWorld, q: SimRequests, r: Dictionary) -> void:
 		"shell":
 			q.shore_watch(w, r)
 			_target_in_sight(w, q, r)
-			_battery(w, r)
 		"beacon":
 			_beacon(w, q, r)
 		"survey":
@@ -410,24 +410,6 @@ static func shell_hit(w: SimWorld, r: Dictionary, damage: float) -> void:
 	elif t.health <= 0.0 and before > 0.0:
 		w.requests.settle(w, r, "The %s was destroyed." % t.name, 24.0)
 		w.tubes.gun_firing = false
-
-
-## Guns ashore need a while to wake up, and then have the range.
-static func _battery(w: SimWorld, r: Dictionary) -> void:
-	if not r.battery or r.alert_s < 0.0:
-		return
-	var t := w.clock.time_s()
-	var gap := w.distance_to_point(r.x, r.y)
-	if t < r.get("battery_s", r.alert_s + 150.0) or not w.boat.surfaced() or gap > BATTERY_M * lerpf(0.45, 1.0, w.environment.daylight):
-		return
-	r.battery_s = t + 14.0
-	var bearing := w.bearing_to_point(r.x, r.y)
-	w.raise("gun_fired", "warning", "", {"bearing_deg": bearing, "range_m": gap, "by": "enemy"})
-	if w.rng.randf() < 0.13 * exp(-gap / 4500.0) * lerpf(0.5, 1.0, w.environment.daylight):
-		w.raise("gun_hit", "alarm", "We are hit!", {"bearing_deg": bearing, "range_m": gap, "by": "enemy"})
-		w.boat._strike(w, w.rng.randf_range(0.06, 0.14), w.rng.randf_range(-1.0, 1.0), 0.5)
-	else:
-		w.raise("shell_splash", "warning", "", {"bearing_deg": bearing, "range_m": w.rng.randf_range(20.0, 220.0), "by": "enemy"})
 
 
 ## Lying where she should with the lamp lit. The shade keeps it from the shore, and mostly from whoever is inshore of her.
