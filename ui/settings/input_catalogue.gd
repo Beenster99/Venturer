@@ -22,6 +22,7 @@ const GROUPS := [
 		["look_left", "Look left", ["", "", "axis:2-"]],
 		["look_right", "Look right", ["", "", "axis:2+"]],
 		["zoom", "Zoom, or periscope power", ["key:Z", "mouse:3", "pad:7"]],
+		["binoculars", "Raise or lower your binoculars", ["key:B", "", "pad:2"]],
 		["outside_view", "Look at the boat from outside", ["key:O", "", "pad:10"]],
 	]},
 	{"title": "Working the boat", "actions": [
@@ -46,6 +47,9 @@ const GROUPS := [
 		["menu", "Menu", ["key:Escape", "", "pad:6"]],
 	]},
 ]
+
+## Buttons that two actions may share, because one of them counts only while its own card is on the screen.
+const SHARED := {"pad:2": ["binoculars", "decline"]}
 
 const MOUSE_NAMES := {1: "Left mouse", 2: "Right mouse", 3: "Middle mouse", 4: "Wheel up", 5: "Wheel down", 8: "Mouse 4", 9: "Mouse 5"}
 const XBOX_NAMES := {0: "A", 1: "B", 2: "X", 3: "Y", 4: "View", 5: "Guide", 6: "Menu", 7: "L3", 8: "R3", 9: "LB", 10: "RB", 11: "D-pad up", 12: "D-pad down", 13: "D-pad left", 14: "D-pad right"}

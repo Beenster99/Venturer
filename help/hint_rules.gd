@@ -80,6 +80,8 @@ static func for_state(s: Dictionary, station: StringName) -> Array:
 				out.append(_hint("observe", "Put the crosswire on her and press {key:interact} to take a reading: her bearing, range and course."))
 			else:
 				out.append(_hint("search", "The ring shows the true bearing you are looking along. The contact log gives the bearing of each sound."))
+		&"open_bridge":
+			out.append(_hint("binoculars", "{key:binoculars} raises your binoculars, and lowers them again."))
 		&"hydrophone":
 			if phones.get("own_noise", 0.0) > 0.5:
 				out.append(_hint("quiet_to_listen", "Our own noise is drowning them out. Ask for a slower speed."))

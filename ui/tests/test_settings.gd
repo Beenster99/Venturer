@@ -36,6 +36,7 @@ func test_defaults_do_not_clash() -> String:
 		for action: Array in group.actions:
 			for text: String in action[2]:
 				if text == "": continue
+				if used.has(text) and InputCatalogue.SHARED.get(text, []) == [used[text], action[0]]: continue
 				if used.has(text): return "%s and %s both use %s" % [used[text], action[0], text]
 				used[text] = action[0]
 				if not InputMap.has_action(action[0]): return "no input action " + action[0]
@@ -156,3 +157,26 @@ func test_judging_the_speed() -> String:
 			[30.0, 8.0, GraphicsTuner.wanted_fps(60.0, 30), "smooth"], [30.0, 8.0, GraphicsTuner.wanted_fps(30.0, 0), "smooth"]]:
 		if GraphicsTuner.judge(c[0], c[1], c[2]) != c[3]: return "%s should be %s" % [c, c[3]]
 	return ""
+
+
+## A key the player gave to something else stays theirs when a new version brings an action that would like it.
+func test_a_new_action_does_not_take_a_chosen_key() -> String:
+	var settings := _node("Settings")
+	var before: Dictionary = settings._bindings.duplicate(true)
+	settings._bindings = InputCatalogue.defaults()
+	settings._bindings.hand_lamp = ["key:B", "", ""]
+	settings._yield_to_the_player(PackedStringArray(["hand_lamp"]))
+	var wrong := ""
+	if settings._bindings.hand_lamp[0] != "key:B": wrong = "the player's key is gone"
+	elif settings._bindings.binoculars[0] != "": wrong = "both use B"
+	elif settings._bindings.binoculars[2] != "pad:2" or settings._bindings.decline[2] != "pad:2": wrong = "the shared button stays with both"
+	settings._bindings = before
+	return wrong
+
+
+## The hint about the binoculars comes only on the open bridge.
+func test_binoculars_are_told_of_on_the_bridge() -> String:
+	var quiet := {"boat": {"surfaced": true}, "clock": {"time_s": 60.0}}
+	var ids := func(place: StringName) -> Array: return HintRules.for_state(quiet, place).map(func(h: Dictionary) -> String: return h.id)
+	if not "binoculars" in ids.call(&"open_bridge"): return "nothing on the bridge"
+	return "" if not "binoculars" in ids.call(&"") else "it comes below as well"
