@@ -203,7 +203,8 @@ func options_for(row: Dictionary) -> Array:
 # --- Profile: things remembered that are not options --------------------------------------------
 
 func get_profile(section: String, key: String, fallback: Variant = null) -> Variant:
-	return _profile.get_value(section, key, fallback)
+	# Asked for a missing value with null to fall back on, the file writes an error to the log, and the tuner asks every frame.
+	return _profile.get_value(section, key, fallback) if _profile.has_section_key(section, key) else fallback
 
 
 func set_profile(section: String, key: String, value: Variant) -> void:
