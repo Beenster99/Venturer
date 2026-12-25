@@ -113,31 +113,46 @@ static func jobs(s: Dictionary) -> Array:
 const TOO_STEEP := 8.0      ## Degrees of tilt at which loading waits
 
 
-## Empty tubes with torpedoes to put in them, as one job.
+## Empty tubes with torpedoes to put in them, and one that is half loaded, as one job.
 static func _loading(s: Dictionary, out: Array) -> void:
 	var weapons: Dictionary = s.get("weapons", {})
 	var inside: Array = weapons.get("tubes", []).filter(func(t: Dictionary) -> bool: return t.kind == "internal")
 	var empty: Array = inside.filter(func(t: Dictionary) -> bool: return t.state == "empty")
-	if empty.is_empty() or int(weapons.get("reloads", 0)) < 1:
-		return
 	var busy: Array = inside.filter(func(t: Dictionary) -> bool: return t.state == "loading")
-	var text := "%s empty, with %d spare torpedoes." % ["One tube is" if empty.size() == 1 else "%d tubes are" % empty.size(), int(weapons.reloads)]
-	if busy.is_empty():
-		text = (text + " " + why_not_loading(s)).strip_edges()
-	else:
+	if int(weapons.get("reloads", 0)) < 1:
+		empty = []
+	var words := PackedStringArray()
+	if not empty.is_empty():
+		words.append("%s empty, with %d spare torpedoes." % ["One tube is" if empty.size() == 1 else "%d tubes are" % empty.size(), int(weapons.reloads)])
+	var order: Variant = null
+	var silent: bool = s.get("systems", {}).get("silent_running", false)
+	if not busy.is_empty():
 		var stopped := ControlTable.why_stopped(busy[0], s)
-		text += " %s is being loaded." % busy[0].name if stopped == "" else " %s is half loaded. %s" % [busy[0].name, stopped]
-	_job(out, 5, text, ["Load %s" % str(empty[0].name).to_lower(), "tube_load", {"tube": empty[0].id}] if busy.is_empty() and not s.get("systems", {}).get("silent_running", false) else null)
+		if stopped != "":
+			words.append("%s is half loaded. %s" % [busy[0].name, stopped])
+		elif not empty.is_empty() or not sailors_load(s):      # The sailors finish the last one without being asked
+			words.append(("%s is being loaded. %s" % [busy[0].name, HandWork.ELSEWHERE.get(busy[0].get("stage"), "")]).strip_edges())
+	elif not empty.is_empty():
+		words.append(why_not_loading(s))
+		if not silent:
+			order = ["Load %s" % str(empty[0].name).to_lower(), "tube_load", {"tube": empty[0].id}]
+	if not words.is_empty():
+		_job(out, 5, " ".join(words).strip_edges(), order)
+
+
+## Whether the sailors load by themselves now.
+static func sailors_load(s: Dictionary) -> bool:
+	return not s.get("systems", {}).get("silent_running", false) and s.get("crew", {}).get("assist", {}).get("tubes", true)
 
 
 ## Why the sailors would not load an empty tube now, and how a player can. "" if they would.
 static func why_not_loading(s: Dictionary) -> String:
-	const BY_HAND := "One of you can: work at the tube’s drain and rear door, right forward."
+	const BY_HAND := "One of you can: start at the tube’s drain, right forward."
 	if absf(s.get("boat", {}).get("pitch_deg", 0.0)) >= TOO_STEEP:
 		return "Nothing can be loaded until the boat is nearly level."
 	if s.get("systems", {}).get("silent_running", false):
 		return "The sailors do not load in silent routine. %s It is loud." % BY_HAND
-	if not s.get("crew", {}).get("assist", {}).get("tubes", true):
+	if not sailors_load(s):
 		return "The sailors’ help with the tubes is switched off. " + BY_HAND
 	return ""
 

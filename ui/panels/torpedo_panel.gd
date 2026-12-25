@@ -2,7 +2,7 @@ class_name TorpedoPanel
 extends BoardPanel
 ## The torpedo board: every tube, what is in it, and orders to load, make ready or shut.
 
-const STAGES := {"drain": "Draining the tube", "rig": "Rigging the gear", "haul": "Hauling in", "shut": "Shutting the door"}
+const STAGES := {"drain": "Draining the tube", "open": "Opening the door", "rig": "Rigging the gear", "haul": "Hauling in", "shut": "Shutting the door"}
 const STATES := {"empty": "Empty", "loading": "Loading", "loaded": "Loaded, cap shut", "opening": "Bow cap opening", "ready": "Ready to fire", "fired": "Fired",
 	"service": "Drawn back"}
 
@@ -113,9 +113,14 @@ func _fill(weapons: Dictionary, tubes: Array) -> void:
 			_body.add_child(Kit.label(why, "PaperNote", true))
 
 
-## Why a tube that is being loaded has stopped, or "".
+## Why a tube that is being loaded has stopped, or the step it is at.
 static func _held_up(t: Dictionary, s: Dictionary) -> String:
-	return ControlTable.why_stopped(t, s) if t.state == "loading" else ""
+	if t.state != "loading":
+		return ""
+	var stopped := ControlTable.why_stopped(t, s)
+	if stopped == "" and Sitrep.sailors_load(s) and t.get("hands", 0) == 0:
+		return ""      # Nobody has to do anything
+	return stopped if stopped != "" else HandWork.ELSEWHERE.get(t.get("stage"), "")
 
 
 ## The calculator's answer in words, as far as the host's firing aids allow.
