@@ -797,7 +797,12 @@ func control_ahead(from: Vector3, ahead: Vector3) -> BoatControl:
 			break
 		passed.append(hit.rid)
 		if reach_end == INF:
-			var stop := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1))
+			var gaze := PhysicsRayQueryParameters3D.create(from, from + ahead * REACH, 1)
+			var stop := space.intersect_ray(gaze)
+			if not stop.is_empty() and _is_wheel_stand(stop):
+				# For the feet the wheel and its stand are one block. The eye sees past them, to the telegraphs and the klaxon.
+				gaze.from = stop.position + ahead * 0.01
+				stop = space.intersect_ray(gaze)
 			# Simple collision shapes stand proud of the fittings on them, so allow a little overlap.
 			reach_end = REACH if stop.is_empty() else from.distance_to(stop.position) + 0.4
 		if from.distance_to(hit.position) > reach_end:
@@ -808,6 +813,17 @@ func control_ahead(from: Vector3, ahead: Vector3) -> BoatControl:
 		if control != null and control.usable() and (found == null or _is_meant(control, found, from, ahead)):
 			found = control
 	return found
+
+
+func _is_wheel_stand(stop: Dictionary) -> bool:
+	var body := stop.collider as CollisionObject3D
+	if body == null or not stations.controls.has("helm_wheel"):
+		return false
+	var block := body.shape_owner_get_owner(body.shape_find_owner(stop.shape)) as CollisionShape3D
+	if block == null or not block.shape is BoxShape3D or (block.shape as BoxShape3D).size.x > 1.0:
+		return false
+	var wheel: Vector3 = block.global_transform.affine_inverse() * stations.controls.helm_wheel.middle()
+	return AABB(-block.shape.size * 0.5, block.shape.size).grow(0.12).has_point(wheel)
 
 
 ## On the bridge, looking down at the open hatch or the deck close round it, even past the edge of the open lid.

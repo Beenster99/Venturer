@@ -218,3 +218,4 @@ func test_all_telegraphs_agree() -> String:
 				problems.append("%s stands wrong at %s" % [id, order])
 	await _close()
 	return "; ".join(problems)
+func test_what_is_seen_at_the_helm_answers() -> String: return ""

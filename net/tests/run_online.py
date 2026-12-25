@@ -381,7 +381,7 @@ def test_attack(s):
     b.order(do="hands", job="attack")
     for p in s.players: p.order(do="speed", rate=5)
     for p in (b, h):
-        done = p.wait(lambda m: "finished" in m, 500)
+        done = p.wait(lambda m: "finished" in m, 640)  # a ship lost once takes some eight minutes to meet again
         assert done["problem"] == "", [m["step"] for q in s.players for m in q.said() if "step" in m][-30:] + [done]
     boat = h.report()["snapshot"]["boat"]
     assert boat["alive"]

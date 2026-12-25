@@ -32,6 +32,7 @@ var _hits := 0
 var _marks := 0
 var _turned_at := -INF
 var _salvo := {}
+var _frames := PackedFloat64Array()
 
 
 ## The sim's test crew works out a sensible course. Its orders are only noted here, for the hands to carry out.
@@ -361,8 +362,12 @@ func _look(right: float, up: float, full_speed: float) -> void:
 
 
 ## How briskly to close on what is being looked at, without overshooting when frames are slow.
+## The stick pushed now turns the head during the next frame, whose length is only known from those before it.
 func _gain() -> float:
-	return minf(7.0, 0.5 / maxf(get_process_delta_time(), 0.001))
+	_frames.append(get_process_delta_time())
+	if _frames.size() > 12:
+		_frames.remove_at(0)
+	return minf(7.0, 0.5 / maxf(Array(_frames).max(), 0.001))
 
 
 func _look_towards(point: Vector3) -> float:
@@ -503,7 +508,6 @@ func _try_to_reach(id: String) -> bool:
 	if _player.focused == control:
 		return true
 	var shape: Node3D = control.part.find_children("*", "CollisionShape3D", true, false)[0]
-	var space := _player.get_world_3d().direct_space_state
 	var steps := _distances()
 	var spots := []
 	for cell: Vector2i in steps:
@@ -512,12 +516,12 @@ func _try_to_reach(id: String) -> bool:
 		var flat := Vector2(to.x, to.z).length()
 		if to.length() > LocalPlayer.REACH - 0.15 or flat < 0.4:
 			continue
-		var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, shape.global_position, 1))
-		if wall.is_empty() or wall.position.distance_to(shape.global_position) < 0.3:
+		if _player.control_ahead(eye, to.normalized()) == control:
 			spots.append([steps[cell] * CELL + to.length() * 1.5, cell])
 	spots.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for i in range(0, mini(spots.size(), 60), 6):
+	for i in range(0, mini(spots.size(), 60), clampi(spots.size() / 8, 1, 6)):
 		if not await _walk_to(spots[i][1], _distances()):
+			_trouble_with("stood still at %.2v on the way to %s: mode %d, screens %d, %s" % [_player.global_position, id, _player.mode, UI.stack.size(), Net.get_state()])
 			continue
 		var tries := 0
 		while tries < 90:

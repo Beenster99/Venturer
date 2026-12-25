@@ -161,3 +161,47 @@ func test_looking_at_a_control_picks_it() -> String:
 			problems.append("%s is picked from %d of %d spots, otherwise %s" % [id, right, seen, instead])
 	await _close()
 	return "; ".join(problems)
+
+
+## What can be seen of the helm's instruments answers when it is looked at, judged by what is drawn and not by the blocks for the feet.
+func test_what_is_seen_at_the_helm_answers() -> String:
+	await _open()
+	const DRAWN := 1 << 20
+	var drawn := StaticBody3D.new()
+	drawn.collision_layer = DRAWN
+	stations.add_child(drawn)
+	var middles := {}
+	for id: String in ["course_order", "telegraph_port", "telegraph_starboard", "klaxon"]:
+		middles[id] = stations.controls[id].middle()
+	for mesh: MeshInstance3D in stations._interior.find_children("*", "MeshInstance3D", true, false):
+		var box := mesh.global_transform * mesh.get_aabb()
+		if mesh.mesh == null or not mesh.is_visible_in_tree() or not middles.values().any(func(at: Vector3) -> bool: return box.grow(LocalPlayer.REACH).has_point(at)):
+			continue
+		var shape := CollisionShape3D.new()
+		shape.shape = mesh.mesh.create_trimesh_shape()
+		if shape.shape != null:
+			(shape.shape as ConcavePolygonShape3D).backface_collision = true
+			drawn.add_child(shape)
+			shape.global_transform = mesh.global_transform
+	await tree.physics_frame
+	await tree.physics_frame
+	var space := player.get_world_3d().direct_space_state
+	var problems := []
+	for id: String in middles:
+		var at: Vector3 = middles[id]
+		var seen := 0
+		var right := 0
+		for cell: Vector2i in cells:
+			var eye := Vector3(cell.x * CELL, LocalPlayer.STAND_EYE, cell.y * CELL)
+			if eye.distance_to(at) > LocalPlayer.REACH - 0.1 or eye.distance_to(at) < 0.35:
+				continue
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, at, DRAWN))
+			if hit.is_empty() or hit.position.distance_to(at) < 0.16:
+				seen += 1
+				right += int(player.control_ahead(eye, (at - eye).normalized()) == stations.controls[id])
+		print("    %s, %s: seen from %d spots, answers from %d" % [boat, id, seen, right])
+		if seen == 0 or right < seen * 0.8:
+			problems.append("%s answers from only %d of the %d spots it is seen from" % [id, right, seen])
+	drawn.queue_free()
+	await _close()
+	return "; ".join(problems)

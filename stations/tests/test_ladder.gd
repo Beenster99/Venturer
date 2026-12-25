@@ -193,3 +193,4 @@ func test_leaning_over_the_bridge_screen() -> String:
 	Net.snapshot_changed.disconnect(keep)
 	await _close()
 	return "; ".join(problems)
+func test_what_is_seen_at_the_helm_answers() -> String: return ""

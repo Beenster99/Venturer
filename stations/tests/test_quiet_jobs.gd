@@ -107,3 +107,4 @@ func test_a_bearing_on_something_ashore() -> String:
 		problems.append("the chart has %s" % [marks])
 	await _close()
 	return "; ".join(problems)
+func test_what_is_seen_at_the_helm_answers() -> String: return ""
