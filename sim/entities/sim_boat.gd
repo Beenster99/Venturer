@@ -536,7 +536,7 @@ func _noise(w: SimWorld) -> void:
 		sources.append(["bilge_pump", "The bilge pumps are running", n.bilge_pump_db])
 	if hammering:
 		sources.append(["repairs", "Repair work is making a noise", n.repair_db - (4.0 if silent else 0.0)])
-	if w.tubes.is_loading():
+	if w.tubes.is_loading(w):
 		sources.append(["loading", "Torpedoes are being loaded", n.tube_load_db])
 	if transient_db > 0.0:
 		sources.append(["knock", "Something just made a loud noise", 100.0 + transient_db])
