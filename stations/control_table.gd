@@ -617,6 +617,13 @@ static func mark(state: Dictionary) -> void:
 		Net.send_command("solution_target", {"contact": ship})
 
 
+## What he who takes a bearing on something ashore is told.
+static func shore_bearing_words(event: Dictionary) -> String:
+	var what: String = {"battery": "gun battery", "signal_station": "signal station", "lighthouse": "lighthouse", "watch_tower": "watch tower"}.get(event.get("kind", ""), "mark ashore")
+	return "Bearing %03d on the %s. %s" % [roundi(event.get("bearing_deg", 0.0)) % 360, what,
+		"Take another from well along the coast, and they cross where it stands" if event.get("lines", 1) < 2 else "It is pencilled on the chart"]
+
+
 ## Carries out a control's new value. v is ignored for a press.
 static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 	if entry.has("gear") and not reading(state, entry.by_hand):

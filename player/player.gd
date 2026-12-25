@@ -725,6 +725,8 @@ func _on_event(event: Dictionary) -> void:
 		var through: float = lerpf(0.4, 1.0, clampf(_fov / 48.0, 0.0, 1.0))
 		_shock_speed += (Vector3(randf_range(-0.25, 0.25), 1.7, 1.1) if at_it else Vector3(0.0, 0.5, 0.25)) * through
 		Settings.vibrate(0.5 if at_it else 0.2, 1.0 if at_it else 0.4, 0.3)
+	if event.get("type") == "shore_bearing" and mode in [Mode.PERISCOPE, Mode.GLASS]:
+		Net.notice.emit(ControlTable.shore_bearing_words(event))
 	if event.get("type") != "charge_explosion":
 		return
 	var shock: float = event.get("shock", 0.0)
