@@ -61,7 +61,7 @@ func _once(text: String) -> void:
 
 func _check_one() -> void:
 	var at := {}
-	for t: Dictionary in Net.snapshot.weapons.tubes:
+	for t: Dictionary in Net.snapshot.get("weapons", {}).get("tubes", []):
 		if t.kind == "internal" and (t.state == "service" or t.state == "loaded" and not t.checked and at.is_empty()):
 			at = t
 			if t.state == "service":
