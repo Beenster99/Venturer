@@ -186,10 +186,9 @@ static func _fitting(id: String) -> Dictionary:
 		return {"station": "", "name": "Ladder below", "verb": "Climb down", "kind": "ladder"}
 	if id.begins_with("ladder_"):
 		return {"station": "", "name": "Ladder", "verb": "Take hold", "kind": "ladder"}
-	if id.begins_with("lookout_") or id in ["bridge_bearing", "bridge_sight"]:
-		return {"station": "", "name": {"bridge_bearing": "Bearing sight", "bridge_sight": "Torpedo night sight"}.get(id, "Lookout's binoculars"),
-			"verb": "Look through", "kind": "glass", "fov": 9.0 if id.begins_with("lookout_") else 14.0,
-			"order": ["look_out" if id.begins_with("lookout_") else "bridge_sight", "bearing_deg"]}
+	if id in ["bridge_bearing", "bridge_sight"]:
+		return {"station": "", "name": "Bearing sight" if id == "bridge_bearing" else "Torpedo night sight",
+			"verb": "Look through", "kind": "glass", "fov": 14.0, "order": ["bridge_sight", "bearing_deg"]}
 	if id.begins_with("leak_"):
 		return {"station": "", "name": "Flange", "verb": "Hold to tighten", "kind": "work", "leak": id.trim_prefix("leak_").rstrip("0123456789").trim_suffix("_")}
 	if id.begins_with("extinguisher_"):

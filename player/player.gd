@@ -4,7 +4,7 @@ extends CharacterBody3D
 
 signal mode_changed(mode: Mode)
 
-enum Mode { WALK, HOLD, PERISCOPE, OUTSIDE, PANEL, GLASS, GUN }
+enum Mode { WALK, HOLD, PERISCOPE, OUTSIDE, PANEL, GLASS, GUN, BINOCULARS }
 
 const WALK_SPEED := 1.55
 const CROUCH_SPEED := 0.8
@@ -24,6 +24,7 @@ const PIXELS_PER_CLICK := 55.0
 const POSE_EVERY := 1.0 / 15.0
 const UNDER_S := 7.0          ## how long he can keep his head under water
 const LAMP_KEY := &"hand_lamp"
+const BINOCULARS_KEY := &"binoculars"
 
 var mode := Mode.WALK
 var stations: Node
@@ -65,7 +66,9 @@ var _going_down := false    ## stepping in at the hatch, until he is well on to 
 var _to_ladder := 0.0       ## seconds of turning to face the rungs
 var _glass: BoatControl = null
 var _glass_wait := 0.0
+var _search_wait := 0.0
 var gunner := Gunner.new()
+var binoculars := Binoculars.new()
 var _lamp := HandLamp.new(false)
 var _lamp_wish: Variant = null     # what the lamp key last asked for, until the room's light changes
 var _was_dark := false
@@ -95,6 +98,7 @@ func _ready() -> void:
 	add_child(gunner)
 	add_child(GunSight.new(gunner))
 	add_child(_slate)
+	add_child(binoculars)
 	Net.sim_event.connect(_on_event)
 
 
@@ -121,7 +125,7 @@ func _busy() -> bool:
 
 ## Out of any sight or periscope with the key that everybody tries first. Pressed again, it opens the menu.
 func _input(event: InputEvent) -> void:
-	if mode in [Mode.GLASS, Mode.PERISCOPE, Mode.OUTSIDE, Mode.GUN] and not _busy() and event.is_action_pressed("menu"):
+	if mode in [Mode.GLASS, Mode.PERISCOPE, Mode.OUTSIDE, Mode.GUN, Mode.BINOCULARS] and not _busy() and event.is_action_pressed("menu"):
 		leave_station()
 		get_viewport().set_input_as_handled()
 
@@ -146,6 +150,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_zoomed = not _zoomed
 	elif InputMap.has_action(LAMP_KEY) and event.is_action_pressed(LAMP_KEY):
 		_lamp_wish = not _lamp.on
+	elif InputMap.has_action(BINOCULARS_KEY) and event.is_action_pressed(BINOCULARS_KEY):
+		_raise_binoculars()
 	elif event.is_action_pressed("control_increase"):
 		_nudge(1.0)
 	elif event.is_action_pressed("control_decrease"):
@@ -153,7 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif InputMap.has_action("outside_view") and event.is_action_pressed("outside_view"):
 		if mode == Mode.OUTSIDE:
 			leave_station()
-		elif mode in [Mode.WALK, Mode.PERISCOPE]:
+		elif mode in [Mode.WALK, Mode.PERISCOPE, Mode.BINOCULARS]:
 			leave_station()
 			stations.bridge.close()
 			_go(Mode.OUTSIDE)
@@ -179,7 +185,7 @@ func _steer(pixels: Vector2, sensitivity: float, inverted := false) -> void:
 				_hold_moved = _hold_moved or _hold_time > 0.15 or absf(along) > 6.0
 		Mode.PERISCOPE:
 			stations.periscope.turn(pixels.x * 0.083 * optics, up * 0.083 * optics)
-		Mode.GLASS:
+		Mode.GLASS, Mode.BINOCULARS:
 			yaw = wrapf(yaw - deg_to_rad(pixels.x * 0.03 * optics), -PI, PI)
 			pitch = clampf(pitch + deg_to_rad(up * 0.03 * optics), -0.5, 1.2)
 		Mode.GUN:
@@ -195,11 +201,10 @@ func _use() -> void:
 		Mode.PERISCOPE:
 			stations.periscope.mark()
 		Mode.GLASS:
-			if _glass.entry.order[0] == "bridge_sight":
-				_point_glass()
-				ControlTable.mark(Net.snapshot)
-			else:
-				leave_station()
+			_point_glass()
+			ControlTable.mark(Net.snapshot)
+		Mode.BINOCULARS:
+			leave_station()
 		Mode.GUN:
 			gunner.press()
 		Mode.WALK:
@@ -230,6 +235,15 @@ func _use() -> void:
 					_glass = focused
 					_glass_wait = 0.0
 					_go(Mode.GLASS)
+
+
+## The pair round his neck: up to the eyes, or down again.
+func _raise_binoculars() -> void:
+	if mode == Mode.BINOCULARS:
+		leave_station()
+	elif mode == Mode.WALK and not _climbing:
+		_search_wait = 0.0
+		_go(Mode.BINOCULARS)
 
 
 func _unuse() -> void:
@@ -271,6 +285,10 @@ func _glass_bearing() -> float:
 	return fposmod(float(Net.snapshot.boat.heading_deg) - rad_to_deg(yaw), 360.0)
 
 
+func _is_on_the_bridge() -> bool:
+	return global_position.y > stations.upper_hatch and Net.snapshot.get("boat", {}).get("surfaced", false)
+
+
 ## Tells the boat where these eyes are looking.
 func _point_glass() -> void:
 	Net.send_command(_glass.entry.order[0], {_glass.entry.order[1]: _glass_bearing()})
@@ -305,6 +323,8 @@ func leave_station() -> void:
 		Mode.GLASS:
 			_glass = null
 			_go(Mode.WALK)
+		Mode.BINOCULARS:
+			_go(Mode.WALK)
 		Mode.GUN:
 			yaw = -deg_to_rad(gunner.train)
 			pitch = 0.0
@@ -318,9 +338,10 @@ func leave_station() -> void:
 
 func _go(next: Mode) -> void:
 	_zoomed = false
-	var seen := [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS, Mode.GUN]
+	var seen := [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS, Mode.GUN, Mode.BINOCULARS]
 	if mode in seen or next in seen:
-		UI.set_station_view({Mode.PERISCOPE: "periscope", Mode.OUTSIDE: "outside", Mode.GLASS: "binoculars" if _glass != null and _glass.id.begins_with("lookout_") else "sight", Mode.GUN: "gun_" + gunner.gun}.get(next, ""))
+		UI.set_station_view({Mode.PERISCOPE: "periscope", Mode.OUTSIDE: "outside", Mode.GLASS: "sight", Mode.BINOCULARS: "binoculars",
+			Mode.GUN: "gun_" + gunner.gun}.get(next, ""))
 	mode = next
 	mode_changed.emit(mode)
 
@@ -449,7 +470,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var wish := Vector2.ZERO
 	var crouching := false
-	if mode == Mode.WALK and not _busy():
+	if mode in [Mode.WALK, Mode.BINOCULARS] and not _busy():
 		wish = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		if _setting("controls/crouch_mode", "toggle") == "hold":
 			_crouched = Input.is_action_pressed("crouch")
@@ -465,7 +486,7 @@ func _physics_process(delta: float) -> void:
 
 	_water = RoomState.depth_at(global_position)
 	var direction := Basis(Vector3.UP, yaw) * Vector3(wish.x, 0.0, wish.y)
-	var goal := direction * (CROUCH_SPEED if crouching else WALK_SPEED) * RoomState.pace(_water)
+	var goal := direction * (CROUCH_SPEED if crouching else WALK_SPEED) * (0.4 if mode == Mode.BINOCULARS else 1.0) * RoomState.pace(_water)
 	var flat := Vector3(velocity.x, 0.0, velocity.z).move_toward(goal, delta * (9.0 if wish != Vector2.ZERO else 12.0))
 	velocity = Vector3(flat.x, velocity.y - 9.8 * delta if not is_on_floor() else 0.0, flat.z)
 	if is_on_floor() and flat.length() > 0.1:
@@ -538,8 +559,13 @@ func _process(delta: float) -> void:
 	if mode == Mode.GLASS:
 		_glass_wait -= delta
 		if _glass_wait <= 0.0:
-			_glass_wait = 0.3 if _glass.entry.order[0] == "bridge_sight" else 1.0
+			_glass_wait = 0.3
 			_point_glass()
+	if mode == Mode.BINOCULARS and _is_on_the_bridge():
+		_search_wait -= delta
+		if _search_wait <= 0.0:
+			_search_wait = 1.0
+			Net.send_command("look_out", {"bearing_deg": _glass_bearing()})
 	if mode == Mode.GUN and not gunner.step(delta):
 		_go(Mode.WALK)
 	if mode == Mode.HOLD and held.entry.kind == "work":
@@ -565,7 +591,7 @@ func _hold_lamp() -> void:
 		_lamp_wish = null
 	var inside: bool = global_position.y < stations.upper_hatch - STAND_HEIGHT
 	var wanted: bool = dark if _lamp_wish == null else _lamp_wish
-	_lamp.on = wanted and inside and mode not in [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS, Mode.GUN]
+	_lamp.on = wanted and inside and mode not in [Mode.PERISCOPE, Mode.OUTSIDE, Mode.GLASS, Mode.GUN, Mode.BINOCULARS]
 	if _lamp.on:
 		# Held at the shoulder, so that things throw their shadows a little to one side.
 		var way := camera.global_transform
@@ -645,12 +671,13 @@ func _move_camera(delta: float) -> void:
 		fov = _glass.entry.fov
 	elif mode == Mode.GUN:
 		fov = gunner.fov()
+	fov = binoculars.step(delta, mode == Mode.BINOCULARS and not _busy(), fov, _glass_bearing() if _is_on_the_bridge() else -1.0)
 	_fov = lerpf(_fov, fov, 1.0 - exp(-delta * 10.0))
 	camera.fov = _fov
 
 	_step_ease *= exp(-delta * 9.0)
 	var feet := get_global_transform_interpolated().origin + Vector3.UP * _step_ease
-	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, -_lean * 0.5)
+	var look := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.BACK, -_lean * 0.5) * Basis.from_euler(binoculars.sway * motion)
 	var aside := Basis(Vector3.UP, yaw) * Vector3(_lean, -absf(_lean) * 0.18, 0.0) + Basis(Vector3.UP, yaw) * RAIL_REACH * _over
 	var jolt := Basis.from_euler(Vector3(_shock.y, _shock.x * 0.6, _shock.z) * motion)
 	camera.global_transform = Transform3D(tilt * look * jolt, feet + tilt * (Vector3.UP * _eye + aside + look * bob) + _shock * 0.25 * motion)
@@ -822,7 +849,7 @@ func _show_label() -> void:
 		next = {"id": focused.id, "name": focused.title, "verb": ControlTable.verb(focused.entry, Net.snapshot), "action": "interact",
 			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
 		if mode == Mode.GLASS:
-			next.verb = "Mark target" if _glass.entry.order[0] == "bridge_sight" else "Lower"
+			next.verb = "Mark target"
 			next.detail = "Bearing %03d°. %s to step back" % [roundi(_glass_bearing()) % 360, Settings.key_name("station_exit")]
 	if next == _label:
 		return

@@ -55,7 +55,7 @@ func test_ladder() -> String:
 	await _hold("move_forward", 0.6)
 	if absf(player.global_position.y - stations.bridge_deck) > 0.08:
 		problems.append("fell from the bridge to %s" % player.global_position)
-	for id: String in ["ladder_bridge", "lookout_starboard", "klaxon_bridge", "door_conning_tower_bridge"]:
+	for id: String in ["ladder_bridge", "bridge_sight", "klaxon_bridge", "door_conning_tower_bridge"]:
 		var control: BoatControl = stations.controls[id]
 		var to: Vector3 = (control._parts[-1].node.find_children("*", "CollisionShape3D", true, false)[0] as Node3D).global_position if id.begins_with("door") \
 			else (control.part.find_children("*", "CollisionShape3D", true, false)[0] as Node3D).global_position
@@ -127,9 +127,7 @@ func _sweep_with_glasses() -> Array:
 	var float_her := func() -> void: world.boat.depth = 3.0
 	tree.physics_frame.connect(float_her)
 	await _wait(0.2)
-	player._glass = stations.controls.lookout_starboard
-	player._glass_wait = 0.0
-	player._go(player.Mode.GLASS)
+	player._raise_binoculars()
 	player.yaw = deg_to_rad(-90.0)
 	await _wait(1.6)
 	var searched: Array = world.sensors.watchers.values().map(func(v: Dictionary) -> int: return roundi(v.bearing - world.boat.heading + 360.0) % 360)

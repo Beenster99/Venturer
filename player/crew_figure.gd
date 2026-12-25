@@ -40,6 +40,7 @@ var hurrying := false            ## called to trouble, or getting away from it
 var opens_doors := false         ## goes through shut doors, shutting them behind him
 var _strokes := 0.0
 var _spray: GPUParticles3D
+var _pair: Node3D
 var _lamp: HandLamp
 var _wet := Vector2.ZERO         ## how high his clothes are wet, and how wet they still are
 var _water := 0.0                ## how deep he stands in it
@@ -124,7 +125,7 @@ func _draw_friend(delta: float) -> void:
 	# The head turns first; the feet follow when it has gone far enough, or when they walk.
 	var walking := Vector2(moved.x, moved.z).length() > 0.25
 	var off := wrapf(pose.yaw - rotation.y, -PI, PI)
-	if walking or absf(off) > 0.9 or _hand != Vector3.INF or pose.mode in [LocalPlayer.Mode.GLASS, LocalPlayer.Mode.GUN]:
+	if walking or absf(off) > 0.9 or _hand != Vector3.INF or pose.mode in [LocalPlayer.Mode.GLASS, LocalPlayer.Mode.GUN, LocalPlayer.Mode.BINOCULARS]:
 		rotation.y += off * (1.0 - exp(-delta * 7.0))
 	var local := Basis(Vector3.UP, rotation.y).inverse() * moved
 	body.speed = -local.z
@@ -148,6 +149,7 @@ func _draw_friend(delta: float) -> void:
 		body.hands = [null, _in_front(0.16, 1.02, 0.42)]
 	elif _hand != Vector3.INF:
 		_reach_for(_hand)
+	_raise_pair(pose.mode == LocalPlayer.Mode.BINOCULARS, pose.yaw, pose.pitch)
 	_carry_lamp(pose.get("lamp", false), pose.yaw, pose.pitch)
 
 
@@ -556,6 +558,24 @@ static func _make_spray() -> GPUParticles3D:
 
 
 ## A lamp in his left hand, or hung on his chest when both are busy.
+## Binoculars at his eyes, a hand round each barrel.
+func _raise_pair(raised: bool, yaw: float, pitch: float) -> void:
+	if _pair == null:
+		if not raised:
+			return
+		_pair = Binoculars.model()
+		add_child(_pair)
+	_pair.visible = raised
+	if not raised:
+		return
+	var way := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	var at := body.eyes() + way * Vector3(0.0, 0.0, -0.035)
+	_pair.global_transform = Transform3D(way, at)
+	for side in 2:
+		var out := -1.0 if side == 0 else 1.0
+		body.hands[side] = at + way * Vector3(out * 0.088, -0.022, -0.088)
+
+
 func _carry_lamp(lit: bool, yaw: float, pitch: float) -> void:
 	if _lamp == null:
 		if not lit:
