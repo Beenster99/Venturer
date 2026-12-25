@@ -114,7 +114,7 @@ void fragment() {
 	color *= 1.0 - wet * 0.12;
 
 	ALBEDO = color;
-	ROUGHNESS = clamp(rough, 0.08, 1.0);
+	ROUGHNESS = clamp(rough, 0.08, sheen > 0.0 ? 0.93 : 1.0);     // the rim of cloth breaks up into speckles at a roughness of 1
 	METALLIC = clamp(metal, 0.0, 1.0);
 	SPECULAR = 0.5;
 	AO = mix(1.0, COLOR.r, 0.9);

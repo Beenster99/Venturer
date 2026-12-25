@@ -33,7 +33,7 @@ S = {
  "cable": dict(c="1b1a18", r=.55, n="cloth_n.jpg", ns=.6, size=.10, wear=0, grime=.4),
  "rope": dict(c="8d7a55", r=.9, n="cloth_n.jpg", ns=1.3, size=.08, wear=0, grime=.5),
  "cloth": dict(c="6b6656", r=.95, n="cloth_n.jpg", ns=1.0, size=.22, p="cloth_d.jpg", ps=1.0, wear=0, grime=.35, sheen=.3),
- "duffel": dict(c="77684f", r=.98, n="cloth_n.jpg", ns=1.4, size=.12, p="cloth_d.jpg", ps=.30, wear=0, grime=.12, sheen=.4), "coat_navy": dict(c="1a2131", r=.95, n="cloth_n.jpg", ns=1.0, size=.14, p="cloth_d.jpg", ps=.5, wear=0, grime=.1, sheen=.42),
+ "duffel": dict(c="77684f", r=.98, n="cloth_n.jpg", ns=2.2, size=.12, p="cloth_d.jpg", ps=.6, wear=0, grime=.12, sheen=.4), "coat_navy": dict(c="1a2131", r=.95, n="cloth_n.jpg", ns=1.0, size=.14, p="cloth_d.jpg", ps=.5, wear=0, grime=.1, sheen=.42),
  "cloth_navy": dict(c="151a26", r=.95, n="cloth_n.jpg", ns=1.0, size=.22, p="cloth_d.jpg", ps=1.0, wear=0, grime=.2, sheen=.35),
  "cloth_oil": dict(c="1d1a14", r=.42, n="leather_n.jpg", ns=.7, size=.4, wear=0, grime=.3), "cloth_green": dict(c="2f3b29", r=.95, n="cloth_n.jpg", ns=1.0, size=.25, p="cloth_d.jpg", ps=1.0, wear=0, grime=.3, sheen=.3),
  "chequer": dict(c="5a5750", r=.40, m=.5, n="chequer_n.png", ns=.9, size=.30, wear=.55, grime=.75, worn="a8a49a", wr=.28, wm=1.0, wetness=.5),
