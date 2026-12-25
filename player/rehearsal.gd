@@ -10,6 +10,7 @@ const CLOSE_M := 6000.0          ## bow caps open and firing figures worked out 
 ## Alone, the rehearsal also runs the game itself faster than the ship's clock allows, or it would take 40 minutes.
 const WORK_SPEED := 3.0
 const WAIT_SPEED := 8.0
+const BLIND_S := 1200.0          ## without a periscope for this long, there will be no attack
 const GIVE_UP_S := 28800.0       ## the sea can be empty for hours, and a ship that got past is not the last one
 
 signal step(text: String)
@@ -32,6 +33,7 @@ var _hits := 0
 var _marks := 0
 var _turned_at := -INF
 var _salvo := {}
+var _blind_since := INF
 var _frames := PackedFloat64Array()
 
 
@@ -759,22 +761,37 @@ func _take_a_look(target: Dictionary) -> void:
 		await _wait_quickly(2.0)  # still on the way up
 		return
 	# The small one shows less above the water. The other will do when a depth charge has put that out of action.
-	var which := ""
-	for one: Array in [["periscope_attack", "attack_periscope"], ["periscope", "search_periscope"]]:
-		if which == "" and _stations.controls.has(one[0]) and _is_sound(one[1]):
-			which = one[0]
-	if which == "":
-		_say("both periscopes are out of action")
-		_salvo["look_at"] = _now() + 300.0
-		await _wait_quickly(2.0)
-		return
+	for one: Array in [["periscope_attack", "attack_periscope", "periscope_train_attack"], ["periscope", "search_periscope", "periscope_train"]]:
+		if not _stations.controls.has(one[0]) or not _is_sound(one[1]):
+			continue
+		await _look_through(one[0], one[2], one[1], target)
+		if _is_sound(one[1]):
+			_blind_since = INF
+			return
+		# Knocked out while he was at it. What went wrong with it then is no fault of the controls.
+		_say("the %s was knocked out" % one[1].replace("_", " "))
+		_failed = ""
+		if not Net.snapshot.boat.alive:
+			return
+		if _player.mode != LocalPlayer.Mode.WALK:
+			await _tap("station_exit")
+			await _wait(0.2)
+	_say("no periscope is in working order")
+	_blind_since = minf(_blind_since, _now())
+	if _now() - _blind_since > BLIND_S:
+		_failed = "the attack was given up, because every periscope was knocked out"
+	_salvo["look_at"] = _now() + 300.0
+	await _wait_quickly(2.0)
+
+
+func _look_through(which: String, eyepiece: String, gear: String, target: Dictionary) -> void:
 	if not await _switch(which, true):
 		return
 	for i in 40:
-		if Net.snapshot.periscope.usable:
+		if Net.snapshot.periscope.usable or not _is_sound(gear):
 			break
 		await _wait(0.5)
-	if not await _press("periscope_train_attack" if which == "periscope_attack" else "periscope_train"):
+	if not _is_sound(gear) or not await _press(eyepiece):
 		return
 	if _player.mode != LocalPlayer.Mode.PERISCOPE:
 		_failed = "the attack periscope did not open"
@@ -783,7 +800,7 @@ func _take_a_look(target: Dictionary) -> void:
 	var marked := false
 	var patience := 0.0
 	var lost: bool = target.status not in ["tracked", "fading"]
-	while patience < (30.0 if lost else 14.0):
+	while patience < (30.0 if lost else 14.0) and _is_sound(gear):
 		patience += get_process_delta_time()
 		var bearing: float = target.bearing_deg
 		for c: Dictionary in Net.snapshot.contacts:
@@ -806,9 +823,10 @@ func _take_a_look(target: Dictionary) -> void:
 	if marked:
 		_marks += 1
 		_say("marked %s: bearing %03d, about %d m" % [target.id, roundi(target.bearing_deg) % 360, roundi(target.range_m)])
-	else:
+	elif _is_sound(gear):
 		_say("nothing to be seen on %03d" % (roundi(target.bearing_deg) % 360))
-	await _switch(which, false)
+	if _is_sound(gear):
+		await _switch(which, false)
 
 
 func _is_sound(id: String) -> bool:
