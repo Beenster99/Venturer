@@ -102,6 +102,8 @@ func test_a_patrol_from_0_6_1_plays_on() -> String:
 	var w := SimWorld.from_save(kept.state)
 	if c == null or w == null:
 		return "it was refused"
+	if not w.assist.get("initiative", false):
+		return "the sailors have lost their initiative"
 	var guns := w.shore.landmarks.filter(func(m: Dictionary) -> bool: return m.kind == "battery")
 	if w.tubes.loading == 0 or guns.size() != 1 or guns[0].request != w.requests.list[0].id:
 		return "it is not as it was left: loading %d, guns %s" % [w.tubes.loading, guns]

@@ -14,7 +14,7 @@ var seed_value := 0
 var difficulty := "normal"
 var enemy_skill := 1.0
 var environment := {}
-var assist := {"helm": true, "depth": true, "trim": true, "hydrophone": true, "periscope": true, "plot": true, "tubes": true, "repair": true, "engines": true}
+var assist := {"helm": true, "depth": true, "trim": true, "hydrophone": true, "periscope": true, "plot": true, "tubes": true, "repair": true, "engines": true, "initiative": true}
 var stats := {}
 var outcome := {}
 var signals: Array = []      ## enemy wireless reports on their way
@@ -833,6 +833,7 @@ static func from_save(save: Dictionary) -> SimWorld:
 		return null  # from a version that knew other ships
 	var world := SimWorld.new()
 	world.from_state(save.world)
+	world.assist.merge({"initiative": true})  # not known before 0.7.1
 	for part in _PARTS:
 		world.get(part).from_state(save.parts.get(part, {}))
 	world.gunnery.fit(world)

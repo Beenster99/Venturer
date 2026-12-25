@@ -41,7 +41,8 @@ func step_second(w: SimWorld) -> void:
 		_through(w.boat, pair[0], pair[1])
 	if w.assist.repair:
 		_sailors_at_doors(w)
-		_sailors_mend(w)
+		if w.assist.initiative:
+			_sailors_mend(w)
 
 
 ## Starved of air: every door shut, and no open archway to the next compartment.

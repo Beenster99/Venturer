@@ -489,6 +489,8 @@ func _save_her(w: SimWorld) -> void:
 		elif not blowing and depth_rate > 0.1 and hp_air > 0.02 and works("hp_air"):
 			blowing = true
 		return
+	if not w.assist.initiative:
+		return
 	var falling: bool = depth > _spec.test_depth_m * (0.83 + 0.17 * hull) and depth > depth_order + 6.0 and depth_rate > 0.02 and not blowing
 	saving_s = saving_s + 1.0 if falling else 0.0
 	if saving_s > 15.0 and hp_air > 0.02 and works("hp_air"):

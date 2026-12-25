@@ -73,7 +73,7 @@ const CATALOGUE := {
 	"folboat_launch": {"station": "bridge", "help": "Get the folding canoe up and send it to the beach. Lie stopped on the surface; it takes some minutes.", "args": {"request": {"kind": "text"}}},
 	"report_contact": {"station": "command", "help": "Signal to base where a ship is and how she steers. The aerial needs the surface, and the enemy can take a bearing of it.", "args": {"contact": {"kind": "text"}}},
 	"end_patrol": {"station": "command", "help": "Set course for home. The patrol is over once we are clear.", "args": {}},
-	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair", "engines"]}, "on": {"kind": "bool"}}},
+	"assist": {"station": "any", "help": "Let sailors do a job, or take it over.", "args": {"job": {"kind": "choice", "options": ["helm", "depth", "trim", "hydrophone", "periscope", "plot", "tubes", "repair", "engines", "initiative"]}, "on": {"kind": "bool"}}},
 	"time_vote": {"station": "any", "help": "Ask for a faster or slower clock.", "args": {"multiplier": {"kind": "number", "min": 1.0, "max": 60.0}}},
 	"pause_vote": {"station": "any", "help": "Ask to pause.", "args": {"on": {"kind": "bool"}}},
 }
@@ -444,6 +444,9 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			return w.head_home()
 		"assist":
 			w.assist[args.job] = args.on
+			if args.job == "initiative" and not args.on:
+				w.rooms.untended.clear()
+				b.saving_s = minf(b.saving_s, 0.0)  # if they are blowing already they finish catching her
 			if args.job == "helm":
 				if args.on and not b.auto_helm:
 					b.heading_order = b.heading
