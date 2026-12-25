@@ -223,9 +223,10 @@ func step_second(w: SimWorld) -> void:
 
 ## Guns ashore need a while to wake up, and then have the range.
 func _work_battery(w: SimWorld, m: Dictionary) -> void:
-	if not w.boat.surfaced():
-		return
 	var t := w.clock.time_s()
+	if not w.boat.surfaced():
+		m.next_s = maxf(m.next_s, t + 45.0)  # the guns have to be laid afresh if she comes up again
+		return
 	var gap := w.distance_to_point(m.x, m.y)
 	if gap > REACH_M:
 		return
@@ -235,18 +236,23 @@ func _work_battery(w: SimWorld, m: Dictionary) -> void:
 		var sight := w.sight_range(6500.0, 1100.0)
 		if m.request != "" or gap > sight or w.rng.randf() > 0.004 * clampf(1.2 - gap / sight, 0.0, 1.0):
 			return
+		if not _clear(w, Vector2(w.boat.x, w.boat.y), 3.0, Vector2(m.x, m.y), m.top):
+			return
 		m.alert_s = t
 		w.signals.append({"at_s": t + w.rng.randf_range(120.0, 600.0), "from": "", "x": w.boat.x, "y": w.boat.y, "error_m": 900.0})
 		var from := w.bearing_to_point(m.x, m.y)
 		w.raise("sighting", "warning", "A flare ashore, bearing %03d." % (roundi(from) % 360), {"kind": "flare", "bearing_deg": from, "range_m": gap})
-	if t < maxf(m.next_s, m.alert_s + 150.0) or gap > REACH_M * lerpf(0.45, 1.0, w.environment.daylight):
+	if t < maxf(m.next_s, m.alert_s + 150.0) or gap > minf(REACH_M * lerpf(0.45, 1.0, w.environment.daylight), w.environment.visibility_m):
 		return
+	if not _clear(w, Vector2(w.boat.x, w.boat.y), 3.0, Vector2(m.x, m.y), m.top):
+		return  # nobody fires at what is behind an island or lost in the fog
+	var ranging: bool = t - m.flash_s > 120.0  # the first shot is for the range, and a warning to whoever forgot the guns
 	m.next_s = t + 14.0
 	m.flash_s = t
 	shelled_s = t
 	var bearing := w.bearing_to_point(m.x, m.y)
 	w.raise("gun_fired", "warning", "", {"bearing_deg": bearing, "range_m": gap, "by": "enemy"})
-	if w.rng.randf() < 0.13 * exp(-gap / 4500.0) * lerpf(0.5, 1.0, w.environment.daylight):
+	if not ranging and w.rng.randf() < 0.13 * exp(-gap / 4500.0) * lerpf(0.5, 1.0, w.environment.daylight):
 		w.raise("gun_hit", "alarm", "We are hit!", {"bearing_deg": bearing, "range_m": gap, "by": "enemy"})
 		w.boat._strike(w, w.rng.randf_range(0.06, 0.14), w.rng.randf_range(-1.0, 1.0), 0.5)
 	else:

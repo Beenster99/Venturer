@@ -1,6 +1,6 @@
 extends RefCounted
 ## Patrols and campaigns saved by a released version must open in this one and play on. The files in `saves` were made by
-## the version in their names (0.3.0 is commit d1cb1e0, 0.4.0 is 12eebf8) and are never made again. Each release adds its own.
+## the version in their names (0.3.0 is commit d1cb1e0, 0.4.0 is 12eebf8, 0.6.1 is d58f944) and are never made again. Each release adds its own.
 
 const FOLDER := "res://sim/tests/saves/"
 
@@ -93,6 +93,47 @@ func test_a_campaign_from_0_4_0_plays_on() -> String:
 	if c.next_request < before + 4 or c.requests.all(func(r: Dictionary) -> bool: return r.get("after") == null) and c.stories.is_empty():
 		return "nothing follows from anything in an older campaign"
 	return "" if c.command("sail", {"area": "off_norway"}).ok and SimWorld.create(c.patrol.area, c.patrol_options()) != null else "she cannot sail"
+
+
+## A tube is half loaded and guns ashore guard what the staff wants shelled. None of what 0.7.0 brought was in the save.
+func test_a_patrol_from_0_6_1_plays_on() -> String:
+	var kept := _read("patrol_0_6_1.save")
+	var c := SimCampaign.from_save(kept.campaign)
+	var w := SimWorld.from_save(kept.state)
+	if c == null or w == null:
+		return "it was refused"
+	var guns := w.shore.landmarks.filter(func(m: Dictionary) -> bool: return m.kind == "battery")
+	if w.tubes.loading == 0 or guns.size() != 1 or guns[0].request != w.requests.list[0].id:
+		return "it is not as it was left: loading %d, guns %s" % [w.tubes.loading, guns]
+	var crew := SimErrandCrew.new(w)
+	var until := w.clock.time_s() + 2.0 * 3600.0
+	while w.outcome.is_empty() and w.clock.time_s() < until:
+		for i in 5:
+			w.tick()
+		crew.step()
+		if w.tick_second % 60 == 0:
+			w.snapshot()
+			w.scene_state()
+			w.command("torpedo_service", {"tube": 2})
+	if w.tubes.loading != 0 or SimWorld.from_save(w.save_state()) == null:
+		return "the tube was never loaded, or it cannot be saved again"
+	if w.outcome.is_empty():
+		w._finish("escaped", "Home safe", [])
+	return "" if not c.come_home(w).is_empty() else "the campaign did not take the patrol in"
+
+
+func test_a_campaign_from_0_6_1_plays_on() -> String:
+	var c := SimCampaign.from_save(_read("campaign_0_6_1.save"))
+	if c == null or c.log.size() != 2:
+		return "it is not as it was left"
+	c.command("wait", {"days": 10})
+	if not c.command("sail", {"area": "off_norway"}).ok:
+		return "she cannot sail"
+	var w := SimWorld.create(c.patrol.area, c.patrol_options())
+	for i in 3000:
+		w.tick()
+	w._finish("escaped", "Home safe", [])
+	return "" if not c.come_home(w).is_empty() and SimCampaign.from_save(c.save_state()) != null else "it did not go on"
 
 
 func test_a_save_that_makes_no_sense_is_refused() -> String:
