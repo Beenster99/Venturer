@@ -1,0 +1,72 @@
+extends "res://stations/tests/test_whole_boat.gd"
+## The jobs of a quiet stretch, by the hands of a player: listening to one ship, and looking a torpedo over.
+
+
+func test_he_listens_and_he_checks_a_torpedo() -> String:
+	await _open()
+	var world: SimWorld = Net._world
+	var problems := []
+	world.command("silent_running", {"on": true})
+	var ship: SimShip = world.ships[0]
+	for other: SimShip in world.ships:
+		other.x = world.boat.x + 30000.0
+	ship.x = world.boat.x + 1500.0
+	ship.y = world.boat.y + 300.0
+	var set_: BoatControl = stations.controls.hydrophone_train
+	player._claim(set_)
+	if not player._slate.on:
+		problems.append("the headphones do not go on")
+	world.command("hydrophone_train", {"bearing_deg": world.bearing_to(ship)})
+	Engine.time_scale = 4.0
+	for i in 14:
+		await _wait(1.0)
+		world.command("hydrophone_train", {"bearing_deg": world.bearing_to(ship)})
+	if player._slate.watch.known.is_empty() or player._slate.watch.known[0].rpm <= 0.0:
+		problems.append("he has not counted her: %s" % [player._slate.watch.known])
+	if player._slate.lines(world.clock.time_s()).is_empty():
+		problems.append("the slate is empty")
+	player._take_off_phones()
+	# To the tubes. A touch does nothing; a hand kept on it draws the torpedo out; letting go stops it.
+	var door: BoatControl = stations.controls.tube_door_2
+	world.boat.pitch = 0.0
+	player.focused = door
+	player._use()
+	player._unuse()
+	await _wait(0.5)
+	var at := func() -> Dictionary: return ControlTable.tube(Net.snapshot, 2)
+	if at.call().state != "loaded":
+		problems.append("a touch began it: %s" % at.call().state)
+	player.held = door
+	player._work_wait = 1.0
+	player._go(LocalPlayer.Mode.HOLD)
+	await _wait(16.0)
+	var tail: TorpedoTail = stations._tails.filter(func(t: TorpedoTail) -> bool: return t.tube == 2)[0]
+	if at.call().state != "service" or at.call().hands != 1 or not tail.visible:
+		problems.append("sixteen seconds of work: %s, tail shown %s" % [at.call(), tail.visible])
+	player._release()
+	await _wait(3.0)
+	var there: float = at.call().progress
+	await _wait(6.0)
+	if at.call().hands != 0 or absf(at.call().progress - there) > 0.001:
+		problems.append("it goes on without him, from %.3f to %.3f" % [there, at.call().progress])
+	if player.stations.control_at(tail._reach) != door:
+		problems.append("the torpedo that is out cannot be taken hold of")
+	player.held = door
+	player._go(LocalPlayer.Mode.HOLD)
+	await _wait(75.0)
+	if at.call().state != "loaded" or not at.call().checked or not tail._chalk.visible:
+		problems.append("done, it says %s" % [at.call()])
+	player._release()
+	Engine.time_scale = 1.0
+	await _close()
+	return "; ".join(problems)
+
+
+func test_walking() -> String: return ""
+func test_doors() -> String: return ""
+func test_periscope() -> String: return ""
+func test_turn_goes_on() -> String: return ""
+func test_sailors_make_way() -> String: return ""
+func test_every_control() -> String: return ""
+func test_poses() -> String: return ""
+func test_looking_at_a_control_picks_it() -> String: return ""
