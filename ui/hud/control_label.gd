@@ -46,7 +46,7 @@ func _words(style: String, points: int) -> Label:
 
 
 ## Beside the aiming point, small, and first only the name and the key. What the thing is for follows if the eye stays on it.
-## info: {name, state, uses: [[action or actions, words], ...], detail, at_once, page}. at_once shows the longer line without waiting.
+## info: {name, state, uses: [[action or actions, words], ...], detail, at_once, steps, page}. steps is {done, of}, drawn as marks. at_once shows the longer line without waiting.
 func show_info(info: Dictionary) -> void:
 	_page = info.get("page", "")
 	var new_one: bool = not _showing or _name.text != info.get("name", "")
@@ -68,6 +68,9 @@ func show_info(info: Dictionary) -> void:
 		var verb := _words("Small", 16)
 		verb.text = use[1]
 		_uses.add_child(verb)
+	var steps: Dictionary = info.get("steps", {})
+	if not uses.is_empty() and int(steps.get("of", 0)) > 1:
+		_uses.add_child(Strokes.new(int(steps.get("done", 0)), int(steps.of)))
 	_uses.visible = not uses.is_empty()
 	_detail.text = info.get("detail", "")
 	var wide := _detail.get_theme_font("font").get_string_size(_detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, VTheme.size(16)).x
@@ -111,3 +114,35 @@ func _draw() -> void:
 	var c := (size * 0.5).round()
 	draw_circle(c, 5.0 if _showing else 3.0, Color(0, 0, 0, 0.5), true, -1, true)
 	draw_circle(c, 3.6 if _showing else 1.8, VTheme.colour("brass" if _showing else "bone", 0.95 if _showing else 0.55), true, -1, true)
+
+
+## One small mark for each stroke of a job, filled for those that are done.
+class Strokes extends Control:
+	const RADIUS := 3.4
+	const APART := 11.0
+
+	var done := 0
+	var of := 0
+
+	func _init(so_far: int, all: int) -> void:
+		name = "Strokes"
+		of = all
+		done = clampi(so_far, 0, all)
+		mouse_filter = MOUSE_FILTER_IGNORE
+		size_flags_vertical = SIZE_FILL
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(of * _apart() + 2.0, 0.0)
+
+	## They grow with the letters beside them.
+	func _apart() -> float:
+		return APART * VTheme.size(16) / 16.0
+
+	func _draw() -> void:
+		var radius := RADIUS * VTheme.size(16) / 16.0
+		for i in of:
+			var at := Vector2((i + 0.5) * _apart() + 2.0, size.y * 0.5 + 1.0)
+			if i < done:
+				draw_circle(at, radius, VTheme.colour("brass"), true, -1.0, true)
+			else:
+				draw_arc(at, radius - 0.6, 0.0, TAU, 20, VTheme.colour("bone", 0.6), 1.3, true)
