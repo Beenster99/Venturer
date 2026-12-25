@@ -52,22 +52,28 @@ func setup(t: Dictionary, fx: SeaFx, snow_line: float, snowed := false) -> void:
 	_dress()
 
 
-func receive(t: Dictionary) -> void:
+## Whether her guns fired since the last word of her.
+func receive(t: Dictionary) -> bool:
 	var shot := float(t.get("gun_flash_s", -99.0))
-	if shot > _fired:
+	var fired := shot > _fired
+	if fired:
 		var out := -global_basis.x
 		var low := Vector3(0, position.length_squared() / (2.0 * 7400000.0), 0)      # the earth's curve
 		for gun: Vector3 in Landmark.MUZZLES:
-			_fx.gun_flash(global_transform * gun - low, (out + Vector3(0, 0.12, 0)).normalized(), 150.0)
+			var at := global_transform * gun - low
+			_fx.gun_flash(at, (out + Vector3(0, 0.12, 0)).normalized(), 150.0)
+			# The fireball, which is what tells a boat miles off where to look.
+			_fx.burst("fire", at + out * 3.0, {"count": 18, "life": 0.28, "dir": out, "speed": [3.0, 46.0], "spread": 38.0, "size": [2.0, 7.0], "color": Color(1.6, 1.2, 0.8, 1.0) * (0.3 if _fx.calm else 1.0), "hold": 0.5, "burst": 1.0})
 	_fired = shot
 	var now := float(t.get("health", 1.0))
 	if is_equal_approx(now, health):
-		return
+		return fired
 	var fell := now <= 0.0 and health > 0.0
 	health = now
 	_dress()
 	if fell:
 		_fx.shore_blast(position + Vector3(0, 5, 0), 0.8 if kind in ["wireless", "bridge"] else 1.4)
+	return fired
 
 
 func _dress() -> void:

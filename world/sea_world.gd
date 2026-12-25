@@ -534,7 +534,8 @@ func _sync_targets(list: Array) -> void:
 	for t: Dictionary in list:
 		here[t.id] = true
 		if _targets.has(t.id):
-			(_targets[t.id] as ShoreTarget).receive(t)
+			if (_targets[t.id] as ShoreTarget).receive(t):
+				coast.light_up(Vector3(t.x_m, coast.ground(t.x_m, t.y_m) + 5.0, -float(t.y_m)), 1.3)
 			continue
 		var n := ShoreTarget.new()
 		add_child(n)
