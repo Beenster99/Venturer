@@ -133,7 +133,7 @@ func _aboard(places: Array, parts: bool) -> void:
 		if s == "tab":
 			UI.toggle_map()
 		if s == "gun":
-			print("GUN at it: %s, rounds left %s" % [player.mode == LocalPlayer.Mode.GUN, Gunner.state("deck")])
+			print("GUN at it: %s, rounds left %s" % [player.mode == LocalPlayer.Mode.GUN, Gunner.state("deck").get("rounds")])
 			_gunner = null
 			player.leave_station()
 		if s == "outside" or s == "under":
@@ -156,10 +156,11 @@ func _process(delta: float) -> void:
 	if _boat_depth >= 0.0 and Net._world:
 		Net._world.boat.depth = _boat_depth
 	_press_in -= delta
-	if _gunner and _press_in <= 0.0:   # he fires whenever she is loaded
-		_press_in = 0.5
+	if _gunner and _press_in <= 0.0:   # a round every two seconds, faster than any crew
+		_press_in = 2.0
+		Net._world.gunnery.guns.deck.load = 1.0
 		_gunner.release()
-		_gunner.press()
+		Net.send_command("gun_trigger", {"gun": "deck", "on": true})
 
 
 ## Tries each part of a room's picture another way, one at a time, and puts it back.
