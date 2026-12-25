@@ -143,6 +143,8 @@ func _refresh() -> void:
 		if not here.has(id):
 			_friends[id].queue_free()
 			_friends.erase(id)
+			if stations != null:
+				stations.friend_at(id, null)
 
 
 func _process(delta: float) -> void:
@@ -274,6 +276,8 @@ func _on_pose(peer_id: int, data: PackedByteArray) -> void:
 	var hand := Vector3.INF
 	if stations != null and pose.mode != LocalPlayer.Mode.GUN and pose.control >= 0 and pose.control < stations.controls.size():
 		hand = stations.controls.values()[pose.control].part.global_position
+	if stations != null:
+		stations.friend_at(peer_id, stations.controls.values()[pose.control] if hand != Vector3.INF and pose.mode == LocalPlayer.Mode.HOLD else null)
 	var figure: CrewFigure = _friends[peer_id]
 	var home: Node = self
 	if stations != null and (pose.mode == LocalPlayer.Mode.GUN or pose.at.y + CrewFigure.EYE_M > stations.bridge.head_out_m) and stations.bridge.people() != null:

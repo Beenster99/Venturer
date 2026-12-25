@@ -14,6 +14,8 @@ var bridge_deck := 5.85
 var _interior: Node3D
 var _tails: Array[TorpedoTail] = []
 var _effects := WorkEffects.new()
+var _spares: Array[Node3D] = []      # on the rack, the first to be taken first
+var _table: Node3D                   # the mess table that hangs where a torpedo has to pass, in some boats
 
 
 func _ready() -> void:
@@ -37,15 +39,42 @@ func _ready() -> void:
 			add_child(tail)
 			_tails.append(tail)
 	_effects.setup(self)
+	_table = _interior.find_child("Mess_table", true, false) as Node3D if _interior != null else null
+	for i in 12:
+		var spare := _interior.find_child("Spare_%d" % (i + 1), true, false) as Node3D if _interior != null else null
+		if spare != null:
+			_spares.append(spare)
 	add_child(_effects)
 
 
 func _process(delta: float) -> void:
+	_lay_out_spares()
 	for tail in _tails:
 		var t := ControlTable.tube(Net.snapshot, tail.tube)
 		tail.step(delta, t)
 		var door: BoatControl = controls["tube_door_%d" % tail.tube]
 		door.look_at_point = tail.mouth() if tail.visible else Vector3.INF
+
+
+## The rack shows what is left on it. The one that is being hoisted has left it, and the slung torpedo starts from its place.
+func _lay_out_spares() -> void:
+	if _spares.is_empty() or not Net.snapshot.has("weapons"):
+		return
+	var left: int = Net.snapshot.weapons.get("reloads", 0)
+	var slung := false
+	for t: Dictionary in Net.snapshot.weapons.get("tubes", []):
+		if t.state == "loading":
+			slung = t.get("stage") in ["rig", "haul", "shut"]
+			if not slung:
+				left += 1
+	var gone := maxi(0, _spares.size() - left)
+	for i in _spares.size():
+		_spares[i].visible = i >= gone
+	if slung and gone > 0:
+		for tail in _tails:
+			tail.rack = _spares[gone - 1].global_position
+	if _table != null:
+		_table.visible = not slung
 
 
 ## The ladder through the conning tower. Its head on the bridge is HatchMouth's. boat-art marks where a climber stands at each level; the rungs are just aft.
