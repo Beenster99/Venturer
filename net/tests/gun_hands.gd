@@ -70,5 +70,8 @@ func _pass_shells() -> String:
 				and absf(mount.train - TRAIN) < 3.0
 		if Gunner.holder("deck") == 0 and i > 20:
 			break
+		if _player.mode != LocalPlayer.Mode.HOLD and _player.focused != null and _player.focused.id == "deck_gun_load":
+			_player._unuse()      # a shell is home: a new press for the next one
+			_player._use()
 	_player._unuse()
 	return "" if seen else "his friend was never seen at the trained gun"

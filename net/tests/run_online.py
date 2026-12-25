@@ -523,10 +523,10 @@ def test_loading(s):
     tube = lambda r, n=2: next(t for t in r["snapshot"]["weapons"]["tubes"] if t["id"] == n)
     h.call("send_command", "silent_running", {"on": True})     # so that no sailor helps
     spares = h.report()["snapshot"]["weapons"]["reloads"]
-    h.order(do="hurt", empty_tubes=[2])
+    h.order(do="hurt", rooms={}, empty_tubes=[2])
     b.until(lambda r: tube(r)["state"] == "empty")
     for p in (h, b): p.order(do="hands", job="quiet_load")
-    b.until(lambda r: tube(r)["progress"] >= 0.25, 150)
+    b.until(lambda r: tube(r)["state"] == "loading" and tube(r)["progress"] >= 0.25, 150)
     for p in (h, b): p.order(do="hands_off")
     time.sleep(3); kept = tube(h.report())
     assert kept["state"] == "loading" and kept["progress"] < 0.95, kept
