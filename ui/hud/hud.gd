@@ -94,7 +94,7 @@ func _on_snapshot() -> void:
 	if training:
 		training.update(Net.snapshot, station, view)
 	else:
-		prompt.update(Net.snapshot, &"eyepiece" if view == "periscope" else (&"open_bridge" if station == &"" and view == "" and _on_the_bridge() else station))
+		prompt.update(Net.snapshot, &"eyepiece" if view == "periscope" else (&"open_bridge" if station == &"" and view == "" and _on_the_bridge() else station), view)
 	contact_log.update(Net.snapshot)
 	PatrolTrack.follow(Net.snapshot)
 	HydrophoneLog.follow(Net.snapshot)

@@ -8,6 +8,15 @@ extends RefCounted
 const PATROL_AREA_M := 20000.0
 
 
+## Looking through glass or along a gun, a player is only told about that. Everything else waits until they step back.
+const IN_VIEW := {"periscope": ["observe", "search"], "sight": [], "binoculars": [], "gun_deck": [], "gun_light": []}
+
+
+## What may be shown in the view the player has, "" being the boat around them.
+static func for_view(s: Dictionary, station: StringName, view: String) -> Array:
+	return for_state(s, station).filter(func(hint: Dictionary) -> bool: return not IN_VIEW.has(view) or hint.id in IN_VIEW[view])
+
+
 static func for_state(s: Dictionary, station: StringName) -> Array:
 	var out: Array = []
 	var boat: Dictionary = s.get("boat", {})

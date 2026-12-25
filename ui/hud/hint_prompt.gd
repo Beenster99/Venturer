@@ -45,10 +45,10 @@ static func times_done(id: String) -> int:
 	return Settings.get_profile("hints", id, 0)
 
 
-func update(snapshot: Dictionary, station: StringName) -> void:
+func update(snapshot: Dictionary, station: StringName, view := "") -> void:
 	var found := {}
 	if not (UI.panel is ChartPanel) and Settings.get_value("gameplay/hint_level") == "full":
-		for hint: Dictionary in HintRules.for_state(snapshot, station):
+		for hint: Dictionary in HintRules.for_view(snapshot, station, view):
 			if times_done(hint.id) < LEARNED_AFTER:
 				found = hint
 				break

@@ -180,3 +180,13 @@ func test_binoculars_are_told_of_on_the_bridge() -> String:
 	var ids := func(place: StringName) -> Array: return HintRules.for_state(quiet, place).map(func(h: Dictionary) -> String: return h.id)
 	if not "binoculars" in ids.call(&"open_bridge"): return "nothing on the bridge"
 	return "" if not "binoculars" in ids.call(&"") else "it comes below as well"
+
+
+## Nothing lies over the picture in the binoculars, a sight or the periscope, except what is about that view.
+func test_hints_wait_while_looking_through_glass() -> String:
+	var busy := {"boat": {"surfaced": true}, "contacts": [{"status": "tracked"}], "clock": {"time_s": 60.0}}
+	for view: String in ["binoculars", "sight", "gun_deck", "gun_light"]:
+		if not HintRules.for_view(busy, &"", view).is_empty(): return "a hint lies over the %s" % view
+	if HintRules.for_view(busy, &"", "").is_empty(): return "it should come back afterwards"
+	var through := HintRules.for_view(busy, &"eyepiece", "periscope").map(func(h: Dictionary) -> String: return h.id)
+	return "" if through == ["search"] else "in the periscope: %s" % [through]
