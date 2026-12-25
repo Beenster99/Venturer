@@ -188,7 +188,7 @@ func _carry_on(i: int, key: String) -> bool:
 		"command":
 			return _now < _quiet_until and not world.boat.surfaced()
 		"fire", "leak", "mend":
-			world.command("lend_hand", {"target": what}, player)
+			world.command("tighten" if kind == "leak" else "lend_hand", {"compartment" if kind == "leak" else "target": what}, player)
 			world.command("repair", {"target": what, "teams": 1}, player)
 			var c: Dictionary = world.boat.compartments.get(what, {})
 			if kind == "fire":
@@ -239,17 +239,16 @@ func _carry_on(i: int, key: String) -> bool:
 			_told["scope up"] = true
 			return true
 		"load":
-			var loading := world.tubes.loading
-			if loading == 0:
+			var id := world.tubes.loading
+			if id == 0:
 				for t in world.tubes.tubes:
 					if t.state == "empty" and world.tubes.tube_spec(t.id).kind == "internal":
-						if not world.command("tube_load", {"tube": t.id}, player).ok:
-							return false
+						id = t.id
 						break
-				loading = world.tubes.loading
-			if loading == 0:
+			if id == 0 or absf(world.boat.pitch) >= 8.0:
 				return false
-			world.command("lend_hand", {"target": "tube_%d" % loading}, player)
+			if not world.command("tube_work", {"tube": id, "stage": world.tubes.stage_of(world.tubes.tube(id))}, player).ok and world.tubes.loading == 0:
+				return false
 			return true
 	return false
 

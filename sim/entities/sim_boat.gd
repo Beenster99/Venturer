@@ -499,6 +499,40 @@ func _save_her(w: SimWorld) -> void:
 		saving_s = -1.0
 
 
+const WORST_LEAK := 0.25
+const WORST_STROKES := 12.0
+const STROKES_BY_SIZE := 0.39
+
+
+## How many strokes on the joints stop a leak: a usual one four to eight, the worst twelve.
+static func strokes_to_stop(leak: float) -> int:
+	return 0 if leak <= 0.0 else maxi(1, ceili(WORST_STROKES * pow(minf(leak / WORST_LEAK, 1.0), STROKES_BY_SIZE) - 0.01))
+
+
+## One stroke by a player on a leaking joint.
+func tighten(w: SimWorld, id: String, player: int) -> Dictionary:
+	if not compartments.has(id):
+		return SimCommands.no("There is no such compartment.")
+	var c: Dictionary = compartments[id]
+	if c.leak <= 0.0:
+		return SimCommands.OK if c.hand > 0.0 else SimCommands.no("Nothing is leaking there.")
+	if c.fire > 0.0:
+		return SimCommands.no("Put the fire out first.")
+	if not w.may_stroke(player):
+		return SimCommands.OK
+	c.hand = 1.0
+	var left := strokes_to_stop(c.leak) - 1
+	_close_leak(w, id, minf(c.leak, WORST_LEAK * pow(left / WORST_STROKES, 1.0 / STROKES_BY_SIZE)))
+	return SimCommands.OK
+
+
+func _close_leak(w: SimWorld, id: String, leak: float) -> void:
+	compartments[id].leak = maxf(0.0, leak)
+	if leak <= 0.0:
+		compartments[id].teams = 0
+		w.raise("leak_stopped", "notice", "%s: leak stopped." % _layout[id].name, {"compartment": id})
+
+
 func _repairs(w: SimWorld) -> void:
 	for id in equipment:
 		var e: Dictionary = equipment[id]
@@ -518,10 +552,7 @@ func _repairs(w: SimWorld) -> void:
 		if c.fire > 0.0:
 			continue  # the fire comes first; see SimRooms
 		if c.leak > 0.0 and hands > 0.0:
-			c.leak = maxf(0.0, c.leak - hands * work_rate(id) * w.skill("engines", 0.2) * 0.00055)
-			if c.leak <= 0.0:
-				c.teams = 0
-				w.raise("leak_stopped", "notice", "%s: leak stopped." % _layout[id].name, {"compartment": id})
+			_close_leak(w, id, c.leak - hands * work_rate(id) * w.skill("engines", 0.2) * 0.00055)
 		elif c.leak <= 0.0:
 			c.teams = 0
 

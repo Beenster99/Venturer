@@ -93,6 +93,7 @@ func test_engines_worked_by_hand_charge_and_drive() -> String:
 	return "" if w.machinery.diesels_running() == 0 and w.boat.speed > 3.0 else "the diesels ran on under water"
 
 
+## The sailors take their nine minutes. Players who work at it are done in well under half a minute, with or without them.
 func test_a_tube_needs_hands() -> String:
 	var times: Array = []
 	for hands in [0, 1, 2]:
@@ -106,11 +107,49 @@ func test_a_tube_needs_hands() -> String:
 		var t := 0
 		while w.tubes.tube(1).state == "loading" and t < 3000:
 			for player in hands:
-				w.command("lend_hand", {"target": "tube_1"}, player + 1)
+				w.command("tube_work", {"tube": 1, "stage": w.tubes.stage_of(w.tubes.tube(1))}, player + 1)
 			_run(w, 1.0)
 			t += 1
 		times.append(t)
-	return "" if times[1] > times[2] and times[2] < 700 and times[1] < 1200 else "took %s seconds" % [times]
+	return "" if times[0] > 400 and times[0] < 700 and times[1] < 25 and times[2] < times[1] else "took %s seconds" % [times]
+
+
+## Four to eight turns of the spanner for a usual leak, twelve for the worst there is.
+func test_a_leak_is_tightened_stroke_by_stroke() -> String:
+	var took := []
+	for size: float in [0.02, 0.05, 0.08, 0.25]:
+		var w := _world()
+		w.assist.repair = false
+		w.boat.compartments.motor_room.leak = size
+		var strokes := 0
+		while w.boat.compartments.motor_room.leak > 0.0 and strokes < 30:
+			w.command("tighten", {"compartment": "motor_room"})
+			w.command("tighten", {"compartment": "motor_room"})   # one heave at a time
+			strokes += 1
+			_run(w, 0.8)
+		if not w.command("tighten", {"compartment": "motor_room"}).ok:
+			return "a turn too many is refused"
+		_run(w, 5.0)
+		if w.command("tighten", {"compartment": "motor_room"}).ok:
+			return "tightened what does not leak"
+		took.append(strokes)
+	return "" if took[0] >= 4 and took[2] <= 8 and took[3] >= 11 and took[3] <= 12 else "took %s" % [took]
+
+
+func test_a_player_with_an_extinguisher() -> String:
+	var took := []
+	for size: float in [0.15, 0.95]:
+		var w := _world()
+		w.assist.repair = false
+		w.command("silent_running", {"on": true})
+		w.boat.compartments.motor_room.fire = size
+		var seconds := 0
+		while w.boat.compartments.motor_room.fire > 0.0 and seconds < 60:
+			w.command("lend_hand", {"target": "motor_room"})
+			_run(w, 1.0)
+			seconds += 1
+		took.append(seconds)
+	return "" if took[0] >= 6 and took[0] <= 10 and took[1] >= 12 and took[1] <= 17 else "took %s seconds" % [took]
 
 
 func test_fire_is_held_by_doors_and_put_out_by_hands() -> String:

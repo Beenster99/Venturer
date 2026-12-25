@@ -180,58 +180,82 @@ func _quiet() -> SimWorld:
 	return w
 
 
-func _work(w: SimWorld, tube: int, seconds: int, players: int = 1) -> void:
-	for i in seconds:
+## Strokes at a torpedo out for a check, or at a tube being loaded, one a second. Gives how many moved it.
+func _strokes(w: SimWorld, order: String, stage: String, many: int, players: int = 1) -> int:
+	var moved := 0
+	for i in many:
 		for player in players:
-			w.command("torpedo_service", {"tube": tube}, player + 1)
-		for k in 5:
-			w.tick()
+			var before: float = w.tubes.tube(1).progress
+			w.command(order, {"tube": 1, "stage": stage}, player + 1)
+			moved += int(w.tubes.tube(1).progress > before)
+		_ticks(w, 5)
+	return moved
+
+
+func _ticks(w: SimWorld, many: int) -> void:
+	for i in many:
+		w.tick()
+
+
+func _sounds(w: SimWorld, cause: String) -> bool:
+	return w.boat.noise_causes.any(func(c: Dictionary) -> bool: return c.id == cause)
 
 
 func test_a_torpedo_is_drawn_checked_and_sent_home() -> String:
 	var w := _quiet()
-	var t := w.tubes.fish(w, w.tubes.tube(1))
-	t.weak = "gyro"
+	w.tubes.fish(w, w.tubes.tube(1)).weak = "depth"
 	var told := []
 	w.event_raised.connect(func(e: Dictionary) -> void:
 		if e.type == "torpedo_checked":
 			told.append([e.tube, e.found, e.text]))
 	w.command("silent_running", {"on": true})
-	_work(w, 1, 15)
+	if w.command("torpedo_service", {"tube": 1, "stage": "check"}).ok:
+		return "checked in its tube"
+	_strokes(w, "torpedo_service", "draw", 2)
 	var view: Dictionary = w.snapshot().weapons.tubes[0]
-	if view.state != "service" or view.stage != "draw" or view.checked or view.found != "" or "gyro" in str(view):
-		return "at 15 s: %s" % view
-	if not w.boat.noise_causes.any(func(c: Dictionary) -> bool: return c.id == "torpedo_service"):
+	if view.state != "service" or view.stage != "draw" or view.strokes != 2 or view.strokes_of != 3 or view.hands != 1 or view.found != "" or str(view).count("depth") != 1:
+		return "after two heaves: %s" % view
+	if not _sounds(w, "torpedo_service"):
 		return "moving it makes no noise"
-	if w.command("tube_ready", {"tube": 1, "ready": true}).ok or w.command("torpedo_service", {"tube": 2}).ok:
+	if w.command("tube_ready", {"tube": 1, "ready": true}).ok or w.command("torpedo_service", {"tube": 2, "stage": "draw"}).ok:
 		return "ready with its torpedo out, or two out at once"
-	for i in 5 * 20:
-		w.tick()
-	if absf(w.tubes.tube(1).progress - view.progress) > 0.05 or w.boat.noise_causes.any(func(c: Dictionary) -> bool: return c.id == "torpedo_service"):
+	_ticks(w, 5 * 20)
+	if w.tubes.tube(1).progress != view.progress or _sounds(w, "torpedo_service"):
 		return "it moves or sounds by itself"
-	_work(w, 1, 30)
+	_strokes(w, "torpedo_service", "draw", 1)
+	_ticks(w, 5 * 4)
+	if not w.command("torpedo_service", {"tube": 1, "stage": "draw"}).ok or w.command("torpedo_service", {"tube": 1, "stage": "home"}).ok:
+		return "a heave too many is refused, or a stage can be left out"
+	_strokes(w, "torpedo_service", "check", 1)
+	if w.snapshot().weapons.tubes[0].looked != 1 or not told.is_empty() or _sounds(w, "torpedo_service"):
+		return "the gyro: %s, %s" % [w.snapshot().weapons.tubes[0], told]
+	_strokes(w, "torpedo_service", "check", 1)
 	view = w.snapshot().weapons.tubes[0]
-	if view.stage != "check" or not view.checked or view.found != "gyro" or told != [[1, "gyro", ""]]:
-		return "at 45 s: %s, %s" % [view, told]
-	_work(w, 1, 45)
+	if view.looked != 2 or view.checked or view.found != "depth" or told != [[1, "depth", ""]]:
+		return "the depth gear: %s, %s" % [view, told]
+	_strokes(w, "torpedo_service", "check", 1)
 	view = w.snapshot().weapons.tubes[0]
-	if view.state != "loaded" or not w.command("tube_ready", {"tube": 1, "ready": true}).ok:
-		return "never home: %s" % view
-	return "" if w.tubes.running_of(w, w.tubes.tube(1)).gyro < 0.75 else "it runs no truer"
+	if view.stage != "home" or view.looked != 3 or not view.checked or told.size() != 1:
+		return "the pistol: %s, %s" % [view, told]
+	if _strokes(w, "torpedo_service", "home", 4) != 3 or not w.command("tube_ready", {"tube": 1, "ready": true}).ok:
+		return "never home: %s" % w.snapshot().weapons.tubes[0]
+	return "" if w.tubes.running_of(w, w.tubes.tube(1)).gyro < 0.75 and w.tubes.tube(1).weak == "" else "it runs no truer"
 
 
 func test_a_torpedo_left_lying_is_run_home_by_the_sailors() -> String:
 	var w := _quiet()
-	_work(w, 1, 15)
+	_strokes(w, "torpedo_service", "draw", 2)
 	w.advice.last_hunt_s = w.clock.time_s()
 	for i in 5 * 200:
 		w.tick()
 		w.advice.last_hunt_s = w.clock.time_s()
-	if w.tubes.tube(1).state != "service":
+	if w.tubes.tube(1).state != "service" or w.snapshot().weapons.tubes[0].sailors:
 		return "they moved it while we were hunted"
 	w.advice.last_hunt_s = -INF
-	for i in 5 * 60:
-		w.tick()
+	_ticks(w, 5 * 10)
+	if not w.snapshot().weapons.tubes[0].sailors:
+		return "nobody is said to be at it"
+	_ticks(w, 5 * 50)
 	var view: Dictionary = w.snapshot().weapons.tubes[0]
 	return "" if view.state == "loaded" and not view.checked else str(view)
 
@@ -268,24 +292,82 @@ func test_sailors_look_a_torpedo_over_now_and_then() -> String:
 	return "" if t.weak == "" and not t.checked and w.snapshot().weapons.tubes[0].found == "" else str(t)
 
 
-func test_a_player_loads_in_silent_running() -> String:
+func _empty_and_silent() -> SimWorld:
 	var w := _quiet()
-	var t := w.tubes.tube(1)
-	t.state = "empty"
+	w.tubes.tube(1).state = "empty"
 	w.command("silent_running", {"on": true})
-	if not w.command("tube_load", {"tube": 1}).ok:
-		return "refused"
-	var sounds := func() -> bool: return w.boat.noise_causes.any(func(c: Dictionary) -> bool: return c.id == "loading")
-	for i in 5 * 30:
-		w.tick()
-	if t.progress > 0.0 or sounds.call():
-		return "the sailors load in silent running"
-	var seconds := 0
-	while t.state == "loading" and seconds < 1500:
-		w.command("lend_hand", {"target": "tube_1"})
-		for i in 5:
-			w.tick()
-		if seconds == 60 and not sounds.call():
-			return "it makes no noise"
-		seconds += 1
-	return "" if seconds > 540 and seconds < 720 else "it took %d s" % seconds
+	return w
+
+
+## Each stage takes its strokes, no job is a long one, and it is done in silent running too, where the sailors leave the gear alone.
+func test_a_player_loads_a_tube_stroke_by_stroke() -> String:
+	var w := _empty_and_silent()
+	if w.command("tube_work", {"tube": 1, "stage": "haul"}).ok or w.tubes.loading != 0:
+		return "hauled into a tube full of water"
+	var began := w.clock.time_s()
+	w.command("tube_work", {"tube": 1, "stage": "drain"})
+	_ticks(w, 5 * 3)
+	var view: Dictionary = w.snapshot().weapons.tubes[0]
+	if not view.draining or view.sailors or view.stage != "drain" or _sounds(w, "loading") or not w.command("tube_work", {"tube": 1, "stage": "drain"}).ok:
+		return "draining: %s" % view
+	_ticks(w, 5 * 3)
+	view = w.snapshot().weapons.tubes[0]
+	if view.draining or view.stage != "open" or absf(view.progress - 0.15) > 0.001:
+		return "drained: %s" % view
+	for stage: String in ["open", "rig", "haul", "shut"]:
+		if w.snapshot().weapons.tubes[0].stage != stage:
+			return "%s expected: %s" % [stage, w.snapshot().weapons.tubes[0]]
+		var needed: int = SimWeapons.LOADING[stage][1]
+		if needed > 1:
+			_strokes(w, "tube_work", stage, 2)
+			view = w.snapshot().weapons.tubes[0]
+			if view.strokes != 2 or view.strokes_of != needed or not _sounds(w, "loading"):
+				return "%s after two: %s" % [stage, view]
+			needed -= 2
+		if _strokes(w, "tube_work", stage, needed) != needed:
+			return "%s took other than its strokes" % stage
+	if w.tubes.tube(1).state != "loaded" or w.tubes.loading != 0 or w.clock.time_s() - began > 25.0:
+		return "not loaded: %s" % w.tubes.tube(1)
+	return "" if w.command("tube_work", {"tube": 1, "stage": "shut"}).ok else "a heave too many is refused"
+
+
+func test_strokes_have_a_pace_and_two_pull_faster() -> String:
+	var w := _empty_and_silent()
+	w.command("tube_work", {"tube": 1, "stage": "drain"})
+	_ticks(w, 5 * 6)
+	_strokes(w, "tube_work", "open", 1)
+	for i in 10:
+		w.command("tube_work", {"tube": 1, "stage": "rig"})
+	if w.snapshot().weapons.tubes[0].strokes != 1:
+		return "one player pulled ten times at once"
+	_ticks(w, 5)
+	_strokes(w, "tube_work", "rig", 2, 2)
+	var view: Dictionary = w.snapshot().weapons.tubes[0]
+	if view.stage != "haul" or view.hands != 2:
+		return "two players: %s" % view
+	w.boat.pitch = 9.0
+	return "" if not w.command("tube_work", {"tube": 1, "stage": "haul"}).ok else "hauled up a slope"
+
+
+## A tube half loaded, by two players, is as it was after a save, and somebody else can finish it.
+func test_a_half_loaded_tube_survives_a_save() -> String:
+	for ticks: int in [10, 5 * 6]:   # with the water still running out, and in the middle of the rigging
+		var w := _empty_and_silent()
+		w.command("tube_work", {"tube": 1, "stage": "drain"}, 1)
+		_ticks(w, ticks)
+		if ticks > 10:
+			_strokes(w, "tube_work", "open", 1)
+			_strokes(w, "tube_work", "rig", 1, 2)
+		var before: Dictionary = w.snapshot().weapons.tubes[0]
+		w = SimWorld.from_save(bytes_to_var(var_to_bytes(w.save_state())))
+		var after: Dictionary = w.snapshot().weapons.tubes[0]
+		if str(after) != str(before) or w.tubes.loading != 1:
+			return "%s became %s" % [before, after]
+		for i in 40:
+			if w.tubes.tube(1).state == "loading":
+				w.command("tube_work", {"tube": 1, "stage": w.tubes.stage_of(w.tubes.tube(1))}, 3)
+			_ticks(w, 5)
+		if w.tubes.tube(1).state != "loaded" or w.tubes.reloads != w.tubes.stock.size():
+			return "never finished: %s" % w.tubes.tube(1)
+	return ""
+

@@ -10,6 +10,7 @@ const HATCH := "conning_tower_bridge"
 
 const UNTENDED_S := 40.0     ## how long the sailors wait for somebody to give the order
 const QUIET_WATER_T := 5.0
+const EXTINGUISHER := [0.0102, 0.21]   ## a second of it puts out so much, and this share of the fire: eight seconds for a usual one, fifteen for the worst
 const NEEDED := ["motors", "after_planes", "fore_planes", "steering", "ballast_pump", "hp_air"]
 var untended := {}           ## seconds that something has waited for hands; below nothing, a player has called them off
 var hatch_open := false       ## the way up to the bridge
@@ -84,9 +85,10 @@ func can_have_power(boat: SimBoat, id: String) -> bool:
 func _burn(w: SimWorld, id: String, c: Dictionary) -> void:
 	var boat := w.boat
 	if c.fire > 0.0:
-		var hands: float = c.teams + c.hand
 		c.fire += 0.007 * c.fire * (1.0 - c.fire) if not shut_in(boat, id) else -0.0015
-		c.fire -= hands * 0.0045 * boat.work_rate(id)
+		c.fire -= c.teams * 0.0045 * boat.work_rate(id)
+		if c.hand > 0.3:
+			c.fire -= EXTINGUISHER[0] + EXTINGUISHER[1] * c.fire
 		if c.water > boat.room(id).volume_t * 0.3:
 			c.fire = 0.0
 		c.smoke = minf(1.0, c.smoke + c.fire * 0.012)

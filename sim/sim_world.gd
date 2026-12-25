@@ -52,6 +52,8 @@ var rng := RandomNumberGenerator.new()
 var terrain: SimTerrain
 var skills := {"listening": 0.5, "lookout": 0.5, "torpedoes": 0.5, "engines": 0.5, "handling": 0.5}  ## the sailors' experience, 0 to 1
 var theatre := ""            ## "mediterranean", "norway" or "home"
+const STROKE_S := 0.6
+var _strokes := {}           ## player -> when he last put his back into something
 var training := false         ## an exercise in home waters: practice torpedoes, and nobody hunts us
 
 const BOAT_HOME := 40.0       ## what a sound boat and her crew are worth: nearly as much as a supply ship
@@ -756,7 +758,7 @@ func _damage_view() -> Dictionary:
 	var list: Array = []
 	for c in boat.spec().compartments:
 		var now: Dictionary = boat.compartments[c.id]
-		list.append({"id": c.id, "name": c.name, "water_t": now.water, "water": now.water / c.volume_t, "leak_tps": now.leak, "pump": now.pump, "teams": now.teams,
+		list.append({"id": c.id, "name": c.name, "water_t": now.water, "water": now.water / c.volume_t, "leak_tps": now.leak, "strokes_left": SimBoat.strokes_to_stop(now.leak), "pump": now.pump, "teams": now.teams,
 			"fire": now.fire, "smoke": now.smoke, "power": now.power, "light": rooms.light(self, c.id)})
 	var gear: Array = []
 	for e in boat.spec().equipment:
@@ -780,6 +782,15 @@ func _objective_view() -> Dictionary:
 		items.append({"id": i.id, "text": i.text, "done": sunk if i.id == "sink" else not outcome.is_empty() and boat.alive})
 	return {"title": stakes.title, "brief": stakes.brief, "state": "active" if outcome.is_empty() else ("failed" if outcome.result == "lost" else "complete"),
 		"items": items, "outcome": outcome.duplicate(true) if not outcome.is_empty() else null}
+
+
+## Whether a player has his breath back for another stroke of hand work, whatever he is working at.
+func may_stroke(player: int, count: bool = true) -> bool:
+	if clock.time_s() - _strokes.get(player, -INF) < STROKE_S - 0.01:
+		return false
+	if count:
+		_strokes[player] = clock.time_s()
+	return true
 
 
 func scene_state() -> Dictionary:

@@ -10,7 +10,8 @@ const SPREAD_DEG := 0.11      ## how far shells scatter in elevation, in a calm
 const SAILORS_MAN_IT_M := 4000.0
 const BURST_S := 2.0
 const PAUSE_S := 1.2
-const LONE_HAND := 0.42        ## how fast one player loads, against the sailors
+const STROKES := {"deck": ["breech", "shell", "shut"], "light": ["off", "on"]}   ## one order each, in this order
+const LET_GO_S := 8.0          ## a drum half changed is put back after so long
 
 var guns := {}               ## "deck"/"light" -> {player, train, elevation, train_to, elevation_to, load, trigger, loaders, wait, fired_s}
 var shells: Array = []       ## {x, y, bearing, along, up, drag, t, gun}
@@ -106,13 +107,26 @@ func pull(w: SimWorld, id: String, on: bool, player: int) -> Dictionary:
 	return SimCommands.OK
 
 
-## Sent once a second by whoever is passing up shells or changing the drum.
+## One stroke by whoever is loading: breech, shell and shut for the deck gun; the old drum off and a new one on for the light.
 func load_by_hand(w: SimWorld, id: String, player: int) -> Dictionary:
 	if not works(w, id):
 		return SimCommands.no("The guns are under water." if not w.boat.surfaced() else "The gun is out of action.")
 	if (w.tubes.gun_rounds if id == "deck" else light_rounds) <= 0:
 		return SimCommands.no("There is no ammunition left.")
-	guns[id].loaders[player] = w.clock.time_s() + 1.6
+	var g: Dictionary = guns[id]
+	if g.load >= 1.0 if id == "deck" else in_drum >= mini(_light.drum, light_rounds):
+		return SimCommands.OK if w.clock.time_s() < g.get("stroke_s", -INF) + 3.0 else SimCommands.no("She is loaded.")
+	if g.get("strokes", 0) >= STROKES[id].size():
+		return SimCommands.OK  # all done but the last second of it
+	if not w.may_stroke(player):
+		return SimCommands.OK
+	g.strokes = g.get("strokes", 0) + 1
+	g.loaders[player] = w.clock.time_s() + 2.5
+	if g.strokes == 1:
+		g.begun_s = w.clock.time_s()
+		if id == "light":
+			_trigger(w, g, false)
+	g.stroke_s = w.clock.time_s()
 	return SimCommands.OK
 
 
@@ -131,6 +145,8 @@ func _leave(g: Dictionary) -> void:
 
 func _trigger(w: SimWorld, g: Dictionary, on: bool) -> void:
 	on = on and in_drum > 0
+	if on and g.get("strokes", 0) > 0:
+		g.strokes = 0  # the drum goes back on
 	if on != g.trigger:
 		g.trigger = on
 		w.raise("light_gun", "info", "", {"firing": on, "gun": "light", "train_deg": g.train, "elevation_deg": g.elevation})
@@ -202,21 +218,39 @@ func crewed(w: SimWorld) -> bool:
 	return w.tubes.gun_manned and w.tubes.gun_progress >= 1.0
 
 
+## The sailors load at their own pace, and a player's strokes help them on, but nobody gets a shell in sooner than they could.
 func _load(w: SimWorld, dt: float) -> void:
+	var t := w.clock.time_s()
 	var deck: Dictionary = guns.deck
-	if works(w, "deck") and deck.load < 1.0 and w.tubes.gun_rounds > 0 and (manned("deck") or _hands(w, deck) > 0):
-		var pace := minf((1.0 if crewed(w) else 0.0) + LONE_HAND * _hands(w, deck), 1.25)
-		deck.load = minf(1.0, deck.load + pace * dt * _deck.rate_per_min / 60.0)
+	if works(w, "deck") and deck.load < 1.0 and w.tubes.gun_rounds > 0:
+		var pace: float = _deck.rate_per_min / 60.0
+		if crewed(w) and (manned("deck") or _hands(w, deck) > 0):
+			deck.load += pace * dt
+		var by_hand: float = deck.get("strokes", 0) / 3.0
+		var soonest: float = (t - deck.fired_s) * pace
+		deck.load = minf(maxf(deck.load, by_hand), maxf(soonest, 0.0))
+		if deck.load >= 0.999:
+			deck.load = 1.0
+		deck.strokes = maxi(deck.get("strokes", 0), floori(deck.load * 3.0 + 0.001))
 	var light: Dictionary = guns.light
-	var by_hand := _hands(w, light) > 0
+	var strokes: int = light.get("strokes", 0)
 	var full: int = mini(_light.drum, light_rounds)
-	if in_drum < full and not light.trigger and works(w, "light") and (by_hand or in_drum == 0 and (manned("light") or light.get("sailors", false))):
-		light.load = minf(1.0, light.load + dt / _light.change_s * (1.6 if by_hand else 1.0))
-		if light.load >= 1.0:
-			in_drum = full
-			light.load = 0.0
-	elif in_drum > 0 and not by_hand:
+	if in_drum >= full or not works(w, "light"):
 		light.load = 0.0
+		light.strokes = 0
+		return
+	if strokes > 0 and strokes < 2 and in_drum > 0 and t - light.stroke_s > LET_GO_S:
+		light.strokes = 0
+	if in_drum == 0 and not light.trigger and (manned("light") or light.get("sailors", false)):
+		light.load = minf(1.0, light.load + dt / _light.change_s)
+	elif strokes == 0:
+		light.load = 0.0
+	if light.load >= 0.999 or strokes >= 2 and t - light.begun_s >= _light.change_s / 1.6:
+		in_drum = full
+		light.load = 0.0
+		light.strokes = 0
+	elif strokes > 0:
+		light.load = maxf(light.load, minf(strokes * 0.5, (t - light.begun_s) * 1.6 / _light.change_s))
 
 
 # --- the deck gun -----------------------------------------------------------
@@ -263,6 +297,7 @@ static func _height(up: float, k: float, t: float) -> float:
 
 func _fire_shell(w: SimWorld, g: Dictionary) -> void:
 	g.load = 0.0
+	g.strokes = 0
 	g.fired_s = w.clock.time_s()
 	w.tubes.gun_rounds -= 1
 	var loose: float = SPREAD_DEG * (1.0 + w.environment.sea_state * 0.22)
@@ -448,7 +483,7 @@ func snapshot(w: SimWorld) -> Dictionary:
 		var deck := id == "deck"
 		var kind := weapon(id)
 		view[id] = {"weapon": kind.id, "name": kind.name, "gunner": g.player if g.player != 0 else null, "crewed": crewed(w) if deck else g.get("sailors", false), "works": works(w, id),
-			"loaded": g.load >= 1.0 if deck else in_drum > 0, "load": g.load, "train_deg": g.train, "elevation_deg": g.elevation, "firing": g.trigger,
+			"loaded": g.load >= 1.0 if deck else in_drum > 0, "load": g.load, "strokes": 0 if deck and g.load >= 1.0 else mini(g.get("strokes", 0), STROKES[id].size() - 1), "strokes_of": STROKES[id].size(), "stage": STROKES[id][g.get("strokes", 0)] if g.get("strokes", 0) < STROKES[id].size() and not (g.load >= 1.0 and deck) else null, "train_deg": g.train, "elevation_deg": g.elevation, "firing": g.trigger,
 			"rounds": w.tubes.gun_rounds if deck else light_rounds, "in_drum": (1 if g.load >= 1.0 else 0) if deck else in_drum,
 			"range_m": flight(kind, g.elevation).x if deck else float(kind.reach_m), "elevation_limits_deg": kind.elevation_deg.duplicate(), "train_limit_deg": kind.train_arc_deg}
 	return view
