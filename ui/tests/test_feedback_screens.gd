@@ -119,7 +119,7 @@ func test_an_empty_tube_says_why() -> String:
 	for i in 200: world.tick()
 	var s := world.snapshot()
 	var job := func() -> Dictionary:
-		var found := Sitrep.jobs(s).filter(func(j: Dictionary) -> bool: return j.text.contains("spare torpedoes"))
+		var found := Sitrep.jobs(s).filter(func(j: Dictionary) -> bool: return j.text.contains("spare torpedoes") or j.text.contains("loaded."))
 		return {} if found.is_empty() else found[0]
 	s.weapons.tubes[0].state = "empty"
 	s.systems.silent_running = false
@@ -129,7 +129,13 @@ func test_an_empty_tube_says_why() -> String:
 	if not job.call().text.contains("level"): return "tilted: " + job.call().text
 	s.boat.pitch_deg = 0.0
 	s.systems.silent_running = true
-	if not job.call().text.contains("rear door") or job.call().order != null: return "silent: %s" % [job.call()]
+	if not job.call().text.contains("drain") or job.call().order != null: return "silent: %s" % [job.call()]
+	# Half loaded, with a player at it: the step she is at
+	s.weapons.tubes[0].merge({"state": "loading", "stage": "rig", "hands": 1, "progress": 0.4, "seconds_left": 60.0}, true)
+	if not job.call().text.contains(HandWork.ELSEWHERE.rig): return "the step: " + job.call().text
+	s.systems.silent_running = false
+	s.boat.pitch_deg = 9.0
+	if job.call().text.contains(HandWork.ELSEWHERE.rig) or not job.call().text.contains("tilted"): return "tilted on the way: " + job.call().text
 	return ""
 
 
