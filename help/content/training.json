@@ -47,7 +47,7 @@
   {"text": "Shut a watertight door from the board, then open it again.", "done": ["order:door"]}]},
 "tube_space": {"about": "Six torpedo tubes open out through the bow. Each has a door inside and a cap outside, and only one of them may be open at a time.",
  "try": [
-  {"text": "Look at a tube door. When its tube is empty, hold the control to help load it.", "done": ["look:tube_door"]}]},
+  {"text": "Look at a tube door. When its tube is empty, you can load it yourself, one stroke for each press.", "done": ["look:tube_door"]}]},
 "stowage": {"about": "The spare torpedoes live here, among the hammocks. Loading one is slow, heavy work, and it can be heard.",
  "try": [
   {"text": "Load a torpedo once a tube is empty.", "done": ["order:tube_load"]}]},

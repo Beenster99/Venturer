@@ -401,27 +401,35 @@ She loses weight at the bow as each torpedo leaves. The sailors flood tanks to m
 Spares go into the inside tubes only. Each takes about {boat.reload_time_s|time}, with the boat nearly level.
 
 1. Press **Load** beside an empty tube on the board. The sailors do the rest.
-2. To go faster, go forward and hold {key:interact} at the tube’s **rear door** until it is loaded. Its drain or the loading tackle will do as well. A second pair of hands makes it faster still, but a third makes no difference.
+2. To go much faster, load it yourself.
 
 If you switch off the sailors’ help with the tubes, a tube loads only while a player works at it.
 
 If a tube stays empty, the board and the *Situation* page of the sheet on {key:contact_log} say why. The sailors leave the tubes alone under silent routine, and nobody can load while the boat is tilted 8 degrees or more.
 
+# Load it yourself
+
+It takes about 40 seconds. Each press of {key:interact} is one stroke, and if you keep the key down the strokes follow one another. The marks beside the words show how many are left.
+
+1. Go right forward to the empty tube. Open its **drain** and let the water run out.
+2. Open its **rear door**.
+3. Go aft to the **Loading tackle** and heave a spare up. It takes 5 strokes.
+4. Go back to the tube and heave the torpedo home, 5 strokes more.
+5. Shut the rear door.
+
+What you have done is not lost if you stop half way. Two of you can share it, one at the tackle and one at the tube.
+
 # Load under silent routine
 
-The sailors stop loading under silent routine. A player may go on with it.
-
-1. Go to the **rear door** of the tube and hold {key:interact}. Alone a torpedo takes about 11 minutes, and with two of you 6 or 7.
-2. It is loud only while hands are on it. Have somebody at the hydrophone say when an escort slows to listen, and let go at once.
-3. Hold again when it runs. What you have done is not lost.
+The sailors stop loading under silent routine, but you can do it yourself. The strokes are loud. Have somebody at the hydrophone say when an escort slows to listen, stop at once, and go on when it runs.
 
 # Check a torpedo
 
 A few torpedoes hide a weakness: a gyro that sticks, a depth gear or a pistol that does not work. Nobody can tell from outside. A check finds it and cures it, and a checked torpedo also runs a little truer. It is up to you whether it is worth the time.
 
-1. Go forward to the **rear door** of a loaded tube and hold {key:interact}.
-2. Keep holding. The torpedo is drawn back, which is loud, then checked, which is quiet, then run home, which is loud again. Alone it takes about 75 seconds.
-3. Let go at any moment, and the work and the noise stop. So work in snatches between the listener’s calls, under silent routine too. You or anybody else can go on with it later. If nobody touches it for 2 minutes, and nobody is hunting you, the sailors run it home.
+1. Go forward to the **rear door** of a loaded tube. Each press of {key:interact} is one step.
+2. Draw the torpedo back, 3 strokes. That is loud. Look over the gyro, the depth gear and the pistol, one press each, which is quiet. Then run it home, 3 strokes, loud again.
+3. Stop at any moment, and the noise stops too. So work in snatches between the listener’s calls, under silent routine too. You or anybody else can go on with it later. If nobody touches it for 2 minutes, and nobody is hunting you, the sailors run it home.
 4. Look at the door again. What you found is noted at the rear door, and a chalked *OK* marks a torpedo that has been checked.
 5. Tell the others which tubes are good. The boards do not show it.
 

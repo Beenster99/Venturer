@@ -7,7 +7,7 @@ const STATION_PAGES := {"helm": "station-helm", "planes": "station-planes", "bal
 	"engine_room": "station-engines", "motor_room": "station-engines", "after_ends": "station-engines", "stowage": "station-torpedo", "tube_space": "station-torpedo"}
 
 const USE := [["interact", "Use"]]
-const WORK := [["interact", "Hold"]]
+const WORK := [["interact", "Work"]]
 const TURN := [["interact", "Hold"], ["control_increase", "Up"], ["control_decrease", "Down"]]
 
 ## control_id: [name, uses, what it does, page]
@@ -77,7 +77,7 @@ const NEXT_FOR := {
 const FITTINGS := {
 	"tube_door": ["Tube door", WORK, "Open for loading a torpedo by hand", "station-torpedo"],
 	"tube_drain": ["Tube drain", WORK, "Empties the sea from a tube after firing", "station-torpedo"],
-	"reload_tackle": ["Loading tackle", WORK, "Hauls a spare torpedo into an empty tube. It can be heard", "station-torpedo"],
+	"reload_tackle": ["Loading tackle", WORK, "Heaves a spare torpedo up to an empty tube. It can be heard", "station-torpedo"],
 	"diesel_throttle": ["Diesel throttle", TURN, "Sets how fast the engine runs", "station-engines"],
 	"diesel_": ["Diesel engine", USE, "Starts or stops the engine. It needs the surface", "station-engines"],
 	"engine_clutch": ["Engine clutch", USE, "Joins the diesel to its shaft and motor", "station-engines"],
@@ -152,6 +152,7 @@ static func info(control_id: String, title: String) -> Dictionary:
 
 ## What the label under the aiming point says. info is what the player's code knows of the control: {id, name, verb, action, detail, next},
 ## where detail is how it stands now, and next is what holds it up or comes next. No verb means that nothing can be done here now.
+## steps is {done, of} while a job takes several strokes.
 static func label(info: Dictionary) -> Dictionary:
 	var id: String = info.get("id", "")
 	var guide := ControlGuide.info(id, info.get("name", ""))
@@ -169,7 +170,7 @@ static func label(info: Dictionary) -> Dictionary:
 	elif kind == "toggle":
 		uses = [["interact", _next_verb(id, state, info.get("verb", "Use"))]]
 	var next := str(info.get("next", ""))
-	return {"name": info.get("name", ""), "state": state, "uses": uses, "detail": next if next != "" else guide.get("detail", ""), "at_once": next != "", "page": guide.page}
+	return {"name": info.get("name", ""), "state": state, "uses": uses, "detail": next if next != "" else guide.get("detail", ""), "at_once": next != "", "steps": info.get("steps", {}), "page": guide.page}
 
 
 ## A switch says what pressing it would do from here, not only how it stands.

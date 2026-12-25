@@ -131,3 +131,18 @@ func test_an_empty_tube_says_why() -> String:
 	s.systems.silent_running = true
 	if not job.call().text.contains("rear door") or job.call().order != null: return "silent: %s" % [job.call()]
 	return ""
+
+
+## A job in strokes shows a mark for each. A control without them looks as it always did.
+func test_strokes_are_marked() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var label := ControlLabel.new()
+	tree.root.add_child(label)
+	var job := {"id": "reload_tackle", "name": "Loading tackle", "verb": "Heave", "detail": "Spare coming up"}
+	label.show_info(ControlGuide.label(job))
+	var wrong := "marks without strokes" if label.find_child("Strokes*", true, false) else ""
+	label.show_info(ControlGuide.label(job.merged({"steps": {"done": 2, "of": 5}})))
+	var marks := label.find_children("Strokes*", "", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+	if marks.size() != 1 or marks[0].done != 2 or marks[0].of != 5: wrong = "two of five strokes: %s" % [marks]
+	label.queue_free()
+	return wrong

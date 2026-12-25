@@ -73,10 +73,10 @@ The gun is cheap to use, quick to answer, and works only on the surface, where y
 # Work the deck gun yourself
 
 1. Surface, go up to the bridge, look at the gun and press {key:interact}. You are now the gunner.
-2. For quick loading, call the crew up by the voice pipe first. They load for you, more than twice as fast as you can alone. A friend can also look at the gun and hold {key:interact} to load.
+2. For quick loading, call the crew up by the voice pipe first. They load for you, more than twice as fast as you can alone. A friend can also look at the gun and press {key:interact} to load.
 3. Put the cross on the target with the mouse. {key:zoom} is the telescope.
 4. Set the range with {key:control_increase} and {key:control_decrease}. If the plot has a range for her, it is shown there.
-5. Press {key:interact} to load, and again to fire.
+5. Load with {key:interact}, one press for each step: open the breech, put in the shell, shut the breech. Then press it to fire.
 6. Watch the splash. If it falls short, add range. If it falls over, take some off. If it is wide, aim off to the other side.
 7. {key:station_exit} leaves the gun. Diving ends it too.
 

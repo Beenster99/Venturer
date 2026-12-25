@@ -7,7 +7,8 @@ Every wheel, lever and valve that you can use has a line round it when you look 
 | A switch or valve | Press {key:interact}. The words say what a press would do |
 | A lever with steps, such as the telegraph | Press {key:interact} for the next step, or {key:control_increase} and {key:control_decrease} to go either way |
 | A wheel or dial, such as the course | Hold {key:interact} and move the mouse, or press {key:control_increase} and {key:control_decrease} |
-| A job, such as a leak or a fire | Hold {key:interact} until it is done |
+| A job in steps, such as a leak or loading a tube | Press {key:interact} for each stroke, or keep it down and the strokes follow one another. The marks beside the words show how many are left |
+| A fire extinguisher | Hold {key:interact} and keep it on the fire |
 
 # When you need something
 
