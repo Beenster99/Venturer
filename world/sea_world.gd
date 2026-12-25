@@ -157,7 +157,7 @@ func apply_scene(scene: Dictionary) -> void:
 	_sync_objects(scene.get("objects", []))
 	_sync_mines(scene.get("mines", []))
 	_sync_shore(scene.get("shore_lights", []), scene.get("anchorage"))
-	_sync_targets(scene.get("shore_targets", []))
+	_sync_targets(scene.get("shore_targets", []) + coast.marks(scene.get("landmarks", [])))
 	_sync_torpedoes(scene.get("torpedoes", []))
 	_sync_charges(scene.get("charges", []))
 	if not _have_scene:
@@ -527,7 +527,7 @@ func _sync_shore(list: Array, place: Variant) -> void:
 	coast.settle(place)
 
 
-## shore_targets: [{id, kind, x_m, y_m, heading_deg, health}]
+## shore_targets: [{id, kind, x_m, y_m, heading_deg, health}], and landmarks after them in the same words.
 func _sync_targets(list: Array) -> void:
 	var here := {}
 	var changed := false
@@ -538,7 +538,7 @@ func _sync_targets(list: Array) -> void:
 			continue
 		var n := ShoreTarget.new()
 		add_child(n)
-		n.setup(t, fx, coast.snow_line())
+		n.setup(t, fx, coast.snow_line(), coast.ground(t.x_m, t.y_m) > coast.snow_line())
 		_targets[t.id] = n
 		changed = true
 	for id: Variant in _targets.keys():
@@ -740,7 +740,7 @@ func _process(delta: float) -> void:
 			n.queue_free()
 			_shore_lights.erase(id)
 	for t: ShoreTarget in _targets.values():
-		t.step(delta, _origin_x, _origin_z, coast.ground(t.x, -t.z))
+		t.step(delta, _origin_x, _origin_z, coast.stands(t.x, -t.z))
 	var lamplight := PackedVector4Array()
 	var nearest := INF
 	for s: ShipView in _ships.values():

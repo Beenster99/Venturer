@@ -537,3 +537,32 @@ func test_tracer_flies_and_ends() -> String:
 	if not flew:
 		return "nothing flew from the light gun"
 	return "" if ended else "rounds still in the air twenty seconds after the last was fired"
+
+
+## Landmarks stand on the ground as drawn, near the boat and far along the coast, face the sea, and no other lighthouse is there to be taken for one.
+func test_landmarks_stand_on_the_shore() -> String:
+	var w := (load("res://world/sea_world.tscn") as PackedScene).instantiate() as SeaWorld
+	(Engine.get_main_loop() as SceneTree).root.add_child(w)
+	var why := ""
+	w.set_coast(CoastShape.new({"distance_m": 4000.0, "bearing_deg": 90.0, "skerries": 0.15, "fjords": 0.0, "snow_line_m": 5000.0}, 7))
+	var marks := [{"key": "a", "kind": "lighthouse", "x": 3375.0, "y": -800.0}, {"key": "b", "kind": "signal_station", "x": 3780.0, "y": -400.0},
+		{"key": "c", "kind": "battery", "x": 3920.0, "y": -150.0}, {"key": "d", "kind": "watch_tower", "x": 4370.0, "y": 400.0}]
+	for y: float in [0.0, 7000.0]:
+		w.apply_scene({"boat": {"x_m": 0.0, "y_m": y, "heading_deg": 0.0, "depth_m": 5.0, "speed_kn": 0.0}, "environment": {"weather": "fair"}, "landmarks": marks})
+		for i in 200:
+			w._process(0.02)
+			OS.delay_msec(10)
+			if w.coast._job < 0 and i > 2:
+				break
+		if w._targets.size() != marks.size():
+			why = "%d landmarks drawn of %d" % [w._targets.size(), marks.size()]
+		for t: ShoreTarget in w._targets.values():
+			var land := w.coast._shape.height(t.x, -t.z)
+			if t.position.y < 3.0 or absf(t.position.y - land) > 30.0:
+				why = "%s stands at %.0f m where the land is %.0f m high" % [t.kind, t.position.y, land]
+			if (-t.global_basis.x).x > -0.99:
+				why = "%s does not face the sea" % t.kind
+			if y == 0.0 and not is_equal_approx(t.position.y, w.coast.ground(t.x, -t.z)):
+				why = "%s is off the ground close to" % t.kind
+	w.free()
+	return why
