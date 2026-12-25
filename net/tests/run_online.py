@@ -8,6 +8,7 @@ import collections, concurrent.futures, heapq, http.server, json, os, pathlib, r
 import tempfile, threading, time, traceback
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCREEN = ["--headless"]      # what the copies are drawn on
 
 
 class Mailbox:
@@ -115,7 +116,7 @@ class Player:
     def __init__(self, session, name, tiny=False, extra=()):
         self.dir, self.name, self.n = session.dir, name, 0
         self.log = open(self.dir / f"{name}.log", "w")
-        self.proc = subprocess.Popen(["godot", "--headless", "--path", str(ROOT), "--max-fps", "60", "--script",
+        self.proc = subprocess.Popen(["godot"] + SCREEN + [ "--path", str(ROOT), "--max-fps", "60", "--script",
             "res://net/tests/peer.gd", "--", f"--dir={self.dir}", f"--name={name}", f"--player-id={name}", f"--player-name={name}",
             f"--introducer={session.box.url}", f"--stun={session.stun.address}"] + ["--tiny-world"] * tiny + list(extra), stdout=self.log, stderr=self.log,
             env={**os.environ, "XDG_DATA_HOME": str(self.dir / ("home_" + name))})  # saves and settings of their own

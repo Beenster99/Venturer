@@ -4,6 +4,8 @@ extends RefCounted
 signal event_raised(event: Dictionary)
 
 class Clock:
+	var multiplier := 1
+	func drop() -> void: multiplier = 1
 	var players: Array = []
 	func set_players(ids: Array) -> void:
 		players = ids

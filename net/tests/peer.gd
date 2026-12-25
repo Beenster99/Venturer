@@ -175,8 +175,11 @@ func obey(order: Dictionary) -> void:
 		"quit":
 			quit()
 		"report":
-			var top: Object = root.get_node("UI").call("top")
-			say({"report": order.id, "screen": top.get_script().get_global_name() if top != null else "", "state": net.get_state(), "roster": net.get_roster(), "snapshot": net.snapshot,
+			var ui := root.get_node("UI")
+			var top: Object = ui.call("top")
+			say({"report": order.id, "screen": top.get_script().get_global_name() if top != null else "", "state": net.get_state(),
+				"screens": ui.get("stack").map(func(x: Object) -> String: return x.get_script().get_global_name()), "game": str(root.get_node("Game").get("state")) if root.has_node("Game") else "",
+				"unseen": root.disable_3d, "blocking": ui.call("is_blocking"), "roster": net.get_roster(), "snapshot": net.snapshot,
 				"scene": net.scene_state, "starts": starts, "ticks": ticks, "states": states, "voices": voices,
 				"poses": poses, "pages": pages, "vote": net.get_speed_vote(), "options": net.get_options(),
 				"desk": net._desk, "port": net._port, "id": net.local_peer_id(), "stand_in": net._stand_in_stations})

@@ -130,6 +130,8 @@ var _offer_age := 0.0
 # Client
 var _received := {}
 var _latest := 0
+var _ending := {}                  ## How the patrol ended, for whoever comes aboard after that. A friend's copy: the one already told
+var _entering := false             ## The host has let us aboard, but nothing is known of the boat yet
 var _last_route := {}
 var _auth_reply := {}
 var _client_nonce := PackedByteArray()
@@ -948,6 +950,7 @@ func _start_world() -> void:
 	if _world == null:
 		_fail("The patrol could not be started.")
 		return
+	_ending = {}
 	_world.connect("event_raised", _on_world_event)
 	_stand_in_stations = []
 	_stand_in_clock = 0.0
@@ -978,6 +981,8 @@ func _end_world() -> void:
 
 
 func _on_world_event(event: Dictionary) -> void:
+	if event.get("type") == "ended":
+		_ending = event
 	for seat in _seats:
 		if seat.connected and seat.peer_id != 1 and seat.load_progress >= 1.0:
 			_take_event.rpc_id(seat.peer_id, event)
@@ -1699,6 +1704,13 @@ func _ask_load(progress: float, label: String) -> void:
 	seat.load_label = label.left(80)
 	_push_roster()
 	if seat.load_progress >= 1.0 and _state == "in_patrol" and seat.peer_id != 1:
+		# Going faster needs everybody's word, and this one has not been asked.
+		var clock: Object = _world.get("clock")
+		if clock.get("multiplier") > 1:
+			clock.call("drop")
+			_tell_all("Real time again, now that %s is here." % seat.name)
+		if not _ending.is_empty():
+			_take_event.rpc_id(seat.peer_id, _ending)
 		_enter_patrol.rpc_id(seat.peer_id)
 
 
@@ -1807,6 +1819,7 @@ func _begin_loading(options: Dictionary) -> void:
 
 
 func _enter_loading() -> void:
+	_entering = false
 	snapshot = {}
 	scene_state = {}
 	_received.clear()
@@ -1816,6 +1829,7 @@ func _enter_loading() -> void:
 	if not _loaded_session.is_empty() and _loaded_session == _options.get("session_id", ""):
 		report_loaded.call_deferred()  # back after a dropout, with the boat still in memory
 	else:
+		_ending = {}
 		patrol_starting.emit(_options.duplicate(true))
 
 
@@ -1832,9 +1846,15 @@ func _share_settings() -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _enter_patrol() -> void:
-	if _state == "loading":
+	if _state != "loading":
+		return
+	# The menus ask at once how long the boat has been out, so nobody goes aboard before the first report of her is here.
+	_entering = snapshot.is_empty()
+	if not _entering:
 		_set_state("in_patrol")
 		patrol_ready.emit()
+		if not _ending.is_empty() and not _ending.has("told"):
+			_take_event(_ending)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -1881,6 +1901,13 @@ func _take_desk(key: String, value: Variant) -> void:
 
 @rpc("authority", "call_remote", "reliable")
 func _take_event(event: Dictionary) -> void:
+	if event.get("type") == "ended":
+		if _ending.has("told"):
+			return  # back after a dropout, having heard it before
+		_ending = event.duplicate()
+		if _state != "in_patrol":
+			return  # told as soon as we are aboard
+		_ending["told"] = true
 	sim_event.emit(event)
 
 
@@ -1926,6 +1953,8 @@ func _show_state(now: Dictionary) -> void:
 	var before: Dictionary = snapshot.get("clock", {})
 	snapshot = now.get("n", {})
 	scene_state = now.get("s", {})
+	if _entering:
+		_enter_patrol()
 	snapshot_changed.emit()
 	scene_state_changed.emit()
 	var clock: Dictionary = snapshot.get("clock", {})
