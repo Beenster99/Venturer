@@ -693,6 +693,8 @@ func _move_camera(delta: float) -> void:
 		var to := camera.global_transform.basis.inverse() * (held.eye_point() - camera.global_position).normalized()
 		var ease := minf(1.0, delta * 2.5)
 		yaw += -to.x * ease * float(to.z < 0.0)
+		if to.z >= 0.0 and held.look_at_point != Vector3.INF:      # the work itself is behind him: he turns round to it
+			yaw += (-1.0 if to.x > 0.0 else 1.0) * minf(delta * 4.0, 0.3)
 		pitch = clampf(pitch + to.y * ease * float(to.z < 0.0), -1.45, 1.45)
 	elif mode == Mode.WALK and not _busy() and (_zoomed or (_setting("controls/zoom_mode", "hold") != "toggle" and Input.is_action_pressed("zoom"))):
 		fov = 32.0

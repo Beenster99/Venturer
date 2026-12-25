@@ -144,7 +144,7 @@ func _run_out(from: BoatControl) -> void:
 func _spray_from(control: BoatControl, eye: Vector3) -> void:
 	if not _jets.has(control):
 		_ready_materials()
-		_jets[control] = _particles(220, 0.8, Vector3.FORWARD, 9.0, Vector2(4.0, 5.5), _powder, Vector2(0.22, 0.22), 0.02, 1.5)
+		_jets[control] = _particles(420, 0.85, Vector3.FORWARD, 7.0, Vector2(4.2, 5.8), _powder, Vector2(0.26, 0.26), 0.02, 1.5)
 	var jet: GPUParticles3D = _jets[control]
 	var fire := RoomState.fire_at(control.entry.fire)
 	var from := eye + Vector3(0.0, -0.35, 0.0) if eye != Vector3.INF else control.middle() + Vector3.UP * 0.3
