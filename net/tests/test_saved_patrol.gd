@@ -52,3 +52,52 @@ func test_a_save_from_another_version() -> String:
 	var state := Net.get_state()
 	Net.leave()
 	return "" if state == "offline" and reasons.any(func(r: String) -> bool: return "different version" in r) else "ended %s: %s" % [state, reasons]
+
+
+## "Only on orders": nobody mends or pumps unasked, unless a friend who dropped out is away. The doors, the hatch and the
+## breakers stay with the sailors in every setting.
+func test_sailors_wait_for_orders_when_told_to() -> String:
+	var settings: Node = tree.root.get_node("Settings")
+	var was: String = settings._values["gameplay/crew_help"]
+	var set_help := func(value: String) -> void:
+		settings._values["gameplay/crew_help"] = value
+		settings.changed.emit("gameplay/crew_help", value)
+	var problems := []
+	var expect := func(when: String, on: bool) -> void:
+		var assist: Dictionary = Net._world.assist
+		if assist.get("initiative") != on or not assist.repair or not assist.depth:
+			problems.append("%s: %s" % [when, assist])
+	settings._values["gameplay/crew_help"] = "balanced"
+	await _put_to_sea({"seed": 11})
+	expect.call("as it comes", true)
+	var saved: Dictionary = bytes_to_var(var_to_bytes(Net.save_patrol()))
+	set_help.call("minimal")
+	expect.call("changed at sea", false)
+	Net.leave()
+	await tree.process_frame
+	await _put_to_sea({"resume": saved})
+	expect.call("after loading", false)
+	var friend: Dictionary = Net._add_seat(77, "friend", "Bob")
+	friend.connected = false
+	Net._crew_changed()
+	expect.call("a friend has dropped out", true)
+	Net._seats.erase(friend)
+	Net._crew_changed()
+	expect.call("nobody is away", false)
+	var room: Dictionary = Net._world.boat.compartments.engine_room
+	room.leak = 0.02
+	for i in 70:
+		Net._world.advance(1.0)
+	if room.teams > 0 or room.pump:
+		problems.append("the sailors went to the leak without an order")
+	set_help.call("full")
+	expect.call("given back at sea", true)
+	Net.leave()
+	await tree.process_frame
+	set_help.call("minimal")
+	await _put_to_sea({"seed": 12})
+	expect.call("from the start", false)
+	Net.leave()
+	set_help.call(was)
+	await tree.process_frame
+	return "; ".join(problems)

@@ -44,11 +44,11 @@ def reopen():
 
 
 def home(h, crew, patrols):
-    for i in range(60):
+    for i in range(300):  # not while they are hunting us
         h.call("send_command", "end_patrol", {}); time.sleep(2); follow()
         c = h.report()["options"]["campaign"]
         if any("the boat was lost" in m.get("problem", "") for m in h.said()):
-            say("--- the boat was lost"); time.sleep(8); say("screens", [p.report()["screen"] for p in crew], c["state"]); return False
+            say("--- the boat was lost"); time.sleep(8); say(json.dumps(h.report()["snapshot"].get("outcome", {}))[:700]); say("screens", [p.report()["screen"] for p in crew], c["state"]); return False
         if c["state"] == "in_port" and len(c["log"]) == patrols: break
     else: wrong("they could not go home")
     say("DEBRIEF", json.dumps(h.report()["options"]["campaign_debrief"])[:700])

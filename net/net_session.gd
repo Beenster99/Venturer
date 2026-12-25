@@ -163,6 +163,11 @@ func _ready() -> void:
 	api.peer_disconnected.connect(_on_peer_disconnected)
 	api.connected_to_server.connect(func() -> void: _connected = true)
 	api.server_disconnected.connect(_on_server_lost)
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null:
+		settings.connect("changed", func(key: String, _value: Variant) -> void:
+			if key == "gameplay/crew_help" and _hosting:
+				_crew_changed())
 
 
 # ---------------------------------------------------------------- What other areas call
@@ -886,6 +891,10 @@ func _crew_changed() -> void:
 		if station not in manned and (help != "minimal" or _seats.any(func(s: Dictionary) -> bool: return s.station == station)):
 			empty.append(station)
 	_world.get("clock").call("set_players", ids)
+	# Mending, pumping and catching a falling boat unasked. With the least help, only while somebody who dropped out is away.
+	var unasked: bool = help != "minimal" or _seats.any(func(s: Dictionary) -> bool: return not s.connected)
+	if _world.get("assist").get("initiative", true) != unasked:
+		_world.call("command", "assist", {"job": "initiative", "on": unasked}, 1)
 	if empty != _stand_in_stations:
 		for station: String in empty:
 			if station not in _stand_in_stations:
