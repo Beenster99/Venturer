@@ -21,7 +21,7 @@ jobs:
           - {name: pause, args: "--quick --press=menu --after=4"}
           - {name: attack_a, args: "--quick --after=2", seed: 1}
           - {name: attack_b, args: "--quick --after=2", seed: 1}
-          - {name: attack_c, args: "--quick --after=2", seed: 3}
+          - {name: attack_c, args: "--quick --after=2", seed: 2}
     defaults:
       run:
         shell: bash
