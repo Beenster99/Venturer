@@ -4,12 +4,20 @@ extends RefCounted
 ## one frame to the next, so each frame draws one point in sixteen afresh and carries the others over, moved to where the
 ## wind and the camera have put them. What is kept is how the cloud takes the light, not its colour, so lightning, dawn
 ## and dusk show on it at once.
+## After a cut, and while a glass goes to the eye, there is nothing fit to carry over: four points in sixteen are drawn
+## then, evenly spread, and the rest filled in between them. Single new points among old blurred ones would show as dots.
 
 const BLOCK := 4
+const HASTE := 4                ## points of a block drawn in each frame until the whole picture is new
+const GLASS_FOV := 15.0
 const MARGIN := 1.06          ## A little more than is in view, for a camera that moves again before the frame is drawn
 ## The order in which the points of a block take their turn, each far from the last.
 const ORDER: Array[Vector2i] = [Vector2i(0, 0), Vector2i(2, 2), Vector2i(2, 0), Vector2i(0, 2), Vector2i(1, 1), Vector2i(3, 3), Vector2i(3, 1), Vector2i(1, 3),
 	Vector2i(1, 0), Vector2i(3, 2), Vector2i(3, 0), Vector2i(1, 2), Vector2i(0, 1), Vector2i(2, 3), Vector2i(2, 1), Vector2i(0, 3)]
+
+## What cloud_keep does with the points just drawn: begins a picture with them, carries the last one over round them,
+## adds them to this frame's picture, or fills in between the four of each block that a new picture begins with.
+enum { START, KEEP, ADD, FILL }
 
 signal fitted(picture: Texture2D)      ## the clouds are drawn into this one from now on
 
@@ -21,6 +29,7 @@ var _share := 0.5             # of the screen's own points, each way
 var _shape: Texture
 var _detail: Texture
 var _turn := 0
+var _behind := 0              # points of a block still to be drawn since the last fresh start
 var _was: Array[Vector4] = []
 var _drift := Vector4.ZERO
 var _was_x := 0.0
@@ -54,22 +63,37 @@ func step(camera: Camera3D, light_dir: Vector4, cloud: Vector4, drift_x: float, 
 	var size := Vector2i((px * _share * MARGIN / BLOCK).ceil()) * BLOCK
 	var tall := tan(deg_to_rad(camera.fov) * 0.5) * MARGIN
 	var basis := camera.global_basis.orthonormalized()
-	axes = [_four(basis.x, tall * px.x / px.y), _four(basis.y, tall), _four(basis.z, _steps)]
-	var keep := size == _size and not _was.is_empty()
+	# Through a glass the long strides of High show as streaks in the gaps, so there it draws as closely as Ultra.
+	var steps := maxi(_steps, 60) if _steps >= 30 and camera.fov < GLASS_FOV else _steps
+	axes = [_four(basis.x, tall * px.x / px.y), _four(basis.y, tall), _four(basis.z, steps)]
+	# Another magnification makes the last picture useless: its points lie too far apart, or were drawn for another size.
+	var keep := size == _size and not _was.is_empty() and absf(_was[1].w / tall - 1.0) < 0.02
 	var was := _was if keep else axes
-	var at := ORDER[_turn % ORDER.size()]
-	_turn += 1
-	var p := PackedFloat32Array()
-	for v: Vector4 in [axes[0], axes[1], axes[2], was[0], was[1], Vector4(was[2].x, was[2].y, was[2].z, 1.0 if keep else 0.0),
-			light_dir, cloud, Vector4(drift_x, drift_z, _was_x, _was_z)]:
-		p.append_array([v.x, v.y, v.z, v.w])
-	var bytes := p.to_byte_array()
-	bytes.append_array(PackedInt32Array([size.x, size.y, at.x, at.y]).to_byte_array())
+	if not keep:
+		_turn = 0
+		_behind = ORDER.size()
+	var points := HASTE if _behind > 0 else 1
+	_behind = maxi(_behind - points, 0)
+	var passes: Array[PackedByteArray] = []
+	for i in points:
+		passes.append(_say(was, KEEP if keep and i == 0 else (ADD if i > 0 else START), light_dir, cloud, drift_x, drift_z, size, ORDER[_turn % ORDER.size()]))
+		_turn += 1
+	if not keep:
+		passes.append(_say(was, FILL, light_dir, cloud, drift_x, drift_z, size, Vector2i.ZERO))
 	_was = axes
 	_was_x = drift_x
 	_was_z = drift_z
 	_size = size
-	RenderingServer.call_on_render_thread(_run.bind(bytes, size))
+	RenderingServer.call_on_render_thread(_run.bind(passes, size, not keep))
+
+
+func _say(was: Array[Vector4], what: float, light_dir: Vector4, cloud: Vector4, drift_x: float, drift_z: float, size: Vector2i, at: Vector2i) -> PackedByteArray:
+	var p := PackedFloat32Array()
+	for v: Vector4 in [axes[0], axes[1], axes[2], was[0], was[1], _four(Vector3(was[2].x, was[2].y, was[2].z), what), light_dir, cloud, Vector4(drift_x, drift_z, _was_x, _was_z)]:
+		p.append_array([v.x, v.y, v.z, v.w])
+	var bytes := p.to_byte_array()
+	bytes.append_array(PackedInt32Array([size.x, size.y, at.x, at.y]).to_byte_array())
+	return bytes
 
 
 func free_all() -> void:
@@ -134,16 +158,25 @@ func _attach(made: RID, old: Array[RID]) -> void:
 			_rd.free_rid(rid))      # and with it the sets that use it
 
 
-func _run(bytes: PackedByteArray, size: Vector2i) -> void:
+func _run(passes: Array[PackedByteArray], size: Vector2i, anew: bool) -> void:
 	if _res.is_empty():
 		return
 	if size != _made_for:
 		_fit(size)
-	else:
-		_rd.texture_copy(_res.picture, _res.last, Vector3.ZERO, Vector3.ZERO, Vector3(size.x, size.y, 1), 0, 0, 0, 0)
-	_rd.buffer_update(_res.buffer, 0, bytes.size(), bytes)
-	_dispatch(_res.cloud_march_pipe, _res.march_set, size / BLOCK)
-	_dispatch(_res.cloud_keep_pipe, _res.keep_set, size)
+	elif not anew:
+		_copy(size)
+	for i in passes.size():
+		var bytes := passes[i]
+		_rd.buffer_update(_res.buffer, 0, bytes.size(), bytes)
+		if anew and i == passes.size() - 1:
+			_copy(size)
+		else:
+			_dispatch(_res.cloud_march_pipe, _res.march_set, size / BLOCK)
+		_dispatch(_res.cloud_keep_pipe, _res.keep_set, size)
+
+
+func _copy(size: Vector2i) -> void:
+	_rd.texture_copy(_res.picture, _res.last, Vector3.ZERO, Vector3.ZERO, Vector3(size.x, size.y, 1), 0, 0, 0, 0)
 
 
 func _dispatch(pipe: RID, uniforms: RID, size: Vector2i) -> void:

@@ -8,7 +8,7 @@ layout(set = 0, binding = 1) uniform sampler2D fresh;
 layout(set = 0, binding = 2) uniform sampler2D last;
 layout(std430, set = 0, binding = 3) restrict readonly buffer Params {
 	vec4 right; vec4 up; vec4 back;
-	vec4 was_right; vec4 was_up; vec4 was_back;
+	vec4 was_right; vec4 was_up; vec4 was_back;      // was_back.w: 0 start, 1 keep, 2 add, 3 fill
 	vec4 light_dir; vec4 cloud; vec4 drift;
 	ivec4 size;
 } p;
@@ -48,13 +48,25 @@ vec4 crisp(vec2 uv) {
 void main() {
 	ivec2 id = ivec2(gl_GlobalInvocationID.xy);
 	if (any(greaterThanEqual(id, p.size.xy))) return;
+	int what = int(p.was_back.w + 0.5);
+	if (what == 3) {
+		// A picture begun anew has every other point of every other row. The rest lie between them.
+		ivec2 odd = id % 2;
+		if (odd == ivec2(0)) return;
+		ivec2 most = (p.size.xy - 1) / 2 * 2;
+		ivec2 a = min(id - odd, most);
+		ivec2 b = min(id + odd, most);
+		imageStore(picture, id, 0.25 * (texelFetch(last, a, 0) + texelFetch(last, b, 0) + texelFetch(last, ivec2(a.x, b.y), 0) + texelFetch(last, ivec2(b.x, a.y), 0)));
+		return;
+	}
 	if (id % 4 == p.size.zw) {
 		imageStore(picture, id, texelFetch(fresh, id / 4, 0));
 		return;
 	}
+	if (what != 1) return;
 	vec2 q = (vec2(id) + 0.5) / vec2(p.size.xy) * 2.0 - 1.0;
 	vec3 dir = normalize(p.right.xyz * q.x * p.right.w - p.up.xyz * q.y * p.up.w - p.back.xyz);
-	if (p.was_back.w > 0.5) {
+	{
 		vec3 was = dir;
 		if (dir.y > 0.0) {
 			// How far off cloud is in this direction, over a round Earth.
