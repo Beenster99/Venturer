@@ -3,6 +3,10 @@ extends Node3D
 ## A mountainous coast far off across the water: Norway or Crete as a submarine sees them. Shapes come from CoastShape,
 ## so the land is always in the same place on every machine.
 
+const FAR_STEP := 190.0           ## between the corners of the shore as drawn far off, along it
+const FAR_ROWS := 41
+const FAR_FROM := -4200.0
+const FAR_TO := 2000.0
 const NEAR_M := 9000.0           ## with the shore this near, a stretch of it is drawn finely
 
 var _shape: CoastShape
@@ -17,6 +21,7 @@ var _patch_at := INF              # how far along the coast the fine stretch lie
 var _next := {}                   # the stretch being worked out
 var _job := -1
 var _hamlet: Node3D
+var _marked := false              # the patrol has landmarks of its own, so nothing else ashore may pass for one
 
 
 ## Builds the land once, while loading. dry = 1 for the bare brown hills of the Mediterranean. Coordinates are the patrol area's own, metres east and north.
@@ -32,6 +37,7 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	_patch_at = INF
 	_laid = {}
 	_clear.clear()
+	_marked = false
 	if shape == null:
 		return
 	var m := ShaderMaterial.new()
@@ -48,7 +54,7 @@ func build(shape: CoastShape, dry := 0.0) -> void:
 	_close = m.duplicate()
 	_close.set_shader_parameter("fine", 1.0)
 	# The skerries and shore finely, the mountains behind them more coarsely.
-	_strip(-4200.0, 2000.0, 41, 190.0, 34000.0, m)
+	_strip(FAR_FROM, FAR_TO, FAR_ROWS, FAR_STEP, 34000.0, m)
 	if amount < 0.8:
 		_strip(1500.0, 14500.0, 40, 330.0 if amount < 0.4 else 270.0, 52000.0, m)
 	else:
@@ -131,6 +137,42 @@ func ground(x_m: float, y_m: float) -> float:
 	return maxf(_detail.height(x_m, y_m), 0.0) if _shape else 0.0
 
 
+## Height at which something ashore must stand to touch the ground as it is drawn just now. Beyond the fine stretch the ground
+## has few corners, and may lie many metres from its true height.
+func stands(x_m: float, y_m: float) -> float:
+	if _shape == null:
+		return 0.0
+	var a := Vector2(x_m, y_m).dot(_shape._along)
+	var s := Vector2(x_m, y_m).dot(_shape._in) - _shape.distance
+	var off := s - _detail.shore(a)
+	var fine: bool = _patch != null and absf(a - _patch_at) < CoastDetail.HALF - 20.0 and off > CoastDetail.FROM + 20.0 and off < CoastDetail.TO - 20.0
+	if fine or s >= FAR_TO:
+		return ground(x_m, y_m)
+	var row := (FAR_TO - FAR_FROM) / (FAR_ROWS - 1)
+	var i := floorf(a / FAR_STEP)
+	var j := floorf((s - FAR_FROM) / row)
+	var u := a / FAR_STEP - i
+	var v := (s - FAR_FROM) / row - j
+	var at := func(di: float, dj: float) -> float:
+		var p := _shape.place((i + di) * FAR_STEP, FAR_FROM + (j + dj) * row)
+		return maxf(_shape.height(p.x, p.y), -12.0)
+	var h := 0.0
+	if u + v <= 1.0:
+		h = at.call(0.0, 0.0) * (1.0 - u - v) + at.call(1.0, 0.0) * u + at.call(0.0, 1.0) * v
+	else:
+		h = at.call(1.0, 1.0) * (u + v - 1.0) + at.call(1.0, 0.0) * (1.0 - v) + at.call(0.0, 1.0) * (1.0 - u)
+	return maxf(h, 0.0)
+
+
+## The sim's landmarks in the words of a shore target: each faces the sea.
+func marks(list: Array) -> Array:
+	var out := []
+	if _shape:
+		for m: Dictionary in list:
+			out.append(Landmark.as_target(m, fposmod(_shape.bearing_deg + 180.0, 360.0), _detail.dry > 0.5))
+	return out
+
+
 ## Where the shore runs at a distance along the coast, looking inland from a place off it: metres inland of the mean line.
 func shore_at(along: float, from: float) -> float:
 	for i in 160:
@@ -146,10 +188,12 @@ func make_room(targets: Array) -> void:
 	_clear.clear()
 	var pads: Array[Vector4] = []
 	var sizes: Array[Vector4] = []
-	for t: Dictionary in targets.slice(0, 6):
-		var kind := String(t.get("kind", ""))
+	_marked = false
+	for t: Dictionary in targets.slice(0, 8):
+		var kind := String(t.get("kind", "")).trim_suffix("_north")
+		_marked = _marked or kind in Landmark.KINDS
 		_clear.append(Vector3(t.x_m, -float(t.y_m), ShoreTarget.REACH.get(kind, 40.0)))
-		if ShoreTarget.LEVEL.has(kind):
+		if ShoreTarget.LEVEL.has(kind) and ground(t.x_m, t.y_m) > 1.5:
 			var half: Vector2 = ShoreTarget.LEVEL[kind]
 			var h := deg_to_rad(float(t.get("heading_deg", 0.0)))
 			pads.append(Vector4(t.x_m, -float(t.y_m), ground(t.x_m, t.y_m), 18.0))
@@ -230,6 +274,8 @@ func _lay(out: Dictionary) -> void:
 			trees.material_override.set_shader_parameter("winter", 1.0 - smoothstep(300.0, 480.0, _shape.snow_line))
 			_fill(trees.multimesh, stand, kinds)
 	for thing: CoastDetail.Thing in out.things:
+		if _marked and thing == CoastDetail.Thing.LIGHTHOUSE:
+			continue
 		var houses := _many(CoastDetail.model(thing), "house")
 		var at: Array[Transform3D] = []
 		var paint := PackedColorArray()

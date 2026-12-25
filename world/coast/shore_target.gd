@@ -3,8 +3,10 @@ extends Node3D
 ## Something ashore worth a shell or a charge: a railway viaduct or bridge, a fuel store, a wireless station, a fish oil factory.
 ## Types, not real places. Models stand on y = 0, look out to sea along -x and run along the shore in z.
 
-const REACH := {"viaduct": 78.0, "store": 40.0, "wireless": 32.0, "factory": 52.0, "bridge": 58.0}      ## trees keep this far off
-const LEVEL := {"store": Vector2(15, 34), "wireless": Vector2(10, 22), "factory": Vector2(17, 42)}      ## ground made flat: half its depth and length
+const REACH := {"viaduct": 78.0, "store": 40.0, "wireless": 32.0, "factory": 52.0, "bridge": 58.0,
+	"lighthouse": 34.0, "signal_station": 38.0, "watch_tower": 30.0, "battery": 62.0}      ## trees keep this far off
+const LEVEL := {"store": Vector2(15, 34), "wireless": Vector2(10, 22), "factory": Vector2(17, 42),
+	"lighthouse": Vector2(13, 11), "signal_station": Vector2(8, 15), "watch_tower": Vector2(8, 8), "battery": Vector2(13, 35)}      ## ground made flat: half its depth and length
 const BANKS := {"viaduct": Vector3(64.7, 60.0, 15.8), "bridge": Vector3(33.0, 45.0, 6.4)}      ## the railway runs up on earth: from how far, half its length, height
 const BURNS := {"viaduct": 0.35, "store": 1.5, "wireless": 0.45, "factory": 1.1, "bridge": 0.3}
 const MASONRY := Color(0.235, 0.215, 0.185, 0.0)
@@ -28,7 +30,7 @@ var _t := 0.0
 static var _made := {}
 
 
-func setup(t: Dictionary, fx: SeaFx, snow_line: float) -> void:
+func setup(t: Dictionary, fx: SeaFx, snow_line: float, snowed := false) -> void:
 	kind = String(t.get("kind", "store"))
 	x = t.x_m
 	z = -float(t.y_m)
@@ -37,7 +39,8 @@ func setup(t: Dictionary, fx: SeaFx, snow_line: float) -> void:
 	rotation.y = atan2(-cos(h), -sin(h))
 	_mat.shader = load("res://world/coast/house.gdshader")
 	_mat.set_shader_parameter("ground_tex", CoastDetail.GROUND)
-	_mat.set_shader_parameter("snow_line", snow_line)
+	# Snow lying on a battery's banks where the ground about it is bare would give it away.
+	_mat.set_shader_parameter("snow_line", 5000.0 if kind.begins_with("battery") and not snowed else snow_line)
 	_body = MeshInstance3D.new()
 	_body.material_override = _mat
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -94,8 +97,10 @@ static func model(what: String, wrecked: bool) -> ArrayMesh:
 			_wireless(s, wrecked)
 		"factory":
 			_factory(s, wrecked)
-		_:
+		"store":
 			_store(s, wrecked)
+		_:
+			Landmark.build(s, what)
 	_made[key] = s.commit()
 	return _made[key]
 
