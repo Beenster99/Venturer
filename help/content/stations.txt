@@ -281,6 +281,18 @@ Lean over the table to read it, or press {key:contact_log} anywhere in the boat,
 
 Everyone sees the same route and can change it at any time. Any helm order takes the wheel back, and the route stays on the chart.
 
+# Fix a place ashore
+
+The chart shows the coast, but not everything that stands on it. A battery, a signal station, a lighthouse or a watch tower goes on it when somebody has taken its bearing from two places. Nobody ever needs you to. It is for a crew that wants to know what is there.
+
+1. Come within sight of the coast, and put the crosswire of the periscope or the mark of the bridge sight on it.
+2. Take a reading with {key:interact}, as you would of a ship. A thin pencil line appears on the chart, from where you are, along the bearing.
+3. Move on until it bears quite differently. A wide angle is best, about 30 degrees or more.
+4. Take a second reading. Where the lines cross, the chart shows a small sign for the place, in a broken ring that is as wide as the doubt.
+5. If the ring is large, or you doubt it, take a third from somewhere else. When the lines cross at a thin angle, even the sign may be in the wrong spot.
+
+> A periscope near a coast can be seen from it. Look briefly.
+
 # Measure an approach
 
 1. Find the ship’s mark and the line that shows which way she is going.

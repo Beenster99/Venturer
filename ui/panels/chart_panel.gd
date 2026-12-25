@@ -471,6 +471,8 @@ class Sheet extends Control:
 	var _sea_rect := Rect2()
 	var _job := -1                         ## The survey being worked out, as a worker task
 	var _made: Dictionary = {}
+	const MARK_REACH_M := 14000.0
+	const MARK_NAMES := {"battery": "Battery", "coastal_battery": "Battery", "signal_station": "Signal station", "lighthouse": "Lighthouse", "watch_tower": "Watch tower"}
 	var _shore := PackedVector2Array()     ## The shoreline as pairs of points, metres east and north
 
 	func scale_px() -> float:
@@ -600,6 +602,7 @@ class Sheet extends Control:
 		var here := Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
 		_draw_patrol_area(soft, book, fs)
 		_draw_reports(s, here, red, ink, book, font, fs)
+		_draw_marks(s, ink, book, fs)
 		TrackPlate.line_on(self, to_px, Color(ink, 0.6), fs - 2, panel.span() <= 8000.0)
 		_draw_route(here, s.get("route", {}).get("following", false), red, font, fs)
 		_draw_torpedoes(s, red, ink, book, fs)
@@ -631,6 +634,61 @@ class Sheet extends Control:
 		for i in steps:
 			draw_arc(middle, radius, TAU * i / steps, TAU * (i + 0.55) / steps, 6, Color(ink, 0.6), 1.6, true)
 		draw_string(book, middle + Vector2(-60, -radius + fs * 1.5), "Patrol area", HORIZONTAL_ALIGNMENT_CENTER, 120, fs, Color(ink, 0.9))
+
+	## Bearings somebody has taken of things ashore, in thin pencil from where the boat was at the time.
+	## Where they cross there is a small drawing of the thing, in a broken ring as wide as the doubt.
+	func _draw_marks(s: Dictionary, ink: Color, book: Font, fs: int) -> void:
+		for mark: Dictionary in s.get("sea", {}).get("marks", []):
+			for line: Array in mark_lines(mark):
+				var from := to_px(line[0])
+				var to := to_px(line[1])
+				draw_circle(from, 2.6, Color(ink, 0.55), true, -1, true)
+				draw_line(from, to, Color(ink, 0.4), 1.1, true)
+			var name: String = MARK_NAMES.get(mark.kind, str(mark.kind).replace("_", " ").capitalize())
+			if mark.get("place") == null:
+				if mark.get("lines", []).is_empty():
+					continue
+				# One bearing gives no distance, so the name stands along the line and not at its end
+				var line: Array = mark_lines(mark)[-1]
+				var start := to_px(line[0])
+				_pencil(book, start + (to_px(line[1]) - start).limit_length(size.y * 0.15) + Vector2(8, -6), name, Color(ink, 0.6), fs - 1)
+				continue
+			var at := to_px(Vector2(mark.place.x_m, mark.place.y_m))
+			var ring := maxf(float(mark.get("error_m", 0.0)) * scale_px(), 13.0)
+			for i in 24:
+				draw_arc(at, ring, TAU * i / 24.0, TAU * (i + 0.5) / 24.0, 5, Color(ink, 0.55), 1.3, true)
+			_draw_mark_sign(at, mark.kind, Color(ink, 0.7))
+			_pencil(book, at + Vector2(minf(ring, 60.0) * 0.72 + 6.0, -minf(ring, 60.0) * 0.72 - 2.0), name, Color(ink, 0.75), fs - 1)
+
+	## Each bearing as [from, to] in metres. Without a place it runs on as far as anything could be seen, and with one a little past it.
+	static func mark_lines(mark: Dictionary) -> Array:
+		return mark.get("lines", []).map(func(one: Dictionary) -> Array:
+			var from := Vector2(one.x_m, one.y_m)
+			var reach := MARK_REACH_M
+			if mark.get("place") != null:
+				reach = from.distance_to(Vector2(mark.place.x_m, mark.place.y_m)) * 1.08 + float(mark.get("error_m", 0.0))
+			var bearing := deg_to_rad(one.bearing_deg)
+			return [from, from + Vector2(sin(bearing), cos(bearing)) * reach])
+
+	func _draw_mark_sign(at: Vector2, kind: String, tint: Color) -> void:
+		match kind:
+			"battery", "coastal_battery":      # Three guns behind a wall
+				draw_line(at + Vector2(-8, 4), at + Vector2(8, 4), tint, 1.8, true)
+				for x: float in [-6.0, 0.0, 6.0]:
+					draw_line(at + Vector2(x, 4), at + Vector2(x, -5), tint, 1.6, true)
+			"lighthouse":
+				draw_circle(at, 2.6, tint, true, -1, true)
+				for i in 8:
+					draw_line(at + Vector2.from_angle(TAU * i / 8.0) * 5.0, at + Vector2.from_angle(TAU * i / 8.0) * 9.0, tint, 1.4, true)
+			"signal_station":                 # A mast with a yard
+				draw_line(at + Vector2(0, 8), at + Vector2(0, -8), tint, 1.6, true)
+				draw_line(at + Vector2(-6, -4), at + Vector2(6, -4), tint, 1.4, true)
+			_:                                # A tower
+				draw_polyline([at + Vector2(-5, 7), at + Vector2(-3, -5), at + Vector2(3, -5), at + Vector2(5, 7), at + Vector2(-5, 7)], tint, 1.5, true)
+
+	func _pencil(book: Font, at: Vector2, words: String, tint: Color, fs: int) -> void:
+		draw_string_outline(book, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(VTheme.colour("paper"), 0.8))
+		draw_string(book, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, tint)
 
 	## Our own torpedoes, from where they left the boat to where they should be by now, and faintly how far they can still run.
 	## The course and speed are the ones that were set, so this is what the crew reckons and not what it can see.

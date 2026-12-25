@@ -390,6 +390,12 @@ func _coast(id: String) -> void:
 		await get_tree().process_frame
 	UI.open_panel("chart")
 	var chart := UI.panel as ChartPanel
+	if "marks-ashore" in _only:
+		Net.snapshot_changed.connect(_mark_ashore)
+		chart._centre = Vector2(5000, -3000)
+		await get_tree().create_timer(1.0).timeout
+		await _shot("marks-ashore")
+		Net.snapshot_changed.disconnect(_mark_ashore)
 	chart._centre = Vector2(7000, -5000)
 	chart._zoom_by(1)
 	await get_tree().create_timer(1.0).timeout
@@ -599,3 +605,14 @@ func _break_things() -> void:
 	boat.equipment.hydrophone.condition = 0.7
 	Net.send_command("door", {"door": "stowage_messes", "shut": true})
 	Net.send_command("repair", {"target": "engine_room", "teams": 2})
+
+
+## Bearings on things ashore, made up so that each state can be looked at.
+func _mark_ashore() -> void:
+	var marks: Array = []
+	for one: Array in [["battery", Vector2(8200, -1600), 240.0, [Vector2(1500, -2600), Vector2(4300, -4800)]], ["lighthouse", Vector2(7600, -6200), 900.0, [Vector2(1900, -5200), Vector2(2300, -4300)]],
+			["signal_station", Vector2(5600, 900), 150.0, [Vector2(1200, -300), Vector2(4500, -3000)]], ["watch_tower", null, 0.0, [Vector2(2500, -6800)]]]:
+		var to: Vector2 = one[1] if one[1] != null else Vector2(9000, -9000)
+		marks.append({"id": one[0], "kind": one[0], "error_m": one[2], "place": {"x_m": to.x, "y_m": to.y} if one[1] != null else null,
+			"lines": one[3].map(func(from: Vector2) -> Dictionary: return {"x_m": from.x, "y_m": from.y, "bearing_deg": rad_to_deg(atan2(to.x - from.x, to.y - from.y))})})
+	Net.snapshot.sea.marks = marks

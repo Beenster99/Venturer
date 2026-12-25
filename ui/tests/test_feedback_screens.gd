@@ -56,3 +56,17 @@ func test_a_real_torpedo_runs_on_the_chart() -> String:
 	var went := start.distance_to(Vector2(t.x_m, t.y_m))
 	var further := start.distance_to(Vector2(late[0][0].x_m, late[0][0].y_m))
 	return "" if went > 1.0 and further > went * 1.5 else "it should run on: %.0f m, then %.0f m" % [went, further]
+
+
+## A bearing on something ashore runs from where it was taken. Two of them end just past where they cross.
+func test_bearings_ashore_are_drawn_from_where_they_were_taken() -> String:
+	var mark := {"id": "m1", "kind": "battery", "place": null, "error_m": 0.0, "lines": [{"x_m": 100.0, "y_m": 200.0, "bearing_deg": 90.0}]}
+	var one: Array = ChartPanel.Sheet.mark_lines(mark)[0]
+	if one[0] != Vector2(100, 200): return "from where it was taken: %s" % [one]
+	if absf(one[1].y - 200.0) > 1.0 or one[1].x < 10000.0: return "due east, and a long way: %s" % [one]
+	mark.lines.append({"x_m": 3100.0, "y_m": -2800.0, "bearing_deg": 0.0})
+	mark.merge({"place": {"x_m": 3100.0, "y_m": 200.0}, "error_m": 150.0}, true)
+	for line: Array in ChartPanel.Sheet.mark_lines(mark):
+		var past: float = line[0].distance_to(line[1]) - line[0].distance_to(Vector2(3100, 200))
+		if past < 150.0 or past > 600.0: return "a little past the place: %.0f m" % past
+	return "" if ChartPanel.Sheet.mark_lines({"kind": "lighthouse", "lines": []}).is_empty() else "nothing to draw"
