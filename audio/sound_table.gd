@@ -50,6 +50,21 @@ const SOUNDS := {
 	"tube_load": {"files": ["tube_load"], "db": -10.0, "size": 9.0},
 	"part_seats": {"files": ["part_seats"], "db": -17.0, "size": 2.5},
 	"tube_door": {"files": ["tube_door"], "db": -10.0, "size": 8.0},
+	# One stroke of a job done by hand. See source/strokes.py.
+	"tube_drain": {"files": ["tube_drain"], "db": -11.0, "size": 4.0},
+	"tube_door_open": {"files": ["tube_door_open"], "db": -8.0, "pitch": 0.03, "size": 5.0},
+	"tube_door_shut": {"files": ["tube_door_shut"], "db": -7.0, "pitch": 0.03, "size": 6.0},
+	"tackle_heave": {"files": ["tackle_heave_1", "tackle_heave_2", "tackle_heave_3", "tackle_heave_4"], "db": -8.0, "size": 5.0},
+	"torpedo_slide": {"files": ["torpedo_slide_1", "torpedo_slide_2", "torpedo_slide_3", "torpedo_slide_4"], "db": -8.0, "size": 6.0},
+	"torpedo_home": {"files": ["torpedo_home"], "db": -4.0, "pitch": 0.03, "size": 9.0},
+	"spanner_turn": {"files": ["spanner_turn_1", "spanner_turn_2", "spanner_turn_3", "spanner_turn_4"], "db": -11.0, "pitch": 0.07},
+	"small_tool": {"files": ["small_tool_1", "small_tool_2", "small_tool_3", "small_tool_4"], "db": -12.0, "pitch": 0.08, "size": 2.5},
+	"breech_open": {"files": ["breech_open"], "db": -2.0, "pitch": 0.03, "size": 12.0},
+	"shell_ram": {"files": ["shell_ram"], "db": -2.0, "pitch": 0.04, "size": 12.0},
+	"breech_shut": {"files": ["breech_shut"], "db": -1.0, "pitch": 0.03, "size": 12.0},
+	"drum_off": {"files": ["drum_off"], "db": -6.0, "pitch": 0.04, "size": 5.0},
+	"drum_on": {"files": ["drum_on"], "db": -5.0, "pitch": 0.04, "size": 5.0},
+	"extinguisher_end": {"files": ["extinguisher_end"], "db": -13.0, "pitch": 0.04, "size": 3.0},
 	"deck_gun": {"outside": true, "files": ["deck_gun_1", "deck_gun_2", "deck_gun_3"], "db": 0.0, "bus": &"Sea", "pitch": 0.03, "size": 14.0},
 	"gun_fire": {"outside": true, "files": ["gun_fire_1"], "db": -6.0, "bus": &"Sea", "pitch": 0.04, "size": 14.0},  # The roar that rolls after it.
 	"deck_gun_below": {"outside": true, "files": ["deck_gun_below_1", "deck_gun_below_2"], "db": -7.0, "pitch": 0.04, "size": 14.0},
@@ -84,6 +99,10 @@ const SOUNDS := {
 	"ui_hint": {"files": ["ui_hint"], "db": -20.0, "pitch": 0.0, "bus": &"Interface", "limit": 1},
 	"ui_refused": {"files": ["ui_refused"], "db": -15.0, "pitch": 0.0, "bus": &"Interface", "limit": 1},
 	"ui_warning": {"files": ["ui_warning"], "db": -15.0, "pitch": 0.0, "bus": &"Interface", "limit": 1},
+}
+## Sounds that last as long as a hand is on something: see Audio.hold. loop: file. end: the one-shot that finishes it.
+const HELD := {
+	"extinguisher": {"loop": "extinguisher_loop", "end": "extinguisher_end", "db": -11.0, "size": 3.0},
 }
 static var _last := {}
 

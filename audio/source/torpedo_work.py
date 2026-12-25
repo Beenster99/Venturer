@@ -3,7 +3,7 @@
     python3 torpedo_work.py
 
 haul: chain tackle worked hand over hand, and a ton and a half of steel grinding along its rails, catching and
-letting go. check: small tools, and the gyro spun up, listened to and left to run down. seats: a part going home.
+letting go. check: the gyro spun up, listened to and left to run down. seats: a part going home.
 """
 import os, subprocess
 import numpy as np
@@ -64,17 +64,12 @@ def haul(r):
 def check(r):
     seconds = 17.0
     n = int(seconds * SR); t = np.arange(n) / SR; x = np.zeros(n)
-    speed = np.interp(t, [0, 3.2, 4.4, 6.6, 8.0, 10.5, 13.0, 15.6, 17], [0, 0, 0.75, 1, 1, 0.55, 0.24, 0, 0])
+    speed = np.interp(t, [0, 0.6, 1.8, 4.0, 6.0, 9.0, 12.0, 14.6, 17], [0, 0, 0.75, 1, 1, 0.55, 0.24, 0, 0])
     turn = np.cumsum(speed) / SR
     spin = sum(g * np.sin(2 * np.pi * f * turn) for f, g in ((610, 0.6), (1220, 0.35), (1834, 0.16), (305, 0.3)))
     x += spin * speed**1.3 * 0.16 * (1 + 0.12 * np.sin(2 * np.pi * 9 * turn))
     x += band(r.standard_normal(n), 1800, 5200) * speed**2 * 0.05  # bearings and air
-    x += band(r.standard_normal(n), 1200, 6000) * np.interp(t, [3.0, 3.1, 4.3, 4.5], [0, 1, 1, 0]) * 0.10  # the puff that starts it
-    for start in (0.3, 1.5, 11.2, 14.9):  # a small ratchet
-        for tooth in range(r.integers(5, 9)):
-            lay(x, strike(0.04, [(3100, 0.5, 0.005), (1650, 0.4, 0.006)], 0.6, r), start + tooth * 0.062 + r.uniform(-0.006, 0.006), 0.22)
-    for at in (0.05, 2.4, 9.2, 9.5, 12.7, 16.2):  # a tool put down, a cover turned
-        lay(x, strike(0.3, [(1420, 0.5, 0.03), (2660, 0.35, 0.022), (560, 0.4, 0.02)], 0.5, r), at, r.uniform(0.25, 0.45))
+    x += band(r.standard_normal(n), 1200, 6000) * np.interp(t, [0.4, 0.5, 1.7, 1.9], [0, 1, 1, 0]) * 0.10  # the puff that starts it
     return x
 
 

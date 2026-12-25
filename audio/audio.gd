@@ -20,6 +20,7 @@ const LAYER_DB: Array[float] = [3.0, 0.0, 1.0]
 const FADE_UP := 9.0      ## dB a second
 const FADE_DOWN := 3.0
 const HOLD_S := 14.0      ## Danger music stays this long after the danger drops.
+const KEEP_S := 0.4        ## A held sound outlives its last call by this.
 const CALM_GAP := Vector2(170.0, 420.0)  ## Quiet between underway pieces.
 
 var listening := false: set = _set_listening  ## True while this player wears the headphones.
@@ -41,6 +42,8 @@ var _cue_important := false
 var _succeeded := false  ## This patrol has ended well.
 var _in_patrol := false
 var _film: HarbourFilm
+var _held := {}          ## key: {id, player, at, left, fade}. See hold.
+var _played := {}        ## id: when it was last played
 var _held_cue := ""     ## The end-of-patrol piece, kept until the film of coming home is over.
 
 
@@ -75,7 +78,7 @@ func _player(stream: AudioStream) -> AudioStreamPlayer:
 
 
 func _exit_tree() -> void:
-	for p: Node in _flat + _placed + [_menu, _cue, _tension]:
+	for p: Node in _flat + _placed + [_menu, _cue, _tension] + _held.values().map(func(h: Dictionary) -> Node: return h.player):
 		p.stop()
 		p.stream = null
 
@@ -90,6 +93,7 @@ func ui(sound: String) -> void:
 
 ## Plays a sound. With a position it comes from that place in the boat; without, from everywhere.
 func play(id: String, at: Variant = null, db := 0.0, pitch := 1.0) -> Node:
+	_played[id] = Time.get_ticks_msec() / 1000.0
 	var e := SoundTable.entry(id)
 	var take := SoundTable.pick(id)
 	if take == null:
@@ -116,6 +120,65 @@ func play(id: String, at: Variant = null, db := 0.0, pitch := 1.0) -> Node:
 		player.position = at
 	player.play()
 	return player
+
+
+## A sound that lasts while something is held, one for each key (whose hand it is). Call it again and again, at least
+## every 0.3 s: it stops by itself soon after the last call, or at once with let_go.
+func hold(id: String, key: Variant, at: Vector3) -> void:
+	var h: Dictionary = _held.get(key, {})
+	if not h.is_empty() and h.id != id:
+		let_go(key)
+		h = {}
+	if h.is_empty():
+		var e: Dictionary = SoundTable.HELD[id]
+		var stream := SoundTable.stream(e.loop, true)
+		if stream == null:
+			return
+		var p := AudioStreamPlayer3D.new()
+		p.stream = stream
+		p.unit_size = e.size
+		p.attenuation_filter_db = 0.0
+		p.panning_strength = 0.8
+		add_child(p)
+		h = {"id": id, "player": p, "at": at, "left": KEEP_S, "fade": 0.0}
+		_held[key] = h
+		_place_held(h)
+		p.play(randf() * stream.get_length())
+	h.at = at
+	h.left = KEEP_S
+
+
+func let_go(key: Variant) -> void:
+	if not _held.has(key):
+		return
+	var h: Dictionary = _held[key]
+	_held.erase(key)
+	play(SoundTable.HELD[h.id].end, h.at)
+	h.player.queue_free()
+
+
+func _place_held(h: Dictionary) -> void:
+	var e: Dictionary = SoundTable.HELD[h.id]
+	var heard := carry(h.at)
+	h.player.position = heard.position
+	h.player.volume_db = e.db + heard.db + linear_to_db(clampf(h.fade, 0.01, 1.0))
+	h.player.bus = THROUGH[&"HullEffects"] if heard.muffled else &"HullEffects"
+
+
+func _hold_on(delta: float) -> void:
+	for key: Variant in _held.keys():
+		var h: Dictionary = _held[key]
+		h.left -= delta
+		if h.left <= 0.0:
+			let_go(key)
+			continue
+		h.fade = move_toward(h.fade, 1.0, delta / 0.06)
+		_place_held(h)
+
+
+## Seconds since this sound was last played, so that nobody plays it twice for the same thing.
+func since(id: String) -> float:
+	return Time.get_ticks_msec() / 1000.0 - _played.get(id, -INF)
 
 
 func carry(at: Vector3) -> Dictionary:
@@ -253,6 +316,7 @@ func _set_listening(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_hold_on(delta)
 	var menu_rate := 8.0 if _menu_target > _menu.volume_db else (45.0 if _film.running else 14.0)
 	_menu.volume_db = move_toward(_menu.volume_db, _menu_target, delta * menu_rate)
 	if _menu.playing and _menu.volume_db <= MUSIC_FLOOR_DB + 0.1:

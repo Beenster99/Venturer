@@ -317,18 +317,14 @@ func _controls(snap: Dictionary, boat: Dictionary, systems: Dictionary) -> void:
 	_want.hoist = 1.0 if moving else 0.0
 	if _changed("solved", snap.get("solution", {}).get("solved", false)) and _before.solved == true:
 		Audio.play("bell", _station("fruit_machine", Vector3(1.0, 1.3, -0.8)))
-	var loading := false
-	for tube: Dictionary in snap.get("weapons", {}).get("tubes", []):
+	var tubes: Array = snap.get("weapons", {}).get("tubes", [])
+	for tube: Dictionary in tubes:
 		var key := "tube_%s" % tube.id
 		var was: Variant = _before.get(key)
-		loading = loading or (tube.state == "loading" and tube.get("stage", "haul") == "haul")
-		if _changed(key, tube.state):
-			if tube.state == "loading":
-				Audio.play("tube_load", _acoustics.middle("tube_space"))
-			elif tube.state == "ready" or (tube.state == "loaded" and was in ["ready", "service"]):
-				Audio.play("tube_door", _acoustics.middle("tube_space"))
-	_want.chain = 1.0 if loading else 0.0
-	_tubes.update(snap.get("weapons", {}).get("tubes", []))
+		if _changed(key, tube.state) and (tube.state == "ready" or (tube.state == "loaded" and was in ["ready", "service"])):
+			_tubes.shut(str(tube.id))
+	_tubes.update(tubes)
+	_want.chain = 1.0 if _tubes.hauling else 0.0
 
 
 func _danger(snap: Dictionary) -> void:
@@ -501,7 +497,7 @@ func _on_event(event: Dictionary) -> void:
 		"torpedo_checked":
 			_tubes.checked(str(e.get("tube", "")), e.get("found"))
 		"tube_loaded":
-			Audio.play("tube_door", _acoustics.middle("tube_space"))
+			_tubes.shut(str(e.get("tube", "")))
 		"torpedo_hit":
 			_chatter.shout("hit", 3.2)
 			Audio.play("torpedo_hit", _direction(bearing) * 6.0)

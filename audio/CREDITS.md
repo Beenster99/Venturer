@@ -11,3 +11,4 @@
 | `deck_gun*`, `oerlikon_*`, `vickers_*`, `breech` | Synthesised for Venturer in `source/guns.py` | Original | Part of this project |
 | `hydro_chipped_*`, `hydro_singing_*` | Synthesised for Venturer in `source/traits.py` | Original | Part of this project |
 | `torpedo_haul`, `torpedo_check`, `part_seats` | Synthesised for Venturer in `source/torpedo_work.py` | Original | Part of this project |
+| `tube_drain`, `tube_door_open`, `tube_door_shut`, `tackle_heave_*`, `torpedo_slide_*`, `torpedo_home`, `spanner_turn_*`, `small_tool_*`, `breech_open`, `shell_ram`, `breech_shut`, `drum_off`, `drum_on`, `extinguisher_loop`, `extinguisher_end`, in `licensed/` | Made in `source/strokes.py`, partly from the ElevenLabs effects above | As above | As above |

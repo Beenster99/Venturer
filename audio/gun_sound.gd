@@ -102,10 +102,10 @@ func _place() -> void:
 	_hull.volume_db = HULL_DB[_kind] - _along("light") if _is_below() else -80.0
 
 
-## The shell going home and the block closing, for those near enough to hear it.
+## The shell going home and the block closing, for those near enough to hear it. A player who loads makes his own sounds.
 func _breech() -> void:
 	var loaded: bool = Gunner.state("deck").get("loaded", true)
-	if loaded and not _loaded and not _is_below() and not outside:
+	if loaded and not _loaded and not _is_below() and not outside and Audio.since("breech_shut") > 1.5:
 		Audio.play("breech", _offset("deck"))
 	_loaded = loaded
 

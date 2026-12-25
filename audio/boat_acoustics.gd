@@ -88,6 +88,8 @@ static func openness(node: Node) -> float:
 func room_at(at: Vector3) -> String:
 	if at.y > bridge_at.y:
 		return "bridge"
+	if at.y > tower_at.y + 0.4 and absf(at.z - bridge_at.z) > 2.5:
+		return "bridge"  # Out on the casing, at the deck gun.
 	if at.y > tower_at.y:
 		return "conning_tower"
 	for entry in HULL:
