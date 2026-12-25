@@ -27,6 +27,9 @@ void vertex() {
 	vec3 w = c + side * VERTEX.x * 2.0 * wide + dir * VERTEX.y * mix(0.55 + 0.35 * INSTANCE_CUSTOM.x, 2.0 * wide + 0.10 * sea_state.y, snow);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(w, 1.0);
 	shine = min(thin / wide * mix(5.0, 1.6, snow), 1.0) * smoothstep(mix(0.5, 1.2, 1.0 - step(0.5, snow)), mix(2.5, 4.0, 1.0 - step(0.5, snow)), d) * (1.0 - smoothstep(box.x * 0.34, box.x * 0.5, d)) * step(INSTANCE_CUSTOM.y, share);
+	// Through a glass the drops close to it would be great white bars. They are far out of its focus.
+	float zoom = abs(PROJECTION_MATRIX[1][1]);
+	shine *= mix(1.0, 0.5 * smoothstep(4.0, 7.5, d), smoothstep(3.0, 9.0, zoom));
 	if (w.y < 0.0) shine = 0.0;
 }
 void fragment() {
