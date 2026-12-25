@@ -38,14 +38,14 @@ def berths():
         L = 1.72; m = frame((1.50, 0, z), (-1, 0, 0)); [put(bunk(L-.04, .62, 20+i*2+(y > 1)), m @ T(0, y, 0)) for y in (.52, 1.22)]; k = Part(); k.add("grey", box(L, .42, .56, .004), T(0, .21, .34)); [k.add("cream", box(L/2-.04, .32, .014, .004), T(q*L/4, .22, .627)) for q in (-1, 1)]; [k.add("brass", torus(.016, .003, 14, 6), T(q*L/4, .25, .640)) for q in (-1, 1)]; put(k, m)
         [add("wood", box(L, .09, .026, .004), m @ T(0, y, .64)) for y in (.56, 1.26)]; [add("grey", box(.045, 1.92, .045, .004), m @ T(q*L/2, .96, .64)) for q in (-1, 1)]; add("brass", sweep([(-L/2, 1.84, .66), (L/2, 1.84, .66)], .008, 8), m)
         [put(cloth(w, h, 4, .03, "cloth_navy", 30+i*3+j, .05), m @ T(x, 1.83, .67)) for j, (x, w, h) in enumerate(((-.66, .30, 1.26), (.62, .38, .60 if i else 1.26)))]
-    put(coat(21, "cloth_oil", .95), T(.81, 1.72, -7.60+.02) @ R("y", -90) @ S(.8)); put(stowed_kitbag("canvas", .85), T(1.12, 1.30, -9.23))
+    put(coat(21, "cloth_oil", .95), T(.81, 1.72, -7.70) @ R("y", -90) @ S(.8)); put(stowed_kitbag("canvas", .85), T(1.12, 1.30, -9.23))
 
 
 def wardroom():
     """An L of settee round a small table for three officers, with one berth over it and the books above."""
     z0, z1 = W+.06, A-.06; zc = -6.05; L = 2.5; m = frame((-1.86, 0, zc), (1, 0, 0)); put(settee(L, .54, .42, .44), m, dict(wood="orange_wood")); solid((-1.55, .4, zc), (.62, .9, L))
     q = T(-.80, 0, z0+.02); put(settee(.78, .46, .42, .40, True, True), q, dict(wood="orange_wood")); solid((-.80, .4, z0+.25), (.8, .8, .5)); put(table(1.35, .66, .73, "baize", .010, True), T(-.94, 0, -5.98) @ R("y", 90), dict(wood="orange_wood")); solid((-.94, .5, -5.98), (.66, .8, 1.35))
-    put(chair(), T(-.34, 0, -5.78) @ R("y", -86)); solid((-.36, .4, -5.78), (.42, .8, .42)); put(cloth(.42, .58, 3, .03, "cloth_navy", 40, .15), T(-.14, .88, -5.78) @ R("y", -90))
+    put(chair(), T(-.34, 0, -5.78) @ R("y", 86)); solid((-.36, .4, -5.78), (.42, .8, .42)); put(over_chair(), T(-.34, 0, -5.78) @ R("y", 86) @ T(0, .885, .235) @ R("y", 180))
     put(sheet(uv["chart"], .52, .371, 3, .012), T(-1.0, .736, -5.70) @ R("y", 94)); put(sheet(uv["n_signal"], .19, .145, 4), T(-.80, .746, -6.10) @ R("y", 60)); put(book(.16, .22, .035, "book_navy"), T(-1.10, .737, -6.30) @ R("y", 14) @ R("x", -90)); put(mug("enamel"), T(-.76, .734, -6.42) @ R("y", 200) @ R("x", -90)); put(mug("blue_grey"), T(-1.18, .734, -5.40) @ R("x", -90)); put(bottle("green_enamel"), T(-1.20, .734, -6.02))
     ash = Part().add("brass", lathe([(0, 0), (.045, 0), (.055, .022), (.050, .024), (.042, .006), (0, .006)], 28, .0006), R("x", -90)); put(ash, T(-.78, .734, -5.42)); add("bright", sweep([(-1.14, .742, -5.82), (-1.02, .742, -5.62)], .003, 6)); add("bright", sweep([(-1.14, .742, -5.82), (-.99, .742, -5.76)], .003, 6))      # dividers on the chart
     put(bunk(1.80, .58, 44, "blanket"), frame((-1.68, 1.22, -5.35), (1, 0, 0))); [put(shackle_chain((-1.08, 1.24, -5.35+q), (-1.16, 1.84, -5.35+q), .012, .0028)) for q in (-.82, .82)]

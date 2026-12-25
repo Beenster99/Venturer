@@ -23,10 +23,10 @@ _simplify.argtypes = [_U, _U, C.c_size_t, _F, C.c_size_t, C.c_size_t, _F, C.c_si
 ABSOLUTE = 4                              # the error is given in metres
 
 
-def thin(v, n, c, f):
+def thin(v, n, c, f, within=THIN, bend=BEND):
     """The same surface in fewer triangles, on the same vertices."""
-    f = f.reshape(-1).astype(np.uint32).copy(); v = np.ascontiguousarray(v, np.float32).copy(); a = np.ascontiguousarray(np.c_[n, c[:, :2]/255.], np.float32).copy(); w = np.array([BEND]*3+[SHADE, WORN], np.float32); out = np.zeros(len(f), np.uint32)
-    k = _simplify(out.ctypes.data_as(_U), f.ctypes.data_as(_U), len(f), v.ctypes.data_as(_F), len(v), 12, a.ctypes.data_as(_F), 20, w.ctypes.data_as(_F), 5, None, 3, THIN, ABSOLUTE, None); return out[:k].astype(int).reshape(-1, 3)
+    f = f.reshape(-1).astype(np.uint32).copy(); v = np.ascontiguousarray(v, np.float32).copy(); a = np.ascontiguousarray(np.c_[n, c[:, :2]/255.], np.float32).copy(); w = np.array([bend]*3+[SHADE, WORN], np.float32); out = np.zeros(len(f), np.uint32)
+    k = _simplify(out.ctypes.data_as(_U), f.ctypes.data_as(_U), len(f), v.ctypes.data_as(_F), len(v), 12, a.ctypes.data_as(_F), 20, w.ctypes.data_as(_F), 5, None, 3, within, ABSOLUTE, None); return out[:k].astype(int).reshape(-1, 3)
 
 
 class Scene:
