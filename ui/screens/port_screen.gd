@@ -1,33 +1,24 @@
 class_name PortScreen
-extends Screen
-## The boat leaving harbour, or coming home: a short film each player sees, or skips, for themselves.
-## The patrol goes on meanwhile and nobody waits for anybody else.
-
-signal over
-
-const FADE := 0.9
+extends FilmScreen
+## The boat leaving harbour, or coming home.
 
 var place := ""
 var home := false
+var date := ""                ## The day on which she sails or comes home
 var _film: Port
-var _dark: ColorRect
 var _view: SubViewportContainer
-var _ending := false
 
 
-## Only two harbours have been filmed. From any other port the campaign goes straight to sea.
-static func wanted(theatre := "") -> bool:
-	if UI.campaign.running() and not UI.campaign.view().port.name.to_lower() == Port.for_theatre(theatre):
-		return false
-	return Settings.get_value("gameplay/harbour_films") and DisplayServer.get_name() != "headless"
+## Only two harbours have been filmed. Any other port is left and reached on the chart alone.
+static func has_film(port_name: String) -> bool:
+	return Port.PLACES.has(port_name.to_lower())
 
 
-func _init(theatre := "mediterranean", coming_home := false) -> void:
+func _init(port_name := "Malta", coming_home := false, on := "") -> void:
 	super()
-	place = Port.for_theatre(theatre)
+	place = port_name.to_lower()
 	home = coming_home
-	hints = []
-	show_footer = false
+	date = on
 
 
 func build() -> void:
@@ -57,7 +48,6 @@ func build() -> void:
 		bar.offset_top = 0.0 if top else -84.0
 		add_child(bar)
 
-	var date: String = Net.snapshot.get("clock", {}).get("date", "")
 	var words := Kit.column(0, [Kit.label({"malta": "Malta", "lerwick": "Lerwick, Shetland"}[place], "Heading"), Kit.label(Units.date(date), "Quiet")])
 	words.set_anchors_preset(PRESET_BOTTOM_LEFT)
 	words.grow_vertical = GROW_DIRECTION_BEGIN
@@ -67,65 +57,29 @@ func build() -> void:
 	var fade := create_tween()
 	fade.tween_interval(6.5)
 	fade.tween_property(words, "modulate:a", 0.0, 1.5)
-	var skip := Kit.button("Skip", "Slot", _end)
-	skip.name = "Skip"
-	skip.set_anchors_preset(PRESET_BOTTOM_RIGHT)
-	skip.grow_horizontal = GROW_DIRECTION_BEGIN
-	skip.grow_vertical = GROW_DIRECTION_BEGIN
-	skip.offset_right = -96
-	skip.offset_bottom = -20
-	add_child(skip)
-
-	_dark = ColorRect.new()
-	_dark.color = Color.BLACK
-	_dark.mouse_filter = MOUSE_FILTER_IGNORE
-	add_child(Kit.full_rect(_dark))
+	_add_skip_and_dark()
 	# The first frames are slow while the harbour is set up, so they pass in the dark
 	var open_up := create_tween()
 	open_up.tween_interval(0.3)
 	open_up.tween_property(_dark, "modulate:a", 0.0, FADE * 1.5)
-	get_tree().root.disable_3d = true      # The boat's rooms are out of sight, so they need not be drawn
 	_sound("film", [place, home, Port.LENGTH_S])
 
 
-## The text size may change while the film runs, but it should not start again.
-func rebuild() -> void:
-	if not _built:
-		super()
-
-
-func first_focus() -> Control:
-	return find_child("Skip", true, false) as Control
-
-
-func on_back() -> bool:
-	_end()
-	return true
+func alarm(event: Dictionary) -> void:
+	if not home:
+		super(event)
 
 
 func _end() -> void:
-	if _ending:
-		return
-	_ending = true
-	_sound("film_over", [])
-	var close := create_tween()
-	close.tween_property(_dark, "modulate:a", 1.0, FADE * 0.6)
-	close.tween_callback(func() -> void:
-		if UI.top() == self:
-			UI.pop()
-		over.emit())
+	if not _ending:
+		_sound("film_over", [])
+	super()
 
 
 func _exit_tree() -> void:
-	get_tree().root.disable_3d = false
+	super()
 	if not _ending:
 		_sound("film_over", [])
-
-
-## Something is happening to the boat, so everybody is needed.
-func alarm(event: Dictionary) -> void:
-	if not home and event.get("severity", "") == "alarm":
-		_end()
 
 
 func _sound(what: String, args: Array) -> void:

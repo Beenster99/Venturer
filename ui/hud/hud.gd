@@ -110,24 +110,24 @@ func _on_event(event: Dictionary) -> void:
 	PatrolTrack.add_event(event)
 	cues.add_event(event)
 	prompt.learn_from(event)
-	if UI.top() is PortScreen:
-		(UI.top() as PortScreen).alarm(event)
+	if UI.top() is FilmScreen:
+		(UI.top() as FilmScreen).alarm(event)
 	if event.type == "ended":
 		UI.keeper.patrol_over()
 		if event.get("outcome", {}).get("result", "") != "lost":
 			subtitles.say("Helm", "Course set for home.")
 		await get_tree().create_timer(4.0).timeout
 		var outcome: Dictionary = event.get("outcome", {})
-		var theatre: String = Library.data("scenarios", Game.session.get("scenario_id", "")).get("area", {}).get("theatre", "")
-		if _active and PortScreen.wanted(theatre) and outcome.get("result", "") != "lost":
-			var film := PortScreen.new(theatre, true)
+		if _active and FilmScreen.wanted() and outcome.get("result", "") != "lost":
 			# Only one sea can be drawn at a time
 			var stations := get_tree().get_first_node_in_group("stations")
 			if stations:
 				stations.periscope.close()
 				stations.outside.close()
-			UI.push(film)
-			await film.over
+			if UI.voyage:
+				var road := UI.voyage.back(Net.snapshot.get("clock", {}).get("time_s", 0.0))
+				road.sank = outcome.get("result", "") == "victory" and not outcome.get("stats", {}).get("sunk", []).is_empty()
+				await UI.show_voyage(road)
 		if _active and not UI.top() is ReportScreen:
 			UI.push(ReportScreen.new(outcome))
 

@@ -17,7 +17,7 @@ func _ready() -> void:
 	while Game.state != &"PATROL":
 		await get_tree().process_frame
 	await _wait(3.0)
-	if UI.top() is PortScreen:
+	while UI.top() is FilmScreen:
 		UI.top().on_back()
 		await _wait(1.5)
 	var world: SimWorld = Net._world

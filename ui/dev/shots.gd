@@ -96,7 +96,7 @@ func _ready() -> void:
 			PatrolStore.remove(id)
 	if Array(_only).any(func(id: String) -> bool: return id.begins_with("campaign") or id.begins_with("debug")):
 		await _campaign()
-	for film: Array in [["film-malta-out", "mediterranean", false], ["film-lerwick-home", "norway", true]]:
+	for film: Array in [["film-malta-out", "Malta", false], ["film-lerwick-home", "Lerwick", true]]:
 		if film[0] in _only:
 			UI._close_all()
 			UI._hide_backdrop()
@@ -106,6 +106,29 @@ func _ready() -> void:
 				port._film.show_at(at)
 				await get_tree().create_timer(3.0).timeout
 				await _shot("%s-%d" % [film[0], int(at)])
+	for one: Array in [["passage-out", "Lerwick", "off_norway", "out", "1942-02-10", 4], ["passage-home", "Malta", "off_naples", "home", "1942-10-02", 4], ["passage-move", "Holy Loch", "Alexandria", "move", "1941-01-05", 28]]:
+		if one[0] in _only:
+			UI._close_all()
+			UI._hide_backdrop()
+			var port: Dictionary = {}
+			var other: Dictionary = {}
+			for theatre: Dictionary in Library.record("theatres").values():
+				for p: Dictionary in theatre.ports:
+					if p.name == one[1]: port = p
+					if p.name == one[2]: other = p
+			if other.is_empty():
+				var area: Dictionary = Library.data("scenarios", one[2]).area
+				other = {"id": one[2], "name": Library.scenario(one[2]).title, "lon": area.lon, "lat": area.lat}
+			var road := SeaRoad.between(other if one[3] == "home" else port, port if one[3] == "home" else other, one[3], one[4], one[5])
+			var began := Time.get_ticks_msec()
+			UI.push(PassageScreen.new(road))
+			var film := UI.top() as PassageScreen
+			film.set_process(false)
+			for at: float in [2.0, 7.4, 13.8]:
+				for step in 20: film.show_at(lerpf(film._time, at, (step + 1) / 20.0))
+				await get_tree().create_timer(1.5).timeout
+				await _shot("%s-%d" % [one[0], int(at)])
+			print(one[0], " drawn in ", Time.get_ticks_msec() - began, " ms")
 	if _want("training"):
 		await _training()
 	for id: String in ["off_norway", "north_of_crete"]:

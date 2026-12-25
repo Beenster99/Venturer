@@ -143,18 +143,19 @@ func _raise_level() -> void:
 
 
 func share(more := {}) -> void:
-	var before: String = _seen.get("theatre", "")
+	var before := _seen
 	_seen = _engine.snapshot()
 	var lines := _news.duplicate()
 	if not _reported.is_empty():
 		var names := PackedStringArray(_reported.map(func(area: String) -> String: return in_words(area_name(_seen, area))))
 		lines.append({"date": "", "text": "Reports have come in about %s." % SavesScreen.names_in_words(names)})
 	var changes := {"campaign": _seen, "campaign_news": lines, "boat_id": boat_class(), "date": _seen.date}
-	if before != "" and before != _seen.theatre:
+	if not before.is_empty() and before.theatre != _seen.theatre:
 		changes.scenario_id = _first_area()
 	changes.merge(more, true)
 	UI.crew.set_options(changes)
 	changed.emit()
+	_show_a_move(before)
 
 
 ## Leaves port for the area on the chart. Returns what the patrol starts with, or empty if she cannot sail.
@@ -225,8 +226,17 @@ func _on_event(event: Dictionary) -> void:
 func _on_options() -> void:
 	if UI.crew.is_host():
 		return
+	var before := _seen
 	_seen = UI.crew.options().get("campaign", {})
 	changed.emit()
+	_show_a_move(before)
+
+
+## The boat has gone to the other theatre: the whole crew sees the voyage, each on their own screen.
+func _show_a_move(before: Dictionary) -> void:
+	if before.is_empty() or _seen.is_empty() or before.theatre == _seen.theatre or UI.in_patrol:
+		return
+	UI.show_voyage(SeaRoad.between(before.port, _seen.port, "move", before.date, SeaRoad.days_between(before.date, _seen.date)))
 
 
 # --- Words --------------------------------------------------------------------------------------

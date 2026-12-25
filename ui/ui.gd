@@ -14,6 +14,7 @@ var stack: Array[Screen] = []
 var hud: Hud
 var handbook: Handbook
 var in_patrol := false
+var voyage: SeaRoad             ## How the boat came to the patrol area she is in. Null on the training trip
 var station_view := ""             ## "periscope", "outside" or nothing, as the player's code last said
 var tuner: GraphicsTuner
 var _patrol_began := 0
@@ -152,8 +153,30 @@ func enter_patrol() -> void:
 		toggle_map("recap")
 	# Only for those who sail with her: not on carrying on a saved patrol, nor on joining one already at sea
 	var area := Library.data("scenarios", Game.session.get("scenario_id", ""))
-	if PortScreen.wanted(area.get("area", {}).get("theatre", "")) and not area.get("training", false) and Net.snapshot.get("clock", {}).get("time_s", 0.0) < 5.0:
-		push(PortScreen.new(area.get("area", {}).get("theatre", ""), false))
+	voyage = null if area.get("training", false) else SeaRoad.of_patrol(Game.session.get("scenario_id", ""))
+	if voyage and crew.options().get("resume_title", "") == "" and Net.snapshot.get("clock", {}).get("time_s", 0.0) < 5.0:
+		show_voyage(voyage)
+
+
+## The days at sea that the game passes over: the passage on the chart, with the harbour before or after it if that is filmed.
+## Finishes when the last is over or skipped. If the boat needs her crew, what was still to come is left out.
+func show_voyage(road: SeaRoad) -> void:
+	if road == null or not FilmScreen.wanted():
+		return
+	# Whoever is still watching the last one sees no more of it. A film taken away never says that it is over
+	while top() is FilmScreen:
+		stack.pop_back().queue_free()
+	var films: Array[Callable] = [func() -> FilmScreen: return PassageScreen.new(road)]
+	if road.kind == "out" and PortScreen.has_film(road.from.name):
+		films.push_front(func() -> FilmScreen: return PortScreen.new(road.from.name, false, road.leaves))
+	if road.kind == "home" and PortScreen.has_film(road.to.name):
+		films.push_back(func() -> FilmScreen: return PortScreen.new(road.to.name, true, road.arrives()))
+	for make in films:
+		var film: FilmScreen = make.call()
+		push(film)
+		await film.over
+		if film.called_away:
+			return
 
 
 func leave_patrol() -> void:

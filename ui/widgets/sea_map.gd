@@ -17,6 +17,9 @@ var port: Dictionary = {}        ## {name, lon, lat} where the boat lies, if tha
 var pointing: Dictionary = {}    ## Area id to the names of friends looking at it
 var covered := 0.0               ## Width at the right that something else lies over
 
+var unnamed: Array = []          ## Towns left out, because something drawn over the map names them
+var framed := Rect2()            ## Shows this and nothing else, in map units, if it is not empty
+
 var small := false                ## A little one beside other things: closer in, with fewer names
 
 static var _land: ArrayMesh
@@ -139,6 +142,9 @@ func _aim(at_once: bool) -> void:
 	if areas.is_empty() and not port.is_empty():
 		_to_middle = _to_middle.lerp(place(port.lon, port.lat), 0.8)
 		_to_zoom *= 1.7
+	if framed.has_area():
+		_to_middle = framed.get_center()
+		_to_zoom = minf((size.x - covered) / framed.size.x, size.y / framed.size.y)
 	if at_once or Settings.get_value("accessibility/camera_motion") < 0.05:
 		_middle = _to_middle
 		_zoom = _to_zoom
@@ -256,7 +262,7 @@ func _draw() -> void:
 		if small: break
 		draw_string(italic, to_px(place(sea[0], sea[1])), sea[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(ink, 0.6))
 	for town: Array in _chart.get("places", []):
-		if small or town[2] == port.get("name", ""):
+		if small or town[2] == port.get("name", "") or town[2] in unnamed:
 			continue
 		var at := to_px(place(town[0], town[1]))
 		draw_circle(at, 2.5, ink)

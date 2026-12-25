@@ -86,7 +86,8 @@ func _aboard(places: Array, parts: bool) -> void:
 		if "port" in places:
 			_views = [film.find_children("*", "SubViewport", true, false)[0].get_viewport_rid()]
 			await _measure("port", "")
-		film.on_back()
+	while UI.top() is FilmScreen:      # The harbour, then the passage on the chart
+		UI.top().on_back()
 		await _run_for(1.5)
 	places.erase("port")
 	var player: LocalPlayer = get_tree().root.find_children("*", "LocalPlayer", true, false)[0]

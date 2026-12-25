@@ -81,6 +81,15 @@ static func chart(id: String) -> Dictionary:
 	return (_json(CONTENT + "charts.json") as Dictionary).get(id, {})
 
 
+## The campaign's own records: "theatres", "flotilla" and so on.
+static func record(id: String) -> Dictionary:
+	return data("campaign", id)
+
+
+static func sea_roads() -> Dictionary:
+	return _json(CONTENT + "sea_roads.json")
+
+
 static func tips() -> Array:
 	return (_json(CONTENT + "tips.json") as Dictionary).get("tips", [])
 
