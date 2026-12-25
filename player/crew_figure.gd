@@ -569,7 +569,7 @@ func _raise_pair(raised: bool, yaw: float, pitch: float) -> void:
 	if not raised:
 		return
 	var way := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-	var at := body.eyes() + way * Vector3(0.0, 0.0, -0.035)
+	var at := body.eyes() + way * Vector3(0.0, -0.026, -0.042)
 	_pair.global_transform = Transform3D(way, at)
 	for side in 2:
 		var out := -1.0 if side == 0 else 1.0

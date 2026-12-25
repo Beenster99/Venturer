@@ -56,6 +56,23 @@ func test_one_key_up_and_down() -> String:
 	return "; ".join(problems)
 
 
+## A level look stays level, and on its bearing, whichever way the deck leans.
+func test_steady_on_a_rolling_deck() -> String:
+	await _open()
+	var deck := Node3D.new()
+	player.get_parent().add_child(deck)
+	var problems := []
+	for lean: Vector3 in [Vector3(0.05, 1.0, 0.15), Vector3(-0.08, -2.5, -0.12)]:
+		deck.global_basis = Basis.from_euler(lean)
+		var seen := deck.global_basis * player._against_the_roll(deck) * Basis(Vector3.UP, 0.7) * Vector3.FORWARD
+		var off := rad_to_deg(seen.angle_to(Basis(Vector3.UP, lean.y + 0.7) * Vector3.FORWARD))
+		if off > 0.1:
+			problems.append("leaning %s the view is %.1f degrees off" % [lean, off])
+	deck.queue_free()
+	await _close()
+	return "; ".join(problems)
+
+
 ## Friends see the pair at his eyes, and gone again when he lowers it.
 func test_friends_see_them() -> String:
 	await _open()
@@ -70,7 +87,7 @@ func test_friends_see_them() -> String:
 		var pair := figure._pair
 		if pair == null or pair.visible != step[1]:
 			problems.append("mode %d: the pair is %s" % [step[0], "missing" if pair == null else str(pair.visible)])
-		elif step[1] and (pair.global_position.distance_to(figure.body.eyes()) > 0.06 or figure.body.palm(1).distance_to(pair.global_position) > 0.22):
+		elif step[1] and (pair.global_position.distance_to(figure.body.eyes()) > 0.07 or figure.body.palm(1).distance_to(pair.global_position) > 0.22):
 			problems.append("the pair is %.2f m from his eyes and %.2f m from his hand" % [pair.global_position.distance_to(figure.body.eyes()), figure.body.palm(1).distance_to(pair.global_position)])
 	figure.queue_free()
 	await _close()

@@ -25,6 +25,7 @@ const POSE_EVERY := 1.0 / 15.0
 const UNDER_S := 7.0          ## how long he can keep his head under water
 const LAMP_KEY := &"hand_lamp"
 const BINOCULARS_KEY := &"binoculars"
+const STEADY_ARMS := 0.95    ## how much of the boat's rolling a man takes out with binoculars at his eyes
 
 var mode := Mode.WALK
 var stations: Node
@@ -686,8 +687,10 @@ func _move_camera(delta: float) -> void:
 	if feet.y + _eye > stations.bridge.head_out_m:
 		# The sea world rolls the bridge itself, so the head keeps upright with the deck.
 		var eye := Transform3D(look * jolt, feet + Vector3.UP * _eye + aside + look * bob)
-		var people: Node3D = stations.bridge.people() if mode == Mode.GUN else null
-		var mount := GunMount.of(people, gunner.gun) if people != null else null
+		var people: Node3D = stations.bridge.people()
+		if people != null and binoculars.up > 0.0:
+			eye.basis = Basis.IDENTITY.slerp(_against_the_roll(people), binoculars.up * STEADY_ARMS) * eye.basis
+		var mount := GunMount.of(people, gunner.gun) if people != null and mode == Mode.GUN else null
 		if mount != null:
 			var at_gun := gunner.eye(people, mount)
 			at_gun.basis *= jolt * Basis.from_euler(Vector3(_rattle.y, _rattle.x, 0.0) * motion)
@@ -697,6 +700,12 @@ func _move_camera(delta: float) -> void:
 		stations.bridge.look(eye, _fov)
 	else:
 		stations.bridge.close()
+
+
+## The turn that keeps a level gaze level while the deck rolls and pitches under it.
+func _against_the_roll(deck: Node3D) -> Basis:
+	var rolling := deck.global_basis.orthonormalized()
+	return rolling.inverse() * Basis(Vector3.UP, rolling.get_euler().y)
 
 
 ## Leaning to see past a shipmate, as far as the pipes allow.
