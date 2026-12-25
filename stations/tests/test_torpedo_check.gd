@@ -3,7 +3,8 @@ extends RefCounted
 
 
 func _tube(state: String, progress := 1.0, stage: Variant = null, checked := false, found := "", hands := 1) -> Dictionary:
-	return {"id": 2, "kind": "internal", "state": state, "progress": progress, "stage": stage, "checked": checked, "found": found, "hands": hands}
+	return {"id": 2, "kind": "internal", "state": state, "progress": progress, "stage": stage, "checked": checked, "found": found, "hands": hands,
+		"looked": clampi(floori((progress - 0.3) / 0.4 * 3.0 + 0.01), 0, 3)}
 
 
 func _says(t: Dictionary) -> String:

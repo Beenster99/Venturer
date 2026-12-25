@@ -38,7 +38,7 @@ func _on_snapshot() -> void:
 		var now: int = Net.snapshot.get("weapons", {}).get("guns", {}).get(gun, {}).get("strokes", 0)
 		if now != _gun_strokes[gun]:
 			var mount := GunMount.of(_people(), gun) if _people() != null else null
-			if mount != null:
+			if mount != null and (gun == "light" or GunCrew.of(_people()).is_empty()):      # the sailors' own loading is heard as it was
 				RoomState.sound(GUN_SOUNDS[gun][_gun_strokes[gun]], _people().to_local(mount.node.global_position + Vector3.UP * 0.9))
 			_gun_strokes[gun] = now
 	for c: Dictionary in Net.snapshot.get("damage", {}).get("compartments", []):
@@ -107,7 +107,7 @@ func _show_shell(delta: float) -> void:
 	var strokes: int = _gun_strokes.deck
 	_shell_in = move_toward(_shell_in, 1.0 if strokes == 2 else 0.0, delta / 0.35) if strokes > 0 else 0.0
 	var mount := GunMount.of(_people(), "deck") if strokes > 0 and _people() != null else null
-	if mount == null:
+	if mount == null or not GunCrew.of(_people()).is_empty():
 		if is_instance_valid(_shell):
 			_shell.hide()
 		return

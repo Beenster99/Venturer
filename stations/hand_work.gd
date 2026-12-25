@@ -38,7 +38,8 @@ static func now(entry: Dictionary, state: Dictionary) -> Dictionary:
 	if entry.has("leak"):
 		if ControlTable.room(state, entry.leak).get("leak_tps", 0.0) <= 0.0:
 			return {"verb": ""}
-		return {"verb": "Heave on the spanner", "stage": "leak", "order": ["tighten", {"compartment": entry.leak}]}
+		var left: int = ControlTable.room(state, entry.leak).get("strokes_left", 0)
+		return {"verb": "Heave on the spanner", "next": "Tight in about %d %s." % [left, "heave" if left == 1 else "heaves"] if left > 0 else "", "stage": "leak", "order": ["tighten", {"compartment": entry.leak}]}
 	if entry.has("fire"):
 		if ControlTable.room(state, entry.fire).get("fire", 0.0) <= 0.0:
 			return {"verb": ""}
@@ -53,6 +54,8 @@ static func _gun(entry: Dictionary, state: Dictionary) -> Dictionary:
 	var words: Array = DECK_GUN if entry.gun == "deck" else LIGHT_GUN
 	if entry.gun == "deck" and gun.get("load", 0.0) >= 1.0:
 		return {"verb": "", "next": "She is loaded."}
+	if gun.has("stage") and gun.stage == null:
+		return {"verb": "", "next": "She is not ready for the next round yet." if entry.gun == "deck" else "The drum is still full."}
 	var done: int = clampi(int(gun.get("strokes", 0)), 0, words.size() - 1)
 	return {"verb": words[done], "stage": "gun", "steps": {"done": done, "of": words.size()}, "order": ["gun_load", {"gun": entry.gun}]}
 
@@ -100,7 +103,7 @@ static func _tube(entry: Dictionary, t: Dictionary, state: Dictionary) -> Dictio
 			if _is_tilted(state):
 				return {"verb": "", "next": "She is not level enough to move a torpedo."}
 			var stage := str(t.get("stage"))
-			var looked: int = clampi(int(t.get("looked", floori(inverse_lerp(0.30, 0.70, t.get("progress", 0.0)) * 3.0 + 0.01))), 0, 2)
+			var looked: int = clampi(int(t.get("looked", 0)), 0, 2)
 			return _stroke("torpedo_service", t, stage, SERVICE, {"draw": "Heave it back", "home": "Heave it home"}.get(stage, LOOKED[looked]),
 				{"draw": "Each heave can be heard.", "check": "This makes no noise."}.get(stage, "Then she is ready again."))
 		"loaded":
@@ -116,7 +119,7 @@ static func _stroke(order: String, t: Dictionary, stage: String, stages: Diction
 		return {"verb": ""}
 	var s: Array = stages[stage]
 	if done < 0:
-		done = clampi(floori(inverse_lerp(s[0], s[1], t.get("progress", 0.0)) * s[2] + 0.02), 0, s[2] - 1) if t.state != "empty" else 0
+		done = clampi(int(t.get("strokes", 0)), 0, s[2] - 1) if t.state != "empty" else 0
 	var out := {"verb": verb, "next": next, "stage": stage, "order": [order, {"tube": t.id, "stage": stage}]}
 	if s[2] > 1:
 		out.steps = {"done": done, "of": s[2]}
