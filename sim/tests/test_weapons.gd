@@ -94,6 +94,32 @@ func test_the_board_counts_the_wait() -> String:
 	return "" if wait > 8.0 and wait < 40.0 and absf(first - last) < 0.04 else "%.2f with %.0f s to go, then %.2f" % [first, wait, last]
 
 
+## Somebody orders fire on the angle, then the boat turns away and all forget it. The tubes must not empty at an old plot later.
+func test_a_forgotten_firing_order_lapses() -> String:
+	var w := _aimed(3, 1100.0, 70.0, 9.0, 0.5, 0.05)
+	w.assist.periscope = false
+	w.assist.plot = false
+	if not w.command("fire_on_angle", {"tubes": [1]}).ok:
+		return "she could not be fired at"
+	var control := w.fire_control
+	control.input_at = w.clock.time_s()
+	control.speed = 0.0    # by our figures she lies still, a little off the angle, so the order would stand for ever
+	control.angle = SimUnits.wrap180(control.target_rel(w) + 30.0)
+	var said: Array = []
+	w.event_raised.connect(func(e: Dictionary) -> void:
+		if "Hold fire" in e.text:
+			said.append(w.clock.time_s()))
+	control.order.armed_s = w.clock.time_s()
+	w.clock.tick_count += int(590.0 / SimClock.TICK)
+	var before: bool = not control.order.is_empty()
+	w.clock.tick_count += int(30.0 / SimClock.TICK)
+	control.angle = control.target_rel(w)    # and now the boat turns through the angle
+	control.step(w)
+	if not before or not control.order.is_empty() or w.stats.fired > 0:
+		return "the order stood after ten minutes: %s" % control.order
+	return "" if said.size() == 1 else "the crew was told %d times" % said.size()
+
+
 func test_a_ship_that_is_late_is_noticed() -> String:
 	for slow: bool in [true, false]:
 		var w := _aimed(3, 1100.0, 70.0, 9.0, 0.5, 0.05)

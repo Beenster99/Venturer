@@ -6,6 +6,7 @@ extends SimObject
 const STALE_S := 120.0
 const SOON_S := 40.0
 const LATE_S := 8.0
+const FORGOTTEN_S := 600.0     ## an order to fire on the angle lapses when nobody has looked at her for so long
 
 var target := ""
 var range_m := 0.0
@@ -229,10 +230,11 @@ func step(w: SimWorld) -> void:
 	if not order.started:
 		var wait := time_to_fire(w)
 		var lead: float = (order.tubes.size() - 1) * order.interval_s * 0.5
-		if (wait >= 0.0 and wait <= lead + 0.2) or absf(SimUnits.wrap180(target_rel(w) - angle)) < 0.4:
+		var forgotten: bool = w.clock.time_s() - maxf(input_at, order.armed_s) > FORGOTTEN_S
+		if not forgotten and ((wait >= 0.0 and wait <= lead + 0.2) or absf(SimUnits.wrap180(target_rel(w) - angle)) < 0.4):
 			order.started = true
 			order.next_s = w.clock.time_s()
-		elif wait < 0.0 and w.clock.time_s() - order.armed_s > 20.0:
+		elif forgotten or wait < 0.0 and w.clock.time_s() - order.armed_s > 20.0:
 			order = {}
 			w.raise("warning", "warning", "She will not cross our sights now. Hold fire.", {"code": "solution_stale"})
 		else:
