@@ -21,7 +21,9 @@ Autoload `Audio` (`audio/audio.gd`), after `Net` and before `UI`. `audio/boat_so
 
 **coop**
 - Emit `Events.station_entered(&"hydrophone")` and `station_left`: that puts the headphones on and takes them off.
-- A tube in state `service` sounds from its own door while `hands` is above nought: `stage` `draw` and `home` are loud, `check` is quiet. Event `torpedo_checked {tube, found}` clicks when something was found.
+- Hand jobs: one `Audio.play(kind, position)` for each stroke, a friend's too. Kinds: `tube_drain`, `tube_door_open`, `tube_door_shut`, `tackle_heave`, `torpedo_slide`, `torpedo_home`, `spanner_turn`, `small_tool`, `breech_open`, `shell_ram`, `breech_shut`, `drum_off`, `drum_on`.
+- `Audio.hold("extinguisher", key, position)` sounds for as long as it is called, at least every 0.3 s; `Audio.let_go(key)` ends it at once. `key` is whose hand it is.
+- The sailors' own work at a tube sounds by itself, when `sailors` is true on that tube, or without that field when `progress` rises while `hands` is nought. The gyro runs in stage `check` for a player too. Event `torpedo_checked {tube, found}` clicks when something was found.
 - Each entry of `hydrophone.sounds` may carry `key`, the same for a ship as long as she lives, and `trait`: `even`, `tick`, `whine` or `flutter`. Without a key a ship is followed by her bearing; without a trait she is even.
 - For the outside view, call `set_outside(on, under_water)` on `Patrol/BoatSound`.
 

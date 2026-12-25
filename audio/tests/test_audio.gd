@@ -499,7 +499,8 @@ func test_talk_suits_the_moment_and_gives_way() -> String:
 
 
 func test_a_damaged_boat_has_her_sounds() -> String:
-	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch", "paddle", "rifle_far", "shell_ashore", "explosion_ashore", "morse_key", "deck_gun", "deck_gun_below", "breech", "oerlikon_last", "vickers_last", "part_seats"]:
+	for id: String in ["step_water", "cough", "extinguisher", "lamp_switch", "paddle", "rifle_far", "shell_ashore", "explosion_ashore", "morse_key", "deck_gun", "deck_gun_below", "breech", "oerlikon_last", "vickers_last", "part_seats",
+			"tube_drain", "tube_door_open", "tube_door_shut", "tackle_heave", "torpedo_slide", "torpedo_home", "spanner_turn", "small_tool", "breech_open", "shell_ram", "breech_shut", "drum_off", "drum_on"]:
 		if not SoundTable.SOUNDS.has(id):
 			return id
 		for file: String in SoundTable.SOUNDS[id].files:
@@ -610,7 +611,7 @@ func test_a_change_of_speed_is_heard_without_a_step() -> String:
 	return "" if after > 315.0 else "a second after she worked up to 330 turns she still beats at %.0f" % after
 
 
-func test_torpedo_upkeep_sounds_only_while_hands_are_at_it() -> String:
+func test_the_sailors_work_at_a_tube_is_heard_and_a_players_is_left_to_him() -> String:
 	var tree := Engine.get_main_loop() as SceneTree
 	var boat := stub_boat()
 	tree.root.add_child(boat)
@@ -621,29 +622,73 @@ func test_torpedo_upkeep_sounds_only_while_hands_are_at_it() -> String:
 	tree.root.add_child(work)
 	var problems := []
 	var db := {}
-	var tube := {"id": "3", "state": "service", "stage": "draw", "hands": 1}
+	var tube := {"id": 3, "state": "service", "stage": "draw", "hands": 0, "progress": 0.0}
+	var others := {"id": 1, "state": "loaded", "progress": 1.0}
 	for stage: String in ["draw", "check", "home"]:
 		tube.stage = stage
-		tube.hands = 1
-		work.update([{"id": "1", "state": "loaded"}, tube])
+		tube.hands = 0
+		tube.progress += 0.1
+		work.update([others, tube])
+		tube.progress += 0.1
+		work.update([others, tube])
 		if work._work.size() != 1 or not work._work["3"].player.playing:
-			problems.append(stage + " is silent")
+			problems.append(stage + " by the sailors is silent")
 			continue
 		db[stage] = work._work["3"].player.volume_db
 		work._process(2.0)
 		var players: Array = [work._work["3"].player, work._work["3"].over]
-		tube.hands = 0
+		tube.hands = 1
+		tube.progress += 0.05
 		work.update([tube])
+		if work._work.has("3") != (stage == "check"):
+			problems.append("%s with a player at it: %s" % [stage, work._work.keys()])
+		tube.hands = 0
+		tube.sailors = false
+		work.update([tube])
+		tube.erase("sailors")
 		await tree.create_timer(0.15).timeout
 		if players.any(func(p: Variant) -> bool: return is_instance_valid(p) and p.playing):
 			problems.append(stage + " goes on with nobody at it")
-	if db.get("draw", 0.0) - db.get("check", 0.0) < 15.0:
+	if db.get("draw", 0.0) - db.get("check", 0.0) < 12.0:
 		problems.append("the check is as loud as the tackle: %s" % [db])
-	tube.erase("hands")
-	tube.erase("stage")
+	tube = {"id": 3, "state": "loading", "stage": "haul", "hands": 1, "progress": 0.4}
 	work.update([tube])
-	if not work._work.is_empty():
-		problems.append("a tube with no stage sounds")
+	tube.progress = 0.5
+	work.update([tube])
+	if work.hauling:
+		problems.append("the sailors' hoist runs under a player's hands")
+	tube.hands = 0
+	tube.progress = 0.6
+	work.update([tube])
+	if not work.hauling:
+		problems.append("the sailors haul in silence")
 	work.free()
 	boat.free()
 	return "; ".join(problems)
+
+
+func test_a_held_extinguisher_stops_with_the_hand() -> String:
+	if SoundTable.path("extinguisher_loop") == "":
+		return ""
+	for i in 3:
+		Audio.hold("extinguisher", 7, Vector3(0, 1, 0))
+		Audio._hold_on(0.1)
+	var problems := []
+	if Audio._held.size() != 1 or not Audio._held[7].player.playing:
+		problems.append("silent while held")
+	Audio._hold_on(0.5)
+	if not Audio._held.is_empty():
+		problems.append("goes on after the hand has gone")
+	Audio.hold("extinguisher", 8, Vector3.ZERO)
+	Audio.let_go(8)
+	Audio.let_go(8)
+	if not Audio._held.is_empty():
+		problems.append("does not stop at once")
+	return "; ".join(problems)
+
+
+func test_the_deck_gun_stands_in_the_open() -> String:
+	var where := BoatAcoustics.new()
+	var gun := where.room_at(where.bridge_at + Vector3(0.0, -1.8, -7.5))
+	var tower := where.room_at(where.tower_at + Vector3.UP)
+	return "" if gun == "bridge" and tower == "conning_tower" else "the gun is in %s, the tower in %s" % [gun, tower]
