@@ -5,7 +5,7 @@ extends "res://world/tests/cost_worst.gd"
 ## It changes settings, so it runs only when its user folder is not the player's own: set APPDATA (XDG_DATA_HOME on Linux) to a folder with "bench" in its name.
 
 const WORST := ["menu", "convoy", "shore", "night", "landmarks", "room"]
-const BOAT := ["port", "control_room", "engine_room", "stowage", "tab", "red", "bridge", "gun", "outside", "under", "periscope", "zoom", "each", "each_red"]
+const BOAT := ["port", "control_room", "engine_room", "stowage", "tab", "red", "bridge", "gun", "outside", "under", "periscope", "zoom", "glasses", "each", "each_red"]
 
 var _seconds := 4.0
 var _out := ""
@@ -99,8 +99,8 @@ func _aboard(places: Array, parts: bool) -> void:
 		await _each_room(player, s)
 		places.erase(s)
 	for s: String in places:
-		_boat_depth = {"bridge": 0.0, "gun": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0, "zoom": 9.0}.get(s, -1.0)
-		if s in ["bridge", "gun"]:
+		_boat_depth = {"bridge": 0.0, "gun": 0.0, "outside": 0.0, "under": 28.0, "periscope": 9.0, "zoom": 9.0, "glasses": 0.0}.get(s, -1.0)
+		if s in ["bridge", "gun", "glasses"]:
 			await _run_for(3.0)      # the sea has to run off the bridge first
 		match s:
 			"control_room", "red", "tab":
@@ -109,7 +109,7 @@ func _aboard(places: Array, parts: bool) -> void:
 				player.place(Transform3D(Basis.IDENTITY, Vector3(0, 0, 17.5)))
 			"stowage":
 				player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -22.0)))
-			"bridge", "gun":
+			"bridge", "gun", "glasses":
 				player.place(Transform3D(Basis.IDENTITY, (stations._interior.find_child("Climb_bridge", true, false) as Node3D).global_position + Vector3.UP * 0.05))
 		if s == "red":
 			Game.patrol.interior.set_lighting("red", true)
@@ -125,6 +125,10 @@ func _aboard(places: Array, parts: bool) -> void:
 			stations.outside.look()
 			for part: Array in [["_yaw", 140.0], ["_pitch", 9.0 if s == "outside" else -4.0], ["_distance", 90.0], ["_distance_now", 90.0]]:
 				stations.outside.set(part[0], part[1])
+		if s == "glasses":
+			stations.periscope.close()
+			player.leave_station()
+			Net._world.environment.cloud = 0.8
 		if s in ["periscope", "zoom"]:
 			if s == "zoom":
 				Net._world.environment.cloud = 0.8
@@ -133,7 +137,7 @@ func _aboard(places: Array, parts: bool) -> void:
 			stations.outside.close()
 			stations.periscope.look()
 		await _run_for(8.0 if s in ["under", "periscope", "zoom"] else 3.0)
-		_zooming = stations.periscope if s == "zoom" else null      # its worst frame is what matters
+		_zooming = stations.periscope if s == "zoom" else (player if s == "glasses" else null)      # its worst frame is what matters
 		await _measure(s, "")
 		_zooming = null
 		if s == "tab":
@@ -164,7 +168,10 @@ func _process(delta: float) -> void:
 	_press_in -= delta
 	if _zooming and _press_in <= 0.0:
 		_press_in = 1.0
-		_zooming.swap_power()
+		if _zooming is LocalPlayer:
+			_zooming._raise_binoculars()       # up, and a second later down again
+		else:
+			_zooming.swap_power()
 	if _gunner and _press_in <= 0.0:   # a round every two seconds, faster than any crew
 		_press_in = 2.0
 		Net._world.gunnery.guns.deck.load = 1.0
