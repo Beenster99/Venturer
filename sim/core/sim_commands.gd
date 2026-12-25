@@ -21,7 +21,7 @@ const CATALOGUE := {
 	"crash_dive": {"station": "command", "help": "Get under as fast as possible.", "args": {}},
 	"surface": {"station": "command", "help": "Bring her up.", "args": {}},
 	"periscope_depth": {"station": "command", "help": "Come to periscope depth.", "args": {}},
-	"silent_running": {"station": "command", "help": "Quiet the boat. Loading stops and repairs slow down.", "args": {"on": {"kind": "bool"}}},
+	"silent_running": {"station": "command", "help": "Quiet the boat. The sailors stop loading, and repairs slow down.", "args": {"on": {"kind": "bool"}}},
 	"lighting": {"station": "command", "help": "White light, or red to keep night vision.", "args": {"mode": {"kind": "choice", "options": ["white", "red"]}}},
 	"compressor": {"station": "motor_room", "help": "Refill the high-pressure air. It is loud.", "args": {"on": {"kind": "bool"}}},
 	"bilge_pump": {"station": "damage", "help": "Pump out a compartment. It can be heard.", "args": {"compartment": {"kind": "text"}, "on": {"kind": "bool"}}},
@@ -533,8 +533,6 @@ static func load_tube(w: SimWorld, id: int) -> Dictionary:
 		return no("The hands are already loading a tube.")
 	if w.tubes.in_service() != 0:
 		return no("The gear is in use. A torpedo is out for a check.")
-	if w.boat.silent:
-		return no("Loading is too noisy while running silent.")
 	w.tubes.put_in(t, w.tubes.stock.pop_front())
 	w.tubes.reloads = w.tubes.stock.size()
 	w.tubes.loading = id

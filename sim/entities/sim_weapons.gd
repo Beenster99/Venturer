@@ -3,6 +3,7 @@ extends SimObject
 ## Torpedo tubes, reloads and the deck gun.
 
 const SERVICE_S := 75.0      ## to draw a torpedo back, check it and run it home, for one pair of hands
+const ALONE := 0.85          ## how fast one player loads a tube by himself, beside the sailors
 const DRAWN := 0.3
 const CHECKED := 0.7
 const LEFT_LYING_S := 120.0
@@ -90,8 +91,8 @@ func _restored() -> void:
 			t.weapon = _boat.torpedo if tube_spec(t.id).kind == "internal" else _boat.external_torpedo
 
 
-func is_loading() -> bool:
-	return loading != 0
+func is_loading(w: SimWorld) -> bool:
+	return loading != 0 and _loading_hands(w, tube(loading)) > 0.0
 
 
 func tube(id: int) -> Dictionary:
@@ -131,10 +132,9 @@ func step_second(w: SimWorld) -> void:
 				t.state = "ready"
 				t.progress = 1.0
 				w.raise("tube_ready", "info", "%s tube ready." % tube_spec(t.id).name, {"tube": t.id})
-		elif t.state == "loading" and not w.boat.silent and absf(w.boat.pitch) < 8.0:
+		elif t.state == "loading" and absf(w.boat.pitch) < 8.0:
 			var stage := stage_of(t)
-			var hands := (1.0 if w.assist.tubes else 0.0) + 0.6 * mini(helping(w, t), 2)
-			var step: float = hands * w.boat.work_rate("tube_space") * w.boat.condition("tubes") * w.skill("torpedoes", 0.25) / _boat.reload_time_s
+			var step: float = _loading_hands(w, t) * w.boat.crew_factor() * (1.0 - w.boat.compartments.tube_space.smoke * 0.6) * w.boat.condition("tubes") * w.skill("torpedoes", 0.25) / _boat.reload_time_s
 			t.progress += step
 			w.boat.trim_moment += step * 0.05
 			if stage_of(t) != stage and t.progress < 1.0:
@@ -269,6 +269,14 @@ func stage_of(t: Dictionary) -> String:
 
 
 ## Players lending a hand at this tube in the last couple of seconds.
+## The sailors leave the gear alone in silent running. A player may work it in spite of that.
+func _loading_hands(w: SimWorld, t: Dictionary) -> float:
+	var hands := mini(helping(w, t), 2)
+	if w.assist.tubes and not w.boat.silent:
+		return 1.0 + 0.6 * hands
+	return [0.0, ALONE, 1.4][hands]
+
+
 func helping(w: SimWorld, t: Dictionary) -> int:
 	return t.helpers.values().filter(func(until: float) -> bool: return until > w.clock.time_s()).size()
 
@@ -336,7 +344,7 @@ func snapshot(w: SimWorld) -> Dictionary:
 		if t.state == "opening":
 			seconds = (1.0 - t.progress) * _boat.tube_ready_s
 		elif t.state == "loading":
-			seconds = (1.0 - t.progress) * _boat.reload_time_s / maxf(0.6, (1.0 if w.assist.tubes else 0.0) + 0.6 * mini(helping(w, t), 2))
+			seconds = (1.0 - t.progress) * _boat.reload_time_s / maxf(ALONE, _loading_hands(w, t))
 		elif t.state == "service":
 			seconds = (1.0 - t.progress) * SERVICE_S
 		var checked: bool = t.get("checked", false) and t.state != "empty"

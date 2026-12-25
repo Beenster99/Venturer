@@ -272,6 +272,7 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
   `assist` with job `engines` gives it back.
 - To drive on a diesel: engine running, clutch in, motor "off" or "charge". To charge: the same with the motor on "charge". On the battery: clutch out, motor "drive".
 - `repair` with a compartment id sends hands to its fire first, then its leak. `lend_hand` takes any equipment or compartment id, or `tube_<n>` to help load a tube; resend it each second (it lapses after 2.5).
+  In silent running the sailors leave the loading gear alone, but `tube_load` and `lend_hand` still work: a player alone loads a tube in about 11 minutes, two in about 6 and a half, and it moves and sounds only while they are at it.
   With `assist.tubes` off a tube loads only while a player lends a hand; with it on, a helping player makes it faster.
 - Sailors with `assist.repair` on also reset breakers and shut the doors round a fire or a flood.
 
