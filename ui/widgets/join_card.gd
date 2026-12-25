@@ -49,6 +49,12 @@ func _process(delta: float) -> void:
 			return
 
 
+## On a controller the button that turns somebody away also raises the binoculars. While the card asks, it only answers the card.
+func _input(event: InputEvent) -> void:
+	if visible and event is InputEventJoypadButton and event.is_action_pressed("decline"):
+		get_viewport().set_input_as_handled()
+
+
 func _answer(yes: bool) -> void:
 	set_process(false)
 	Net.answer_join(id, yes)

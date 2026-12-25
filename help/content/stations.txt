@@ -209,8 +209,9 @@ With the boat on the surface, the bridge is the best view there is, and the plac
 
 1. Surface, and climb the ladder in the control room with {key:interact}.
 2. Walk forward against the screen to **lean out**. You then see the gun’s crew, the casing and the water alongside.
-3. Look at the **binoculars** or a sight and press {key:interact} to use it. {key:zoom} zooms.
-4. {key:station_exit} brings you back from any of them.
+3. Press {key:binoculars} to raise your binoculars, from anywhere on the bridge. Everybody carries a pair.
+4. Sweep slowly along the horizon. You are searching the way they point, about 20 degrees to each side, and you find a ship there from farther off than the bare eye. The bearing is written underneath.
+5. Press {key:binoculars} again to lower them. You can walk slowly with them up.
 
 The lookouts report ships and aircraft whether or not a player is up here.
 
@@ -218,6 +219,7 @@ The lookouts report ships and aircraft whether or not a player is up here.
 
 1. Take the **bridge sight** with {key:interact}.
 2. Put its mark on the ship and press {key:interact} again. The calculator gets the same help from it as from a look through the periscope.
+3. {key:station_exit} steps back.
 
 # What is worked from here
 

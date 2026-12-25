@@ -94,7 +94,7 @@ func _on_snapshot() -> void:
 	if training:
 		training.update(Net.snapshot, station, view)
 	else:
-		prompt.update(Net.snapshot, &"eyepiece" if view == "periscope" else station)
+		prompt.update(Net.snapshot, &"eyepiece" if view == "periscope" else (&"open_bridge" if station == &"" and view == "" and _on_the_bridge() else station))
 	contact_log.update(Net.snapshot)
 	PatrolTrack.follow(Net.snapshot)
 	HydrophoneLog.follow(Net.snapshot)
@@ -168,14 +168,24 @@ func set_view(kind: String) -> void:
 	if kind == "periscope":
 		HintPrompt.learned("eyepiece")
 		Settings.set_profile("hints", "search", HintPrompt.times_done("search") + 1)
+	if kind == "binoculars":
+		HintPrompt.learned("binoculars")
+	subtitles.over_bearing = kind == "binoculars"
 	prompt.beside = kind in ["periscope", "gun_deck", "gun_light"]
 	subtitles.to_the_side = kind in ["gun_deck", "gun_light"]     # The sight tells its range and the last fall of shot in the middle
 	prompt.above = 210.0 if kind == "" else (300.0 if kind == "periscope" else 260.0)
 
 
-## Through a sight the bearing still stands beside the aiming point, but not the names of the stations.
+## Whether the player stands in the open air, above the upper hatch.
+func _on_the_bridge() -> bool:
+	var player := get_tree().get_first_node_in_group("local_player") as Node3D
+	var stations := get_tree().get_first_node_in_group("stations")
+	return player != null and stations != null and "upper_hatch" in stations and player.global_position.y > float(stations.get("upper_hatch")) - 0.4
+
+
+## Through a sight the bearing still stands beside the aiming point, but not the names of the stations. The binoculars show their own.
 func show_labels() -> void:
-	control_label.visible = view in ["", "sight", "binoculars"] and UI.panel == null
+	control_label.visible = view in ["", "sight"] and UI.panel == null
 	names.visible = view == "" and UI.panel == null
 	warnings.visible = not UI.panel is ChartPanel     # Its first page tells all of them, and its tabs lie under them
 

@@ -16,6 +16,7 @@ const MOST_STRIP := 300.0
 const LARGE := 30                  ## Letters from this size on get a third line, or long speech would have to shrink a great deal
 
 var to_the_side := false
+var over_bearing := false      ## Something is written along the bottom in the middle, and the words stand above it
 var clear_of: Array[Control] = []     ## The notices in the corner, which a long line would run under
 
 
@@ -103,7 +104,7 @@ func _process(_delta: float) -> void:
 
 ## How far up the words end: above any notice in the corner that the widest line would reach.
 func bottom_for(width: float) -> float:
-	var up := FROM_BOTTOM
+	var up := FROM_BOTTOM if not over_bearing else 2.0 * FROM_BOTTOM
 	for other: Control in clear_of:
 		if other.is_visible_in_tree() and position.x + width + 12.0 > other.position.x:
 			up = maxf(up, get_parent_area_size().y - other.position.y + 8.0)

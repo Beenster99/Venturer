@@ -4,8 +4,8 @@ extends VBoxContainer
 
 const FOR := {
 	"periscope": [["interact", "Take a reading"], ["zoom", "Zoom in or out"], ["control_increase", "Raise"], ["control_decrease", "Lower"], ["contact_log", "Situation and chart"], ["station_exit", "Step back"]],
-	"sight": [["interact", "Take a reading"], ["zoom", "Zoom in or out"], ["contact_log", "Situation and chart"], ["station_exit", "Step back"]],
-	"binoculars": [["zoom", "Zoom in or out"], ["contact_log", "Situation and chart"], ["station_exit", "Step back"]],
+	"sight": [["interact", "Take a reading"], ["contact_log", "Situation and chart"], ["station_exit", "Step back"]],
+	"binoculars": [["binoculars", "Lower them"], ["contact_log", "Situation and chart"]],
 	"gun_deck": [["interact", "Load, then fire"], ["control_increase", "Range up"], ["control_decrease", "Range down"], ["zoom", "Telescope"], ["contact_log", "Situation and chart"], ["station_exit", "Leave the gun"]],
 	"gun_light": [["interact", "Hold to fire"], ["zoom", "Zoom in or out"], ["contact_log", "Situation and chart"], ["station_exit", "Leave the gun"]],
 	"outside": [["control_increase", "Closer"], ["control_decrease", "Farther"], ["contact_log", "Situation and chart"], ["station_exit", "Back into the boat"]],

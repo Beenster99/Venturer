@@ -269,6 +269,18 @@ func _load() -> void:
 		var stored: Variant = cfg.get_value("bindings", id, [])
 		if stored is Array and stored.size() == 3:
 			_bindings[id] = stored
+	_yield_to_the_player(cfg.get_section_keys("bindings") if cfg.has_section("bindings") else PackedStringArray())
+
+
+## An action that is new in this version doesn't take a key the player has already given to something else.
+func _yield_to_the_player(chosen: PackedStringArray) -> void:
+	for id: String in _bindings:
+		if id in chosen: continue
+		for i in 3:
+			for other: String in chosen:
+				if _bindings.has(other) and _bindings[id][i] != "" and _bindings[id][i] in _bindings[other] and not InputCatalogue.SHARED.get(_bindings[id][i], []).has(id):
+					_bindings[id][i] = ""
+					break
 
 
 func _notification(what: int) -> void:
