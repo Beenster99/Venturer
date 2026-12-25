@@ -262,7 +262,22 @@ def periscope(tube=.095, search=True):
 
 
 # ---------- weapons ----------
-def torpedo(L=6.58, r=.2665):
+SCREWS = (.20, .09)              # how far before the tip of its tail each of a torpedo's two screws turns
+
+
+def torpedo_screw(k):
+    """One of a torpedo's two four-bladed screws, about its own middle; 0 is the forward one. They turn opposite ways."""
+    p = Part(); sg = 1-2*k; m = R("y", 180)
+    for a in range(0, 360, 90):
+        n = 7; V = []; N = []
+        for i in range(n):
+            q = i/(n-1); rr = .05+.165*q; c = .055*math.sin(math.pi*(.22+.70*q))+.012; tw = math.radians(52-30*q)*sg
+            for s in (-1, 0, 1): V.append((rr, s*c*math.cos(tw), s*c*math.sin(tw)*.6)); N.append((0, -math.sin(tw), math.cos(tw)))
+        f = _gfr(n, 3); V, N = np.array(V), np.array(N); mm = m @ R("z", a+(20 if sg > 0 else 60)); p.add("bronze", Geo(V+N*.002, N, None, [1, 0, 1]*n, f), mm); p.add("bronze", Geo(V-N*.002, -N, None, [1, 0, 1]*n, f), mm)
+    return p.add("bronze", ring(.05, .068, .05, 24, .002, -.025), m)
+
+
+def torpedo(L=6.58, r=.2665, screws=True):
     """A 21-inch Mark VIII, nose towards -Z, its middle at the origin."""
     p = Part(); m = R("y", 180) @ T(0, 0, -L/2); nose = [(r*math.cos(t)**.62 if t < 1.55 else 0, L-.34+.34*math.sin(t)) for t in np.linspace(0, math.pi/2, 13)]
     p.add("warhead", lathe([(r*.99, L-1.62), (r, L-1.615)]+nose, 48, .001), m); p.add("brass", lathe([(0, L-.02), (.05, L-.02), (.045, L+.03), (.02, L+.05), (0, L+.05)], 20, .002), m)
@@ -273,14 +288,7 @@ def torpedo(L=6.58, r=.2665):
         p.add("steel", cyl(w/2, .003, 20, .001, r-.001), m @ T(0, 0, z) @ R("z", a) @ R("y", 90)); p.add("dark", cyl(w*.12, .001, 10, .0003, r+.0022), m @ T(0, 0, z) @ R("z", a) @ R("y", 90))
     for a in range(0, 360, 90):     # fins with their rudders
         f = [(.05, .30), (.06, .16), (.24, .16), (.255, .22), (.255, .46), (.225, .62), (.10, .72)]; p.add("bronze", extrude([(x, z) for x, z in f][::-1] if False else f[::-1], .010, .003, True, -.005), m @ R("z", a) @ frame((0, 0, 0), (0, 1, 0), (0, 0, 1)) @ S(-1, 1, 1) if False else m @ R("z", a) @ np.array([[1., 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]]))
-    for z, sg in ((.20, 1), (.09, -1)):
-        for a in range(0, 360, 90):
-            n = 7; V = []; N = []
-            for i in range(n):
-                q = i/(n-1); rr = .05+.165*q; c = .055*math.sin(math.pi*(.22+.70*q))+.012; tw = math.radians(52-30*q)*sg
-                for s in (-1, 0, 1): V.append((rr, s*c*math.cos(tw), z+s*c*math.sin(tw)*.6)); N.append((0, -math.sin(tw), math.cos(tw)))
-            f = _gfr(n, 3); V, N = np.array(V), np.array(N); mm = m @ R("z", a+(20 if sg > 0 else 60)); p.add("bronze", Geo(V+N*.002, N, None, [1, 0, 1]*n, f), mm); p.add("bronze", Geo(V-N*.002, -N, None, [1, 0, 1]*n, f), mm)
-        p.add("bronze", ring(.05, .068, .05, 24, .002, z-.025), m)
+    [p.put(torpedo_screw(k), T(0, 0, L/2-z)) for k, z in enumerate(SCREWS) if screws]
     return p
 
 

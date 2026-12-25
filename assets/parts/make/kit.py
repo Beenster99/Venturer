@@ -338,12 +338,12 @@ def _simple(geo, budget):
 
 def shadow_nodes(nodes, detail=0.8, cell=1.7):
     """Shadow-only stand-ins. Drawing the whole room again for every lamp costs far more than its picture does, so the room
-    itself casts nothing. Fixed pieces and large wheels are gathered into cells; a moving periscope carries its own."""
+    itself casts nothing. Fixed pieces and large wheels are gathered into cells; a moving periscope or a spare torpedo carries its own."""
     cells, out = {}, []
     for nd in list(nodes):
         if any(k in nd.meta for k in ("gauge", "lamp", "marker", "solid")): continue
         top = nd
-        while top is not None and "scope" not in top.meta and "scope_part" not in top.meta: top = top.parent
+        while top is not None and not {"scope", "scope_part", "spare"} & set(top.meta): top = top.parent
         for mat, g in nd.part.items:
             if mat.startswith(NO_SHADOW) or not len(g.f): continue
             size = np.sort(np.ptp(g.v, axis=0))[::-1]
