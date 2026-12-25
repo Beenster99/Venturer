@@ -357,7 +357,7 @@ func test_a_falling_boat_is_caught() -> String:
 	w.command("telegraph", {"order": "stop"})
 	w.command("depth", {"depth_m": 70.0})
 	_run(w, 240.0)
-	w.boat.compartments.engine_room.water = 22.0
+	w.boat.compartments.engine_room.water = 40.0
 	var deepest := 0.0
 	for i in 60:
 		_run(w, 10.0)
