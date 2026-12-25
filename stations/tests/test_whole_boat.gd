@@ -70,7 +70,7 @@ func test_doors() -> String:
 			if opening.door == "Door_" + id:
 				way = Vector3(opening.x, 0.05, opening.z)
 		if way == Vector3.ZERO:
-			way = Vector3({"t_class": 0.46, "v_class": 0.44}.get(boat, 0.0), 0.05, _ends("tube_space"))
+			way = Vector3(0.46, 0.05, _ends("tube_space"))
 		await _face(door)
 		player._use()
 		player.global_position = Vector3(0.0, 0.05, 1.5)  # a door stays soft while anyone is against it

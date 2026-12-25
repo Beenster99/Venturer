@@ -3,9 +3,9 @@ a photograph taken aboard HMS Voracious; torpedoes, berths and tackle are the U-
 from borrow import *
 
 BOW, B, A = -22.35, -20.4, -12.1       # behind the tube rear doors, tube space bulkhead, after bulkhead
-DOORS = tuple((x, .60, 1.46, .24) for x in (-.44, .44)); DZ = -1.3
+DOORS = tuple((x, .62, 1.52, .18) for x in (-.45, .45)); DZ = -1.3
 RM = make("stowage", BOW, A, lambda z: R0-max(0, -19.2-z)*.055, 26); uv = RM.uv; put, solid, node, add, control = RM.put, RM.solid, RM.node, RM.add, RM.control
-U = borrow(u_class("stowage"), RM, z=DZ, BOW=BOW-DZ, B=B-DZ, A=A-DZ, FACE=BOW-DZ+.35)
+U = borrow(u_class("stowage"), RM, z=DZ, BOW=BOW-DZ, B=B-DZ, A=A-DZ, FACE=BOW-DZ+.35, OFF=DZ)
 
 
 def structure():
@@ -16,8 +16,8 @@ def structure():
         s = -1 if x < 0 else 1; RM.door_leaf(x, B-.05, -1, w, h, sill, s, 112, mat="white", to="tube_space_stowage", title="Tube space doors", tag="_port" if s < 0 else "_starboard")
     RM.plates(-.86, .86, B+.03, A-.02, "chequer", .86, .96); RM.plates(-.92, .92, BOW+.40, B-.03, "deck_steel", .6, .7); RM.floor()
     for s in (-1, 1):
-        add("steel", box(.03, .06, A-B, .004), T(s*.88, -.02, (A+B)/2)); add("dark", box(1.3, .01, A-B, .001), T(s*1.60, -.34, (A+B)/2)); solid((s*1.56, 1, (A+B)/2), (1.26, 2.3, A-B)); solid((s*1.62, 1, (BOW+B)/2), (1.3, 2.3, B-BOW)); solid((s*1.50, 1.2, B), (1.52, 2.6, .1))
-    solid((0, 1, BOW+.23), (3, 2.4, .5)); solid((0, 1.2, B), (.28, 2.6, .1)); solid((-1.10, 1.2, A), (2.34, 2.6, .1)); solid((1.55, 1.2, A), (1.64, 2.6, .1)); solid((0, 2.05, B), (1.6, .5, .1))
+        add("steel", box(.03, .06, A-B, .004), T(s*.88, -.02, (A+B)/2)); add("dark", box(1.3, .01, A-B, .001), T(s*1.60, -.34, (A+B)/2)); solid((s*1.56, 1, (A+B)/2), (1.26, 2.3, A-B)); solid((s*1.62, 1, (BOW+B)/2), (1.3, 2.3, B-BOW)); solid((s*1.53, 1.2, B), (1.52, 2.6, .1))
+    solid((0, 1, BOW+.23), (3, 2.4, .5)); solid((0, 1.2, B), (.28, 2.6, .1)); solid((-1.10, 1.2, A), (2.34, 2.6, .1)); solid((1.55, 1.2, A), (1.64, 2.6, .1)); solid((0, 1.97, B), (1.6, .5, .1))
 
 
 def bulkhead_fittings():

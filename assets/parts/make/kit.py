@@ -343,7 +343,7 @@ def shadow_nodes(nodes, detail=0.8, cell=1.7):
     for nd in list(nodes):
         if any(k in nd.meta for k in ("gauge", "lamp", "marker", "solid")): continue
         top = nd
-        while top is not None and not {"scope", "scope_part", "spare"} & set(top.meta): top = top.parent
+        while top is not None and not {"scope", "scope_part", "alone"} & set(top.meta): top = top.parent
         for mat, g in nd.part.items:
             if mat.startswith(NO_SHADOW) or not len(g.f): continue
             size = np.sort(np.ptp(g.v, axis=0))[::-1]
