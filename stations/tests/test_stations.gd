@@ -83,8 +83,9 @@ func test_every_control() -> String:
 			continue
 		refusals.clear()
 		if control.entry.kind == "work":
+			var wanted := HandWork.now(control.entry, Net.snapshot).has("order")      # a full tube has no drain to open
 			player._use()
-			var at_work := player.mode == LocalPlayer.Mode.HOLD
+			var at_work := (player.mode == LocalPlayer.Mode.HOLD) == wanted
 			await _wait(0.1)
 			player._unuse()
 			if not at_work or control.words(false).is_empty():

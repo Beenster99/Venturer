@@ -19,7 +19,7 @@ const HINT := {
 const ELSEWHERE := {
 	"drain": "Step 1 of 5: open its drain, the small brass wheel beside the door.",
 	"open": "Step 2 of 5: open its rear door.",
-	"rig": "Step 3 of 5: heave a spare up with the chain hoist, a few steps aft in the stowage.",
+	"rig": "Step 3 of 5: heave a spare up with the loading tackle, a few steps aft in the stowage.",
 	"haul": "Step 4 of 5: heave the torpedo home, at the tube.",
 	"shut": "Step 5 of 5: shut its rear door."}
 const LOOKED := ["Look over the gyro", "Look over the depth gear", "Look over the pistol"]
@@ -112,6 +112,8 @@ static func _tube(entry: Dictionary, t: Dictionary, state: Dictionary) -> Dictio
 
 
 static func _stroke(order: String, t: Dictionary, stage: String, stages: Dictionary, verb: String, next: String, done := -1) -> Dictionary:
+	if not stages.has(stage):
+		return {"verb": ""}
 	var s: Array = stages[stage]
 	if done < 0:
 		done = clampi(floori(inverse_lerp(s[0], s[1], t.get("progress", 0.0)) * s[2] + 0.02), 0, s[2] - 1) if t.state != "empty" else 0

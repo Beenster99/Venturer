@@ -101,7 +101,7 @@ func test_the_lines_are_short() -> String:
 					var s := _world(boat).snapshot()
 					s.systems.silent_running = silent
 					s.boat.pitch_deg = pitch
-					ControlTable.tube(s, 2).merge({"state": state, "seconds_left": 700.0, "progress": 0.2}, true)
+					ControlTable.tube(s, 2).merge({"state": state, "stage": {"loading": "rig", "service": "draw"}.get(state), "seconds_left": 700.0, "progress": 0.22}, true)
 					for id: String in ["tube_2", "tube_1", "tube_door_1", "tube_door_2", "tube_drain_2", "reload_tackle"]:
 						var line := ControlTable.next_step(ControlTable.find(id), s)
 						if line.length() > 165 and line not in problems:
