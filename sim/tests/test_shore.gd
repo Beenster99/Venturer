@@ -178,3 +178,35 @@ func test_a_bearing_through_the_periscope_and_a_ship_that_comes_first() -> Strin
 	s.y = w.boat.y + cos(way) * 2000.0
 	w.shore.marks.clear()
 	return "" if w.command("observe").ok and w.shore.marks.is_empty() and w.sensors.contacts.size() == 1 else "the ship on the crosswire does not come first"
+
+
+## Whoever comes up again within reach of guns that are awake has time to go down, and the first shot is only a warning.
+func test_guns_warn_before_they_hit_and_need_to_see() -> String:
+	var found := _off("battery", 3500.0)
+	if found.is_empty():
+		return "no battery in sight of the sea"
+	var w: SimWorld = found[0]
+	var m: Dictionary = found[1]
+	var told := []
+	w.event_raised.connect(func(e: Dictionary) -> void:
+		if e.type in ["gun_fired", "gun_hit"]:
+			told.append([e.type, w.clock.time_s()]))
+	for go in 40:
+		told.clear()
+		w.boat.depth = 40.0
+		m.alert_s = w.clock.time_s()
+		var up := 0.0
+		for s in 500:
+			if s == 300:
+				w.boat.depth = w.boat.spec().draught_m
+				up = w.clock.time_s()
+			w.shore.step_second(w)
+			w.clock.tick_count += 5
+		if told.size() < 3 or told[0][1] - up < 40.0 or told[1][0] != "gun_fired":
+			return "came up at %.0f: %s" % [up, told.slice(0, 4)]
+	told.clear()
+	w.environment.visibility_m = 2000.0
+	for s in 300:
+		w.shore.step_second(w)
+		w.clock.tick_count += 5
+	return "" if told.is_empty() else "it fires into the fog"
