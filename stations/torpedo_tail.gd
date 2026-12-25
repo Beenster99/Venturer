@@ -119,8 +119,9 @@ func step(delta: float, t: Dictionary) -> void:
 	set_meta("control_id", "reload_tackle" if hoisted else "tube_door_%d" % tube)
 	# All of it can be taken hold of on its way in. Once it is home, only what shows in the open tube.
 	var whole: bool = hoisted or t.get("stage") == "haul"
-	_box.size = Vector3(0.6, 0.6, LONG_M if whole else 0.5)
-	_box_at.position.z = -LONG_M / 2.0 if whole else (-0.3 if t.get("state") == "service" else 0.15)
+	var checked_over: bool = t.get("state") == "service"
+	_box.size = Vector3(0.6, 0.6, LONG_M if whole else (0.5 if checked_over else 1.1))
+	_box_at.position.z = -LONG_M / 2.0 if whole else (-0.3 if checked_over else 0.45)      # from where he heaved it home he reaches the door
 	for i in 2:
 		var top := RAIL_M - _at.y
 		_slings[i].visible = whole and top > 0.3
@@ -135,6 +136,12 @@ func step(delta: float, t: Dictionary) -> void:
 func is_in_the_way(at: Vector3) -> bool:
 	var along := (at.z - _seat.z) * basis.z.z
 	return visible and absf(at.x - _seat.x) < 0.55 and along > -0.5 and along < IN_LINE_M + 0.5
+
+
+## The part of a slung torpedo that hangs nearest to this place, a little forward of it.
+func beside(at: Vector3) -> Vector3:
+	var along := clampf((at.z - global_position.z) * -basis.z.z + 0.9, 0.3, LONG_M)
+	return global_position - basis.z * along
 
 
 ## The middle of the tube, where whoever works at it looks.

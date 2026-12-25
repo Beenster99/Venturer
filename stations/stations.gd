@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 		if tail.visible and t.get("stage") == "rig":
 			slung = tail
 	if controls.has("reload_tackle"):      # he watches what he hoists, not the block above him
-		controls.reload_tackle.look_at_point = slung.global_position - slung.basis.z * 0.6 if slung != null else Vector3.INF
+		controls.reload_tackle.look_at_point = slung.beside(controls.reload_tackle.middle()) if slung != null else Vector3.INF
 
 
 ## Whether a sailor standing here is in the way of a player at the tubes: the next step of a loading is done close by.
