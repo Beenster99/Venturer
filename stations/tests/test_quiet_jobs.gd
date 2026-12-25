@@ -70,3 +70,40 @@ func test_sailors_make_way() -> String: return ""
 func test_every_control() -> String: return ""
 func test_poses() -> String: return ""
 func test_looking_at_a_control_picks_it() -> String: return ""
+
+
+func test_a_bearing_on_something_ashore() -> String:
+	await _open()
+	var world: SimWorld = Net._world
+	var problems := []
+	world.shore.landmarks.clear()
+	world.shore.landmarks.append(
+		{"key": "lighthouse", "kind": "lighthouse", "x": world.boat.x, "y": world.boat.y - 5000.0, "heading": 0.0, "top": 60.0, "told": true, "alert_s": -INF, "next_s": 0.0, "flash_s": -INF, "request": ""})
+	var mark: Dictionary = world.shore.landmarks[0]
+	for ship: SimShip in world.ships:
+		ship.x += 60000.0
+	world.environment.daylight = 1.0
+	world.environment.visibility_m = 20000.0
+	world.command("periscope", {"raise": "attack"})
+	await _wait(1.0)
+	world.sensors.eye_height = 1.0
+	world.sensors.scope = "attack"
+	var said := []
+	var hear := func(text: String) -> void: said.append(text)
+	Net.notice.connect(hear)
+	player.mode = LocalPlayer.Mode.PERISCOPE
+	for step in 2:
+		world.sensors.scope_bearing = world.bearing_to_point(mark.x, mark.y)
+		world.sensors.eye_height = 1.0
+		ControlTable.mark(Net.snapshot)
+		await _wait(0.5)
+		world.boat.x += 3000.0
+	Net.notice.disconnect(hear)
+	player.mode = LocalPlayer.Mode.WALK
+	if said.size() != 2 or not said[0].contains("on the lighthouse. Take another") or not said[1].contains("lines cross"):
+		problems.append("he is told %s, refused %s" % [said, refusals])
+	var marks: Array = Net.snapshot.sea.get("marks", [])
+	if marks.size() != 1 or marks[0].lines.size() != 2:
+		problems.append("the chart has %s" % [marks])
+	await _close()
+	return "; ".join(problems)

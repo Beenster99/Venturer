@@ -621,7 +621,7 @@ static func mark(state: Dictionary) -> void:
 static func shore_bearing_words(event: Dictionary) -> String:
 	var what: String = {"battery": "gun battery", "signal_station": "signal station", "lighthouse": "lighthouse", "watch_tower": "watch tower"}.get(event.get("kind", ""), "mark ashore")
 	return "Bearing %03d on the %s. %s" % [roundi(event.get("bearing_deg", 0.0)) % 360, what,
-		"Take another from well along the coast, and they cross where it stands" if event.get("lines", 1) < 2 else "It is pencilled on the chart"]
+		"Take another from well along the coast, and they cross where it stands" if event.get("lines", 1) < 2 else "The chart shows where your lines cross, and how surely"]
 
 
 ## Carries out a control's new value. v is ignored for a press.

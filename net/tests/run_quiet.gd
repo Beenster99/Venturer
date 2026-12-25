@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --script res://net/tests/run_quiet.gd -- [runs=12] [minutes=45] [boat=t_class] [only=first_contact]
 
 const NEAR_M := 2500.0
-const LISTENS_KN := 12.0        ## slower than this she hears us
+const LISTENS_KN := 10.5        ## slower than this she hears us at work; at 10.5 knots her own water drowns a loading tube beyond 600 m
 
 var _seeds := 12
 var _minutes := 45.0
@@ -78,7 +78,7 @@ func _hunt(index: int) -> void:
 					changes += 1
 				was[watch.on] = one.change
 		# The other man at the tubes.
-		var risky: bool = world.ships.any(func(s: SimShip) -> bool: return s.is_escort() and not s.sunk and s.speed < LISTENS_KN and world.distance_to(s) < NEAR_M)
+		var risky: bool = world.clock.time_s() > world.ordnance.reverb_until and world.ships.any(func(s: SimShip) -> bool: return s.is_escort() and not s.sunk and s.speed < LISTENS_KN and world.distance_to(s) < NEAR_M)
 		var tube := {}
 		for t: Dictionary in world.tubes.snapshot(world).tubes:
 			if t.state == "ready":      # nobody means to fire now, so he shuts the bow cap
@@ -88,9 +88,9 @@ func _hunt(index: int) -> void:
 		var busy := false
 		if not tube.is_empty() and (not risky or tube.get("stage") == "check"):
 			busy = world.command("torpedo_service", {"tube": tube.id}).get("ok", false)
-		if tube.is_empty() and none_left < 0.0:
+		if tube.is_empty() and none_left < 0.0 and now > began + 5.0:
 			none_left = now - began
-		if tube.is_empty() or not busy and world.tubes.is_loading():      # with none to look over, or the gear in use, he loads
+		if tube.is_empty() or not busy and world.tubes.loading != 0:      # with none to look over, or the gear in use, he loads
 			var at := world.tubes.loading
 			if at == 0:
 				for t: Dictionary in world.tubes.snapshot(world).tubes:
