@@ -13,12 +13,12 @@ const BOATS := {
 		"low": -23.2, "tower": Vector3(0, 4, 1.05),
 		"at": {"tube_space": -24.0, "messes": -12.0, "wardroom": -7.0, "control_room": 8.0, "motor_room": 22.0, "after_ends": 28.0}},
 	"u_class": {
-		"walk": [Vector2(0, -19.3), Vector2(0, -17.8), Vector2(0.2, -15), Vector2(0.4, -11.8), Vector2(0.4, -7.4),
+		"walk": [Vector2(0.45, -19.4), Vector2(0.45, -17.8), Vector2(0.2, -15), Vector2(0.4, -11.8), Vector2(0.4, -7.4),
 			Vector2(0.4, -3.8), Vector2(0.4, -1.25), Vector2(0.72, -0.8), Vector2(0.72, -0.2), Vector2(0.88, 0.1), Vector2(0.88, 1.9), Vector2(0.05, 2.9), Vector2(0, 5), Vector2(0, 18.4), Vector2(-0.2, 19.4)],
 		"low": -18.8, "tower": Vector3(0, 3.6, 0.95),
 		"at": {"tube_space": -19.4, "messes": -9.0, "wardroom": -6.0, "control_room": 5.5, "motor_room": 15.0, "after_ends": 19.0}},
 	"s_class": {
-		"walk": [Vector2(0, -22), Vector2(0, -19.6), Vector2(0.2, -17), Vector2(0.4, -13.8), Vector2(0.4, -3),
+		"walk": [Vector2(0.46, -21.9), Vector2(0.46, -19.6), Vector2(0.2, -17), Vector2(0.4, -13.8), Vector2(0.4, -3),
 			Vector2(0.4, -1.7), Vector2(0.72, -0.8), Vector2(0.82, 0.2), Vector2(0.82, 1.3), Vector2(0.37, 1.75), Vector2(0.37, 2.5), Vector2(0.4, 3.7), Vector2(0, 4.7), Vector2(0, 20), Vector2(-0.2, 23)],
 		"forward": "Door_messes_wardroom", "open_to": ["wardroom"],
 		"low": -20.6, "tower": Vector3(0, 4, 0.92),
@@ -266,3 +266,34 @@ func _swing(boat: Node3D, door: String, share: float) -> void:
 		if leaf.has_meta("max_deg"):
 			var least: float = leaf.get_meta("min_deg")
 			leaf.rotate_object_local(leaf.get_meta("axis"), deg_to_rad(lerpf(least, leaf.get_meta("max_deg"), share)))
+
+
+## Loading by hand: every spare the rules give her is on the racks as a piece of its own, and each tube looks out through a doorway.
+func test_torpedoes_can_be_loaded() -> String:
+	var problems := PackedStringArray()
+	for id: String in ["t_class", "u_class", "v_class", "s_class"]:
+		var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/boats/%s.json" % id))
+		var room: Node3D = load("res://assets/boats/%s/rooms/stowage.tscn" % id).instantiate()
+		var spares := room.find_children("Spare_*", "Node3D", true, false)
+		if spares.size() != int(spec.reloads):
+			problems.append("%s shows %d spares, not %d" % [id, spares.size(), int(spec.reloads)])
+		var hook := room.find_child("Tackle_hook", true, false)
+		if hook == null or not hook.has_meta("rail"):
+			problems.append(id + " has no hook on a rail")
+		var doors: Array[AABB] = []
+		for door: Node3D in room.find_children("Door_tube_space_stowage*", "MeshInstance3D", true, false):
+			doors.append(_in_room(door, room) * (door as MeshInstance3D).get_aabb())
+		for tube: Node3D in room.find_children("Ctl_tube_door_*", "MeshInstance3D", true, false):
+			var at := (_in_room(tube, room) * (tube as MeshInstance3D).get_aabb()).get_center()
+			if not doors.any(func(d: AABB) -> bool: return at.y - 0.27 > d.position.y and at.y + 0.27 < d.end.y and absf(at.x - d.get_center().x) < 0.1):
+				problems.append("%s: no way through for %s at %s" % [id, tube.name, at])
+		room.free()
+	return "; ".join(problems)
+
+
+func _in_room(node: Node3D, room: Node3D) -> Transform3D:
+	var at := Transform3D.IDENTITY
+	while node != room:
+		at = node.transform * at
+		node = node.get_parent()
+	return at

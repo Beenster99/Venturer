@@ -58,6 +58,11 @@ class Room:
         e = dict(control_id=cid, title=title, axis=list(axis), kind=kind, area=[*area[0], *area[1]], **meta); e.update({"slide_m": slide} if slide else {"min_deg": lo, "max_deg": hi})
         return self.node(name or "Ctl_"+cid, m, parent, part, **e)
 
+    def spare(self, k, x, y, z, roll, straps, node=None):
+        """Spare torpedo number k in its rack, with the straps that go when it goes. (x, y, z) is its middle. The node's origin is the tip of the
+        tail and its nose is towards -Z, the same as in assets/parts/torpedo_mesh.glb, so one can take the other's place."""
+        p = Part(); p.put(torpedo(), T(0, 0, -3.29)); p.put(straps, R("z", -roll) @ T(0, 0, -3.29)); (node or self.node)(f"Spare_{k}", T(x, y, z+3.29) @ R("z", roll), None, p, alone=1)
+
     def leak(self, where, title, m, d=.13, r=.030):
         """A flanged valve that can weep. The wheel is the control; the body is fixed. Pipe along X, wheel towards +Z."""
         s = min(d*.23, r*1.3); self.put(valve(d, stem=.08, s=s, with_wheel=False), m); self.control(f"leak_{where}", title, m @ T(0, 0, s*2.8+.06), handwheel(d, 5, "red_paint", "brass"), ((0, 0, .02), (d*1.3, d*1.3, .12)), 0, -540, kind="valve")

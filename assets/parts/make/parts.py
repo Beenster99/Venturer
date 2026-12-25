@@ -297,11 +297,13 @@ def _gfr(rows, cols):
     return _grid_faces(rows, cols, False)
 
 
-def tube_mouth(r=.33):
-    """After end of a torpedo tube: the ring the rear door shuts on, and the dark bore behind it."""
+def tube_mouth(r=.33, stacked=False):
+    """After end of a torpedo tube: the ring the rear door shuts on, and the dark bore behind it. stacked = others stand close above and below."""
     p = Part(); p.add("cream", lathe([(r*1.02, -.5), (r*1.02, -.02), (r*1.22, -.02), (r*1.22, .03), (r*.86, .035)], 48, .003)); p.add("steel", bolts(20, r*1.13, .010, .010, .03)); p.add("brass", ring(r*.86, r*.96, .02, 48, .002, .03))
     g = lathe([(r*.85, -.5), (r*.85, .035)], 48, 0); g.n *= -1; p.add("bronze", g); p.add("dark", disc(r*.85, -.5, 40)); [p.add("bronze", box(.02, .016, .5, .003), R("z", a) @ T(r*.835, 0, -.23)) for a in (0, 90, 180, 270)]
-    for a in range(0, 360, 45): p.add("steel", box(.05, .045, .05, .005), R("z", a+22.5) @ T(r*1.17, 0, .055)); p.add("bright", bolt(.012, .012), R("z", a+22.5) @ T(r*1.17, 0, .08))
+    for a in range(0, 360, 45):
+        if stacked and abs(math.sin(math.radians(a+22.5))) > .8: continue
+        p.add("steel", box(.05, .045, .05, .005), R("z", a+22.5) @ T(r*1.17, 0, .055)); p.add("bright", bolt(.012, .012), R("z", a+22.5) @ T(r*1.17, 0, .08))
     p.add("steel", box(.07, .30, .05, .006), T(-r*1.24, 0, .05)); return p
 
 
