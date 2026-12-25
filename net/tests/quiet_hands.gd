@@ -1,7 +1,7 @@
 extends "res://net/tests/mender.gd"
 ## A pretend player who keeps at one job through the real controls until the patrol ends, whatever happens to the line or the host:
 ## "quiet_tube" checks one torpedo after another, "quiet_listen" keeps the phones on and turns the hydrophone from ship to ship,
-## "quiet_gun" holds the deck gun. What stands in his way is said, and he tries again.
+## "quiet_load" loads whatever tube is empty, one step after another, "quiet_gun" holds the deck gun. What stands in his way is said, and he tries again.
 
 const GIVE_UP := 40
 
@@ -28,6 +28,8 @@ func play() -> String:
 		match job:
 			"quiet_tube":
 				await _check_one()
+			"quiet_load":
+				await _load_one()
 			"quiet_listen":
 				await _listen()
 			"quiet_gun":
@@ -95,6 +97,25 @@ func _check_one() -> void:
 		return
 	var after := ControlTable.tube(Net.snapshot, at.id)
 	_once("lets go of No. %d: %s %.2f, checked %s, in state %s" % [at.id, after.get("state"), after.get("progress", 0.0), after.get("checked"), Net.get_state()])
+
+
+## One step at whichever place it is done, or a wait while the water runs out or a friend is at it.
+func _load_one() -> void:
+	for id: String in _stations.controls:
+		var entry: Dictionary = _stations.controls[id].entry
+		var job := HandWork.now(entry, Net.snapshot) if entry.has("load") else {}
+		if job.get("order", [""])[0] != "tube_work":
+			continue
+		if not await _open_the_way(_stations.controls[id].part.global_position.z) or not await _go_to(id):
+			return
+		_once("%s at %s" % [job.verb, id])
+		_key("interact", 1.0)
+		for i in 40:
+			await _wait(0.25)
+			if Net.snapshot.is_empty() or _player.mode != LocalPlayer.Mode.HOLD:
+				break
+		_key("interact", 0.0)
+		return
 
 
 func _listen() -> void:

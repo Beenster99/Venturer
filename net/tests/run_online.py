@@ -512,6 +512,40 @@ def test_host_stops(s):
     sail(h, (h, b))
 
 
+def test_loading(s):
+    """Two friends load a tube with their own hands. The host's game stops half way and goes on from the save, then a friend's
+    game stops too. What was done stays done, and between them they finish the tube."""
+    h, b = whole_game(s, "Ann", "Bob")
+    h.ui("campaign.begin", {"seed": 9, "difficulty": "normal", "date": "1942-07-01"})
+    code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    time.sleep(1); b.call("join_session", code); b.state("lobby")
+    sail(h, (h, b))
+    tube = lambda r, n=2: next(t for t in r["snapshot"]["weapons"]["tubes"] if t["id"] == n)
+    h.call("send_command", "silent_running", {"on": True})     # so that no sailor helps
+    spares = h.report()["snapshot"]["weapons"]["reloads"]
+    h.order(do="hurt", empty_tubes=[2])
+    b.until(lambda r: tube(r)["state"] == "empty")
+    for p in (h, b): p.order(do="hands", job="quiet_load")
+    b.until(lambda r: tube(r)["progress"] >= 0.25, 150)
+    for p in (h, b): p.order(do="hands_off")
+    time.sleep(3); kept = tube(h.report())
+    assert kept["state"] == "loading" and kept["progress"] < 0.95, kept
+    assert h.ui("keeper.save")
+    m = b.mark(); h.proc.kill(); h.proc.wait(); b.state("reconnecting", 30, m)
+    m = b.mark(); h, now = again(s, h); b.state("lobby", 90, m); h.until(lambda r: len(r["roster"]) == 2)
+    sail(h, (h, b))
+    after = tube(b.until(lambda r: r["snapshot"].get("weapons")))
+    assert after["state"] == "loading" and after["stage"] == kept["stage"] and abs(after["progress"] - kept["progress"]) < 0.03, (kept, after)
+    h.call("send_command", "silent_running", {"on": True})
+    # One stroke or two, and the friend is gone. The host takes over where they left off.
+    b.order(do="hands", job="quiet_load")
+    h.until(lambda r: tube(r)["progress"] > after["progress"] + 0.05, 90)
+    b.proc.kill(); b.proc.wait()
+    h.order(do="hands", job="quiet_load")
+    done = h.until(lambda r: tube(r)["state"] == "loaded", 180)
+    assert done["snapshot"]["weapons"]["reloads"] == spares - 1, done["snapshot"]["weapons"]["reloads"]
+
+
 def test_damaged_home(s):
     """A badly damaged T-class: fire in the motor room, two leaks, dark rooms, broken gear. Ann brings her up by hand while Bob
     walks the boat and puts out the fire and stops the leaks. Then they go home, and both read what became of her."""

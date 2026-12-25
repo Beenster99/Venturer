@@ -150,6 +150,8 @@ func obey(order: Dictionary) -> void:
 			for id: String in order.get("gear", {}):
 				boat.equipment[id].condition = order.gear[id]
 			boat.hull = order.get("hull", boat.hull)
+			for id: float in order.get("empty_tubes", []):
+				net.get_world().tubes.tube(int(id)).state = "empty"
 		"sink":
 			net.get_world().call("_finish", "lost", "The boat was lost", ["The hull gave way."])
 		"saves":
