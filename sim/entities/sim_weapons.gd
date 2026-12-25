@@ -2,10 +2,15 @@ class_name SimWeapons
 extends SimObject
 ## Torpedo tubes, reloads and the deck gun.
 
-const SERVICE_S := 75.0      ## to draw a torpedo back, check it and run it home, for one pair of hands
-const ALONE := 0.85          ## how fast one player loads a tube by himself, beside the sailors
-const DRAWN := 0.3
+## Work by hand goes by strokes: one order is one heave, and each stage takes so many. {stage: [ends at, strokes]}
+const LOADING := {"drain": [0.15, 1], "open": [0.2, 1], "rig": [0.5, 5], "haul": [0.9, 5], "shut": [1.0, 1]}
+const SERVICE := {"draw": [0.3, 3], "check": [0.7, 3], "home": [1.0, 3]}
+const LOOKED_AT := ["gyro", "depth", "pistol"]   ## in this order, one to a stroke
+const DRAIN_S := 5.0         ## a tube runs dry by itself once its valve is open
+const LOUD_S := 3.0          ## how long a stroke can be heard
+const HOME_S := 75.0         ## the sailors' pace with a torpedo that somebody left lying
 const CHECKED := 0.7
+const ALONE := 0.85          ## only the stations read this, until they show strokes in place of minutes
 const LEFT_LYING_S := 120.0
 const UPKEEP_S := 21600.0
 ## Hidden faults: how many torpedoes in a hundred have each. The others are a little better than the books say, so that all
@@ -92,7 +97,7 @@ func _restored() -> void:
 
 
 func is_loading(w: SimWorld) -> bool:
-	return loading != 0 and _loading_hands(w, tube(loading)) > 0.0
+	return loading != 0 and (_sailors_load(w) or _loud(w, tube(loading)))
 
 
 func tube(id: int) -> Dictionary:
@@ -132,18 +137,12 @@ func step_second(w: SimWorld) -> void:
 				t.state = "ready"
 				t.progress = 1.0
 				w.raise("tube_ready", "info", "%s tube ready." % tube_spec(t.id).name, {"tube": t.id})
-		elif t.state == "loading" and absf(w.boat.pitch) < 8.0:
-			var stage := stage_of(t)
-			var step: float = _loading_hands(w, t) * w.boat.crew_factor() * (1.0 - w.boat.compartments.tube_space.smoke * 0.6) * w.boat.condition("tubes") * w.skill("torpedoes", 0.25) / _boat.reload_time_s
-			t.progress += step
-			w.boat.trim_moment += step * 0.05
-			if stage_of(t) != stage and t.progress < 1.0:
-				w.raise("tube_stage", "info", "", {"tube": t.id, "stage": stage_of(t)})
-			if t.progress >= 1.0:
-				t.state = "loaded"
-				t.progress = 1.0
-				loading = 0
-				w.raise("tube_loaded", "notice", "%s tube loaded." % tube_spec(t.id).name, {"tube": t.id})
+		elif t.state == "loading":
+			if t.get("draining", false):
+				_move_on(w, t, minf(1.0 / DRAIN_S * LOADING.drain[0], LOADING.drain[0] - t.progress))
+			if t.state != "loading" or absf(w.boat.pitch) >= 8.0 or not _sailors_load(w):
+				continue
+			_move_on(w, t, w.boat.crew_factor() * (1.0 - w.boat.compartments.tube_space.smoke * 0.6) * w.boat.condition("tubes") * w.skill("torpedoes", 0.25) / _boat.reload_time_s)
 	_look_after_torpedoes(w)
 	_work_gun(w)
 
@@ -168,7 +167,7 @@ func fish(w: SimWorld, t: Dictionary) -> Dictionary:
 ## A fresh torpedo goes in.
 func put_in(t: Dictionary, weapon: String) -> void:
 	t.weapon = weapon
-	for key: String in ["weak", "checked", "found", "seen_to", "touched_s", "going_home"]:
+	for key: String in ["weak", "checked", "found", "seen_to", "touched_s", "going_home", "looked", "draining", "loud_until"]:
 		t.erase(key)
 
 
@@ -187,8 +186,8 @@ func in_service() -> int:
 	return 0
 
 
-## Sent once a second by a player at the tube.
-func service(w: SimWorld, id: int, player: int) -> Dictionary:
+## One stroke by a player at a torpedo drawn back for a check. The first draws it out of its tube.
+func service(w: SimWorld, id: int, stage: String, player: int) -> Dictionary:
 	var t := tube(id)
 	if t.is_empty():
 		return SimCommands.no("There is no such tube.")
@@ -202,17 +201,46 @@ func service(w: SimWorld, id: int, player: int) -> Dictionary:
 		return SimCommands.no("The gear is in use. They are loading a tube.")
 	if in_service() != 0 and in_service() != id:
 		return SimCommands.no("%s's torpedo is still out." % tube_spec(in_service()).name)
+	if _is_past(SERVICE, stage, service_stage(t) if t.state == "service" else "", w, t):
+		return SimCommands.OK
 	if absf(w.boat.pitch) >= 8.0:
 		return SimCommands.no("She is not level enough to move a torpedo.")
 	if fish(w, t).checked and t.state == "loaded":
-		return SimCommands.no("That torpedo has been checked.")  # whoever is still holding on does not start all over again
+		return SimCommands.no("That torpedo has been checked.")
+	var now := service_stage(t) if t.state == "service" else "draw"
+	if stage != "" and stage != now:
+		return SimCommands.no(NOT_NOW)
+	if not w.may_stroke(player):
+		return SimCommands.OK
 	if t.state == "loaded":
 		t.state = "service"
 		t.progress = 0.0
 		t.going_home = false
-	t.helpers[player] = w.clock.time_s() + 1.6
+		t.looked = 0
+	_worked(w, t, player)
 	t.touched_s = w.clock.time_s()
+	if now == "check":
+		t.looked = mini(int(t.get("looked", 0)) + 1, 3)
+		t.progress = lerpf(SERVICE.draw[0], SERVICE.check[0], t.looked / 3.0)
+		if t.weak == LOOKED_AT[t.looked - 1]:
+			t.found = t.weak
+			t.weak = ""
+			w.raise("torpedo_checked", "info", "", {"tube": t.id, "found": t.found})
+		if t.looked == 3:
+			t.checked = true
+			if t.found == "":
+				w.raise("torpedo_checked", "info", "", {"tube": t.id, "found": ""})
+		return SimCommands.OK
+	t.loud_until = w.clock.time_s() + LOUD_S
+	t.progress = _after_a_stroke(SERVICE, now, t.progress)
+	_if_home(t)
 	return SimCommands.OK
+
+
+func _if_home(t: Dictionary) -> void:
+	if t.progress >= 1.0:
+		t.state = "loaded"
+		t.progress = 1.0
 
 
 func _look_after_torpedoes(w: SimWorld) -> void:
@@ -220,24 +248,14 @@ func _look_after_torpedoes(w: SimWorld) -> void:
 	var out := in_service()
 	if out != 0:
 		var t := tube(out)
-		var hands := helping(w, t)
-		if hands == 0 and not hunted and w.clock.time_s() - t.touched_s > LEFT_LYING_S:
+		if not hunted and w.clock.time_s() - t.touched_s > LEFT_LYING_S:
 			if not t.going_home:
 				# As far as it was drawn out, it has to go back. What was not checked stays unchecked.
 				t.going_home = true
 				t.progress = maxf(CHECKED, 1.0 - t.progress)
-			hands = 1
-		if hands > 0 and absf(w.boat.pitch) < 8.0:
-			var before: float = t.progress
-			t.progress += (1.0 + 0.6 * (mini(hands, 2) - 1)) * w.boat.crew_factor() * (1.0 - w.boat.compartments.tube_space.smoke * 0.6) / SERVICE_S
-			if before < 0.5 and t.progress >= 0.5:
-				t.found = t.weak
-				t.weak = ""
-				t.checked = true
-				w.raise("torpedo_checked", "info", "", {"tube": t.id, "found": t.found})
-			if t.progress >= 1.0:
-				t.state = "loaded"
-				t.progress = 1.0
+			if absf(w.boat.pitch) < 8.0:
+				t.progress += w.boat.crew_factor() * (1.0 - w.boat.compartments.tube_space.smoke * 0.6) / HOME_S
+				_if_home(t)
 		return
 	if w.advice.level != "none" or w.boat.silent or loading != 0:
 		return
@@ -252,31 +270,130 @@ func _look_after_torpedoes(w: SimWorld) -> void:
 
 
 static func service_stage(t: Dictionary) -> String:
-	return "draw" if t.progress < DRAWN else ("check" if t.progress < CHECKED else "home")
+	return _stage(SERVICE, t.progress)
+
+
+## The stage that a piece of work has come to.
+static func _stage(work: Dictionary, progress: float) -> String:
+	for stage: String in work:
+		if progress < work[stage][0] - 0.0001:
+			return stage
+	return work.keys()[-1]
+
+
+static func _begins(work: Dictionary, stage: String) -> float:
+	var at: int = work.keys().find(stage)
+	return 0.0 if at == 0 else work.values()[at - 1][0]
+
+
+## A stroke never reaches into the next stage.
+static func _after_a_stroke(work: Dictionary, stage: String, progress: float) -> float:
+	var end: float = work[stage][0]
+	var left: float = end - progress - (end - _begins(work, stage)) / work[stage][1]
+	return end if left < 0.0001 else end - left
+
+
+## {done, of}: strokes of the present stage. What the sailors did counts as well.
+static func _strokes(work: Dictionary, stage: String, progress: float) -> Dictionary:
+	var start := _begins(work, stage)
+	var of: int = work[stage][1]
+	return {"done": clampi(floori((progress - start) / (work[stage][0] - start) * of + 0.01), 0, of), "of": of}
 
 
 ## A torpedo of a ton and a half is on the move. Checking it makes no noise, and nor does letting it lie.
 func moving_a_torpedo(w: SimWorld) -> bool:
 	var t := tube(in_service())
-	return not t.is_empty() and service_stage(t) != "check" and (helping(w, t) > 0 or t.going_home and not w.advice.level in ["hunted", "under_attack"])
+	return not t.is_empty() and service_stage(t) != "check" and (_loud(w, t) or _sailors_at(w, t))
+
+
+## Whether the sailors are moving the work at this tube on by themselves.
+func _sailors_at(w: SimWorld, t: Dictionary) -> bool:
+	if absf(w.boat.pitch) >= 8.0:
+		return false
+	if t.state == "loading":
+		return _sailors_load(w) and not t.get("draining", false)
+	return t.state == "service" and t.going_home and w.clock.time_s() - t.touched_s > LEFT_LYING_S and not w.advice.level in ["hunted", "under_attack"]
 
 
 # --- loading ----------------------------------------------------------------
 
-## Loading by hand: drain the tube, rig the gear, haul the torpedo in, shut the door behind it.
-func stage_of(t: Dictionary) -> String:
-	return "drain" if t.progress < 0.15 else ("rig" if t.progress < 0.35 else ("haul" if t.progress < 0.85 else "shut"))
+const NOT_NOW := "That is not the next thing to do."
 
 
-## Players lending a hand at this tube in the last couple of seconds.
+## Loading: drain the tube, open the rear door, rig the gear, haul the torpedo in, shut the door behind it.
+static func stage_of(t: Dictionary) -> String:
+	return _stage(LOADING, t.progress if t.state == "loading" else 0.0)
+
+
+## One stroke by a player at a tube that is empty or being loaded.
+func work(w: SimWorld, id: int, stage: String, player: int) -> Dictionary:
+	var t := tube(id)
+	if t.is_empty():
+		return SimCommands.no("There is no such tube.")
+	if _is_past(LOADING, stage, stage_of(t) if t.state in ["empty", "loading"] else "", w, t):
+		return SimCommands.OK
+	if t.state in ["empty", "loading"] and stage != "" and stage != stage_of(t):
+		return SimCommands.no(NOT_NOW)
+	if absf(w.boat.pitch) >= 8.0:
+		return SimCommands.no("She is not level enough to move a torpedo.")
+	if t.get("draining", false):
+		return SimCommands.OK
+	if not w.may_stroke(player, false):
+		return SimCommands.OK
+	if t.state != "loading":
+		var begun := SimCommands.load_tube(w, id)
+		if not begun.ok:
+			return begun
+	w.may_stroke(player)
+	_worked(w, t, player)
+	var now := stage_of(t)
+	if now == "drain":
+		t.draining = true
+		return SimCommands.OK
+	t.loud_until = w.clock.time_s() + LOUD_S
+	_move_on(w, t, _after_a_stroke(LOADING, now, t.progress) - t.progress)
+	return SimCommands.OK
+
+
+## A tube being loaded comes further on, whoever does it.
+func _move_on(w: SimWorld, t: Dictionary, step: float) -> void:
+	var stage := stage_of(t)
+	t.progress += step
+	w.boat.trim_moment += step * 0.05
+	if stage_of(t) != stage or t.progress >= 0.9999:
+		t.draining = false
+		if t.progress < 0.9999:
+			w.raise("tube_stage", "info", "", {"tube": t.id, "stage": stage_of(t)})
+	if t.progress >= 0.9999:
+		t.state = "loaded"
+		t.progress = 1.0
+		loading = 0
+		w.raise("tube_loaded", "notice", "%s tube loaded." % tube_spec(t.id).name, {"tube": t.id})
+
+
 ## The sailors leave the gear alone in silent running. A player may work it in spite of that.
-func _loading_hands(w: SimWorld, t: Dictionary) -> float:
-	var hands := mini(helping(w, t), 2)
-	if w.assist.tubes and not w.boat.silent:
-		return 1.0 + 0.6 * hands
-	return [0.0, ALONE, 1.4][hands]
+func _sailors_load(w: SimWorld) -> bool:
+	return w.assist.tubes and not w.boat.silent
 
 
+## A held key sends a stroke or two too many, for the stage just finished or the job just done. Those are let pass without a word.
+func _is_past(stages: Dictionary, stage: String, now: String, w: SimWorld, t: Dictionary) -> bool:
+	if stage == "":
+		return false
+	if now != "":
+		return stages.keys().find(stage) < stages.keys().find(now)
+	return stage == stages.keys()[-1] and t.state in ["loaded", "ready", "opening"] and w.clock.time_s() < t.get("loud_until", -INF)
+
+
+func _loud(w: SimWorld, t: Dictionary) -> bool:
+	return t.get("loud_until", -INF) > w.clock.time_s()
+
+
+func _worked(w: SimWorld, t: Dictionary, player: int) -> void:
+	t.helpers[player] = w.clock.time_s() + 1.5
+
+
+## Players who have worked at this tube in the last couple of seconds.
 func helping(w: SimWorld, t: Dictionary) -> int:
 	return t.helpers.values().filter(func(until: float) -> bool: return until > w.clock.time_s()).size()
 
@@ -344,11 +461,12 @@ func snapshot(w: SimWorld) -> Dictionary:
 		if t.state == "opening":
 			seconds = (1.0 - t.progress) * _boat.tube_ready_s
 		elif t.state == "loading":
-			seconds = (1.0 - t.progress) * _boat.reload_time_s / maxf(ALONE, _loading_hands(w, t))
+			seconds = (1.0 - t.progress) * _boat.reload_time_s
 		elif t.state == "service":
-			seconds = (1.0 - t.progress) * SERVICE_S
-		var checked: bool = t.get("checked", false) and t.state != "empty"
-		list.append({"id": t.id, "checked": checked, "found": t.get("found", "") if checked else "", "name": s.name, "kind": s.kind, "facing": s.facing, "state": t.state, "progress": t.progress,
-			"seconds_left": seconds, "stage": stage_of(t) if t.state == "loading" else (service_stage(t) if t.state == "service" else null), "hands": helping(w, t), "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
+			seconds = (1.0 - t.progress) * HOME_S
+		var stage: Variant = stage_of(t) if t.state in ["empty", "loading"] else (service_stage(t) if t.state == "service" else null)
+		var strokes := {"done": 0, "of": 0} if stage == null else _strokes(SERVICE if t.state == "service" else LOADING, stage, t.progress if t.state != "empty" else 0.0)
+		list.append({"id": t.id, "checked": t.get("checked", false) and t.state != "empty", "found": t.get("found", "") if t.state != "empty" else "", "looked": int(t.get("looked", 0)) if t.state == "service" else 0, "name": s.name, "kind": s.kind, "facing": s.facing, "state": t.state, "progress": t.progress,
+			"seconds_left": seconds, "stage": stage if t.state != "empty" else null, "strokes": strokes.done, "strokes_of": strokes.of, "draining": t.get("draining", false), "sailors": _sailors_at(w, t), "hands": helping(w, t), "torpedo": torpedo_for(t.id).id, "run_depth_m": run_depth})
 	return {"tubes": list, "reloads": reloads, "reload_types": stock.duplicate(), "running": w.ordnance.crew_view(w),
 		"gun": {"manned": gun_manned, "ready": gun_progress >= 1.0, "rounds": gun_rounds, "target": gun_target, "firing": gun_firing}, "guns": w.gunnery.snapshot(w)}

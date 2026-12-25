@@ -27,6 +27,7 @@ const CATALOGUE := {
 	"bilge_pump": {"station": "damage", "help": "Pump out a compartment. It can be heard.", "args": {"compartment": {"kind": "text"}, "on": {"kind": "bool"}}},
 	"repair": {"station": "damage", "help": "Send repair parties to a leak or broken equipment.", "args": {"target": {"kind": "text"}, "teams": {"kind": "number", "min": 0.0, "max": 3.0}}},
 	"lend_hand": {"station": "damage", "help": "Help with a repair, a fire or a tube yourself.", "args": {"target": {"kind": "text"}}},
+	"tighten": {"station": "damage", "help": "One stroke on a leaking joint. Some four to twelve of them stop it.", "args": {"compartment": {"kind": "text"}}},
 	"hydrophone_train": {"station": "hydrophone", "help": "Turn the hydrophone.", "args": {"bearing_deg": {"kind": "number", "min": 0.0, "max": 360.0}}},
 	"hydrophone_sweep": {"station": "hydrophone", "help": "Let the operator sweep all round.", "args": {"on": {"kind": "bool"}}},
 	"periscope": {"station": "periscope", "help": "Raise or lower a periscope.", "args": {"raise": {"kind": "choice", "options": ["search", "attack", "none"]}}},
@@ -42,7 +43,8 @@ const CATALOGUE := {
 	"solution_from_plot": {"station": "fruit_machine", "help": "Copy the plot's best estimate.", "args": {}},
 	"solve": {"station": "fruit_machine", "help": "Work out the angle to fire at.", "args": {}},
 	"tube_ready": {"station": "torpedo", "help": "Make a tube ready and open its bow cap.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}, "ready": {"kind": "bool"}}},
-	"torpedo_service": {"station": "torpedo", "help": "Draw a torpedo back, check it and run it home. It moves only while you work at it, and moving it is loud.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}}},
+	"torpedo_service": {"station": "torpedo", "help": "One stroke of the work on a torpedo: draw it back, check it, run it home. Moving it is loud.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}, "stage": {"kind": "choice", "options": ["draw", "check", "home"], "optional": true}}},
+	"tube_work": {"station": "torpedo", "help": "One stroke of the work of loading a tube: drain it, open the door, rig the gear, haul the torpedo in, shut the door.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}, "stage": {"kind": "choice", "options": ["drain", "open", "rig", "haul", "shut"], "optional": true}}},
 	"torpedo_depth": {"station": "torpedo", "help": "Set how deep the torpedoes run.", "args": {"depth_m": {"kind": "number", "min": 1.0, "max": 13.0}}},
 	"tube_load": {"station": "torpedo", "help": "Load a spare torpedo.", "args": {"tube": {"kind": "number", "min": 1.0, "max": 12.0}}},
 	"fire": {"station": "command", "help": "Fire now.", "args": {"tubes": {"kind": "list"}, "interval_s": {"kind": "number", "min": 1.0, "max": 30.0, "optional": true}}},
@@ -53,7 +55,7 @@ const CATALOGUE := {
 	"gun_take": {"station": "gun", "help": "Take the gunner's place yourself, or leave it.", "args": {"gun": {"kind": "choice", "options": GUNS}, "on": {"kind": "bool"}}},
 	"gun_lay": {"station": "gun", "help": "Point the gun: from the bow, starboard positive, and up.", "args": {"gun": {"kind": "choice", "options": GUNS}, "train_deg": {"kind": "number", "min": -180.0, "max": 180.0}, "elevation_deg": {"kind": "number", "min": -20.0, "max": 90.0}}},
 	"gun_trigger": {"station": "gun", "help": "Fire the deck gun once, or the light gun until you let go.", "args": {"gun": {"kind": "choice", "options": GUNS}, "on": {"kind": "bool"}}},
-	"gun_load": {"station": "gun", "help": "Load the gun by hand. Keep at it until it is done.", "args": {"gun": {"kind": "choice", "options": GUNS}}},
+	"gun_load": {"station": "gun", "help": "One stroke of loading the gun by hand.", "args": {"gun": {"kind": "choice", "options": GUNS}}},
 	"route_set": {"station": "any", "help": "Lay a route on the chart.", "args": {"points": {"kind": "list", "least": 0, "most": 24, "pairs": true}}},
 	"route_add": {"station": "any", "help": "Add a point at the end of the route.", "args": {"x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}}},
 	"route_move": {"station": "any", "help": "Move one point of the route.", "args": {"x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "to_x": {"kind": "number", "min": -1.0e7, "max": 1.0e7}, "to_y": {"kind": "number", "min": -1.0e7, "max": 1.0e7}}},
@@ -227,15 +229,18 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 			return _repair(w, args.target, int(args.teams))
 		"lend_hand":
 			if args.target.begins_with("tube_") and args.target != "tube_space":
-				var t := w.tubes.tube(int(args.target.trim_prefix("tube_")))
-				if t.is_empty() or t.state != "loading":
+				var id := int(args.target.trim_prefix("tube_"))
+				if w.tubes.tube(id).get("state", "") != "loading":
 					return no("That tube is not being loaded.")
-				t.helpers[player] = w.clock.time_s() + 2.5
-				return OK
+				return w.tubes.work(w, id, "", player)
 			var thing: Dictionary = b.equipment.get(args.target, b.compartments.get(args.target, {}))
 			if thing.is_empty():
 				return no("There is nothing there to repair.")
+			if thing.get("leak", 0.0) > 0.0 and thing.fire <= 0.0:
+				return b.tighten(w, args.target, player)
 			thing.hand = 1.0
+		"tighten":
+			return b.tighten(w, args.compartment, player)
 		"hydrophone_train":
 			s.sweep = false
 			s.trained_s = w.clock.time_s()
@@ -318,7 +323,9 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				t.state = "loaded"
 				t.progress = 1.0
 		"torpedo_service":
-			return w.tubes.service(w, int(args.tube), player)
+			return w.tubes.service(w, int(args.tube), args.get("stage", ""), player)
+		"tube_work":
+			return w.tubes.work(w, int(args.tube), args.get("stage", ""), player)
 		"torpedo_depth":
 			w.tubes.run_depth = args.depth_m
 		"tube_load":

@@ -187,6 +187,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `compressor` | `on` | motor_room |
 | `bilge_pump` | `compartment`, `on` | damage |
 | `repair` | `target` (equipment or compartment id), `teams` 0..3 | damage |
+| `tighten` | `compartment`: one stroke on its leak | damage |
 | `lend_hand` | `target` (a player is working on it now; resend each second) | damage |
 | `hydrophone_train` | `bearing_deg` | hydrophone |
 | `hydrophone_sweep` | `on` | hydrophone |
@@ -200,8 +201,9 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `solve` | | fruit_machine |
 | `tube_ready` | `tube`, `ready` (opens the bow cap) | torpedo |
 | `torpedo_depth` | `depth_m` | torpedo |
-| `torpedo_service` | `tube`: once a second while a player works at it, internal and loaded tubes only, one at a time | torpedo |
+| `torpedo_service` | `tube`, `stage` "draw","check","home": one stroke. Internal and loaded tubes only, one at a time | torpedo |
 | `tube_load` | `tube` | torpedo |
+| `tube_work` | `tube`, `stage` "drain","open","rig","haul","shut": one stroke of loading it | torpedo |
 | `fire` | `tubes`, `interval_s` | command |
 | `fire_on_angle` | `tubes`, `interval_s` (fires itself as the target crosses) | command |
 | `cancel_fire` | | command |
@@ -210,7 +212,7 @@ naval-style line for subtitles and the log. Types and extra fields:
 | `gun_take` | `gun` "deck"/"light", `on`: bool | gun |
 | `gun_lay` | `gun`, `train_deg` (from the bow, starboard positive), `elevation_deg` | gun |
 | `gun_trigger` | `gun`, `on`: bool | gun |
-| `gun_load` | `gun` (once a second while a player loads) | gun |
+| `gun_load` | `gun`: one stroke of loading it | gun |
 | `pick_up` | `object` (a raft lying alongside, `sea.objects[].alongside`, with the boat on the surface at 2.5 knots or less; takes 150 s, and moving off or diving breaks it off) | bridge |
 | `folboat_launch` | `request` (a landing, fetch, survey or raid; on the surface, at 1.5 knots or less, within 5,000 m, sea state 4 or less, 5 with the wind off the land; takes 240 s) | bridge |
 | `report_contact` | `contact`: signal base where she is; surfaced, she must have been seen, five minutes between signals, and the enemy may take a bearing | command |
@@ -251,7 +253,7 @@ and clears slowly, or quickly on the surface with a diesel running. A compartmen
 `turning` (bool), `rpm` (shaft), `engine_rpm` (diesel)}, `drive`, `sailors` (bool, `assist.engines`), `charge_per_h` (battery share per hour now, 0 when not charging), `hours_to_full` (null when not charging).
 `systems.charging` and `boat.propulsion` follow from what the machinery is really doing.
 
-Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","haul","shut") and `hands` (players helping now).
+Each of `weapons.tubes` gains `stage` (null, or while loading "drain","open","rig","haul","shut"), `strokes` and `strokes_of` (done and needed in this stage), `draining`, `hands` (players who made a stroke in the last 1.5 s) and `sailors` (true while the sailors themselves are moving the work on).
 `systems` gains `hand_steering` and `hand_planes`.
 
 | command | args | station |
@@ -272,7 +274,12 @@ Each of `weapons.tubes` gains `stage` (null, or while loading "drain","rig","hau
   `assist` with job `engines` gives it back.
 - To drive on a diesel: engine running, clutch in, motor "off" or "charge". To charge: the same with the motor on "charge". On the battery: clutch out, motor "drive".
 - `repair` with a compartment id sends hands to its fire first, then its leak. `lend_hand` takes any equipment or compartment id, or `tube_<n>` to help load a tube; resend it each second (it lapses after 2.5).
-  In silent running the sailors leave the loading gear alone, but `tube_load` and `lend_hand` still work: a player alone loads a tube in about 11 minutes, two in about 6 and a half, and it moves and sounds only while they are at it.
+  With a fire it is an extinguisher: a usual fire is out in about 8 s, the worst in 15. On a leak or a tube being loaded it is the same as one stroke, for older callers.
+- Strokes: `tube_work`, `torpedo_service`, `tighten` and `gun_load` each do one heave that moves something. A player has one every 0.6 s, over all of them; players at the same job all count.
+  A stroke too soon, or for the stage or job just finished, is accepted and does nothing. One for a later stage is refused.
+- `tighten`: a usual leak takes 4 to 8 strokes, the worst 12. `damage.compartments[].strokes_left` says how many are left.
+- `tube_work` {`tube`,`stage`} loads a tube, and begins it if the tube is empty: "drain" 1 (then `draining` is true and it runs out by itself in 5 s, up to `progress` 0.15), "open" 1 (0.2), "rig" 5 (0.5), "haul" 5 (0.9), "shut" 1.
+  Refused with a tilt of 8 degrees or more. Loud for 3 s after each stroke except "drain". Sailors go on at their own slow pace, except in silent running, and the strokes add to it. All of it is kept in a save.
   With `assist.tubes` off a tube loads only while a player lends a hand; with it on, a helping player makes it faster.
 - Sailors with `assist.repair` on also reset breakers and shut the doors round a fire or a flood.
   What nobody has seen to for 40 seconds they see to themselves: a repair party to the worst leak or fire, the bilge pump where water stands (in silent running only once there are 5 t aboard), and after 80 seconds
@@ -501,7 +508,8 @@ godot --headless --script res://sim/crew/run_day.gd -- crew=2 seed=1 scenario=no
 
 Every boat has a deck gun and a light gun on the bridge: a Vickers gas-operated gun ("vickers_k"), or the Oerlikon once that refit is fitted. `gun` and `gun_target` still have the sailors
 work the deck gun by themselves. When a player takes it (`gun_take`) they stop aiming and firing, and go on loading for him if they are up (`gun` {`man`: true}).
-Alone he may load for himself with `gun_load`, at a bit under half their speed; any player may help. The light gun changes its own drum when it is empty, faster with `gun_load`.
+Alone he may load for himself with `gun_load`, one order to a stroke; any player may help. The deck gun takes 3 ("breech", "shell", "shut"), and is never ready sooner after a shot than the sailors would have it, so
+the strokes may be done while `load` still rises. The light gun takes 2 ("off", "on") and stops firing meanwhile; it changes its own drum when it is empty, only slower. `strokes` counts those done, 0 again once loaded; `stage` is the next one or null.
 
 `weapons.guns` {`deck`,`light`}, each {`weapon`,`name`,`gunner` (player or null),`crewed`,`works`,`loaded`,`load` 0..1,`firing`,`train_deg`,`elevation_deg`,`rounds` (all that is left),
 `in_drum`,`range_m`,`elevation_limits_deg` [low, high],`train_limit_deg`}. For the light gun `range_m` is how far it does harm.
@@ -516,10 +524,10 @@ Alone he may load for himself with `gun_load`, at a bit under half their speed; 
 ## Looking after the torpedoes
 
 - About one torpedo in six has a hidden fault: a sticky gyro (it strays), a bad depth gear, or a poor pistol. Taken together they hit and fail as the books say.
-- `torpedo_service` draws one back, checks it and runs it home: 75 s for one pair of hands, 47 s for two. It moves only while somebody works at it. Halfway, any fault is found and cured, and
-  the torpedo runs truer than a new one from then on.
-- "draw" and "home" are as loud as loading a tube (noise cause `torpedo_service`). "check" is silent, and so is a torpedo left lying. It is allowed in silent running.
-- A torpedo that has been checked is refused another check, so a player who holds on too long does not draw it out again.
+- `torpedo_service` {`tube`,`stage`} is one stroke: "draw" 3, "check" 3 (gyro, depth gear, pistol; `looked` 0 to 3 counts them), "home" 3. It moves only by strokes. A fault is found and cured on its own stroke
+  (`torpedo_checked` at once with `found`; with `found` "" after the third if there was none), and the torpedo runs truer than a new one from then on.
+- "draw" and "home" are as loud as loading a tube for 3 s after each stroke (noise cause `torpedo_service`). "check" is silent, and so is a torpedo left lying. It is allowed in silent running.
+- A torpedo that has been checked is refused another check, so a player who goes on too long does not draw it out again.
 - Until it is home the tube can't be made ready and nothing can be loaded. After 2 minutes untouched, and with nobody hunting us, sailors run it home.
 - In quiet hours the sailors look over one torpedo every 6 hours. That cures a fault and says nothing.
 

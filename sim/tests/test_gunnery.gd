@@ -87,7 +87,7 @@ func test_one_player_at_each_gun() -> String:
 	return ""
 
 
-## By himself he loads slowly; with the gun's crew up he only has to point and fire.
+## Three strokes load her, and no faster than the sailors do it. With the gun's crew up he only has to point and fire.
 func test_loading_alone_and_with_the_crew() -> String:
 	var took := []
 	for crew: bool in [true, false]:
@@ -99,7 +99,9 @@ func test_loading_alone_and_with_the_crew() -> String:
 		_seconds(w, 3)
 		if not crew and w.gunnery.guns.deck.load > 0.0:
 			return "it loads itself"
-		w.gunnery.guns.deck.load = 0.0
+		w.gunnery.guns.deck.load = 1.0
+		w.command("gun_trigger", {"gun": "deck", "on": true})
+		w.command("gun_trigger", {"gun": "deck", "on": false})
 		var seconds := 0
 		while not w.snapshot(["weapons"]).weapons.guns.deck.loaded and seconds < 60:
 			if not crew:
@@ -110,7 +112,33 @@ func test_loading_alone_and_with_the_crew() -> String:
 		var before := w.tubes.gun_rounds
 		if not w.command("gun_trigger", {"gun": "deck", "on": true}).ok or w.tubes.gun_rounds != before - 1:
 			return "it did not fire"
-	return "" if took[0] >= 7 and took[0] <= 9 and took[1] > 14 and took[1] < 24 else "seconds to load: %s" % str(took)
+	return "" if took[0] >= 7 and took[0] <= 9 and took[1] >= took[0] - 1 and took[1] <= took[0] + 2 else "seconds to load: %s" % str(took)
+
+
+func test_strokes_at_the_guns() -> String:
+	var w := _world()
+	w.gunnery.guns.deck.load = 0.0
+	w.gunnery.in_drum = 0
+	for i in 2:
+		w.command("gun_load", {"gun": "deck"})
+		_seconds(w, 1)
+	var view: Dictionary = w.snapshot(["weapons"]).weapons.guns.deck
+	if view.strokes != 2 or view.stage != "shut" or view.loaded:
+		return "deck: %s" % view
+	w.command("gun_load", {"gun": "deck"})
+	_seconds(w, 1)
+	view = w.snapshot(["weapons"]).weapons.guns.deck
+	if not view.loaded or view.strokes != 0 or not w.command("gun_load", {"gun": "deck"}).ok:
+		return "deck after three: %s" % view
+	w.command("gun_load", {"gun": "light"})
+	_seconds(w, 1)
+	view = w.snapshot(["weapons"]).weapons.guns.light
+	if view.strokes != 1 or view.stage != "on" or view.loaded:
+		return "light: %s" % view
+	w.command("gun_load", {"gun": "light"})
+	_seconds(w, 6)
+	view = w.snapshot(["weapons"]).weapons.guns.light
+	return "" if view.loaded and view.strokes == 0 and view.load == 0.0 else "light after two: %s" % view
 
 
 ## Somebody steady who starts with the range one part in eight wrong and corrects from the splashes should do about as well as the sailors.
