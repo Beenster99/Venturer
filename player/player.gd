@@ -872,7 +872,7 @@ func _show_label() -> void:
 	var next := {}
 	if focused != null:
 		next = {"id": focused.id, "name": focused.title, "verb": ControlTable.verb(focused.entry, Net.snapshot), "action": "interact",
-			"detail": focused.words(_setting("gameplay/units", "naval") == "metric")}
+			"detail": focused.words(_setting("gameplay/units", "naval") == "metric"), "next": ControlTable.next_step(focused.entry, Net.snapshot)}
 		if mode == Mode.GLASS:
 			next.verb = "Mark target"
 			next.detail = "Bearing %03d°. %s to step back" % [roundi(_glass_bearing()) % 360, Settings.key_name("station_exit")]

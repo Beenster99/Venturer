@@ -250,9 +250,92 @@ static func can_check(entry: Dictionary, t: Dictionary) -> bool:
 
 
 static func verb(entry: Dictionary, state: Dictionary) -> String:
-	if entry.get("load", 0) > 0 and can_check(entry, tube(state, entry.load)):
-		return "Hold to work on it" if tube(state, entry.load).state == "service" else "Hold to draw it back and check it"
+	if entry.has("tube") or entry.has("load"):
+		return loading_help(entry, state).get("verb", entry.verb)
 	return entry.verb
+
+
+## The longer line under a control's name where its state decides what helps: the next step, or what is in the way. Often empty.
+static func next_step(entry: Dictionary, state: Dictionary) -> String:
+	return loading_help(entry, state).get("next", "") if entry.has("tube") or entry.has("load") else ""
+
+
+## What to do at a tube, its lever or the tackle: {verb, next}. An empty verb means that nothing can be done here now.
+static func loading_help(entry: Dictionary, state: Dictionary) -> Dictionary:
+	var lever := entry.has("tube")
+	var t := tube(state, entry.tube) if lever else tube_to_load(entry, state)
+	match t.get("state", ""):
+		"empty", "fired":
+			var stop := _why_empty(t, state)
+			if stop != "":
+				return {"verb": "", "next": stop}
+			var minutes := _loading_minutes(state)
+			if reading(state, "systems.silent_running") == true:
+				if lever:
+					return {"verb": "Get it ready to load", "next": "The sailors do not load in silent routine. End it, or go forward and work at the tube’s rear door."}
+				return {"verb": "Hold to load", "next": "The sailors do not load in silent routine. By hand it takes about %d minutes, and it is loud." % minutes.alone}
+			if lever:
+				return {"verb": "Load it", "next": "The sailors take about %d minutes. Help at its rear door makes it faster." % minutes.sailors}
+			return {"verb": "Hold to load", "next": "The sailors take about %d minutes, or %d if you keep holding. It can be heard." % [minutes.sailors, minutes.helped]}
+		"loading":
+			var stop := why_stopped(t, state)
+			if lever:
+				return {"verb": "", "next": stop if stop != "" else "About %s left. Help at its rear door makes it faster." % _minutes_left(t)}
+			if stop != "":
+				return {"verb": "Hold to load" if reading(state, "systems.silent_running") == true and not _tilted(state) else "", "next": stop}
+			return {"verb": "Hold to load", "next": "About %s left%s." % [_minutes_left(t), "" if t.get("hands", 0) > 0 else ". It goes faster if you keep holding"]}
+		"service":
+			if lever:
+				return {"verb": "", "next": "Its torpedo is drawn back for a check. Run it home at the rear door."}
+			return {"verb": "Hold to work on it" if can_check(entry, t) else "", "next": "She is not level enough to move a torpedo." if _tilted(state) else ""}
+		"ready", "opening":
+			return {} if lever else {"verb": ""}
+		"loaded":
+			if lever:
+				return {}
+			return {"verb": "Hold to draw it back and check it" if can_check(entry, t) else ""}
+	return {} if lever else {"verb": ""}
+
+
+## Why no torpedo can go into this empty tube now, or "".
+static func _why_empty(t: Dictionary, state: Dictionary) -> String:
+	if t.kind != "internal":
+		return "It lies outside the hull, and cannot be loaded at sea."
+	if state.get("weapons", {}).get("reloads", 0) < 1:
+		return "There are no spare torpedoes left."
+	for other: Dictionary in state.weapons.tubes:
+		if other.state == "loading":
+			var held := why_stopped(other, state)
+			return "One tube is loaded at a time, and No. %d comes first. %s" % [other.id, held if held != "" else "It needs about %s more." % _minutes_left(other)]
+		if other.state == "service":
+			return "The gear is in use. Run No. %d’s torpedo home first, at its rear door." % other.id
+	return "She is tilted too far. Bring her within 8 degrees of level to load." if _tilted(state) else ""
+
+
+## Why a tube that is half loaded gets no further, or "".
+static func why_stopped(t: Dictionary, state: Dictionary) -> String:
+	if _tilted(state):
+		return "She is tilted too far. Loading goes on once she is within 8 degrees of level."
+	for gear: Dictionary in state.get("damage", {}).get("equipment", []):
+		if gear.id == "tubes" and gear.get("condition", 1.0) < 0.05:
+			return "The tubes are damaged. Loading goes on once they are mended."
+	if reading(state, "systems.silent_running") == true and t.get("hands", 0) == 0:
+		return "The sailors stopped for silent routine. End it, or load by hand at the rear door. That is loud."
+	return ""
+
+
+static func _tilted(state: Dictionary) -> bool:
+	return absf(state.get("boat", {}).get("pitch_deg", 0.0)) >= 8.0
+
+
+static func _minutes_left(t: Dictionary) -> String:
+	var minutes := maxi(1, roundi(t.get("seconds_left", 0.0) / 60.0))
+	return "1 minute" if minutes == 1 else "%d minutes" % minutes
+
+
+static func _loading_minutes(state: Dictionary) -> Dictionary:
+	var whole: float = SimData.boat(state.get("boat", {}).get("class_id", "t_class")).reload_time_s / 60.0
+	return {"sailors": roundi(whole), "helped": roundi(whole / 1.6), "alone": roundi(whole / SimWeapons.ALONE)}
 
 
 static func _checked_words(t: Dictionary) -> String:
@@ -267,18 +350,22 @@ static func _service_words(t: Dictionary) -> String:
 	return "No. %d: %s, %d%%%s" % [t.id, doing, roundi(t.progress * 100.0), ". " + _checked_words(t).trim_prefix("Checked. ") if t.checked else ""]
 
 
+static func _spares(left: int) -> String:
+	return "No spares left" if left < 1 else "%d %s left" % [left, "spare" if left == 1 else "spares"]
+
+
 static func _work_words(entry: Dictionary, state: Dictionary) -> String:
 	if entry.has("load"):
 		var t := tube_to_load(entry, state)
 		match t.get("state", ""):
 			"empty", "fired":
 				var left: int = state.get("weapons", {}).get("reloads", 0)
-				return "No. %d is empty. %s" % [t.id, "%d %s left" % [left, "spare" if left == 1 else "spares"]]
+				return "No. %d is empty. %s" % [t.id, _spares(left)]
 			"loading":
 				var doing: String = {"drain": "draining", "rig": "rigging the tackle", "haul": "hauling the torpedo in",
 					"shut": "shutting the rear door"}.get(t.get("stage"), "loading")
 				if reading(state, "systems.silent_running") == true:
-					doing = "loading. Loud" if t.get("hands", 0) > 0 else "half loaded. The sailors keep still. Hold to go on, loud"
+					doing = "loading. Loud" if t.get("hands", 0) > 0 else "half loaded, and nobody at it"
 				return "No. %d: %s, %d%%" % [t.id, doing, roundi(t.progress * 100.0)]
 			"service":
 				return _service_words(t)
@@ -491,12 +578,12 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 	if entry.has("tube"):
 		var t := tube(state, entry.tube)
 		match t.get("state", ""):
-			"empty": return "Empty. Load a torpedo"
+			"empty", "fired": return "Empty. " + _spares(state.get("weapons", {}).get("reloads", 0))
 			"loading": return "Loading, %d%%" % roundi(t.progress * 100.0)
 			"opening": return "Opening the bow cap, %d%%" % roundi(t.progress * 100.0)
 			"loaded": return "Loaded, bow cap shut"
 			"ready": return "Ready to fire"
-			"fired": return "Fired"
+			"service": return "Drawn back for a check"
 		return ""
 	if entry.has("pump"):
 		return _pump_words(entry, v, state)

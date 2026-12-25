@@ -19,8 +19,8 @@ func test_the_words_at_the_door() -> String:
 			[_tube("service", 0.5, "check"), "No. 2: checking. Quiet, 50%", "Hold to work on it"],
 			[_tube("service", 0.5, "check", false, "", 0), "No. 2: drawn back, and nobody at it, 50%", "Hold to work on it"],
 			[_tube("service", 0.8, "home", true, "gyro"), "No. 2: running home. Loud, 80%. The gyro was sticking: cured", "Hold to work on it"],
-			[_tube("loaded", 1.0, null, true), "Checked. Runs true", "Hold to load"],
-			[_tube("loaded", 1.0, null, true, "pistol"), "Checked. The pistol was bad: cured", "Hold to load"]]:
+			[_tube("loaded", 1.0, null, true), "Checked. Runs true", ""],
+			[_tube("loaded", 1.0, null, true, "pistol"), "Checked. The pistol was bad: cured", ""]]:
 		if _says(want[0]) != want[1]:
 			problems.append("says '%s', not '%s'" % [_says(want[0]), want[1]])
 		var verb := ControlTable.verb(entry, {"weapons": {"tubes": [want[0]]}})
