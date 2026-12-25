@@ -25,6 +25,7 @@ var _fx: SeaFx
 var _body: MeshInstance3D
 var _mat := ShaderMaterial.new()
 var _fire: Node3D
+var _lamp: MeshInstance3D
 var _t := 0.0
 var _fired := -99.0            # patrol time of the last shot seen
 
@@ -47,6 +48,16 @@ func setup(t: Dictionary, fx: SeaFx, snow_line: float, snowed := false) -> void:
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_body.extra_cull_margin = 60.0
 	add_child(_body)
+	if Landmark.is_one(kind):
+		_mat.set_shader_parameter("mark", 1.0)
+	if kind.begins_with("lighthouse"):
+		_lamp = MeshInstance3D.new()
+		_lamp.mesh = QuadMesh.new()
+		_lamp.material_override = ShaderMaterial.new()
+		(_lamp.material_override as ShaderMaterial).shader = load("res://world/coast/lamp.gdshader")
+		_lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_lamp.extra_cull_margin = 400.0
+		add_child(_lamp)
 	health = float(t.get("health", 1.0))
 	_fired = float(t.get("gun_flash_s", -99.0))      # shots from before we came are over
 	_dress()
@@ -60,7 +71,7 @@ func receive(t: Dictionary) -> bool:
 		var out := -global_basis.x
 		var low := Vector3(0, position.length_squared() / (2.0 * 7400000.0), 0)      # the earth's curve
 		for gun: Vector3 in Landmark.MUZZLES:
-			var at := global_transform * gun - low
+			var at := global_transform * (gun * _body.scale) - low
 			_fx.gun_flash(at, (out + Vector3(0, 0.12, 0)).normalized(), 150.0)
 			# The fireball, which is what tells a boat miles off where to look.
 			_fx.burst("fire", at + out * 3.0, {"count": 18, "life": 0.28, "dir": out, "speed": [3.0, 46.0], "spread": 38.0, "size": [2.0, 7.0], "color": Color(1.6, 1.2, 0.8, 1.0) * (0.3 if _fx.calm else 1.0), "hold": 0.5, "burst": 1.0})
@@ -92,6 +103,11 @@ func _dress() -> void:
 func step(delta: float, ox: float, oz: float, ground: float) -> void:
 	_t += delta
 	position = Vector3(x - ox, ground, z - oz)
+	var away := Vector2(position.x, position.z).length()
+	_body.scale = Landmark.grown(kind, away)
+	if _lamp:
+		_lamp.position = Landmark.LAMP * _body.scale + Vector3(0, -away * away / (2.0 * 7400000.0), 0)
+		(_lamp.material_override as ShaderMaterial).set_shader_parameter("power", Landmark.lamp_at(_t))
 	_mat.set_shader_parameter("glow", (0.75 + 0.25 * sin(_t * 9.0) * sin(_t * 5.3 + 1.0)) * minf(BURNS.get(kind, 1.0), 1.0) if _fire else 0.0)
 
 
