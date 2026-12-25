@@ -120,8 +120,8 @@ func step(delta: float, t: Dictionary) -> void:
 	# All of it can be taken hold of on its way in. Once it is home, only what shows in the open tube.
 	var whole: bool = hoisted or t.get("stage") == "haul"
 	var checked_over: bool = t.get("state") == "service"
-	_box.size = Vector3(0.6, 0.6, LONG_M if whole else (0.5 if checked_over else 1.1))
-	_box_at.position.z = -LONG_M / 2.0 if whole else (-0.3 if checked_over else 0.45)      # from where he heaved it home he reaches the door
+	_box.size = Vector3(0.6, 0.6, LONG_M if whole else (0.5 if checked_over else 1.8))
+	_box_at.position.z = -LONG_M / 2.0 if whole else (-0.3 if checked_over else 0.8)      # from where he heaved it home he reaches the door
 	for i in 2:
 		var top := RAIL_M - _at.y
 		_slings[i].visible = whole and top > 0.3
