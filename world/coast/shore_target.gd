@@ -26,6 +26,7 @@ var _body: MeshInstance3D
 var _mat := ShaderMaterial.new()
 var _fire: Node3D
 var _t := 0.0
+var _fired := -99.0            # patrol time of the last shot seen
 
 static var _made := {}
 
@@ -47,10 +48,18 @@ func setup(t: Dictionary, fx: SeaFx, snow_line: float, snowed := false) -> void:
 	_body.extra_cull_margin = 60.0
 	add_child(_body)
 	health = float(t.get("health", 1.0))
+	_fired = float(t.get("gun_flash_s", -99.0))      # shots from before we came are over
 	_dress()
 
 
 func receive(t: Dictionary) -> void:
+	var shot := float(t.get("gun_flash_s", -99.0))
+	if shot > _fired:
+		var out := -global_basis.x
+		var low := Vector3(0, position.length_squared() / (2.0 * 7400000.0), 0)      # the earth's curve
+		for gun: Vector3 in Landmark.MUZZLES:
+			_fx.gun_flash(global_transform * gun - low, (out + Vector3(0, 0.12, 0)).normalized(), 150.0)
+	_fired = shot
 	var now := float(t.get("health", 1.0))
 	if is_equal_approx(now, health):
 		return

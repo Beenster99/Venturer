@@ -4,6 +4,7 @@ class_name Landmark
 ## alone lies low and wears the colours of the ground. As in ShoreTarget, they look out to sea along -x and stand on y = 0.
 
 const KINDS := ["lighthouse", "signal_station", "watch_tower", "battery"]
+const MUZZLES: Array[Vector3] = [Vector3(-7.8, 2.8, -17.0), Vector3(-7.8, 2.8, 17.0)]      ## of the battery's two guns
 const PALE := Color(0.66, 0.65, 0.61, 0.0)
 const WHITE := Color(0.82, 0.82, 0.79, 0.0)      ## fresh paint, so that a mast still shows from its shaded side
 const RED := Color(0.27, 0.040, 0.026, 0.0)
@@ -14,11 +15,11 @@ const CONCRETE := Color(0.205, 0.200, 0.170, 0.0)
 const DAUB := Color(0.110, 0.115, 0.075, 0.0)
 
 
-## One landmark of the scene, {key, kind, x, y}, in the words ShoreTarget reads. facing: the way the sea lies, degrees.
+## One landmark of the scene, {key, kind, x, y, heading_deg, gun_flash_s}, in the words ShoreTarget reads. facing: the way the sea lies, degrees.
 static func as_target(mark: Dictionary, facing: float, dry: bool) -> Dictionary:
 	var kind := String(mark.get("kind", ""))
 	return {"id": "landmark %s" % mark.key, "kind": kind if dry else kind + "_north",
-		"x_m": float(mark.x), "y_m": float(mark.y), "heading_deg": facing, "health": 1.0}
+		"x_m": float(mark.x), "y_m": float(mark.y), "heading_deg": float(mark.get("heading_deg", facing)), "health": 1.0, "gun_flash_s": float(mark.get("gun_flash_s", -99.0))}
 
 
 static func build(s: SurfaceTool, kind: String) -> void:
