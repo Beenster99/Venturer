@@ -63,11 +63,11 @@ func _mend_everything() -> void:
 		while _now() - began < 400.0:
 			await _wait(0.5)
 			var now := _room(worst.id)
-			if _player.mode != LocalPlayer.Mode.HOLD:
-				_trouble_with("let go of " + fitting)
-				break
 			if (now.fire <= 0.0) if worst.fire > 0.0 else (now.leak_tps <= 0.0):
 				_say("%s, after %.0f s" % ["the fire is out" if worst.fire > 0.0 else "the leak is stopped", _now() - began])
+				break
+			if _player.mode != LocalPlayer.Mode.HOLD:
+				_trouble_with("let go of " + fitting)
 				break
 		_key("interact", 0.0)
 		await _wait(0.5)
