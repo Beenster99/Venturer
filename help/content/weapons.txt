@@ -87,7 +87,7 @@ It stands on the bridge, and it is meant for aircraft and small craft.
 1. Look at it and press {key:interact}.
 2. Aim ahead of the aircraft, at the place where it will be when the bullets arrive.
 3. From about 700 yards, hold {key:interact} for short bursts. Near misses spoil the pilot’s aim as well.
-4. When the drum is empty it is changed for you. Go on aiming meanwhile.
+4. When the drum is empty it is changed for you. Go on aiming meanwhile. A friend beside the gun can do it sooner, with two presses of {key:interact}: take the empty drum off, and put a full one on.
 
 ~ shore-targets aircraft defend station-bridge
 
