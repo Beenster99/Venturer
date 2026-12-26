@@ -3,7 +3,7 @@ extends RefCounted
 ## What a planned route would cost, worked out from the same figures the simulation uses for the boat.
 ## It only answers "what if": it never chooses a route or judges one.
 
-const SPEEDS := ["silent", "slow", "half", "full"]
+const SPEEDS := ["stop", "silent", "slow", "half", "full"]
 const MODES := {"motor": "Dived", "diesel": "Surfaced", "diesel_charge": "Surfaced, charging"}
 const CHARGE_SHARE := {"diesel": 0.35, "diesel_charge": 1.0}   ## How much of the engines goes to the battery
 const MILE := 1852.0
@@ -21,9 +21,11 @@ func speed(order: String, mode: String) -> float:
 
 ## One entry for each leg: {course_deg, metres, hours, battery, battery_left, fuel, air_left}. hours, battery_left and
 ## air_left count from now to the end of that leg. battery is the share the leg takes, below zero when it charges.
-func legs(from: Vector2, points: Array, order: String, mode: String, battery: float, air: float) -> Array:
+## `knots` is the speed she really makes, where it is known better than from the order.
+func legs(from: Vector2, points: Array, order: String, mode: String, battery: float, air: float, knots := NAN) -> Array:
 	var out: Array = []
-	var knots := speed(order, mode)
+	if is_nan(knots):
+		knots = speed(order, mode)
 	var dived := mode == "motor"
 	var hours := 0.0
 	for point: Vector2 in points:

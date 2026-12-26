@@ -6,7 +6,6 @@ extends BoardPanel
 ## Everyone can open it from anywhere in the boat, and it shows the same as it does at the table.
 
 const MOST_POINTS := 12
-const SPEED_NAMES := {"silent": "Dead slow", "slow": "Slow", "half": "Half", "full": "Full"}
 const ZOOMS := [2000.0, 4000.0, 8000.0, 16000.0, 32000.0]   ## Metres from the centre to the edge
 
 var _zoom := 2
@@ -23,8 +22,10 @@ var _held_from := Vector2.ZERO      ## Where it lay, which is how the others kno
 var _page := "contacts"             ## What the side of the sheet shows
 var _tabs: Dictionary = {}
 var _hold_until := 0                ## Our own change stands until the simulation has answered
-var _speed := "slow"                ## What the sums assume
-var _mode := "motor"
+var _asked := ""                    ## The speed just ordered here, until the simulation has answered
+var _asked_until := 0
+var _mode := "motor"                ## What the sums assume
+var _mode_chosen := false           ## The player is trying another way to travel than the present one
 var _plan: RoutePlan
 var _picture := "chart"
 var _names: Dictionary = {}
@@ -38,7 +39,7 @@ func _init(page := "route") -> void:
 	id = "chart"
 	_page = page
 	_plan = RoutePlan.new(HandbookPages.boat_id())
-	_mode = "diesel" if Net.snapshot.get("boat", {}).get("surfaced", false) else "motor"
+	_mode = _present_mode(Net.snapshot.get("boat", {}))
 
 
 func _ready() -> void:
@@ -199,10 +200,13 @@ func _fill_side(s: Dictionary) -> void:
 		return
 	var boat: Dictionary = s.get("boat", {})
 	var aids: String = Settings.shared_value("gameplay/navigation_aids")
-	var facts: Array = [["Course", Units.bearing(boat.get("heading_deg", 0.0))], ["Speed", Units.speed(snappedf(boat.get("speed_kn", 0.0), 0.5))],
+	var facts: Array = [["Course", Units.bearing(boat.get("heading_deg", 0.0))], ["Speed", _speed_words(boat)],
 		["Depth", Units.depth(boat.get("depth_m", 0.0))], ["Water under us", Units.depth(maxf(boat.get("under_keel_m", 0.0), 0.0))]]
 	var here := Vector2(boat.get("x_m", 0.0), boat.get("y_m", 0.0))
 	facts.append(["Patrol area", "We are in it" if here.length() <= HintRules.PATROL_AREA_M else "%s, bearing %s" % [_miles(here.length() - HintRules.PATROL_AREA_M), Units.bearing(rad_to_deg(atan2(-here.x, -here.y)))]])
+	if not _mode_chosen:
+		_mode = _present_mode(boat)
+	var speed := _planned_kn(boat)
 	var trip: Array = []
 	if _cursor != null and _points.is_empty():
 		var away: Vector2 = _cursor - here
@@ -220,7 +224,7 @@ func _fill_side(s: Dictionary) -> void:
 		facts.append(["Barometer", "%d, %s" % [roundi(sea.barometer_hpa), sea.barometer_trend]])
 	var signals: Array = sea.get("signals", []).slice(-3)
 	signals.reverse()
-	var signature := JSON.stringify([signals.map(func(m: Dictionary) -> String: return m.id), facts, trip, legs, totals, following, _speed, _mode, contacts.map(func(c: Dictionary) -> Array: return [c.id, c.description, c.status, roundi(c.bearing_deg)]), Settings.using_pad])
+	var signature := JSON.stringify([signals.map(func(m: Dictionary) -> String: return m.id), facts, trip, legs, totals, following, _telegraph(boat), snappedf(speed, 0.1), _mode, contacts.map(func(c: Dictionary) -> Array: return [c.id, c.description, c.status, roundi(c.bearing_deg)]), Settings.using_pad])
 	if signature == _signature:
 		return
 	_signature = signature
@@ -259,10 +263,10 @@ func _how_to() -> String:
 func _write_route(legs: Array, totals: Array, following: bool, sums: bool) -> void:
 	_side.add_child(Kit.margin(Kit.label("Our route", "PaperSubheading"), 0, 12, 0, 0))
 	if sums:
-		_side.add_child(_stepper("Speed", "PlanSpeed", SPEED_NAMES[_speed] + ", " + Units.speed(_plan.speed(_speed, _mode)), func(step: int) -> void:
-			_speed = RoutePlan.SPEEDS[wrapi(RoutePlan.SPEEDS.find(_speed) + step, 0, 4)]))
+		_side.add_child(_stepper("Speed", "PlanSpeed", _order_words(Net.snapshot.get("boat", {})), _order_speed))
 		_side.add_child(_stepper("Travel", "PlanDepth", RoutePlan.MODES[_mode], func(step: int) -> void:
-			_mode = RoutePlan.MODES.keys()[wrapi(RoutePlan.MODES.keys().find(_mode) + step, 0, 3)]))
+			_mode = RoutePlan.MODES.keys()[wrapi(RoutePlan.MODES.keys().find(_mode) + step, 0, 3)]
+			_mode_chosen = true))
 	var table := GridContainer.new()
 	table.columns = legs[0].size()
 	table.add_theme_constant_override("h_separation", 14)
@@ -289,10 +293,13 @@ func _leg_rows(s: Dictionary, here: Vector2, sums: bool) -> Array:
 	var systems: Dictionary = s.get("systems", {})
 	var out: Array = [["Leg", "Course", "Distance", "Arrive", "Battery" if _mode == "motor" else "Fuel"] if sums else ["Leg", "Course", "Distance"]]
 	var n := 0
-	for leg: Dictionary in _plan.legs(here, _points, _speed, _mode, systems.get("battery", 1.0), systems.get("air_quality", 1.0)):
+	var knots := _planned_kn(s.get("boat", {}))
+	for leg: Dictionary in _plan.legs(here, _points, "", _mode, systems.get("battery", 1.0), systems.get("air_quality", 1.0), knots):
 		n += 1
 		var row: Array = [str(n), Units.bearing(leg.course_deg), _miles(leg.metres)]
-		if sums:
+		if sums and knots < LEAST_WAY_KN:
+			row.append_array(["–", "–"])
+		elif sums:
 			row.append(Units.clock(s.get("clock", {}).get("time_of_day_h", 0.0) + leg.hours))
 			row.append(_share(leg.battery if _mode == "motor" else leg.fuel))
 		out.append(row)
@@ -301,14 +308,76 @@ func _leg_rows(s: Dictionary, here: Vector2, sums: bool) -> Array:
 
 func _totals(s: Dictionary, here: Vector2) -> Array:
 	var systems: Dictionary = s.get("systems", {})
-	var last: Dictionary = _plan.legs(here, _points, _speed, _mode, systems.get("battery", 1.0), systems.get("air_quality", 1.0)).back()
+	var least := RoutePlan.shallowest(_sheet.terrain(), here, _points)
+	var water: Array = ["Least water on the way", Units.depth(least) if least > 0.0 else "None. It crosses land"]
+	var knots := _planned_kn(s.get("boat", {}))
+	if knots < LEAST_WAY_KN:
+		return [["Whole route", "No time to give while she is ordered to stop" if knots > -LEAST_WAY_KN else "No time to give while she goes astern"], water]
+	var last: Dictionary = _plan.legs(here, _points, "", _mode, systems.get("battery", 1.0), systems.get("air_quality", 1.0), knots).back()
 	var out: Array = [["Whole route", Units.duration(last.hours * 3600.0)],
 		["Battery at the end", "%d%%" % roundi(last.battery_left * 100.0) if last.battery_left > 0.0 else "Runs out on the way"]]
 	if _mode == "motor":
 		out.append(["Air at the end", "%d%%" % roundi(last.air_left * 100.0) if last.air_left > 0.0 else "Runs out on the way"])
-	var least := RoutePlan.shallowest(_sheet.terrain(), here, _points)
-	out.append(["Least water on the way", Units.depth(least) if least > 0.0 else "None. It crosses land"])
+	out.append(water)
 	return out
+
+
+# --- Her speed ----------------------------------------------------------------------------------
+# There is one speed: what the telegraph stands at. The arrows here ring it, like the levers at the helm.
+
+const LEAST_WAY_KN := 0.1
+const STEADY_KN := 0.3             ## Closer than this to what was ordered, she has got there
+
+
+static func _present_mode(boat: Dictionary) -> String:
+	if not boat.get("surfaced", false):
+		return "motor"
+	return boat.propulsion if boat.get("propulsion", "") in ["diesel", "diesel_charge"] else "diesel"
+
+
+func _telegraph(boat: Dictionary) -> String:
+	var now: String = boat.get("telegraph", "stop")
+	if _asked == now or Time.get_ticks_msec() >= _asked_until:
+		_asked = ""      # Answered. From here on anybody may ring something else
+	return now if _asked == "" else _asked
+
+
+## One press, one step. It stops at the ends, so that nobody rings from full ahead to stop by going on one too far.
+func _order_speed(step: int) -> void:
+	var now := _telegraph(Net.snapshot.get("boat", {}))
+	var next: String = RoutePlan.SPEEDS[clampi(RoutePlan.SPEEDS.find(now) + step, 0, RoutePlan.SPEEDS.size() - 1)]
+	if next == now:
+		return
+	_asked = next
+	_asked_until = Time.get_ticks_msec() + 700
+	order("telegraph", {"order": next})
+
+
+## The speed the telegraph means, as she is now if the sums are for the way she travels now.
+func _planned_kn(boat: Dictionary) -> float:
+	var asked := _telegraph(boat)
+	if asked == boat.get("telegraph", "stop") and _mode == _present_mode(boat) and boat.has("ordered_speed_kn"):
+		return boat.ordered_speed_kn
+	return _plan.speed(asked, _mode)
+
+
+func _order_words(boat: Dictionary) -> String:
+	var asked := _telegraph(boat)
+	return ControlTable.TELEGRAPH_NAMES[asked] + ("" if asked == "stop" else ", " + Units.speed(absf(_planned_kn(boat))))
+
+
+## What she makes now, and what she is on her way to.
+func _speed_words(boat: Dictionary) -> String:
+	var now: float = boat.get("speed_kn", 0.0)
+	var wanted: float = boat.get("ordered_speed_kn", _plan.speed(boat.get("telegraph", "stop"), _present_mode(boat)))
+	var words := Units.speed(absf(now)) + (" astern" if now < -STEADY_KN else "")
+	if absf(wanted - now) < STEADY_KN or boat.get("aground", false) or boat.get("bottomed", false):
+		return words
+	if absf(wanted) < LEAST_WAY_KN:
+		return words + ", slowing to a stop"
+	if wanted * now < 0.0 and absf(now) >= STEADY_KN:
+		return words + (", going astern" if wanted < 0.0 else ", going ahead")
+	return "%s, %s to %s" % [words, "slowing" if absf(wanted) < absf(now) else "gathering way", Units.speed(absf(wanted))]
 
 
 static func _share(share: float) -> String:

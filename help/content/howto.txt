@@ -238,7 +238,7 @@ A patrol runs on battery, air, fuel and torpedoes. The first two come back whene
 # Travel a long way
 
 1. Lay a [[station-chart|route]] and look at what would be left at the end.
-2. Press **Follow this route**, and order the speed and depth.
+2. Press **Follow this route**. Order the speed with the arrows on the same page, and the depth at the planes.
 3. Speed the clock up. Look at the sheet every hour or so of the boat’s time.
 
 # Go home

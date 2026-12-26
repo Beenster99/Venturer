@@ -26,7 +26,8 @@ static func length(m: float) -> String:
 
 
 static func speed(kn: float) -> String:
-	return ("%.1f knots" % kn).replace(".0 ", " ")
+	var words := ("%.1f knots" % kn).replace(".0 ", " ")
+	return "1 knot" if words == "1 knots" else words
 
 
 static func bearing(deg: float) -> String:

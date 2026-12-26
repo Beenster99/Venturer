@@ -90,3 +90,31 @@ func _press(chart: ChartPanel, at: Vector2, button: MouseButton, down: bool) -> 
 	event.button_index = button
 	event.pressed = down
 	chart._on_chart_input(event)
+
+
+## The Speed arrows ring the telegraph, and the page shows what stands there, also when it is opened again.
+func test_speed_is_the_telegraph() -> String:
+	var tree := Engine.get_main_loop() as SceneTree
+	var kept: Dictionary = Net.snapshot
+	var boat := {"telegraph": "half", "speed_kn": 5.5, "ordered_speed_kn": 5.5, "surfaced": false, "propulsion": "motor", "class_id": "t_class"}
+	Net.snapshot = {"boat": boat, "systems": {}, "clock": {"time_of_day_h": 12.0}}
+	var chart := Listening.new()
+	tree.root.add_child(chart)
+	var wrong := ""
+	if chart._order_words(boat) != "Half ahead, 5.5 knots": wrong = "it opens with " + chart._order_words(boat)
+	chart._order_speed(-1)
+	chart._order_speed(-1)
+	if chart.sent != [["telegraph", {"order": "slow"}], ["telegraph", {"order": "silent"}]]: wrong = "sent %s" % [chart.sent]
+	boat.merge({"telegraph": "silent", "ordered_speed_kn": 2.0, "speed_kn": 4.0}, true)
+	if wrong == "" and chart._speed_words(boat) != "4 knots, slowing to 2 knots": wrong = chart._speed_words(boat)
+	# Damage makes her slower than the table says, and the arrival follows
+	boat.merge({"ordered_speed_kn": 1.0, "speed_kn": 1.0}, true)
+	if wrong == "" and (chart._speed_words(boat) != "1 knot" or chart._planned_kn(boat) != 1.0): wrong = "damaged: %s, %s" % [chart._speed_words(boat), chart._planned_kn(boat)]
+	chart._points = [Vector2(0.0, 1852.0)]
+	if wrong == "" and chart._leg_rows(Net.snapshot, Vector2.ZERO, true)[1][3] != Units.clock(13.0): wrong = "a mile at one knot takes an hour: %s" % [chart._leg_rows(Net.snapshot, Vector2.ZERO, true)]
+	for order: String in ["stop", "slow_astern"]:
+		boat.merge({"telegraph": order, "ordered_speed_kn": 0.0 if order == "stop" else -2.5}, true)
+		if wrong == "" and chart._leg_rows(Net.snapshot, Vector2.ZERO, true)[1][3] != "–": wrong = "an arrival on " + order
+	Net.snapshot = kept
+	chart.queue_free()
+	return wrong

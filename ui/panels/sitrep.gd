@@ -3,7 +3,6 @@ extends RefCounted
 ## What is going on, what is wrong aboard, and the orders that are given most, on one page beside the chart.
 ## The jobs are faults and shortages in our own boat. What to do about the enemy is never among them.
 
-const SPEEDS := [["stop", "Stop"], ["silent", "Silent"], ["slow", "Slow"], ["half", "Half"], ["full", "Full"]]
 const LOW_BATTERY := 0.35
 const LOW_AIR := 0.5
 const LOW_HP_AIR := 0.45
@@ -177,7 +176,7 @@ static func orders(s: Dictionary) -> Array:
 	var systems: Dictionary = s.get("systems", {})
 	var surfaced: bool = boat.get("surfaced", false)
 	var heading: float = boat.get("ordered_heading_deg") if boat.get("ordered_heading_deg") != null else boat.get("heading_deg", 0.0)
-	var speeds: Array = SPEEDS.map(func(one: Array) -> Array: return [one[1], "telegraph", {"order": one[0]}, boat.get("telegraph", "") == one[0], true])
+	var speeds: Array = RoutePlan.SPEEDS.map(func(one: String) -> Array: return [ControlTable.TELEGRAPH_NAMES[one], "telegraph", {"order": one}, boat.get("telegraph", "") == one, true])
 	var courses: Array = []
 	for turn: Array in [["30° port", -30.0], ["10° port", -10.0], ["10° starboard", 10.0], ["30° starboard", 30.0]]:
 		courses.append([turn[0], "helm", {"heading_deg": fposmod(heading + turn[1], 360.0)}, false, true])

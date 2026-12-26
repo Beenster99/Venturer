@@ -276,10 +276,10 @@ Lean over the table to read it, or press {key:contact_log} anywhere in the boat,
 
 1. Open the **Route** page beside the chart.
 2. Click on the sea to lay a point, and again to add the next. Drag a point to move it, and right-click to remove it. With a controller, move the cross, add with {key:interact} and remove with {key:decline}.
-3. Choose a speed, and whether you travel dived or surfaced. The page works out the course, distance and time of each leg, the battery or fuel it takes, what would be left, and the least water you would cross.
-4. If too little would be left, choose a slower speed or a shorter way and read it again.
+3. Set the **Speed** with its arrows. They ring the telegraph, so the boat changes speed at once, and everybody aboard sees the same order. The page works out the course, distance and time of each leg, the battery or fuel it takes, what would be left, and the least water you would cross.
+4. **Travel** orders nothing. It shows the same route dived or on the surface, so that you can compare them.
 5. Press **Follow this route**. The helmsman steers from point to point.
-6. Order the speed and the depth yourself. The route never changes them.
+6. Order the depth yourself. The route never changes the speed or the depth.
 
 Everyone sees the same route and can change it at any time. Any helm order takes the wheel back, and the route stays on the chart.
 
