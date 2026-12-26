@@ -448,3 +448,42 @@ func test_sailors_without_initiative_let_her_fall_but_finish_catching_her() -> S
 		if off_from == "blowing" and not (blew and w.boat.alive and w.boat.depth < 80.0):
 			return "she was not caught: %.0f m, alive %s" % [w.boat.depth, w.boat.alive]
 	return ""
+
+
+## The speed ordered is the speed she makes, at every speed of the clock, along a route as well as off one.
+func test_she_makes_the_speed_ordered_at_every_speed_of_the_clock() -> String:
+	for multiplier: int in SimClock.STEPS:
+		for order: String in ["silent", "slow", "half"]:
+			var w := _world()
+			w.boat.speed = 5.5
+			w.command("route_set", {"points": [[w.boat.x + 40000.0, w.boat.y]]})
+			w.command("route_follow", {"on": true})
+			w.command("telegraph", {"order": order})
+			w.command("time_vote", {"multiplier": multiplier})
+			if w.clock.multiplier != multiplier:
+				return "the clock runs at %d and not %d" % [w.clock.multiplier, multiplier]
+			var until := w.clock.time_s() + 300.0
+			while w.clock.time_s() < until:
+				w.advance(0.05)
+			var from := Vector2(w.boat.x, w.boat.y)
+			var began := w.clock.time_s()
+			while w.clock.time_s() < began + 300.0:
+				w.advance(0.05)
+			var made := from.distance_to(Vector2(w.boat.x, w.boat.y)) / (w.clock.time_s() - began) / SimUnits.KN_TO_MPS
+			var view: Dictionary = w.snapshot(["boat"]).boat
+			var meant: float = w.boat.spec().speeds.submerged[order]
+			if view.telegraph != order or absf(view.ordered_speed_kn - meant) > 0.01 or absf(view.speed_kn - meant) > 0.1 or absf(made - meant) > 0.15:
+				return "%s at %dx: meant %.1f, shows %.2f, made %.2f" % [order, multiplier, meant, view.speed_kn, made]
+	return ""
+
+
+func test_the_ordered_speed_of_each_order() -> String:
+	var w := _world()
+	for order: String in SimCommands.TELEGRAPH:
+		w.command("telegraph", {"order": order})
+		_run(w, 60.0)
+		var shown: float = w.snapshot(["boat"]).boat.ordered_speed_kn
+		var meant: float = w.boat.spec().speeds.submerged.get(order, 0.0)
+		if absf(shown - meant) > 0.01:
+			return "%s: %.2f and not %.2f" % [order, shown, meant]
+	return ""

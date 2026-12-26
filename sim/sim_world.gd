@@ -736,7 +736,7 @@ func _noise_label() -> String:
 func _boat_view() -> Dictionary:
 	var spec := boat.spec()
 	return {"class_id": boat.spec_id, "name": spec.name, "x_m": boat.x, "y_m": boat.y, "heading_deg": boat.heading, "turn_rate_dps": boat.turn_rate,
-		"speed_kn": boat.speed, "depth_m": boat.depth, "depth_rate_mps": boat.depth_rate, "pitch_deg": boat.pitch, "roll_deg": boat.roll, "surfaced": boat.surfaced(),
+		"speed_kn": boat.speed, "ordered_speed_kn": boat.ordered_speed(self), "depth_m": boat.depth, "depth_rate_mps": boat.depth_rate, "pitch_deg": boat.pitch, "roll_deg": boat.roll, "surfaced": boat.surfaced(),
 		"at_periscope_depth": absf(boat.depth - spec.periscope_depth_m) < 1.2, "under_keel_m": chart_depth(boat.x, boat.y) - boat.depth, "bottomed": boat.bottomed, "aground": boat.aground,
 		"test_depth_m": spec.test_depth_m, "periscope_depth_m": spec.periscope_depth_m, "rudder_deg": boat.rudder, "ordered_heading_deg": boat.heading_order if boat.auto_helm else null,
 		"ordered_depth_m": boat.depth_order if boat.auto_depth else null, "fore_planes_deg": boat.fore_planes, "after_planes_deg": boat.after_planes,

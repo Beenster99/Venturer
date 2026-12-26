@@ -10,7 +10,6 @@ const DRAIN_S := 5.0         ## a tube runs dry by itself once its valve is open
 const LOUD_S := 3.0          ## how long a stroke can be heard
 const HOME_S := 75.0         ## the sailors' pace with a torpedo that somebody left lying
 const CHECKED := 0.7
-const ALONE := 0.85          ## only the stations read this, until they show strokes in place of minutes
 const LEFT_LYING_S := 120.0
 const UPKEEP_S := 21600.0
 ## Hidden faults: how many torpedoes in a hundred have each. The others are a little better than the books say, so that all

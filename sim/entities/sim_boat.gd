@@ -242,12 +242,19 @@ func step_second(w: SimWorld) -> void:
 
 # --- movement ---------------------------------------------------------------
 
-func _move(w: SimWorld, dt: float) -> void:
+## The speed that the telegraph's order comes to, with the engines, motors and battery as they are now. She takes a minute or two to get there.
+func ordered_speed(w: SimWorld) -> float:
 	var on_diesels := w.machinery.diesel_shafts() > 0 and surfaced()
 	var wanted := speed_in(telegraph, propulsion if on_diesels else "motor") * w.machinery.thrust(powered("motors"))
-	if not on_diesels:
-		var most := w.battery.top_knots(self) if w.battery.regroup_s <= 0.0 else 0.0
-		wanted = clampf(wanted, -most, most)
+	if on_diesels:
+		return wanted
+	var most := w.battery.top_knots(self)
+	return clampf(wanted, -most, most)
+
+
+func _move(w: SimWorld, dt: float) -> void:
+	var on_diesels := w.machinery.diesel_shafts() > 0 and surfaced()
+	var wanted := ordered_speed(w) if on_diesels or w.battery.regroup_s <= 0.0 else 0.0
 	if bottomed:
 		wanted = minf(wanted, 0.0) if depth < _spec.periscope_depth_m + 8.0 else 0.0  # she can back off a shoal, not out of deep mud
 	var tau: float = _spec.acceleration_time_s * (0.6 if absf(wanted) < absf(speed) else 1.0)
