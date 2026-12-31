@@ -7,7 +7,7 @@
   {"text": "Ring for a different speed on the telegraph.", "done": ["order:telegraph"]}]},
 "planes": {"about": "The planes tilt the boat, and her own speed carries her up or down. When she is very slow they have little effect.",
  "try": [
-  {"text": "Set a depth. The planesmen take her there and hold it.", "done": ["order:depth"]},
+  {"text": "Set a depth. The planesmen take her there and hold it.", "done": ["order:depth", "order:dive"]},
   {"text": "Work the planes by hand and watch the angle of the boat.", "done": ["order:planes"]},
   {"text": "Take her below {depth:18}.", "done": ["deeper:18"]}]},
 "ballast": {"about": "Main tanks hold her up on the surface. Trim is the fine balance that lets her hang in the water almost without moving.",
