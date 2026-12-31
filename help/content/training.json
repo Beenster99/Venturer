@@ -7,12 +7,12 @@
   {"text": "Ring for a different speed on the telegraph.", "done": ["order:telegraph"]}]},
 "planes": {"about": "The planes tilt the boat, and her own speed carries her up or down. When she is very slow they have little effect.",
  "try": [
-  {"text": "Set a depth. The planesmen take her there and hold it.", "done": ["order:depth"]},
+  {"text": "Set a depth. The planesmen take her there and hold it.", "done": ["order:depth", "order:dive"]},
   {"text": "Work the planes by hand and watch the angle of the boat.", "done": ["order:planes"]},
   {"text": "Take her below {depth:18}.", "done": ["deeper:18"]}]},
 "ballast": {"about": "Main tanks hold her up on the surface. Trim is the fine balance that lets her hang in the water almost without moving.",
  "try": [
-  {"text": "Open the main vents to dive, or blow the tanks to surface.", "done": ["order:main_vents", "order:blow_main", "order:crash_dive"]},
+  {"text": "Open the main vents to dive, or blow the tanks to surface. The depth to keep at the planes does both for you.", "done": ["order:main_vents", "order:dive", "order:surface", "order:blow_main", "order:crash_dive"]},
   {"text": "Pump a little water in or out and watch the trim.", "done": ["order:trim_pump"]},
   {"text": "Order silent routine and see what the noise gauge does.", "done": ["order:silent_running"]}]},
 "chart": {"about": "The chart shows where we are, what is known of other ships, and how sure the crew is of each.",
