@@ -40,6 +40,8 @@ Two pairs of planes tilt the boat, as an aircraft’s tail does, and she climbs 
 3. Let go. The planesmen take her there and level off by themselves.
 4. Watch the depth gauge until she is steady. If she cannot hold it, ring for a little more speed or look at the [[station-ballast|trim]].
 
+On the surface the same dial dives her: turn it down to a depth, and the vents and the motors are seen to. Turned right up, it surfaces her.
+
 # Work the planes by hand
 
 1. Hold the **After planes** and tilt the bow down to go deeper, or up to rise. Five to ten degrees is plenty.
@@ -66,7 +68,7 @@ Two things decide whether she floats. The **main ballast tanks** are large, and 
 
 # The short way
 
-- **To dive:** open the **Main vents**, then set a [[station-planes|depth to keep]]. The planesmen take her there. In an emergency, press the **Klaxon**.
+- **To dive:** turn [[station-planes|Depth to keep]] down to the depth you want. That is all. The sailors open the vents, ring for half ahead and take her there. The first few feet of the dial order nothing, and a depth too small to cover her takes her to {boat.periscope_depth_m|depth}. In an emergency, press the **Klaxon**.
 - **To come up:** turn **Depth to keep** right up to the surface. The planes drive her up and a little air lifts her through.
 
 On a calm patrol there are buttons for these on the sheet you open with {key:contact_log}. The rest of this page is for doing it yourselves.

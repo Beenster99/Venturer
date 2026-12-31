@@ -18,7 +18,7 @@ const CONTROLS := {
 	"telegraph_starboard": ["Starboard telegraph", TURN, "Orders a speed from the motor room", "station-helm"],
 	"fore_planes": ["Fore planes", TURN, "Tilts the bow up or down", "station-planes"],
 	"after_planes": ["After planes", TURN, "Sets the angle of the boat", "station-planes"],
-	"depth_order": ["Depth to keep", TURN, "The planesmen hold the depth you set", "station-planes"],
+	"depth_order": ["Depth to keep", TURN, "The planesmen hold the depth you set. On the surface, turn it down to dive", "station-planes"],
 	"main_vents": ["Main vents", USE, "Open to flood the tanks and dive", "station-ballast"],
 	"blow_main": ["Main blow", USE, "Blows the tanks with air to surface. Loud", "station-ballast"],
 	"q_tank": ["Q tank", USE, "Extra weight for a fast dive. Flooded by hand, it stays full until somebody blows it", "station-ballast"],
