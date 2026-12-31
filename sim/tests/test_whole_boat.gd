@@ -487,3 +487,81 @@ func test_the_ordered_speed_of_each_order() -> String:
 		if absf(shown - meant) > 0.01:
 			return "%s: %.2f and not %.2f" % [order, shown, meant]
 	return ""
+
+
+## A boat lying on the surface with empty tanks, at one of the telegraph's orders.
+func _on_top(boat: String, order: String) -> SimWorld:
+	var data: Dictionary = SimData.scenario("first_contact").duplicate(true)
+	data.ships = []
+	data.traffic = []
+	var w := SimWorld.create("first_contact", {"strays": false, "seed": 3, "scenario_data": data, "boat": boat})
+	var b := w.boat
+	b.main_ballast = 0.0
+	b.main_vents_open = false
+	b.rising = false
+	b.auto_depth = true
+	b.depth = b.spec().draught_m
+	b.depth_order = b.depth
+	b.was_surfaced = true
+	w.command("telegraph", {"order": order})
+	_run(w, 60.0)
+	return w
+
+
+## Whoever only opens the main vents gets under as well, under way or stopped.
+func test_open_vents_alone_take_every_boat_to_periscope_depth() -> String:
+	for boat: String in SimData.ids("boats"):
+		for order: String in ["half", "silent", "stop"]:
+			var w := _on_top(boat, order)
+			if not w.boat.surfaced():
+				return "%s is not on the surface" % boat
+			w.command("main_vents", {"open": true})
+			var seconds := 0
+			while absf(w.boat.depth - w.boat.spec().periscope_depth_m) > 1.0 and seconds < 480:
+				_run(w, 1.0)
+				seconds += 1
+			if seconds > (480 if order == "stop" else 120) - 1:
+				return "%s at %s: %.1f m after %d s" % [boat, order, w.boat.depth, seconds]
+			_run(w, 120.0)
+			if w.boat.surfaced() or absf(w.boat.depth - w.boat.spec().periscope_depth_m) > 2.5:
+				return "%s at %s does not stay there: %.1f m" % [boat, order, w.boat.depth]
+	return ""
+
+
+func test_open_vents_leave_an_ordered_depth_and_hand_planes_alone() -> String:
+	var w := _on_top("t_class", "slow")
+	w.command("planes", {"fore_deg": 0.0, "after_deg": 0.0})
+	var order := w.boat.depth_order
+	w.command("main_vents", {"open": true})
+	if w.boat.auto_depth or w.boat.depth_order != order:
+		return "the sailors took the planes back"
+	w = _on_top("t_class", "slow")
+	w.command("dive")
+	w.command("depth", {"depth_m": 40.0})
+	w.command("main_vents", {"open": true})
+	return "" if w.boat.depth_order == 40.0 else "ordered %.1f m" % w.boat.depth_order
+
+
+## With the vents shut again half way she lies low, steadily, neither diving nor bobbing. Either order still works from there.
+func test_vents_shut_again_leave_her_lying_low() -> String:
+	for boat: String in SimData.ids("boats"):
+		for full: float in [0.3, 0.8, 0.86]:
+			var w := _on_top(boat, "half")
+			w.command("main_vents", {"open": true})
+			while w.boat.main_ballast < full:
+				w.tick()
+			w.command("main_vents", {"open": false})
+			var changes := 0
+			var was := w.boat.surfaced()
+			for i in 5 * 200:
+				w.tick()
+				changes += int(w.boat.surfaced() != was)
+				was = w.boat.surfaced()
+			if changes > 1 or w.boat.depth_order > w.boat.spec().draught_m or absf(w.boat.main_ballast - full) > 0.02:
+				return "%s with tanks %.2f full: %d changes, %.1f m" % [boat, full, changes, w.boat.depth]
+			w.command("dive" if full < 0.8 else "surface")
+			_run(w, 200.0)
+			var meant: float = w.boat.spec().periscope_depth_m if full < 0.8 else w.boat.spec().draught_m
+			if absf(w.boat.depth - meant) > 1.0:
+				return "%s went to %.1f m and not %.1f" % [boat, w.boat.depth, meant]
+	return ""
