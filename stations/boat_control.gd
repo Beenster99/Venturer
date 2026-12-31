@@ -18,6 +18,7 @@ var _parts: Array[Dictionary] = []      # {node, rest, axis, min, max, slide}; a
 var _solid: Array[StaticBody3D] = []    # what a door blocks the way with
 var _shown := 0.0
 var _hand: Variant = null      # the value being set, or null
+var _hand_from: Variant = null  # where a dial stood before this turn of it
 var _hand_age := 0.0
 var _unsent := false
 var _since_sent := 0.0
@@ -153,6 +154,8 @@ func turn(steps: float) -> void:
 		after = clampf(snappedf(before, entry.step) + whole * entry.step, entry.lo, entry.hi)
 	if after == before:
 		return
+	if not _unsent:
+		_hand_from = before
 	_hand = after
 	_hand_age = 0.0
 	_unsent = true
@@ -187,7 +190,7 @@ func let_go() -> void:
 func _send() -> void:
 	_unsent = false
 	_since_sent = 0.0
-	ControlTable.give(entry, _hand, Net.snapshot)
+	ControlTable.give(entry, _hand, Net.snapshot, _hand_from)
 
 
 func _process(delta: float) -> void:

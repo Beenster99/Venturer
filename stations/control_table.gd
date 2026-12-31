@@ -512,6 +512,7 @@ static func words(entry: Dictionary, v: Variant, state: Dictionary, metric := fa
 		"dial":
 			match entry.get("unit", ""):
 				"bearing": return "%03d°" % (roundi(v) % 360)
+				"depth" when entry.order[0] == "depth": return _depth_words(v, state, metric)
 				"depth": return ("%.0f m" % v if metric else "%.0f feet" % SimUnits.feet(v)) + _on_the_bottom(state)
 				"range": return "%.0f m" % v if metric else "%.0f yards" % SimUnits.yards(v)
 				"speed": return "%.1f knots" % v
@@ -555,7 +556,7 @@ static func _planes_words(entry: Dictionary, v: float, state: Dictionary, metric
 	if entry.has("gear"):
 		angle = ("By hand" if reading(state, entry.by_hand) else "Power gear") + ". " + angle
 	if boat.get("surfaced", false):
-		return angle + ". On the surface"
+		return angle + (". On the surface" if state.get("systems", {}).get("main_vents_open", false) else ". On the surface. Open the main vents to dive")
 	var depth: float = boat.get("depth_m", 0.0)
 	var rate: float = boat.get("depth_rate_mps", 0.0) * 60.0
 	var going := "steady at"
@@ -611,8 +612,38 @@ static func shore_bearing_words(event: Dictionary) -> String:
 		"Take another from well along the coast, and they cross where it stands" if event.get("lines", 1) < 2 else "The chart shows where your lines cross, and how surely"]
 
 
+## The depth dial. From the surface it takes her down once it is past awash. On the way there it passes small depths, and they
+## must order nothing: "surface" would shut the vents on a dive just begun. Only a hand turning it up asks for the surface.
+static func _order_depth(metres: float, from: float, state: Dictionary) -> void:
+	var boat: Dictionary = state.get("boat", {})
+	var spec := SimData.boat(boat.get("class_id", "t_class"))
+	var on_top: bool = boat.get("surfaced", false)
+	var vents_open: bool = state.get("systems", {}).get("main_vents_open", false)
+	if metres < spec.awash_depth_m:
+		if metres < from and (vents_open or not on_top or from >= spec.awash_depth_m):
+			Net.send_command("surface")
+		return
+	if on_top:
+		if not vents_open:
+			Net.send_command("dive")
+		metres = maxf(metres, spec.periscope_depth_m)  # nobody dives to lie half out of the water
+	Net.send_command("depth", {"depth_m": metres})
+
+
+static func _depth_words(metres: float, state: Dictionary, metric: bool) -> String:
+	var boat: Dictionary = state.get("boat", {})
+	var spec := SimData.boat(boat.get("class_id", "t_class"))
+	var waiting: bool = boat.get("surfaced", false) and not state.get("systems", {}).get("main_vents_open", false)
+	if metres < spec.awash_depth_m:
+		return "On the surface. Turn it down to dive" if waiting else "To the surface"
+	if waiting:
+		metres = maxf(metres, spec.periscope_depth_m)
+	var says := "%.0f m" % metres if metric else "%.0f feet" % SimUnits.feet(metres)
+	return "Dive to " + says if waiting else says + _on_the_bottom(state)
+
+
 ## Carries out a control's new value. v is ignored for a press.
-static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
+static func give(entry: Dictionary, v: Variant, state: Dictionary, from: Variant = null) -> void:
 	if entry.has("gear") and not reading(state, entry.by_hand):
 		Net.send_command("hand_gear", {"gear": entry.gear, "on": true})
 	if entry.has("tube"):
@@ -666,8 +697,8 @@ static func give(entry: Dictionary, v: Variant, state: Dictionary) -> void:
 			Net.send_command("gun_target", {"contact": on.id, "fire": true})
 		elif v == 1 and state.get("weapons", {}).get("gun", {}).get("firing", false):
 			Net.send_command("gun_target", {"contact": state.weapons.gun.target, "fire": false})
-	elif entry.has("order") and entry.order[0] == "depth" and v < SimData.boat(state.get("boat", {}).get("class_id", "t_class")).awash_depth_m:
-		Net.send_command("surface")  # the dial turned right up means the same
+	elif entry.has("order") and entry.order[0] == "depth":
+		_order_depth(v, v if from == null else from, state)
 	else:
 		var args: Dictionary = entry.get("with", {}).duplicate()
 		args[entry.order[1]] = entry.send[1 if v else 0] if entry.has("send") else (entry.options[v] if entry.kind == "detent" else v)
