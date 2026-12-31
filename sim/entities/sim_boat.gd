@@ -150,7 +150,7 @@ func condition(id: String) -> float:
 
 
 func surfaced() -> bool:
-	return depth < _spec.awash_depth_m - 0.8
+	return depth < _spec.awash_depth_m - (0.4 if was_surfaced else ON_TOP_M)  # lying just awash she is one or the other, not both by turns
 
 
 func water_t() -> float:
@@ -342,7 +342,7 @@ func _ballast(w: SimWorld, dt: float) -> void:
 			excess += LIFT_OFF_T  # lying on the bottom she must be made light before she will leave it
 		elif not surfaced() and auto_depth and absf(speed) < 1.2:
 			# With no way on her the planes do nothing, so the pump must hold her: she is made lighter as she sinks.
-			excess += heave * 12.0 + clampf((depth - depth_order) * 0.1, -1.5, 1.5)
+			excess += heave * 12.0 + clampf((depth - depth_order) * 0.3, -1.5, 1.5)
 		trim_pump = "out" if excess > 0.6 else ("in" if excess < -0.6 else trim_pump)
 		if absf(excess) < 0.3:
 			trim_pump = "forward" if trim_moment < -0.06 else ("aft" if trim_moment > 0.06 else "off")
@@ -374,7 +374,8 @@ func weight_excess() -> float:
 func _vertical(w: SimWorld, dt: float) -> void:
 	var under := not surfaced()
 	var way := speed * SimUnits.KN_TO_MPS
-	var grip := way * way / (way * way + 2.4) if under else 0.0
+	# The planes lose their hold as they come near the surface, so they can't drive her out of the water by themselves.
+	var grip := way * way / (way * way + 2.4) * clampf((depth - _spec.awash_depth_m) / ON_TOP_M + 1.0, 0.0, 1.0) if under else 0.0
 	if auto_depth:
 		_work_planes(way)
 	fore_planes = move_toward(fore_planes, fore_order, 5.0 * dt * clampf(condition("fore_planes"), 0.1, 1.0))
@@ -506,6 +507,7 @@ func _save_her(w: SimWorld) -> void:
 		saving_s = -1.0
 
 
+const ON_TOP_M := 1.2         ## so far above awash a boat that comes up counts as surfaced
 const WORST_LEAK := 0.25
 const WORST_STROKES := 12.0
 const STROKES_BY_SIZE := 0.39

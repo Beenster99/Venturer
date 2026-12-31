@@ -164,6 +164,12 @@ static func run(w: SimWorld, name: String, args: Dictionary, player: int) -> Dic
 				b.rising = false
 				b.blowing = false
 				b.propulsion = "motor"
+				# The tanks fill to take her under, so the sailors at the planes no longer hold her up.
+				if b.auto_depth and b.depth_order < b.spec().awash_depth_m:
+					b.depth_order = b.spec().periscope_depth_m
+					b.depth_reported = false
+			elif b.auto_depth and b.surfaced() and b.main_ballast < 0.9:
+				b.depth_order = b.spec().draught_m  # she stays up, however low she lies
 		"blow_main":
 			if args.on:
 				if b.main_vents_open:
