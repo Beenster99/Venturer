@@ -76,8 +76,8 @@ On a calm patrol there are buttons for these on the sheet you open with {key:con
 # Take her down by hand
 
 1. See that the diesels are stopped and their valves shut. The sailors do it while they have the engines.
-2. Open the **Main vents** with {key:interact}. Air escapes, water comes in, and she settles.
-3. Ring for half ahead and set a [[station-planes|depth to keep]].
+2. Ring for half ahead. Under way she is down in about a minute. Stopped, it takes several.
+3. Open the **Main vents** with {key:interact}. Air escapes, water comes in, and she goes down to {boat.periscope_depth_m|depth}. For another depth, set [[station-planes|Depth to keep]].
 4. For a faster start, flood the **Q tank**. Blow it again as soon as she is on her way down, or she goes on sinking.
 5. Shut the main vents once she is dived. She stays down, and she is ready to blow if you need to come up.
 

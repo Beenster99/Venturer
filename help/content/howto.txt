@@ -70,7 +70,7 @@ She dives by letting water into her tanks and driving herself under. She comes u
 5. In an emergency press the **Klaxon** instead. That is a crash dive.
 6. When she is level, slow down. Look at *The boat* on the sheet: if she is heavy or light, see [[station-ballast|trim]].
 
-You can also do each part yourselves: open the **Main vents**, ring for half ahead, set **Depth to keep**, and shut the vents once she is under. [[station-ballast|Ballast and trim]] has the steps.
+You can also do each part yourselves: ring for half ahead, open the **Main vents**, and shut them once she is under. The vents alone take her to periscope depth. [[station-ballast|Ballast and trim]] has the steps.
 
 # Come up
 
