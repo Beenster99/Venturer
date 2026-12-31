@@ -34,6 +34,8 @@ func play() -> String:
 				await _listen()
 			"quiet_gun":
 				await _hold_the_gun()
+			"quiet_dive":
+				return await _dive_by_the_dial()
 		if _failed != "":
 			_say("stumbled: " + _failed)
 			stumbles += 1
@@ -41,6 +43,18 @@ func play() -> String:
 				return _failed
 		await _wait(0.5)
 	return ""
+
+
+## A friend turns the depth dial down from the surface, a notch at a time, and touches nothing else.
+func _dive_by_the_dial() -> String:
+	if not Net.snapshot.boat.surfaced:
+		return "she was not on the surface to begin with"
+	if not await _set_to("depth_order", 30.0):
+		return _failed
+	var until := _now() + 600.0
+	while _now() < until and Net.snapshot.boat.depth_m < 28.0:
+		await _wait(0.5)
+	return "" if Net.snapshot.boat.depth_m >= 28.0 else "she hangs at %.1f m" % Net.snapshot.boat.depth_m
 
 
 ## Every room, and the doors between them.

@@ -407,6 +407,26 @@ def test_gun(s):
         assert done["problem"] == "", (p.name, done["problem"])
 
 
+def test_friend_dives(s):
+    """A friend on a slow line turns the depth dial down from the surface, and she dives."""
+    s.players = [Player(s, n, extra=["--whole-game"]) for n in ("Ann", "Bob")]
+    h, b = s.players
+    h.order(do="situation", name="deep_water", seed=3, changes={"ships": [], "traffic": [], "boat": {"surfaced": True}})
+    h.call("host_session", {})
+    s.code = h.wait(lambda m: m.get("state") == "lobby")["code"]
+    relay = Relay(("127.0.0.1", int(h.report()["port"])), delay=0.12, jitter=0.04, loss=0.02)
+    time.sleep(1)
+    b.call("join_session", f"{s.code}@127.0.0.1:{relay.port}")
+    h.until(lambda r: len(r["roster"]) == 2)
+    for p in s.players: p.call("set_ready", True)
+    h.call("start_patrol", {"seed": 3})
+    for p in s.players: p.state("in_patrol", 40)
+    b.order(do="hands", job="quiet_dive")
+    done = b.wait(lambda m: "finished" in m, 300)
+    assert done["problem"] == "", done["problem"]
+    assert h.report()["snapshot"]["boat"]["depth_m"] > 26
+
+
 def whole_game(s, *names):
     """Complete copies of the game, with their menus and the boat."""
     s.players += [Player(s, n, extra=["--whole-game"]) for n in names]
